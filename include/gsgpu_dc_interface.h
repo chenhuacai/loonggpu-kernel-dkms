@@ -22,5 +22,6 @@ void dc_interface_suspend(struct gsgpu_dc_crtc *crtc);
 int dc_interface_resume(struct gsgpu_dc_crtc *crtc);
 bool dc_interface_enable(struct gsgpu_dc_crtc *crtc, bool enable);
 void dc_interface_pll_set(struct gsgpu_dc_crtc *crtc, int clock);
-
+void dc_interface_pll_set(struct gsgpu_dc_crtc *crtc, int clock);
+void dc_interface_i2c_set(struct gsgpu_dc_crtc *crtc, bool use_gpio_i2c);
 #endif /* __GSGPU_HDMI_H__ */

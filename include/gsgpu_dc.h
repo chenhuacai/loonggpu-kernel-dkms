@@ -101,6 +101,7 @@ struct dc_hw_ops {
 	int (*hdmi_resume)(struct gsgpu_dc_crtc *crtc, int intf);
 	void (*hdmi_suspend)(struct gsgpu_dc_crtc *crtc, int intf);
 	void (*hdmi_pll_set)(struct gsgpu_dc_crtc *crtc, int intf, int clock);
+	void (*hdmi_i2c_set)(struct gsgpu_dc_crtc *crtc, int intf, bool use_gpio_i2c);
 
 	/* DP */
 	bool (*dp_enable)(struct gsgpu_dc_crtc *crtc, int intf, bool enable);

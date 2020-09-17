@@ -1284,6 +1284,7 @@ static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.hdmi_noaudio_init = ls7a2000_hdmi_noaudio_init,
 	.hdmi_resume = ls7a2000_hdmi_resume,
 	.hdmi_suspend = ls7a2000_hdmi_suspend,
+	.hdmi_i2c_set = ls7a2000_hdmi_i2c_set,
 };
 
 static const struct dc_sw_ops ls7a2000_dc_sw_ops = {
@@ -1311,6 +1312,7 @@ static const struct dc_hw_ops ls2k2000_dc_hw_ops = {
 	.hdmi_noaudio_init = ls7a2000_hdmi_noaudio_init,
 	.hdmi_resume = ls7a2000_hdmi_resume,
 	.hdmi_suspend = ls7a2000_hdmi_suspend,
+	.hdmi_i2c_set = ls7a2000_hdmi_i2c_set,
 };
 
 static const struct dc_sw_ops ls2k2000_dc_sw_ops = {
@@ -1337,6 +1339,7 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.hdmi_noaudio_init = ls2k3000_hdmi_noaudio_init,
 	.hdmi_resume = ls2k3000_hdmi_resume,
 	.hdmi_suspend = ls2k3000_hdmi_suspend,
+	.hdmi_i2c_set = ls2k3000_hdmi_i2c_set,
 
 	.dp_pll_set = ls2k3000_dp_pll_set,
 	.dp_enable = ls2k3000_dp_enable,

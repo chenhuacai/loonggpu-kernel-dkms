@@ -6,6 +6,19 @@
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_helper.h"
 
+void ls7a2000_hdmi_i2c_set(struct gsgpu_dc_crtc *crtc, int intf, bool use_gpio_i2c)
+{
+	u32 value;
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	value = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].ctrl);
+	if (use_gpio_i2c)
+		value &= ~(1 << 8);
+	else
+		value |= (1 << 8);
+	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, value);
+}
+
 void ls7a2000_hdmi_pll_set(struct gsgpu_dc_crtc *crtc, int intf, int clock)
 {
 	int val;
@@ -150,6 +163,18 @@ int ls7a2000_hdmi_audio_init(struct gsgpu_dc_crtc *crtc, int intf)
 	return 0;
 }
 
+void ls2k3000_hdmi_i2c_set(struct gsgpu_dc_crtc *crtc, int intf, bool use_gpio_i2c)
+{
+	u32 value;
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	value = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+	if (use_gpio_i2c)
+		value &= ~(1 << 8);
+	else
+		value |= (1 << 8);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, value);
+}
 
 void ls2k3000_hdmi_pll_set(struct gsgpu_dc_crtc *crtc, int intf, int clock)
 {

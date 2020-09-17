@@ -125,3 +125,16 @@ void dc_interface_pll_set(struct gsgpu_dc_crtc *crtc, int clock)
 	}
 }
 
+void dc_interface_i2c_set(struct gsgpu_dc_crtc *crtc, bool use_gpio_i2c)
+{
+	struct gsgpu_dc *dc = crtc->dc;
+	int i;
+
+	for (i = 0; i < crtc->interfaces; i++) {
+		switch (crtc->intf[i].type) {
+		case INTERFACE_HDMI:
+			dc->hw_ops->hdmi_i2c_set(crtc, crtc->intf[i].index, use_gpio_i2c);
+			break;
+		}
+	}
+}
