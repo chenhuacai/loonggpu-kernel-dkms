@@ -713,8 +713,6 @@ static struct pci_driver loongson_vga_pci_driver = {
 
 static int __init gsgpu_init(void)
 {
-	struct pci_dev *pdev = NULL;
-	struct file *fw_file = NULL;
 	int r;
 
 	if (lg_vgacon_text_force()) {
@@ -722,25 +720,8 @@ static int __init gsgpu_init(void)
 		return -EINVAL;
 	}
 
-	/* Prefer discrete card if present */
-	while ((pdev = pci_get_class(PCI_CLASS_DISPLAY_VGA << 8, pdev))) {
-
-		if (!gsgpu_lg100_support)
-			return -EINVAL;
-
-		if (pdev->device == 0x7a36) {
-                        fw_file = filp_open("/lib/firmware/loonggpu/lg100_cp.bin",
-                                       O_RDONLY, 0600);
-                } else if (pdev->device == 0x7a46) {
-                        fw_file = filp_open("/lib/firmware/loonggpu/lg200_cp.bin",
-                                       O_RDONLY, 0600);
-                }
-
-                if (IS_ERR(fw_file))
-                        return -EINVAL;
-
-                filp_close(fw_file, NULL);
-	}
+	if (!gsgpu_lg100_support)
+		return -EINVAL;
 
 	if (!check_vbios_info()) {
 		DRM_INFO("gsgpu can not support this board!!!\n");
