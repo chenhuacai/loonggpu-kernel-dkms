@@ -514,6 +514,9 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	if (ret)
 		return ret;
 
+	if (loongson_gpu_pdev->device == 0x7a35)
+		pdev->device = 0x7a46;
+
 	loongson_dc_pdev = pdev;
 	dc_rmmio_base = pci_resource_start(pdev, 0);
 	dc_rmmio_size = pci_resource_len(pdev, 0);
