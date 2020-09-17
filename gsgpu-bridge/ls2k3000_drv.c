@@ -6,13 +6,17 @@
 
 static enum drm_connector_status ls2k3000_get_connect_status(struct gsgpu_bridge_phy *phy)
 {
+	struct gsgpu_device *adev = phy->adev;
 	enum drm_connector_status status = connector_status_disconnected;
+	u32 reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
 
 	switch (phy->connector->index) {
 	case 0:
 		break;
 	case 1:
+		if (reg_val & 0x1)
 			status = connector_status_connected;
+
 		break;
 	}
 
@@ -38,13 +42,15 @@ static void ls2k3000_hpd_init(struct gsgpu_bridge_phy *phy, struct gsgpu_connect
 			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI0;
 		} else if (lconnector->connector_id == 1) {
 			lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C1;
-			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI1_NULL;
+			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI0;
 		}
 	}
 
-	if (connector_res->type == DRM_MODE_CONNECTOR_VGA &&
-	    connector_res->hotplug == IRQ)
-		connector_res->hotplug = POLLING;
+	/* TODO: 
+	 *
+	 * Use hotplug for dp and hdmi on 2k3000,
+	 * which should be replaced with config from VBIOS. */
+	connector_res->hotplug = IRQ;
 
 	switch (connector_res->hotplug) {
 	case IRQ:
