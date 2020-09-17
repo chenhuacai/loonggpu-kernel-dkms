@@ -808,6 +808,31 @@ kcd_mem_dmaunmap_userptr(struct kgd_mem *mem,
 }
 
 static void
+kcd_mem_dmaunmap_sg_bo(struct kgd_mem *mem,
+			 struct kcd_mem_attachment *attachment)
+{
+	enum dma_data_direction direction =
+		mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
+		DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
+	struct ttm_operation_ctx ctx = {.interruptible = false};
+	struct loonggpu_bo *bo = attachment->bo_va->base.bo;
+	struct loonggpu_device *adev = attachment->adev;
+	struct ttm_tt *ttm = bo->tbo.ttm;
+
+	if (unlikely(!ttm->sg))
+		return;
+
+	loonggpu_bo_placement_from_domain(bo, LOONGGPU_GEM_DOMAIN_CPU);
+	ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+
+	dma_unmap_resource(adev->dev, ttm->sg->sgl->dma_address, ttm->sg->sgl->length, direction, DMA_ATTR_SKIP_CPU_SYNC);
+	sg_free_table(ttm->sg);
+	kfree(ttm->sg);
+	ttm->sg = NULL;
+	bo->tbo.sg = NULL;
+}
+
+static void
 kcd_mem_dmaunmap_dmabuf(struct kcd_mem_attachment *attachment)
 {
 	/* This is a no-op. We don't want to trigger eviction fences when
@@ -828,6 +853,9 @@ kcd_mem_dmaunmap_attachment(struct kgd_mem *mem,
 		break;
 	case KCD_MEM_ATT_DMABUF:
 		kcd_mem_dmaunmap_dmabuf(attachment);
+		break;
+        case KCD_MEM_ATT_SG:
+		kcd_mem_dmaunmap_sg_bo(mem, attachment);
 		break;
 	default:
 		WARN_ON_ONCE(1);
