@@ -256,6 +256,8 @@ int bridge_phy_ls7a2000_init(struct gsgpu_dc_bridge *dc_bridge);
 int internal_bridge_ls7a2000_register(struct gsgpu_dc_bridge *dc_bridge);
 int bridge_phy_ls2k2000_init(struct gsgpu_dc_bridge *dc_bridge);
 int internal_bridge_ls2k2000_register(struct gsgpu_dc_bridge *dc_bridge);
+int bridge_phy_ls2k3000_init(struct gsgpu_dc_bridge *dc_bridge);
+int internal_bridge_ls2k3000_register(struct gsgpu_dc_bridge *dc_bridge);
 void bridge_phy_mode_set(struct gsgpu_bridge_phy *phy,
 				struct drm_display_mode *mode,
 				struct drm_display_mode *adj_mode);

@@ -26,7 +26,7 @@ static void mmu_vram_gtt_location(struct gsgpu_device *adev,
 	/*refrence from LS7A2000 page data*/
 	if (adev->chip == dev_7a2000)
 		base = 0x1000000000000;
-	else if (adev->chip == dev_2k2000)
+	else if (adev->chip == dev_2k2000 || adev->chip == dev_2k3000)
 		base = adev->gmc.aper_base;
 
 	gsgpu_device_vram_location(adev, &adev->gmc, base);
