@@ -90,6 +90,11 @@ struct dc_hdmi_reg_v2 {
 	u32 audio_ctscalcfg;
 	u32 audio_infoframe;
 	u32 audio_sample;
+
+	u32 phy_cfg0;
+	u32 phy_cfg1;
+	u32 phy_cfg2;
+	u32 phy_mon0;
 };
 
 struct dc_reg {

@@ -143,6 +143,7 @@ bool ls7a2000_dc_pll_set(struct gsgpu_dc_crtc *crtc, u32 clock)
 
 bool ls2k3000_dc_pll_set(struct gsgpu_dc_crtc *crtc, u32 clock)
 {
+	dc_interface_pll_set(crtc, clock);
 	return true;
 }
 

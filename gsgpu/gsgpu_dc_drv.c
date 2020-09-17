@@ -170,8 +170,8 @@ struct dc_reg ls7a2000_dc_reg = {
 struct dc_reg ls2k3000_dc_reg = {
 	.global_reg = {
 		0x7C, /* DI_INT_REG */
-		0xD4, /* DI_HDMI_HOTPLUG_STATUS */
-		0xD8, /* DI_VGA_HOTPULG_CFG */
+		0xD0, /* DI_HDMI_HOTPLUG_STATUS */
+		0xD4, /* DI_VGA_HOTPULG_CFG */
 		0x10B8, /* DI_I2C_ADDR */
 		0x94, /* DI_GPIO_CFG_OFFSET */
 		0x98, /* DI_GPIO_IN_OFFSET */
@@ -262,7 +262,12 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x1014, /* DI_HDMI_AUDIO_CTSCALCFG_REG */
 		0x1018, /* DI_HDMI_AUDIO_INFOFRAME_REG */
 		0x101C, /* DI_HDMI_AUDIO_SAMPLE_REG */
+
 		/* TODO: PHY */
+		0x3000,
+		0x3004,
+		0x3008,
+		0x3080,
 	},
 };
 

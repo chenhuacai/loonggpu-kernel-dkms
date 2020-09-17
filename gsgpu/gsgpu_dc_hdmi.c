@@ -176,8 +176,253 @@ void ls2k3000_hdmi_i2c_set(struct gsgpu_dc_crtc *crtc, int intf, bool use_gpio_i
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, value);
 }
 
+#define PLL_REF_CLK_MHZ		 100
+#define PCLK_PRECISION_INDICATOR 10000
+static struct mpll {
+	uint32_t multiplier;
+	uint32_t tx_clkdiv;
+	uint32_t tx_rate;
+} mpllcfg;
+
+static uint32_t get_tx_clkdiv(void)
+{
+	uint32_t tx_clkdiv;
+
+	switch (mpllcfg.tx_clkdiv) {
+  	  case 1:
+  	    tx_clkdiv = 0;
+  	    break;
+  	  case 2:
+  	    tx_clkdiv = 1;
+  	    break;
+  	  case 3:
+  	    tx_clkdiv = 4;
+  	    break;
+  	  case 4:
+  	    tx_clkdiv = 2;
+  	    break;
+  	  case 5:
+  	    tx_clkdiv = 5;
+  	    break;
+  	  case 6:
+  	    tx_clkdiv = 6;
+  	    break;
+  	  case 8:
+  	    tx_clkdiv = 3;
+  	    break;
+  	  case 10:
+  	    tx_clkdiv = 7;
+  	    break;
+  	  default:
+  	    tx_clkdiv = 0;
+  	    break;
+  	}
+
+	return tx_clkdiv;
+}
+
+static uint32_t get_tx_rate(void)
+{
+	uint32_t tx_rate;
+
+	switch (mpllcfg.tx_rate) {
+  	  case 1:
+  	    tx_rate = 0;
+  	    break;
+  	  case 2:
+  	    tx_rate = 1;
+  	    break;
+  	  case 4:
+  	    tx_rate = 2;
+  	    break;
+  	  case 8:
+  	    tx_rate = 3;
+  	    break;
+  	  default:
+  	    tx_rate = 0;
+  	    break;
+  	}
+
+	return tx_rate;
+}
+
+static uint32_t hdmi_phy_cr_access(struct gsgpu_device *adev, uint32_t cr_wr_en, uint32_t cr_wdata, uint32_t cr_addr)
+{
+	uint32_t tmp;
+	void __iomem *io_base = adev->io_base;
+	if (io_base == NULL)
+		return false;
+
+	writel(cr_wdata, io_base + 0x790);
+	/* cr_wr_en 0: read, 1: write */
+	writel(cr_addr | (cr_wr_en << 26) | (0x1 << 27), io_base + 0x794);
+
+	/* clear en */
+	tmp = readl(io_base + 0x794);
+	writel(tmp & (~(0x1 << 27)), io_base + 0x794);
+
+	/* busy */
+	while ((readl(io_base + 0x79c) & (0x1 << 31)) == (0x1 << 31));
+
+	if (cr_wr_en == 0)
+		tmp = readl(io_base + 0x798) & 0xffff;
+	else
+		tmp = 0;
+
+	return tmp;
+}
+
+static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
+{
+	struct gsgpu_device *adev = crtc->dc->adev;
+	uint32_t tx_rate, tx_clkdiv, phy_clk, high_phy_clk, tmds_clk_ratio;
+	u32 val;
+
+	tx_clkdiv = get_tx_clkdiv();
+	tx_rate   = get_tx_rate();
+	phy_clk   = ((2 * mpllcfg.multiplier * 27) / mpllcfg.tx_clkdiv / 5 / mpllcfg.tx_rate) * 10;
+	high_phy_clk = 3400;
+
+	tmds_clk_ratio = ((phy_clk < high_phy_clk) ? 0 : 1);
+	tmds_clk_ratio = 0;
+
+	printk( "[2K3000] PhyClk %d Mhz\n", phy_clk);
+  	printk( "[2K3000] Multiplier %d\n", mpllcfg.multiplier);
+  	printk( "[2K3000] TxClkDiv %d\n", mpllcfg.tx_clkdiv);
+	printk( "[2K3000] TxRate %d\n", mpllcfg.tx_rate);
+
+	/* Don't touch it */
+	//dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
+
+	/* deassert phy reset */
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val | (0x1 << 31));
+
+	/* wait seconds */
+	msleep(1000);
+
+	/* deassert lane tx reset */
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val | (0x1 << 30));
+
+	/* use ref clk   0: in    1: out */
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val | (0x1 << 1));
+
+	/* wait sram init done */
+	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0x1 << 14)) == 0);
+	msleep(1000);
+
+	/* ext ld done */
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val & (~(0x1 << 29)));
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val | (0x1 << 29));
+
+	/* wait sram boot done */
+	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0xf << 4)) != 0);
+	printk("hdmi phy boot up done...\n");
+	hdmi_phy_cr_access(adev, 1, 0x1f, 0x4000);
+	hdmi_phy_cr_access(adev, 1, mpllcfg.multiplier << 8, 0x4001);
+	hdmi_phy_cr_access(adev, 1, (tx_clkdiv << 12) | 0x800, 0x4002);
+	hdmi_phy_cr_access(adev, 1, 0x0, 0x4003);
+	hdmi_phy_cr_access(adev, 1, tx_rate << 11, 0x4006);
+	hdmi_phy_cr_access(adev, 1, 0x226, 0x4042);
+	hdmi_phy_cr_access(adev, 1, tmds_clk_ratio, 0x5011);
+	hdmi_phy_cr_access(adev, 1, 0x718, 0x5000);
+	hdmi_phy_cr_access(adev, 1, 0x0, 0x5001);
+	hdmi_phy_cr_access(adev, 1, tmds_clk_ratio, 0x5111);
+	hdmi_phy_cr_access(adev, 1, 0x718, 0x5100);
+	hdmi_phy_cr_access(adev, 1, 0x0, 0x5101);
+	hdmi_phy_cr_access(adev, 1, tmds_clk_ratio, 0x5211);
+	hdmi_phy_cr_access(adev, 1, 0x718, 0x5200);
+	hdmi_phy_cr_access(adev, 1, 0x0, 0x5201);
+	hdmi_phy_cr_access(adev, 1, tmds_clk_ratio, 0x5311);
+	hdmi_phy_cr_access(adev, 1, 0x718, 0x5300);
+	hdmi_phy_cr_access(adev, 1, 0x0, 0x5301);
+	hdmi_phy_cr_access(adev, 1, 0x5811, 0x4041);
+	//hdmi_phy_cr_access(adev, 1, 0x6811, 0x4041);
+	hdmi_phy_cr_access(adev, 1, 0x0, 0x4040);
+	hdmi_phy_cr_access(adev, 1, 0x224, 0x4042);
+	/* power up */
+	//val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1);
+	//dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, val & (~(0xffff << 16)));
+
+	/* wait seconds */
+	msleep(1000);
+
+	/* enable tx valid */
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val & (~(0x1 << 29)));
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val | (0x1 << 29));
+
+	printk("hdmi mpll config done......\n");
+}
+
+static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
+{
+	unsigned int tx_clkdiv_set[] = {1, 2, 3, 4, 5, 6, 8, 10};
+	unsigned int prec_set[] = {1, 5, 10, 50, 100, 1000};	//in 1/PCLK_PRECISION_INDICATOR
+	unsigned int tx_rate, multiplier, tx_clkdiv;
+	int i, j;
+	unsigned int precision_req, precision, precision_desi;
+	unsigned int multiplier_min, multiplier_max, multiplier_mid;
+	unsigned long long real_dvo, req_dvo;
+	unsigned int pixclock_mhz, freq_desi, req_freq_desi;
+	int offset;
+
+	pixclock_mhz = pixclock_khz / 1000;
+	req_freq_desi = pixclock_khz % 1000;
+	//try precsion from high to low
+	for (j = 0; j < sizeof(prec_set) / sizeof(uint32_t); j++) {
+		precision_req = prec_set[j];
+		//try each refc
+		for (i = 0; i < sizeof(tx_clkdiv_set) / sizeof(uint32_t); i++) {
+			tx_clkdiv = tx_clkdiv_set[i];
+			multiplier_min = (4500 / 27) / 2;  //1200 / (PLL_REF_CLK_MHZ / refc)
+			multiplier_max = (6500 / 27) / 2;  //3200 / (PLL_REF_CLK_MHZ / refc)
+			multiplier_mid = (5500 / 27) / 2;  //(loopc_min + loopc_max) / 2;
+
+			offset = -1; // -1
+			//try each loopc
+			for (multiplier = multiplier_mid; (multiplier <= multiplier_max) && (multiplier >= multiplier_min); multiplier += offset) {
+				if (offset < 0) {
+					offset = -offset; // -(offset
+				} else {
+					offset = -(offset + 1);
+				}
+        		tx_rate = (2 * multiplier * 27) / tx_clkdiv / 5 / pixclock_mhz;
+        		if ((tx_rate != 1) && (tx_rate != 2) && (tx_rate != 4) && (tx_rate != 8)) continue;
+				real_dvo = (2 * multiplier * 27) / tx_clkdiv / 5 / tx_rate;
+				req_dvo  = pixclock_mhz;
+				precision = abs(real_dvo * PCLK_PRECISION_INDICATOR / req_dvo - PCLK_PRECISION_INDICATOR);
+				freq_desi = ((2 * multiplier * 27 * 1000) / tx_clkdiv / 5 / tx_rate) % 1000;
+				precision_desi = abs(freq_desi - req_freq_desi);
+
+				if ((precision < precision_req) && (precision_desi < 200)) {
+					mpllcfg.multiplier = multiplier;
+					mpllcfg.tx_clkdiv = tx_clkdiv;
+					mpllcfg.tx_rate   = tx_rate;
+					printk("for pixclock = %d mhz, found: multiplier = %d, "
+							"tx_clkdiv = %d, tx_rate = %d, precision = %d / %d.\n", pixclock_mhz,
+							multiplier, tx_clkdiv, tx_rate, precision+1, PCLK_PRECISION_INDICATOR);
+					if (j > 1) {
+						printk("Warning: PIX clock precision degraded to %d / %d\n", precision_req, PCLK_PRECISION_INDICATOR);
+					}
+
+					return 1;
+				}
+			}
+		}
+	}
+	return 0;
+}
+
 void ls2k3000_hdmi_pll_set(struct gsgpu_dc_crtc *crtc, int intf, int clock)
 {
+	if (ls2k3000_calc_phy_clk((unsigned int)(clock))) {
+  		configmpll(crtc, intf);
+	} else {
+		printk("\n\nError: Fail to find a proper PLL configuration.\n\n");
+	}
 }
 
 bool ls2k3000_hdmi_enable(struct gsgpu_dc_crtc *crtc, int intf, bool enable)
@@ -196,15 +441,53 @@ int ls2k3000_hdmi_resume(struct gsgpu_dc_crtc *crtc, int intf)
 
 int ls2k3000_hdmi_init(struct gsgpu_dc_crtc *crtc, int intf)
 {
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x288);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].zoneidle, 0x00400040);
 	return 0;
 }
 
 int ls2k3000_hdmi_audio_init(struct gsgpu_dc_crtc *crtc, int intf)
 {
+	struct gsgpu_device *adev = crtc->dc->adev;
+	u32 val;
+
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+	if ((val & 0x2) && (val & 0x4))
+		return 0;
+
+	/* enable hdmi audio, but don't touch EN bit which will be
+	 * update in gsgpu_hdmi_enable() */
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x286 | (val & 0x1));
+
+	/* Audio N 
+	 * 44.1KHz * 4, dynamic update N && CTS value */
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ncfg, 6272);
+
+	/* Enable Send CTS */
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ctscfg, 0x80000000);
+
+	/* Audio AIF
+	 * enable AIF,set freq,and set CC = 1, CA = 0
+	 * Update AIF */
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_infoframe, 0x15);
+
+	/* Audio Sample Packet */
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_sample, 0x1);
+
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].avi_ctrl, val | 0x5);
 	return 0;
 }
 
 int ls2k3000_hdmi_noaudio_init(struct gsgpu_dc_crtc *crtc, int intf)
 {
+	u32 val;
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x288 | (val & 1));
+
 	return 0;
 }
