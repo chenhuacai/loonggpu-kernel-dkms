@@ -372,7 +372,11 @@ static inline void mmu_set_dma_consistent(struct loonggpu_device *adev)
 	 * PCI - dma32 for legacy pci gart, 40 bits on newer asics
 	 */
 	adev->need_dma32 = false;
-	dma_bits = 40;
+	if (adev->family_type == CHIP_LG210)
+		dma_bits = 50;
+	else
+		dma_bits = 40;
+
 	r = lg_pci_set_dma_mask(adev->pdev, &adev->pdev->dev, DMA_BIT_MASK(dma_bits));
 	if (r) {
 		adev->need_dma32 = true;
