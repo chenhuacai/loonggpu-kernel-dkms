@@ -73,8 +73,6 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 	if (!count) {
 		count = drm_add_modes_noedid(connector, 1920, 1080);
 		drm_set_preferred_mode(connector, 1024, 768);
-		if (adev->chip == dev_2k3000)
-			drm_set_preferred_mode(connector, 1920, 1080);
 		DRM_DEBUG_DRIVER("[Bridge_phy] Setting %s edid.\n",
 				 phy->res->chip_name);
 	}
@@ -158,8 +156,6 @@ bridge_phy_connector_detect(struct drm_connector *connector, bool force)
 			status = connector_status_connected;
 		else
 			status = connector_status_disconnected;
-		if (adev->chip == dev_2k3000)
-			status = connector_status_connected;
 	} else if (connector->polled == DRM_CONNECTOR_POLL_HPD) {
 		if (phy->hpd_funcs && phy->hpd_funcs->get_connect_status)
 			status = phy->hpd_funcs->get_connect_status(phy);
