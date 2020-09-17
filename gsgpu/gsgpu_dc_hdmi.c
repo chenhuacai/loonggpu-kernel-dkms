@@ -272,10 +272,23 @@ static uint32_t hdmi_phy_cr_access(struct gsgpu_device *adev, uint32_t cr_wr_en,
 	return tmp;
 }
 
+static void dc_global_reg_config(struct gsgpu_device *adev, uint32_t *dc_global_reg_save, uint8_t flag)
+{
+	if (flag == 1) {
+		dc_global_reg_save[0] = dc_readl(adev, gdc_reg->global_reg.intr);
+		dc_writel(adev, gdc_reg->global_reg.intr, 0xffff);
+		printk("[2K3000] intr 0x%x\n", dc_readl(adev, gdc_reg->global_reg.intr));
+	} else if (flag == 0) {
+		/* restore global reg value */
+		dc_writel(adev, gdc_reg->global_reg.intr, dc_global_reg_save[0]);
+	}
+}
+
 static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
 {
 	struct gsgpu_device *adev = crtc->dc->adev;
 	uint32_t tx_rate, tx_clkdiv, phy_clk, high_phy_clk, tmds_clk_ratio;
+	uint32_t dc_global_reg_save[6];
 	u32 val;
 
 	tx_clkdiv = get_tx_clkdiv();
@@ -291,18 +304,19 @@ static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
   	printk( "[2K3000] TxClkDiv %d\n", mpllcfg.tx_clkdiv);
 	printk( "[2K3000] TxRate %d\n", mpllcfg.tx_rate);
 
-	/* Don't touch it */
-	//dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
+	/* dc global reg config save
+	 *
+	 * !!Notice
+	 *
+	 * This call is used to workaround hw bug.
+	 *
+	 * Any global reg read access with non-zero returned value will
+	 * destroy hdmi phy registers, so the call save int reg and write
+	 * it to zero and read back befor hdmi phy configuration. After
+	 * config done, restore saved int reg. */
+	dc_global_reg_config(adev, dc_global_reg_save, 1);
 
-	/* deassert phy reset */
-	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0);
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val | (0x1 << 31));
-
-	/* wait seconds */
-	msleep(1000);
-
-	/* deassert lane tx reset */
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val | (0x1 << 30));
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
 
 	/* use ref clk   0: in    1: out */
 	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2);
@@ -310,7 +324,6 @@ static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
 
 	/* wait sram init done */
 	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0x1 << 14)) == 0);
-	msleep(1000);
 
 	/* ext ld done */
 	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2);
@@ -339,22 +352,24 @@ static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
 	hdmi_phy_cr_access(adev, 1, 0x718, 0x5300);
 	hdmi_phy_cr_access(adev, 1, 0x0, 0x5301);
 	hdmi_phy_cr_access(adev, 1, 0x5811, 0x4041);
-	//hdmi_phy_cr_access(adev, 1, 0x6811, 0x4041);
 	hdmi_phy_cr_access(adev, 1, 0x0, 0x4040);
 	hdmi_phy_cr_access(adev, 1, 0x224, 0x4042);
-	/* power up */
-	//val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1);
-	//dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, val & (~(0xffff << 16)));
 
-	/* wait seconds */
-	msleep(1000);
+	/* power up */
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0);
 
 	/* enable tx valid */
 	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val & (~(0x1 << 29)));
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val | (0x1 << 29));
 
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
+	msleep(10);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0);
 	printk("hdmi mpll config done......\n");
+
+	/* dc global reg config restore */
+	dc_global_reg_config(adev, dc_global_reg_save, 0);
 }
 
 static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
