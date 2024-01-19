@@ -21,4 +21,29 @@ static inline void lg_drm_sched_stop(struct drm_gpu_scheduler *sched,
 #endif
 }
 
+/*
+ * If the function drm_fb_helper_fill_info() is not present,
+ * implement it.
+ *
+ * fix case 22.
+ */
+static inline void lg_drm_fb_helper_fill_info(struct fb_info *info,
+					      struct drm_fb_helper *fb_helper,
+					      struct drm_fb_helper_surface_size *sizes)
+{
+#if defined(LG_DRM_FB_HELPER_FILL_INFO_PRESENT)
+	drm_fb_helper_fill_info(info, fb_helper, sizes);
+#else
+	struct drm_framebuffer *fb = fb_helper->fb;
+
+	drm_fb_helper_fill_fix(info, fb->pitches[0], fb->format->depth);
+	drm_fb_helper_fill_var(info, fb_helper,
+			       sizes->fb_width, sizes->fb_height);
+
+	info->par = fb_helper;
+	snprintf(info->fix.id, sizeof(info->fix.id), "%sdrmfb",
+		 fb_helper->dev->driver->name);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

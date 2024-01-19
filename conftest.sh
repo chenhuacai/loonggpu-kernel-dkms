@@ -503,6 +503,25 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_STOP_PRESENT" "" "functions"
         ;;
 
+        drm_fb_helper_fill_info)
+            #
+            # Determine if the drm_fb_helper_fill_info() function is present.
+            #
+            # Added by commit 3df3116ab4b1 ("drm/fb-helper: Add
+            # fill_info() functions") in v5.2-rc1.
+            #
+            CODE="
+            #if defined(LG_DRM_DRM_FB_HELPER_H_PRESENT)
+            #include <drm/drm_fb_helper.h>
+            #endif
+
+            void conftest_drm_fb_helper_fill_info(void) {
+                drm_fb_helper_fill_info();
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_FILL_INFO_PRESENT" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

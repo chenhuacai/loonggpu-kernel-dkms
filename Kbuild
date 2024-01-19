@@ -236,6 +236,7 @@ LG_HEADER_PRESENCE_TESTS = \
  drm/drm_drv.h \
  drm/drm_fbdev_generic.h \
  drm/drm_framebuffer.h \
+ drm/drm_fb_helper.h \
  drm/drm_connector.h \
  drm/drm_probe_helper.h \
  drm/drm_blend.h \

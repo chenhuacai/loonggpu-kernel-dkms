@@ -13,6 +13,7 @@
 #include <linux/vga_switcheroo.h>
 
 #include "gsgpu_display.h"
+#include "gsgpu_helper.h"
 
 /* object hierarchy -
    this contains a helper + a gsgpu fb
@@ -22,12 +23,14 @@
 static int
 gsgpufb_open(struct fb_info *info, int user)
 {
-	struct gsgpu_fbdev *rfbdev = info->par;
-	struct gsgpu_device *adev = rfbdev->adev;
-	int ret = pm_runtime_get_sync(adev->ddev->dev);
+	struct drm_fb_helper *fb_helper = info->par;
+	struct drm_device *ddev = fb_helper->dev;
+	int ret;
+
+	ret = pm_runtime_get_sync(ddev->dev);
 	if (ret < 0 && ret != -EACCES) {
-		pm_runtime_mark_last_busy(adev->ddev->dev);
-		pm_runtime_put_autosuspend(adev->ddev->dev);
+		pm_runtime_mark_last_busy(ddev->dev);
+		pm_runtime_put_autosuspend(ddev->dev);
 		return ret;
 	}
 	return 0;
@@ -36,11 +39,11 @@ gsgpufb_open(struct fb_info *info, int user)
 static int
 gsgpufb_release(struct fb_info *info, int user)
 {
-	struct gsgpu_fbdev *rfbdev = info->par;
-	struct gsgpu_device *adev = rfbdev->adev;
+	struct drm_fb_helper *fb_helper = info->par;
+	struct drm_device *ddev = fb_helper->dev;
 
-	pm_runtime_mark_last_busy(adev->ddev->dev);
-	pm_runtime_put_autosuspend(adev->ddev->dev);
+	pm_runtime_mark_last_busy(ddev->dev);
+	pm_runtime_put_autosuspend(ddev->dev);
 	return 0;
 }
 
@@ -211,10 +214,6 @@ static int gsgpufb_create(struct drm_fb_helper *helper,
 	/* setup helper */
 	rfbdev->helper.fb = fb;
 
-	strcpy(info->fix.id, "gsgpudrmfb");
-
-	drm_fb_helper_fill_fix(info, fb->pitches[0], fb->format->depth);
-
 	info->fbops = &gsgpufb_ops;
 
 	/* not alloc from VRAM but GTT */
@@ -224,7 +223,7 @@ static int gsgpufb_create(struct drm_fb_helper *helper,
 	info->screen_base = gsgpu_bo_kptr(abo);
 	info->screen_size = gsgpu_bo_size(abo);
 
-	drm_fb_helper_fill_var(info, &rfbdev->helper, sizes->fb_width, sizes->fb_height);
+	lg_drm_fb_helper_fill_info(info, &rfbdev->helper, sizes);
 
 	/* setup aperture base/size for vesafb takeover */
 	info->apertures->ranges[0].base = adev->ddev->mode_config.fb_base;
