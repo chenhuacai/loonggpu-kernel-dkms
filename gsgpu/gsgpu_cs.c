@@ -7,6 +7,7 @@
 #include "gsgpu_vm_it.h"
 #include "gsgpu_trace.h"
 #include "gsgpu_gmc.h"
+#include "gsgpu_helper.h"
 
 static int gsgpu_cs_user_fence_chunk(struct gsgpu_cs_parser *p,
 				      struct drm_gsgpu_cs_chunk_fence *data,
@@ -581,8 +582,8 @@ static int gsgpu_cs_parser_bos(struct gsgpu_cs_parser *p,
 	while (1) {
 		struct list_head need_pages;
 
-		r = ttm_eu_reserve_buffers(&p->ticket, &p->validated, true,
-					   &duplicates);
+		r = lg_ttm_eu_reserve_buffers(&p->ticket, &p->validated, true,
+					      &duplicates, false);
 		if (unlikely(r != 0)) {
 			if (r != -ERESTARTSYS)
 				DRM_ERROR("ttm_eu_reserve_buffers failed.\n");

@@ -4,6 +4,7 @@
 #include <drm/gsgpu_drm.h>
 #include "gsgpu.h"
 #include "gsgpu_display.h"
+#include "gsgpu_helper.h"
 
 void gsgpu_gem_object_free(struct drm_gem_object *gobj)
 {
@@ -148,7 +149,7 @@ void gsgpu_gem_object_close(struct drm_gem_object *obj,
 
 	gsgpu_vm_get_pd_bo(vm, &list, &vm_pd);
 
-	r = ttm_eu_reserve_buffers(&ticket, &list, false, &duplicates);
+	r = lg_ttm_eu_reserve_buffers(&ticket, &list, false, &duplicates, false);
 	if (r) {
 		dev_err(adev->dev, "leaking bo va because "
 			"we fail to reserve bo (%d)\n", r);
@@ -580,7 +581,7 @@ int gsgpu_gem_va_ioctl(struct drm_device *dev, void *data,
 
 	gsgpu_vm_get_pd_bo(&fpriv->vm, &list, &vm_pd);
 
-	r = ttm_eu_reserve_buffers(&ticket, &list, true, &duplicates);
+	r = lg_ttm_eu_reserve_buffers(&ticket, &list, true, &duplicates, false);
 	if (r)
 		goto error_unref;
 

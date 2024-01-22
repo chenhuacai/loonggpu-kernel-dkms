@@ -548,6 +548,30 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG" "" "types"
         ;;
 
+        ttm_eu_reserve_buffers)
+            #
+            # Determine if the function ttm_eu_reserve_buffers() has
+            # 'del_lru' parameter.
+            #
+            # ttm_eu_reserve_buffers() removed 'del_lru' parameter by
+            # commit 6e58ab7ac7fa ("drm/ttm: Make LRU removal optional v2")
+            # in v5.3-rc1.
+            #
+            CODE="
+            #include <drm/ttm/ttm_execbuf_util.h>
+            int conftest_ttm_eu_reserve_buffers_has_del_lru_arg(void) {
+                return
+                    ttm_eu_reserve_buffers(
+                            NULL, /* struct ww_acquire_ctx *ticket */
+                            NULL, /* struct list_head *list */
+                            0,    /* bool intr */
+                            NULL, /* struct list_head *dups */
+                            0     /* bool del_lru */);
+            }"
+
+            compile_check_conftest "$CODE" "LG_TTM_EU_RESERVE_BUFFERS_HAS_DEL_LRU_ARG" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

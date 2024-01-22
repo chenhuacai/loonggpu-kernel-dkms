@@ -67,4 +67,18 @@ static inline int lg_gsgpu_ttm_bo_device_init(struct gsgpu_device *adev,
 #endif
 }
 
+/*
+ * fix case 25.
+ */
+static inline int lg_ttm_eu_reserve_buffers(struct ww_acquire_ctx *ticket,
+					    struct list_head *list, bool intr,
+					    struct list_head *dups, bool del_lru)
+{
+#if defined(LG_TTM_EU_RESERVE_BUFFERS_HAS_DEL_LRU_ARG)
+	return ttm_eu_reserve_buffers(ticket, list, intr, dups, del_lru);
+#else
+	return ttm_eu_reserve_buffers(ticket, list, intr, dups);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */
