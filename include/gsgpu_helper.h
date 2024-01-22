@@ -96,4 +96,47 @@ static inline int lg_drm_syncobj_find_fence(struct drm_file *file_private,
 #endif
 }
 
+/*
+ * fix case 30
+ */
+#if !defined(LG_TTM_BO_MOVE_TO_LRU_TAIL_HAS_BULK_ARG)
+/**
+ * struct ttm_lru_bulk_move_pos
+ *
+ * @first: first BO in the bulk move range
+ * @last: last BO in the bulk move range
+ *
+ * Positions for a lru bulk move.
+ */
+struct ttm_lru_bulk_move_pos {
+        struct ttm_buffer_object *first;
+        struct ttm_buffer_object *last;
+};
+
+/**
+ * struct ttm_lru_bulk_move
+ *
+ * @tt: first/last lru entry for BOs in the TT domain
+ * @vram: first/last lru entry for BOs in the VRAM domain
+ * @swap: first/last lru entry for BOs on the swap list
+ *
+ * Helper structure for bulk moves on the LRU list.
+ */
+struct ttm_lru_bulk_move {
+        struct ttm_lru_bulk_move_pos tt[TTM_MAX_BO_PRIORITY];
+        struct ttm_lru_bulk_move_pos vram[TTM_MAX_BO_PRIORITY];
+        struct ttm_lru_bulk_move_pos swap[TTM_MAX_BO_PRIORITY];
+};
+#endif
+
+static inline void lg_ttm_bo_move_to_lru_tail(struct ttm_buffer_object *bo,
+					      struct ttm_lru_bulk_move *bulk)
+{
+#if defined(LG_TTM_BO_MOVE_TO_LRU_TAIL_HAS_BULK_ARG)
+	ttm_bo_move_to_lru_tail(bo, bulk);
+#else
+	ttm_bo_move_to_lru_tail(bo);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

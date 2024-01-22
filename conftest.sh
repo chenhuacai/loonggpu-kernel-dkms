@@ -600,6 +600,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SYNCOBJ_FIND_FENCE_HAS_FLAGS_ARG" "" "types"
         ;;
 
+        ttm_bo_move_to_lru_tail_has_bulk_arg)
+            #
+            # Determine if the function ttm_bo_move_to_lru_tail() has
+            # 'bulk' parameter.
+            #
+            # ttm_bo_move_to_lru_tail() added 'bulk' parameter by
+            # commit 9a2779528edd ("drm/ttm: revise ttm_bo_move_to_lru_tail to
+            # support bulk moves") in v4.20-rc1.
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            void conftest_ttm_bo_move_to_lru_tail_has_bulk_arg(void) {
+                (void) ttm_bo_move_to_lru_tail(NULL, NULL);
+            }"
+
+            compile_check_conftest "$CODE" "LG_TTM_BO_MOVE_TO_LRU_TAIL_HAS_BULK_ARG" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
