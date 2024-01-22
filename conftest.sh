@@ -618,6 +618,39 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_MOVE_TO_LRU_TAIL_HAS_BULK_ARG" "" "types"
         ;;
 
+        mmu_notifier_ops_invalidate_range_start_has_range_arg)
+            #
+            # Determine if mmu_notifier_ops.invalidate_range_start takes (mn, range),
+            # or just (mn) args. Acronym keys:
+            #   mn: struct mmu_notifier *
+            #   range: const struct mmu_notifier_range *
+            #
+            # The range arg was removed from mmu_notifier_ops.invalidate_range_start
+            # by commit 5d6527a784f7 ("mm/mmu_notifier: use structure for
+            # invalidate_range_start/end callback") in v5.0-rc1.
+            #
+            echo "$CONFTEST_PREAMBLE
+            #include <linux/mmu_notifier.h>
+
+            static const struct mmu_notifier_ops *ops;
+            typeof(*ops->invalidate_range_start) conftest_mmu_notifier_invalidate_range_start_has_range_arg;
+
+            int conftest_mmu_notifier_invalidate_range_start_has_range_arg(
+                    struct mmu_notifier *mn, const struct mmu_notifier_range *range) {
+                return 0;
+            }" > conftest$$.c
+
+            $CC $CFLAGS -c conftest$$.c > /dev/null 2>&1
+            rm -f conftest$$.c
+
+            if [ -f conftest$$.o ]; then
+                rm -f conftest$$.o
+                echo "#define LG_MMU_NOTIFIER_INVALIDATE_RANGE_START_HAS_RANGE_ARG" | append_conftest "types"
+            else
+                echo "#undef LG_MMU_NOTIFIER_INVALIDATE_RANGE_START_HAS_RANGE_ARG" | append_conftest "types"
+            fi
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

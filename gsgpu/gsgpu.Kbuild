@@ -67,3 +67,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_syncobj_find_fence
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_move_to_lru_tail_has_bulk_arg
+LG_CONFTEST_TYPE_COMPILE_TESTS += mmu_notifier_ops_invalidate_range_start_has_range_arg

@@ -188,6 +188,7 @@ static void gsgpu_mn_invalidate_node(struct gsgpu_mn_node *node,
 	}
 }
 
+#if !defined(LG_MMU_NOTIFIER_INVALIDATE_RANGE_START_HAS_RANGE_ARG)
 /**
  * gsgpu_mn_invalidate_range_start_gfx - callback to notify about mm change
  *
@@ -254,12 +255,15 @@ static void gsgpu_mn_invalidate_range_end(struct mmu_notifier *mn,
 
 	gsgpu_mn_read_unlock(amn);
 }
+#endif
 
 static const struct mmu_notifier_ops gsgpu_mn_ops[] = {
 	[GSGPU_MN_TYPE_GFX] = {
 		.release = gsgpu_mn_release,
+#if !defined(LG_MMU_NOTIFIER_INVALIDATE_RANGE_START_HAS_RANGE_ARG)
 		.invalidate_range_start = gsgpu_mn_invalidate_range_start_gfx,
 		.invalidate_range_end = gsgpu_mn_invalidate_range_end,
+#endif
 	},
 };
 
