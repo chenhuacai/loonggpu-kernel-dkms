@@ -3,6 +3,7 @@
 
 #include <drm/gsgpu_drm.h>
 #include <drm/gpu_scheduler.h>
+#include <drm/drm_syncobj.h>
 
 #include "gsgpu.h"
 
@@ -78,6 +79,20 @@ static inline int lg_ttm_eu_reserve_buffers(struct ww_acquire_ctx *ticket,
 	return ttm_eu_reserve_buffers(ticket, list, intr, dups, del_lru);
 #else
 	return ttm_eu_reserve_buffers(ticket, list, intr, dups);
+#endif
+}
+
+/*
+ * fix case 26
+ */
+static inline int lg_drm_syncobj_find_fence(struct drm_file *file_private,
+					    u32 handle, u64 point, u64 flags,
+					    struct dma_fence **fence)
+{
+#if defined(LG_DRM_SYNCOBJ_FIND_FENCE_HAS_FLAGS_ARG)
+	return drm_syncobj_find_fence(file_private, handle, point, flags, fence);
+#else
+	return drm_syncobj_find_fence(file_private, handle, fence);
 #endif
 }
 

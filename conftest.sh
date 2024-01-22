@@ -572,6 +572,34 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_EU_RESERVE_BUFFERS_HAS_DEL_LRU_ARG" "" "types"
         ;;
 
+        drm_syncobj_find_fence)
+            #
+            # Determine if the function drm_syncobj_find_fence() has
+            # 'point' and 'flags' parameters.
+            #
+            # drm_syncobj_find_fence() added 'point' parameter by
+            # commit 0a6730ea27b6 ("drm: expand drm_syncobj_find
+            # fence to support timeline point v2") in v4.20-rc1.
+            #
+            # drm_syncobj_find_fence() added 'flags' parameter by
+            # commit 649fdce23cdf ("drm: add flags to drm_syncobj_find_fence")
+            # in v5.0-rc1.
+            #
+            CODE="
+            #include <drm/drm_syncobj.h>
+            int conftest_drm_syncobj_find_fence(void) {
+                return
+                    drm_syncobj_find_fence(
+                            NULL, /* struct drm_file *file_private */
+                            0,    /* u32 handle */
+                            0,    /* u64 point */
+                            0,    /* u64 flags */
+                            NULL  /* struct dma_fence **fence */);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_SYNCOBJ_FIND_FENCE_HAS_FLAGS_ARG" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
