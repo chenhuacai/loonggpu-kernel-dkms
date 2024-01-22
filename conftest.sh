@@ -522,6 +522,32 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_FILL_INFO_PRESENT" "" "functions"
         ;;
 
+        ttm_bo_device_init)
+            #
+            # Determine if the ttm_bo_device_init() function has
+            # 'glob' parameter.
+            #
+            # ttm_bo_device_init() removed 'glob' parameter by
+            # commit a64f784bb14a ("drm/ttm: initialize globals
+            # during device init (v2)") in v5.0-rc1.
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_driver.h>
+
+            int conftest_ttm_bo_device_init_has_glob_arg(void) {
+               return
+                   ttm_bo_device_init(
+                           NULL, /* struct ttm_bo_device *bdev */
+                           NULL, /* struct ttm_bo_global *glob */
+                           NULL, /* struct ttm_bo_driver *driver */
+                           NULL, /* struct address_space *mapping */
+                           0,    /* uint64_t file_page_offset */
+                           0     /* need_dma32 */);
+            }"
+
+            compile_check_conftest "$CODE" "LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

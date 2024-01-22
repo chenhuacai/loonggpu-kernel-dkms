@@ -46,4 +46,25 @@ static inline void lg_drm_fb_helper_fill_info(struct fb_info *info,
 #endif
 }
 
+/*
+ * fix case 1/10/13
+ */
+static inline int lg_gsgpu_ttm_bo_device_init(struct gsgpu_device *adev,
+					      struct ttm_bo_driver *driver)
+{
+#if defined(LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG)
+	return ttm_bo_device_init(&adev->mman.bdev,
+				  adev->mman.bo_global_ref.ref.object,
+				  driver,
+				  adev->ddev->anon_inode->i_mapping,
+				  DRM_FILE_PAGE_OFFSET,
+				  adev->need_dma32);
+#else
+	return ttm_bo_device_init(&adev->mman.bdev,
+				  driver,
+				  adev->ddev->anon_inode->i_mapping,
+				  adev->need_dma32);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */
