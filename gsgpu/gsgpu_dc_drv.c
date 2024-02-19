@@ -13,6 +13,7 @@
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_dc_hdmi.h"
 #include "bridge_phy.h"
+#include "gsgpu_helper.h"
 
 static const struct gsgpu_display_funcs dc_display_funcs = {
 	.vblank_get_counter = dc_vblank_get_counter,
@@ -517,9 +518,8 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 			 * entire can't wait for VBLANK
 			 * TODO Check if it's correct
 			 */
-			*wait_for_vblank =
-				new_pcrtc_state->pageflip_flags & DRM_MODE_PAGE_FLIP_ASYNC ?
-				false : true;
+			*wait_for_vblank = lg_drm_crtc_state_async_flip(
+						new_pcrtc_state) ? false : true;
 
 			/* TODO: Needs rework for multiplane flip */
 			if (plane->type == DRM_PLANE_TYPE_PRIMARY)
