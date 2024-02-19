@@ -3,6 +3,7 @@
 #include "gsgpu_dc_hdmi.h"
 #include "gsgpu_dc_crtc.h"
 #include "gsgpu_dc_reg.h"
+#include "gsgpu_helper.h"
 
 void hdmi_phy_pll_config(struct gsgpu_device *adev, int index, int clock)
 {
@@ -50,7 +51,15 @@ static int hdmi_set_avi_infoframe(struct drm_encoder *encoder,
 	uint8_t *frame;
 	int index = encoder->index;
 
-	err = drm_hdmi_avi_infoframe_from_display_mode(&avi_frame, mode, false);
+	struct drm_device *dev = adev->ddev;
+	struct drm_connector *connector = NULL;
+
+	list_for_each_entry(connector, &dev->mode_config.connector_list, head) {
+		if (!connector)
+			return 0;
+	}
+
+	err = lg_drm_hdmi_avi_infoframe_from_display_mode(&avi_frame, connector, mode);
 	if (err < 0) {
 		DRM_ERROR("failed to setup AVI infoframe: %d\n", err);
 		return err;

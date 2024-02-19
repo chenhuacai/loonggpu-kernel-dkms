@@ -667,6 +667,29 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_MMU_NOTIFIER_PUT_PRESENT" "" "functions"
         ;;
 
+        drm_hdmi_avi_infoframe_from_display_mode)
+            #
+            # Determine if the function drm_hdmi_avi_infoframe_from_display_mode()
+            # has 'connector' parameter.
+            #
+            # drm_hdmi_avi_infoframe_from_display_mode() added 'connector' parameter
+            # by commit 13d0add333af ("drm/edid: Pass connector to AVI infoframe
+            # functions") in v5.1-rc1.
+            #
+            CODE="
+            #include <drm/drm_edid.h>
+
+            typeof(drm_hdmi_avi_infoframe_from_display_mode) conftest_drm_hdmi_avi_infoframe_from_display_mode_has_connector_arg;
+            int conftest_drm_hdmi_avi_infoframe_from_display_mode_has_connector_arg(
+                    struct hdmi_avi_infoframe *frame,
+                    struct drm_connector *connector,
+                    const struct drm_display_mode *mode) {
+                return 0;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONNECTOR_ARG" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

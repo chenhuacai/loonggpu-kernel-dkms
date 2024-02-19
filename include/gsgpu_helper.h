@@ -139,4 +139,32 @@ static inline void lg_ttm_bo_move_to_lru_tail(struct ttm_buffer_object *bo,
 #endif
 }
 
+/*
+ * fix case 35
+ */
+static inline int lg_drm_hdmi_avi_infoframe_from_display_mode(
+						struct hdmi_avi_infoframe *frame,
+						struct drm_connector *connector,
+						const struct drm_display_mode *mode)
+{
+#if defined(LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONNECTOR_ARG)
+	return drm_hdmi_avi_infoframe_from_display_mode(frame, connector, mode);
+#else
+	bool is_hdmi2_sink;
+
+	/*
+         * FIXME: sil-sii8620 doesn't have a connector around when
+         * we need one, so we have to be prepared for a NULL connector.
+         */
+	if (!connector)
+		is_hdmi2_sink = true;
+	else
+		is_hdmi2_sink = connector->display_info.hdmi.scdc.supported ||
+					(connector->display_info.color_formats &
+					 DRM_COLOR_FORMAT_YCRCB420);
+
+	return drm_hdmi_avi_infoframe_from_display_mode(frame, mode, is_hdmi2_sink);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

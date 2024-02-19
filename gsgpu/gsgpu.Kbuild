@@ -69,3 +69,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_syncobj_find_fence
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_move_to_lru_tail_has_bulk_arg
 LG_CONFTEST_TYPE_COMPILE_TESTS += mmu_notifier_ops_invalidate_range_start_has_range_arg
 LG_CONFTEST_TYPE_COMPILE_TESTS += mmu_notifier_put
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_hdmi_avi_infoframe_from_display_mode
