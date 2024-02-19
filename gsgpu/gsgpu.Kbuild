@@ -71,3 +71,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += mmu_notifier_ops_invalidate_range_start_has_ra
 LG_CONFTEST_TYPE_COMPILE_TESTS += mmu_notifier_put
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_hdmi_avi_infoframe_from_display_mode
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_buffer_object_has_base
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_gem_prime_res_obj

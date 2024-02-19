@@ -705,6 +705,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
         ;;
 
+        drm_driver_has_gem_prime_res_obj)
+            #
+            # Determine if .gem_prime_res_obj exists in drm_driver.
+            #
+            # Removed by commit 51c98747113e ("drm/prime: Ditch gem_prime_res_obj hook")
+            # in v5.4-rc1.
+            #
+            CODE="
+            #include <drm/drm_drv.h>
+            int conftest_drm_driver_has_gem_prime_res_obj(void) {
+                return offsetof(struct drm_driver, gem_prime_res_obj);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_HAS_GEM_PRIME_RES_OBJ" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

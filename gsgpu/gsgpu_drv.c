@@ -14,6 +14,7 @@
 #include "gsgpu_irq.h"
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_dc_reg.h"
+#include "gsgpu_helper.h"
 
 #define KMS_DRIVER_MAJOR	0
 #define KMS_DRIVER_MINOR	1
@@ -529,7 +530,9 @@ static struct drm_driver kms_driver = {
 	.prime_fd_to_handle = drm_gem_prime_fd_to_handle,
 	.gem_prime_export = gsgpu_gem_prime_export,
 	.gem_prime_import = gsgpu_gem_prime_import,
-	.gem_prime_res_obj = gsgpu_gem_prime_res_obj,
+
+	LG_DRM_DRIVER_GEM_PRIME_RES_OBJ_CALLBACK
+
 	.gem_prime_get_sg_table = gsgpu_gem_prime_get_sg_table,
 	.gem_prime_import_sg_table = gsgpu_gem_prime_import_sg_table,
 	.gem_prime_vmap = gsgpu_gem_prime_vmap,

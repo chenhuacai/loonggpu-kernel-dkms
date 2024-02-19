@@ -276,7 +276,9 @@ struct dma_buf *gsgpu_gem_prime_export(struct drm_device *dev,
 					int flags);
 struct drm_gem_object *gsgpu_gem_prime_import(struct drm_device *dev,
 					    struct dma_buf *dma_buf);
-struct reservation_object *gsgpu_gem_prime_res_obj(struct drm_gem_object *);
+#if defined(LG_DRM_DRIVER_HAS_GEM_PRIME_RES_OBJ)
+lg_dma_resv_t *gsgpu_gem_prime_res_obj(struct drm_gem_object *);
+#endif
 void *gsgpu_gem_prime_vmap(struct drm_gem_object *obj);
 void gsgpu_gem_prime_vunmap(struct drm_gem_object *obj, void *vaddr);
 int gsgpu_gem_prime_mmap(struct drm_gem_object *obj, struct vm_area_struct *vma);

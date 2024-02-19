@@ -288,20 +288,6 @@ error:
 }
 
 /**
- * gsgpu_gem_prime_res_obj - &drm_driver.gem_prime_res_obj implementation
- * @obj: GEM buffer object
- *
- * Returns:
- * The buffer object's reservation object.
- */
-lg_dma_resv_t *gsgpu_gem_prime_res_obj(struct drm_gem_object *obj)
-{
-	struct gsgpu_bo *bo = gem_to_gsgpu_bo(obj);
-
-	return to_dma_resv(bo);
-}
-
-/**
  * gsgpu_gem_begin_cpu_access - &dma_buf_ops.begin_cpu_access implementation
  * @dma_buf: shared DMA buffer
  * @direction: direction of DMA transfer
