@@ -59,3 +59,5 @@ LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_BRIDGE_OBJECTS)
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_prime_flag_present
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_irq_shared_flag_present
+
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_sched_stop

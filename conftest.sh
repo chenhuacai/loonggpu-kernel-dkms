@@ -487,6 +487,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_DRIVER_IRQ_SHARED_FLAG_PRESENT" "" "types"
         ;;
 
+        drm_sched_stop)
+            #
+            # Determine if the drm_sched_stop() function is present.
+            #
+            # Added by commit 222b5f044159 ("drm/sched: Refactor
+            # ring mirror list handling") in v5.1-rc1.
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            void conftest_drm_sched_stop(void) {
+                drm_sched_stop();
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_STOP_PRESENT" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

@@ -20,6 +20,7 @@
 #include <drm/gsgpu_drm.h>
 #include <drm/gpu_scheduler.h>
 
+#include "conftest.h"
 #include "gsgpu_shared.h"
 #include "gsgpu_mode.h"
 #include "gsgpu_ih.h"
