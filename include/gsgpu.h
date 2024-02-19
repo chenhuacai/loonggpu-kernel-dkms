@@ -337,7 +337,7 @@ void gsgpu_gem_force_release(struct gsgpu_device *adev);
 int gsgpu_gem_object_create(struct gsgpu_device *adev, unsigned long size,
 			     int alignment, u32 initial_domain,
 			     u64 flags, enum ttm_bo_type type,
-			     struct reservation_object *resv,
+			     lg_dma_resv_t *resv,
 			     struct drm_gem_object **obj);
 
 int gsgpu_mode_dumb_create(struct drm_file *file_priv,

@@ -598,7 +598,7 @@ void gsgpu_driver_postclose_kms(struct drm_device *dev,
 	struct gsgpu_fpriv *fpriv = file_priv->driver_priv;
 	struct gsgpu_bo_list *list;
 	struct gsgpu_bo *pd;
-	struct reservation_object *resv;
+	lg_dma_resv_t *resv;
 	unsigned int pasid;
 	int handle;
 

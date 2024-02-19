@@ -14,7 +14,7 @@ struct gsgpu_bo_param {
 	u32				preferred_domain;
 	u64				flags;
 	enum ttm_bo_type		type;
-	struct reservation_object	*resv;
+	lg_dma_resv_t	*resv;
 };
 
 /* User space allocated BO in a VM */
@@ -136,7 +136,7 @@ static inline unsigned gsgpu_bo_gpu_page_alignment(struct gsgpu_bo *bo)
 	return (bo->tbo.mem.page_alignment << PAGE_SHIFT) / GSGPU_GPU_PAGE_SIZE;
 }
 
-#if defined(LS_TTM_BUFFER_OBJECT_HAS_BASE)
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE)
 #define to_dma_resv(bo) ((bo)->tbo.base.resv)
 #else
 #define to_dma_resv(bo) ((bo)->tbo.resv)
@@ -247,13 +247,13 @@ u64 gsgpu_bo_gpu_offset(struct gsgpu_bo *bo);
 int gsgpu_bo_backup_to_shadow(struct gsgpu_device *adev,
 			       struct gsgpu_ring *ring,
 			       struct gsgpu_bo *bo,
-			       struct reservation_object *resv,
+			       lg_dma_resv_t *resv,
 			       struct dma_fence **fence, bool direct);
 int gsgpu_bo_validate(struct gsgpu_bo *bo);
 int gsgpu_bo_restore_from_shadow(struct gsgpu_device *adev,
 				  struct gsgpu_ring *ring,
 				  struct gsgpu_bo *bo,
-				  struct reservation_object *resv,
+				  lg_dma_resv_t *resv,
 				  struct dma_fence **fence,
 				  bool direct);
 uint32_t gsgpu_bo_get_preferred_pin_domain(struct gsgpu_device *adev,

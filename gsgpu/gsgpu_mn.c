@@ -176,7 +176,7 @@ static void gsgpu_mn_invalidate_node(struct gsgpu_mn_node *node,
 				      unsigned long end)
 {
 	struct gsgpu_bo *bo;
-	ls_dma_resv_t *resv;
+	lg_dma_resv_t *resv;
 	long r;
 
 	list_for_each_entry(bo, &node->bos, mn_list) {
@@ -185,8 +185,8 @@ static void gsgpu_mn_invalidate_node(struct gsgpu_mn_node *node,
 			continue;
 
 		resv = to_dma_resv(bo);
-		r = reservation_object_wait_timeout_rcu(resv, true, false,
-							MAX_SCHEDULE_TIMEOUT);
+		r = lg_dma_resv_wait_timeout_rcu(resv, true, false,
+						 MAX_SCHEDULE_TIMEOUT);
 		if (r <= 0)
 			DRM_ERROR("(%ld) failed to wait for user bo\n", r);
 

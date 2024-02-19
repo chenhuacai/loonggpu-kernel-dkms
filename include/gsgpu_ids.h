@@ -43,8 +43,7 @@ struct gsgpu_vmid_mgr {
 
 int gsgpu_pasid_alloc(unsigned int bits);
 void gsgpu_pasid_free(unsigned int pasid);
-void gsgpu_pasid_free_delayed(struct reservation_object *resv,
-			       unsigned int pasid);
+void gsgpu_pasid_free_delayed(lg_dma_resv_t *resv, unsigned int pasid);
 
 bool gsgpu_vmid_had_gpu_reset(struct gsgpu_device *adev,
 			       struct gsgpu_vmid *id);

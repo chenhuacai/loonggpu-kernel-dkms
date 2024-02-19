@@ -19,7 +19,7 @@ void gsgpu_gem_object_free(struct drm_gem_object *gobj)
 int gsgpu_gem_object_create(struct gsgpu_device *adev, unsigned long size,
 			     int alignment, u32 initial_domain,
 			     u64 flags, enum ttm_bo_type type,
-			     struct reservation_object *resv,
+			     lg_dma_resv_t *resv,
 			     struct drm_gem_object **obj)
 {
 	struct gsgpu_bo *bo;
@@ -100,8 +100,8 @@ int gsgpu_gem_object_open(struct drm_gem_object *obj,
 	struct gsgpu_fpriv *fpriv = file_priv->driver_priv;
 	struct gsgpu_vm *vm = &fpriv->vm;
 	struct gsgpu_bo_va *bo_va;
-	ls_dma_resv_t *bo_resv = to_dma_resv(abo);
-	ls_dma_resv_t *root_resv = to_dma_resv(vm->root.base.bo);
+	lg_dma_resv_t *bo_resv = to_dma_resv(abo);
+	lg_dma_resv_t *root_resv = to_dma_resv(vm->root.base.bo);
 	struct mm_struct *mm;
 	int r;
 
@@ -190,7 +190,7 @@ int gsgpu_gem_create_ioctl(struct drm_device *dev, void *data,
 	union drm_gsgpu_gem_create *args = data;
 	uint64_t flags = args->in.domain_flags;
 	uint64_t size = args->in.bo_size;
-	struct reservation_object *resv = NULL;
+	lg_dma_resv_t *resv = NULL;
 	struct drm_gem_object *gobj;
 	uint32_t handle;
 	int r;
@@ -397,7 +397,7 @@ int gsgpu_gem_wait_idle_ioctl(struct drm_device *dev, void *data,
 	union drm_gsgpu_gem_wait_idle *args = data;
 	struct drm_gem_object *gobj;
 	struct gsgpu_bo *robj;
-	ls_dma_resv_t *resv;
+	lg_dma_resv_t *resv;
 	uint32_t handle = args->in.handle;
 	unsigned long timeout = gsgpu_gem_timeout(args->in.timeout);
 	int r = 0;
@@ -409,7 +409,7 @@ int gsgpu_gem_wait_idle_ioctl(struct drm_device *dev, void *data,
 	}
 	robj = gem_to_gsgpu_bo(gobj);
 	resv = to_dma_resv(robj);
-	ret = reservation_object_wait_timeout_rcu(resv, true, true, timeout);
+	ret = lg_dma_resv_wait_timeout_rcu(resv, true, true, timeout);
 
 	/* ret == 0 means not signaled,
 	 * ret > 0 means signaled

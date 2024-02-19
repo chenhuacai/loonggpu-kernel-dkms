@@ -718,7 +718,7 @@ static int gsgpu_cs_sync_rings(struct gsgpu_cs_parser *p)
 	int r;
 
 	list_for_each_entry(e, &p->validated, tv.head) {
-		struct reservation_object *resv = to_dma_resv(e->robj);
+		lg_dma_resv_t *resv = to_dma_resv(e->robj);
 		r = gsgpu_sync_resv(p->adev, &p->job->sync, resv, p->filp,
 				     gsgpu_bo_explicit_sync(e->robj));
 
@@ -851,7 +851,7 @@ static int gsgpu_cs_ib_vm_chunk(struct gsgpu_device *adev,
 		if (r)
 			return r;
 
-		r = reservation_object_reserve_shared(to_dma_resv(vm->root.base.bo));
+		r = lg_dma_resv_reserve_shared(to_dma_resv(vm->root.base.bo), 1);
 		if (r)
 			return r;
 	}
@@ -1504,7 +1504,7 @@ int gsgpu_cs_find_mapping(struct gsgpu_cs_parser *parser,
 	struct ttm_operation_ctx ctx = { false, false };
 	struct gsgpu_vm *vm = &fpriv->vm;
 	struct gsgpu_bo_va_mapping *mapping;
-	struct reservation_object *resv;
+	lg_dma_resv_t *resv;
 	int r;
 
 	addr /= GSGPU_GPU_PAGE_SIZE;

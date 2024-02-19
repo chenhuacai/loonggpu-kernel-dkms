@@ -82,15 +82,14 @@ static void gsgpu_pasid_free_cb(struct dma_fence *fence,
  *
  * Free the pasid only after all the fences in resv are signaled.
  */
-void gsgpu_pasid_free_delayed(struct reservation_object *resv,
-			       unsigned int pasid)
+void gsgpu_pasid_free_delayed(lg_dma_resv_t *resv, unsigned int pasid)
 {
 	struct dma_fence *fence, **fences;
 	struct gsgpu_pasid_cb *cb;
 	unsigned count;
 	int r;
 
-	r = reservation_object_get_fences_rcu(resv, NULL, &count, &fences);
+	r = lg_dma_resv_get_fences_rcu(resv, NULL, &count, &fences);
 	if (r)
 		goto fallback;
 
@@ -134,8 +133,7 @@ fallback:
 	/* Not enough memory for the delayed delete, as last resort
 	 * block for all the fences to complete.
 	 */
-	reservation_object_wait_timeout_rcu(resv, true, false,
-					    MAX_SCHEDULE_TIMEOUT);
+	lg_dma_resv_wait_timeout_rcu(resv, true, false, MAX_SCHEDULE_TIMEOUT);
 	gsgpu_pasid_free(pasid);
 }
 

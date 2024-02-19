@@ -387,7 +387,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 		.flags = TTM_OPT_FLAG_ALLOW_RES_EVICT
 	};
 	struct gsgpu_bo *bo;
-	struct reservation_object *resv;
+	lg_dma_resv_t *resv;
 	unsigned long page_align, size = bp->size;
 	size_t acc_size;
 	int r;
@@ -531,15 +531,15 @@ int gsgpu_bo_create(struct gsgpu_device *adev,
 		return r;
 
 	if ((flags & GSGPU_GEM_CREATE_SHADOW) && gsgpu_bo_need_backup(adev)) {
-		struct reservation_object *resv = to_dma_resv(*bo_ptr);
+		lg_dma_resv_t *resv = to_dma_resv(*bo_ptr);
 
 		if (!bp->resv)
-			WARN_ON(reservation_object_lock(resv, NULL));
+			WARN_ON(lg_dma_resv_lock(resv, NULL));
 
 		r = gsgpu_bo_create_shadow(adev, bp->size, bp->byte_align, (*bo_ptr));
 
 		if (!bp->resv)
-			reservation_object_unlock(resv);
+			lg_dma_resv_unlock(resv);
 
 		if (r)
 			gsgpu_bo_unref(bo_ptr);
@@ -566,7 +566,7 @@ int gsgpu_bo_create(struct gsgpu_device *adev,
 int gsgpu_bo_backup_to_shadow(struct gsgpu_device *adev,
 			       struct gsgpu_ring *ring,
 			       struct gsgpu_bo *bo,
-			       struct reservation_object *resv,
+			       lg_dma_resv_t *resv,
 			       struct dma_fence **fence,
 			       bool direct)
 
@@ -581,7 +581,7 @@ int gsgpu_bo_backup_to_shadow(struct gsgpu_device *adev,
 	bo_addr = gsgpu_bo_gpu_offset(bo);
 	shadow_addr = gsgpu_bo_gpu_offset(bo->shadow);
 
-	r = reservation_object_reserve_shared(to_dma_resv(bo));
+	r = lg_dma_resv_reserve_shared(to_dma_resv(bo), 1);
 	if (r)
 		goto err;
 
@@ -648,7 +648,7 @@ retry:
 int gsgpu_bo_restore_from_shadow(struct gsgpu_device *adev,
 				  struct gsgpu_ring *ring,
 				  struct gsgpu_bo *bo,
-				  struct reservation_object *resv,
+				  lg_dma_resv_t *resv,
 				  struct dma_fence **fence,
 				  bool direct)
 
@@ -663,7 +663,7 @@ int gsgpu_bo_restore_from_shadow(struct gsgpu_device *adev,
 	bo_addr = gsgpu_bo_gpu_offset(bo);
 	shadow_addr = gsgpu_bo_gpu_offset(bo->shadow);
 
-	r = reservation_object_reserve_shared(to_dma_resv(bo));
+	r = lg_dma_resv_reserve_shared(to_dma_resv(bo), 1);
 	if (r)
 		goto err;
 
@@ -690,7 +690,7 @@ err:
  */
 int gsgpu_bo_kmap(struct gsgpu_bo *bo, void **ptr)
 {
-	struct reservation_object *resv = to_dma_resv(bo);
+	lg_dma_resv_t *resv = to_dma_resv(bo);
 	void *kptr;
 	long r;
 
@@ -704,7 +704,7 @@ int gsgpu_bo_kmap(struct gsgpu_bo *bo, void **ptr)
 		return 0;
 	}
 
-	r = reservation_object_wait_timeout_rcu(resv, false, false, MAX_SCHEDULE_TIMEOUT);
+	r = lg_dma_resv_wait_timeout_rcu(resv, false, false, MAX_SCHEDULE_TIMEOUT);
 	if (r < 0)
 		return r;
 
@@ -1078,7 +1078,7 @@ int gsgpu_bo_set_tiling_flags(struct gsgpu_bo *bo, u64 tiling_flags)
  */
 void gsgpu_bo_get_tiling_flags(struct gsgpu_bo *bo, u64 *tiling_flags)
 {
-	struct reservation_object *resv = to_dma_resv(bo);
+	lg_dma_resv_t *resv = to_dma_resv(bo);
 	lockdep_assert_held(&resv->lock.base);
 
 	if (tiling_flags)
@@ -1275,12 +1275,12 @@ int gsgpu_bo_fault_reserve_notify(struct ttm_buffer_object *bo)
 void gsgpu_bo_fence(struct gsgpu_bo *bo, struct dma_fence *fence,
 		     bool shared)
 {
-	struct reservation_object *resv = to_dma_resv(bo);
+	lg_dma_resv_t *resv = to_dma_resv(bo);
 
 	if (shared)
-		reservation_object_add_shared_fence(resv, fence);
+		lg_dma_resv_add_shared_fence(resv, fence);
 	else
-		reservation_object_add_excl_fence(resv, fence);
+		lg_dma_resv_add_excl_fence(resv, fence);
 }
 
 /**
@@ -1295,7 +1295,7 @@ void gsgpu_bo_fence(struct gsgpu_bo *bo, struct dma_fence *fence,
  */
 u64 gsgpu_bo_gpu_offset(struct gsgpu_bo *bo)
 {
-	struct reservation_object *resv = to_dma_resv(bo);
+	lg_dma_resv_t *resv = to_dma_resv(bo);
 
 	WARN_ON_ONCE(bo->tbo.mem.mem_type == TTM_PL_SYSTEM);
 	WARN_ON_ONCE(bo->tbo.mem.mem_type == TTM_PL_TT &&
