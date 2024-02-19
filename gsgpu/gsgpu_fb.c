@@ -89,6 +89,7 @@ static int gsgpufb_create_pinned_object(struct gsgpu_fbdev *rfbdev,
 {
 	struct gsgpu_device *adev = rfbdev->adev;
 	struct drm_gem_object *gobj = NULL;
+	const struct drm_format_info *info;
 	struct gsgpu_bo *abo = NULL;
 	bool fb_tiled = false; /* useful for testing */
 	u32 tiling_flags = 0, domain;
@@ -97,7 +98,8 @@ static int gsgpufb_create_pinned_object(struct gsgpu_fbdev *rfbdev,
 	int height = mode_cmd->height;
 	u32 cpp;
 
-	cpp = drm_format_plane_cpp(mode_cmd->pixel_format, 0);
+	info = drm_get_format_info(adev->ddev, mode_cmd);
+	cpp = info->cpp[0];
 
 	/* need to align pitch with crtc limits */
 	mode_cmd->pitches[0] = gsgpu_align_pitch(adev, mode_cmd->width, cpp,
