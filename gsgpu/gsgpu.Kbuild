@@ -1,0 +1,58 @@
+###########################################################################
+# Kbuild fragment for gsgpu.ko
+###########################################################################
+
+#
+# Define Loongson_{SOURCES,OBJECTS}
+#
+
+include $(src)/gsgpu/gsgpu-sources.Kbuild
+include $(src)/gsgpu-bridge/gsgpu-bridge.Kbuild
+
+GSGPU_OBJECTS = $(patsubst %.c,%.o,$(GSGPU_SOURCES))
+GSGPU_BRIDGE_OBJECTS = $(patsubst %.c,%.o,$(GSGPU_BRIDGE_SOURCES))
+
+obj-m += gsgpu.o
+gsgpu-y := $(GSGPU_OBJECTS)
+gsgpu-y += $(GSGPU_BRIDGE_OBJECTS)
+
+GSGPU_KO = gsgpu/gsgpu.ko
+
+#
+# Define gsgpu.ko-specific CFLAGS.
+#
+
+GSGPU_CFLAGS += -I$(src)/gsgpu
+GSGPU_CFLAGS += -DGSGPU_UNDEF_LEGACY_BIT_MACROS
+
+ifeq ($(LG_BUILD_TYPE),release)
+ GSGPU_CFLAGS += -UDEBUG -U_DEBUG -DNDEBUG
+endif
+
+ifeq ($(LG_BUILD_TYPE),develop)
+ GSGPU_CFLAGS += -UDEBUG -U_DEBUG -DNDEBUG -DNV_MEM_LOGGER
+endif
+
+ifeq ($(LG_BUILD_TYPE),debug)
+ GSGPU_CFLAGS += -DDEBUG -D_DEBUG -UNDEBUG -DNV_MEM_LOGGER
+endif
+
+$(call ASSIGN_PER_OBJ_CFLAGS, $(GSGPU_OBJECTS), $(GSGPU_CFLAGS))
+
+
+# Linux kernel v5.12 and later looks at "always-y", Linux kernel versions
+# before v5.6 looks at "always"; kernel versions between v5.12 and v5.6
+# look at both.
+
+always += $(GSGPU_INTERFACE)
+always-y += $(GSGPU_INTERFACE)
+
+$(obj)/$(GSGPU_INTERFACE): $(addprefix $(obj)/,$(GSGPU_OBJECTS))
+	$(LD) -r -o $@ $^
+
+
+#
+# Register the conftests needed by gsgpu.ko
+#
+LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_OBJECTS)
+LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_BRIDGE_OBJECTS) 
