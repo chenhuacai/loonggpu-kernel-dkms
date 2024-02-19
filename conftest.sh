@@ -785,6 +785,40 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_NEED_SWIOTLB_PRESENT" "" "functions"
         ;;
 
+        drm_driver_gem_prime_export_has_dev_arg)
+            #
+            # Determine if drm_driver.gem_prime_export takes (dev, obj, flags),
+            # or just (obj, flags). Acronym keys:
+            #   dev: struct drm_device *
+            #   obj: struct drm_gem_object *
+            #   flags: int
+            #
+            # The dev arg was removed from drm_driver.gem_prime_export
+            # by commit e4fa8457b219 ("drm/prime: Align gem_prime_export with
+            # obj_funcs.export") in v5.4-rc1.
+            #
+            echo "$CONFTEST_PREAMBLE
+            #include <drm/drm_drv.h>
+
+            static const struct drm_driver *driver;
+            typeof(*driver->gem_prime_export) conftest_drm_driver_gem_prime_export_has_dev_arg;
+
+            struct dma_buf *conftest_drm_driver_gem_prime_export_has_dev_arg(
+                    struct drm_device *dev, struct drm_gem_object *obj, int flags) {
+                return NULL;
+            }" > conftest$$.c
+
+            $CC $CFLAGS -c conftest$$.c > /dev/null 2>&1
+            rm -f conftest$$.c
+
+            if [ -f conftest$$.o ]; then
+                rm -f conftest$$.o
+                echo "#define LG_DRM_DRIVER_GEM_PRIME_EXPORT_HAS_DEV_ARG" | append_conftest "types"
+            else
+                echo "#undef LG_DRM_DRIVER_GEM_PRIME_EXPORT_HAS_DEV_ARG" | append_conftest "types"
+            fi
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

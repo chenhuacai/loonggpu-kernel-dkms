@@ -5,6 +5,7 @@
 #include <drm/gpu_scheduler.h>
 #include <drm/drm_syncobj.h>
 #include <drm/drm_cache.h>
+#include <drm/drm_file.h>
 
 #include "gsgpu.h"
 
@@ -215,5 +216,25 @@ static inline bool lg_drm_need_swiotlb(int dma_bits)
 	return drm_get_max_iomem() > ((u64)1 << dma_bits);
 #endif
 }
+
+/*
+ * fix case 4/28
+ */
+static inline struct dma_buf *lg_drm_gem_prime_export(struct drm_gem_object *gobj,
+						      int flags)
+{
+#if defined(LG_DRM_DRIVER_GEM_PRIME_EXPORT_HAS_DEV_ARG)
+	return drm_gem_prime_export(gobj->dev, gobj, flags);
+#else
+	return drm_gem_prime_export(gobj, flags);
+#endif
+}
+
+struct dma_buf *lg_gsgpu_gem_prime_export(
+#if defined(LG_DRM_DRIVER_GEM_PRIME_EXPORT_HAS_DEV_ARG)
+					  struct drm_device *dev,
+#endif
+					  struct drm_gem_object *gobj,
+					  int flags);
 
 #endif /* __GSGPU_HELPER_H__ */

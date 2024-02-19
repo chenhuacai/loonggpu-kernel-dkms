@@ -4,6 +4,7 @@
 #include <drm/gsgpu_drm.h>
 #include <linux/dma-buf.h>
 #include <linux/dma-fence-array.h>
+#include "gsgpu_helper.h"
 
 static const struct dma_buf_ops gsgpu_dmabuf_ops;
 
@@ -355,9 +356,7 @@ static const struct dma_buf_ops gsgpu_dmabuf_ops = {
  * Returns:
  * Shared DMA buffer representing the GEM buffer object from the given device.
  */
-struct dma_buf *gsgpu_gem_prime_export(struct drm_device *dev,
-					struct drm_gem_object *gobj,
-					int flags)
+struct dma_buf *gsgpu_gem_prime_export(struct drm_gem_object *gobj, int flags)
 {
 	struct gsgpu_bo *bo = gem_to_gsgpu_bo(gobj);
 	struct dma_buf *buf;
@@ -366,9 +365,9 @@ struct dma_buf *gsgpu_gem_prime_export(struct drm_device *dev,
 	    bo->flags & GSGPU_GEM_CREATE_VM_ALWAYS_VALID)
 		return ERR_PTR(-EPERM);
 
-	buf = drm_gem_prime_export(dev, gobj, flags);
+	buf = lg_drm_gem_prime_export(gobj, flags);
 	if (!IS_ERR(buf)) {
-		buf->file->f_mapping = dev->anon_inode->i_mapping;
+		buf->file->f_mapping = gobj->dev->anon_inode->i_mapping;
 		buf->ops = &gsgpu_dmabuf_ops;
 	}
 
