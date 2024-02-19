@@ -661,7 +661,7 @@ compile_test() {
             CODE="
             #include <linux/mmu_notifier.h>
             void conftest_mmu_notifier_put(void) {
-                mmu_notifier_put(NULL);
+                mmu_notifier_put();
             }"
 
             compile_check_conftest "$CODE" "LG_MMU_NOTIFIER_PUT_PRESENT" "" "functions"

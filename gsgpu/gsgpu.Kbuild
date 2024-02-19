@@ -64,13 +64,13 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_sched_stop
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_fb_helper_fill_info
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_gem_dmabuf_kmap
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_need_swiotlb
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += mmu_notifier_put
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_syncobj_find_fence
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_move_to_lru_tail_has_bulk_arg
 LG_CONFTEST_TYPE_COMPILE_TESTS += mmu_notifier_ops_invalidate_range_start_has_range_arg
-LG_CONFTEST_TYPE_COMPILE_TESTS += mmu_notifier_put
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_hdmi_avi_infoframe_from_display_mode
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_buffer_object_has_base
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_gem_prime_res_obj

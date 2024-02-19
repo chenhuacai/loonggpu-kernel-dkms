@@ -83,7 +83,7 @@ static void gsgpu_mn_destroy(struct work_struct *work)
 	}
 	up_write(&amn->lock);
 	mutex_unlock(&adev->mn_lock);
-#if !defined(LG_MMU_NOTIFIER_PUT_PESENT)
+#if !defined(LG_MMU_NOTIFIER_PUT_PRESENT)
 	mmu_notifier_unregister_no_release(&amn->mn, amn->mm);
 #else
 	mmu_notifier_put(&amn->mn);
