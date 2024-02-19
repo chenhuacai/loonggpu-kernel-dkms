@@ -179,4 +179,16 @@ lg_dma_resv_t *lg_gsgpu_gem_prime_res_obj(struct drm_gem_object *obj);
 #define LG_DRM_DRIVER_GEM_PRIME_RES_OBJ_CALLBACK
 #endif
 
+/*
+ * fix case 24
+ */
+static inline void lg_ttm_validate_buffer_set_shared(struct ttm_validate_buffer *valid_buf, unsigned int num_shared)
+{
+#if defined(LG_TTM_VALIDATE_BUFFER_HAS_NUM_SHARED)
+	valid_buf->num_shared = num_shared;
+#else
+	valid_buf->shared = num_shared;
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

@@ -145,7 +145,7 @@ void gsgpu_gem_object_close(struct drm_gem_object *obj,
 	INIT_LIST_HEAD(&duplicates);
 
 	tv.bo = &bo->tbo;
-	tv.shared = true;
+	lg_ttm_validate_buffer_set_shared(&tv, true);
 	list_add(&tv.head, &list);
 
 	gsgpu_vm_get_pd_bo(vm, &list, &vm_pd);
@@ -574,7 +574,8 @@ int gsgpu_gem_va_ioctl(struct drm_device *dev, void *data,
 			return -ENOENT;
 		abo = gem_to_gsgpu_bo(gobj);
 		tv.bo = &abo->tbo;
-		tv.shared = !!(abo->flags & GSGPU_GEM_CREATE_VM_ALWAYS_VALID);
+		lg_ttm_validate_buffer_set_shared(&tv,
+				!!(abo->flags & GSGPU_GEM_CREATE_VM_ALWAYS_VALID));
 		list_add(&tv.head, &list);
 	} else {
 		gobj = NULL;

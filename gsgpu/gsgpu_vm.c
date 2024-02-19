@@ -244,7 +244,7 @@ void gsgpu_vm_get_pd_bo(struct gsgpu_vm *vm,
 	entry->robj = vm->root.base.bo;
 	entry->priority = 0;
 	entry->tv.bo = &entry->robj->tbo;
-	entry->tv.shared = true;
+	lg_ttm_validate_buffer_set_shared(&entry->tv, true);
 	entry->user_pages = NULL;
 	list_add(&entry->tv.head, validated);
 }

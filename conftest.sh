@@ -721,6 +721,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_DRIVER_HAS_GEM_PRIME_RES_OBJ" "" "types"
         ;;
 
+        ttm_validate_buffer_has_num_shared)
+            #
+            # Determine if the ttm_validate_buffer struct has num_shared member.
+            #
+            # Added by commit a9f34c70fd16 ("drm/ttm: allow reserving more than
+            # one shared slot v3") in  v5.0-rc1.
+            #
+            CODE="
+            #include <drm/ttm/ttm_execbuf_util.h>
+            int conftest_ttm_validate_buffer_has_num_shared(void) {
+                return offsetof(struct ttm_validate_buffer, num_shared);
+            }"
+
+            compile_check_conftest "$CODE" "LG_TTM_VALIDATE_BUFFER_HAS_NUM_SHARED" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
