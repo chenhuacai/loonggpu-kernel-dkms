@@ -737,6 +737,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_VALIDATE_BUFFER_HAS_NUM_SHARED" "" "types"
         ;;
 
+        drm_gem_dmabuf_kmap)
+            #
+            # Determine if the functions drm_gem_dmabuf_kmap/kunmap are present.
+            #
+            # Removed by commit 03189d5bf778 ("drm: Remove defunct dma_buf_kmap
+            # stubs") v5.0-rc1.
+            #
+            CODE="
+            #include <drm/drm_prime.h>
+            void conftest_drm_gem_dmabuf_kmap(void) {
+                return drm_gem_dmabuf_kmap();
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_GEM_DMABUF_KMAP_PRESENT" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
