@@ -371,7 +371,7 @@ static int gsgpu_cs_bo_validate(struct gsgpu_cs_parser *p,
 	struct ttm_operation_ctx ctx = {
 		.interruptible = true,
 		.no_wait_gpu = false,
-		.resv = bo->tbo.resv,
+		.resv = to_dma_resv(bo),
 		.flags = 0
 	};
 	uint32_t domain;
@@ -718,7 +718,7 @@ static int gsgpu_cs_sync_rings(struct gsgpu_cs_parser *p)
 	int r;
 
 	list_for_each_entry(e, &p->validated, tv.head) {
-		struct reservation_object *resv = e->robj->tbo.resv;
+		struct reservation_object *resv = to_dma_resv(e->robj);
 		r = gsgpu_sync_resv(p->adev, &p->job->sync, resv, p->filp,
 				     gsgpu_bo_explicit_sync(e->robj));
 
@@ -851,7 +851,7 @@ static int gsgpu_cs_ib_vm_chunk(struct gsgpu_device *adev,
 		if (r)
 			return r;
 
-		r = reservation_object_reserve_shared(vm->root.base.bo->tbo.resv);
+		r = reservation_object_reserve_shared(to_dma_resv(vm->root.base.bo));
 		if (r)
 			return r;
 	}
@@ -1504,6 +1504,7 @@ int gsgpu_cs_find_mapping(struct gsgpu_cs_parser *parser,
 	struct ttm_operation_ctx ctx = { false, false };
 	struct gsgpu_vm *vm = &fpriv->vm;
 	struct gsgpu_bo_va_mapping *mapping;
+	struct reservation_object *resv;
 	int r;
 
 	addr /= GSGPU_GPU_PAGE_SIZE;
@@ -1515,8 +1516,9 @@ int gsgpu_cs_find_mapping(struct gsgpu_cs_parser *parser,
 	*bo = mapping->bo_va->base.bo;
 	*map = mapping;
 
+	resv = to_dma_resv(*bo);
 	/* Double check that the BO is reserved by this CS */
-	if (READ_ONCE((*bo)->tbo.resv->lock.ctx) != &parser->ticket)
+	if (READ_ONCE(resv->lock.ctx) != &parser->ticket)
 		return -EINVAL;
 
 	if (!((*bo)->flags & GSGPU_GEM_CREATE_VRAM_CONTIGUOUS)) {

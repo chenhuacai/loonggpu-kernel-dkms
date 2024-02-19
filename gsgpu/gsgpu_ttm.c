@@ -377,6 +377,12 @@ static int gsgpu_move_blit(struct ttm_buffer_object *bo,
 	struct dma_fence *fence = NULL;
 	int r;
 
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE)
+	struct reservation_object *resv = bo->base.resv;
+#else
+	struct reservation_object *resv = bo->resv;
+#endif
+
 	src.bo = bo;
 	dst.bo = bo;
 	src.mem = old_mem;
@@ -385,8 +391,8 @@ static int gsgpu_move_blit(struct ttm_buffer_object *bo,
 	dst.offset = 0;
 
 	r = gsgpu_ttm_copy_mem_to_mem(adev, &src, &dst,
-				       new_mem->num_pages << PAGE_SHIFT,
-				       bo->resv, &fence);
+				      new_mem->num_pages << PAGE_SHIFT,
+				      resv, &fence);
 	if (r)
 		goto error;
 

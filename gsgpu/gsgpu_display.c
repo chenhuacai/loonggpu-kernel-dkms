@@ -127,6 +127,7 @@ int gsgpu_display_crtc_page_flip_target(struct drm_crtc *crtc,
 	struct drm_gem_object *obj;
 	struct gsgpu_flip_work *work;
 	struct gsgpu_bo *new_abo;
+	struct reservation_object *resv;
 	unsigned long flags;
 	u64 tiling_flags;
 	int i, r;
@@ -173,8 +174,8 @@ int gsgpu_display_crtc_page_flip_target(struct drm_crtc *crtc,
 		goto unpin;
 	}
 
-	r = reservation_object_get_fences_rcu(new_abo->tbo.resv, &work->excl,
-					      &work->shared_count,
+	resv = to_dma_resv(new_abo);
+	r = reservation_object_get_fences_rcu(resv, &work->excl, &work->shared_count,
 					      &work->shared);
 	if (unlikely(r != 0)) {
 		DRM_ERROR("failed to get fences for buffer\n");

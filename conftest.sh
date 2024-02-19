@@ -690,6 +690,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONNECTOR_ARG" "" "types"
         ;;
 
+        ttm_buffer_object_has_base)
+            #
+            # Determine if the ttm_buffer_object has an base member.
+            #
+            # Added by commit 8eb8833e7ed3 ("drm/ttm: add gem base object")
+            # in v5.4-rc1.
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            int conftest_ttm_buffer_object_has_base(void) {
+                return offsetof(struct ttm_buffer_object, base);
+            }"
+
+            compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

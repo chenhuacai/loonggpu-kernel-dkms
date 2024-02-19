@@ -215,6 +215,7 @@ static int gsgpu_gem_map_attach(struct dma_buf *dma_buf,
 	struct drm_gem_object *obj = dma_buf->priv;
 	struct gsgpu_bo *bo = gem_to_gsgpu_bo(obj);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
+	ls_dma_resv_t *resv = to_dma_resv(bo);
 	long r;
 
 	r = drm_gem_map_attach(dma_buf, attach);
@@ -235,7 +236,7 @@ static int gsgpu_gem_map_attach(struct dma_buf *dma_buf,
 		 * fences on the reservation object into a single exclusive
 		 * fence.
 		 */
-		r = __reservation_object_make_exclusive(bo->tbo.resv);
+		r = __reservation_object_make_exclusive(resv);
 		if (r)
 			goto error_unreserve;
 	}
@@ -297,7 +298,7 @@ struct reservation_object *gsgpu_gem_prime_res_obj(struct drm_gem_object *obj)
 {
 	struct gsgpu_bo *bo = gem_to_gsgpu_bo(obj);
 
-	return bo->tbo.resv;
+	return to_dma_resv(bo);
 }
 
 /**

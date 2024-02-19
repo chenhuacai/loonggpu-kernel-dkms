@@ -387,6 +387,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 		.flags = TTM_OPT_FLAG_ALLOW_RES_EVICT
 	};
 	struct gsgpu_bo *bo;
+	struct reservation_object *resv;
 	unsigned long page_align, size = bp->size;
 	size_t acc_size;
 	int r;
@@ -443,7 +444,8 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 	    bo->tbo.mem.placement & TTM_PL_FLAG_VRAM) {
 		struct dma_fence *fence;
 
-		r = gsgpu_fill_buffer(bo, 0, bo->tbo.resv, &fence);
+		resv = to_dma_resv(bo);
+		r = gsgpu_fill_buffer(bo, 0, resv, &fence);
 		if (unlikely(r))
 			goto fail_unreserve;
 
@@ -467,7 +469,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 
 fail_unreserve:
 	if (!bp->resv)
-		ww_mutex_unlock(&bo->tbo.resv->lock);
+		ww_mutex_unlock(&resv->lock);
 	gsgpu_bo_unref(&bo);
 	return r;
 }
@@ -489,7 +491,7 @@ static int gsgpu_bo_create_shadow(struct gsgpu_device *adev,
 	bp.flags = GSGPU_GEM_CREATE_CPU_GTT_USWC |
 		GSGPU_GEM_CREATE_SHADOW;
 	bp.type = ttm_bo_type_kernel;
-	bp.resv = bo->tbo.resv;
+	bp.resv = to_dma_resv(bo);
 
 	r = gsgpu_bo_do_create(adev, &bp, &bo->shadow);
 	if (!r) {
@@ -529,14 +531,15 @@ int gsgpu_bo_create(struct gsgpu_device *adev,
 		return r;
 
 	if ((flags & GSGPU_GEM_CREATE_SHADOW) && gsgpu_bo_need_backup(adev)) {
+		struct reservation_object *resv = to_dma_resv(*bo_ptr);
+
 		if (!bp->resv)
-			WARN_ON(reservation_object_lock((*bo_ptr)->tbo.resv,
-							NULL));
+			WARN_ON(reservation_object_lock(resv, NULL));
 
 		r = gsgpu_bo_create_shadow(adev, bp->size, bp->byte_align, (*bo_ptr));
 
 		if (!bp->resv)
-			reservation_object_unlock((*bo_ptr)->tbo.resv);
+			reservation_object_unlock(resv);
 
 		if (r)
 			gsgpu_bo_unref(bo_ptr);
@@ -578,7 +581,7 @@ int gsgpu_bo_backup_to_shadow(struct gsgpu_device *adev,
 	bo_addr = gsgpu_bo_gpu_offset(bo);
 	shadow_addr = gsgpu_bo_gpu_offset(bo->shadow);
 
-	r = reservation_object_reserve_shared(bo->tbo.resv);
+	r = reservation_object_reserve_shared(to_dma_resv(bo));
 	if (r)
 		goto err;
 
@@ -660,7 +663,7 @@ int gsgpu_bo_restore_from_shadow(struct gsgpu_device *adev,
 	bo_addr = gsgpu_bo_gpu_offset(bo);
 	shadow_addr = gsgpu_bo_gpu_offset(bo->shadow);
 
-	r = reservation_object_reserve_shared(bo->tbo.resv);
+	r = reservation_object_reserve_shared(to_dma_resv(bo));
 	if (r)
 		goto err;
 
@@ -687,6 +690,7 @@ err:
  */
 int gsgpu_bo_kmap(struct gsgpu_bo *bo, void **ptr)
 {
+	struct reservation_object *resv = to_dma_resv(bo);
 	void *kptr;
 	long r;
 
@@ -700,8 +704,7 @@ int gsgpu_bo_kmap(struct gsgpu_bo *bo, void **ptr)
 		return 0;
 	}
 
-	r = reservation_object_wait_timeout_rcu(bo->tbo.resv, false, false,
-						MAX_SCHEDULE_TIMEOUT);
+	r = reservation_object_wait_timeout_rcu(resv, false, false, MAX_SCHEDULE_TIMEOUT);
 	if (r < 0)
 		return r;
 
@@ -1075,7 +1078,8 @@ int gsgpu_bo_set_tiling_flags(struct gsgpu_bo *bo, u64 tiling_flags)
  */
 void gsgpu_bo_get_tiling_flags(struct gsgpu_bo *bo, u64 *tiling_flags)
 {
-	lockdep_assert_held(&bo->tbo.resv->lock.base);
+	struct reservation_object *resv = to_dma_resv(bo);
+	lockdep_assert_held(&resv->lock.base);
 
 	if (tiling_flags)
 		*tiling_flags = bo->tiling_flags;
@@ -1271,7 +1275,7 @@ int gsgpu_bo_fault_reserve_notify(struct ttm_buffer_object *bo)
 void gsgpu_bo_fence(struct gsgpu_bo *bo, struct dma_fence *fence,
 		     bool shared)
 {
-	struct reservation_object *resv = bo->tbo.resv;
+	struct reservation_object *resv = to_dma_resv(bo);
 
 	if (shared)
 		reservation_object_add_shared_fence(resv, fence);
@@ -1291,11 +1295,12 @@ void gsgpu_bo_fence(struct gsgpu_bo *bo, struct dma_fence *fence,
  */
 u64 gsgpu_bo_gpu_offset(struct gsgpu_bo *bo)
 {
+	struct reservation_object *resv = to_dma_resv(bo);
+
 	WARN_ON_ONCE(bo->tbo.mem.mem_type == TTM_PL_SYSTEM);
 	WARN_ON_ONCE(bo->tbo.mem.mem_type == TTM_PL_TT &&
 		     !gsgpu_gtt_mgr_has_gart_addr(&bo->tbo.mem));
-	WARN_ON_ONCE(!ww_mutex_is_locked(&bo->tbo.resv->lock) &&
-		     !bo->pin_count);
+	WARN_ON_ONCE(!ww_mutex_is_locked(&resv->lock) && !bo->pin_count);
 	WARN_ON_ONCE(bo->tbo.mem.start == GSGPU_BO_INVALID_OFFSET);
 	WARN_ON_ONCE(bo->tbo.mem.mem_type == TTM_PL_VRAM &&
 		     !(bo->flags & GSGPU_GEM_CREATE_VRAM_CONTIGUOUS));

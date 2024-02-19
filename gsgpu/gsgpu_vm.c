@@ -112,6 +112,8 @@ static void gsgpu_vm_bo_base_init(struct gsgpu_vm_bo_base *base,
 				   struct gsgpu_vm *vm,
 				   struct gsgpu_bo *bo)
 {
+	struct reservation_object *bo_dma_resv, *root_dma_resv;
+
 	base->vm = vm;
 	base->bo = bo;
 	INIT_LIST_HEAD(&base->bo_list);
@@ -125,7 +127,9 @@ static void gsgpu_vm_bo_base_init(struct gsgpu_vm_bo_base *base,
 	if (bo->tbo.type == ttm_bo_type_kernel)
 		list_move(&base->vm_status, &vm->relocated);
 
-	if (bo->tbo.resv != vm->root.base.bo->tbo.resv)
+	bo_dma_resv = to_dma_resv(bo);
+	root_dma_resv = to_dma_resv(vm->root.base.bo);
+	if (bo_dma_resv != root_dma_resv)
 		return;
 
 	if (bo->preferred_domains &
@@ -340,6 +344,7 @@ static int gsgpu_vm_clear_bo(struct gsgpu_device *ldev,
 {
 	struct ttm_operation_ctx ctx = { true, false };
 	struct dma_fence *fence = NULL;
+	struct reservation_object *resv = to_dma_resv(bo);
 	unsigned entries;
 	struct gsgpu_ring *ring;
 	struct gsgpu_job *job;
@@ -350,7 +355,7 @@ static int gsgpu_vm_clear_bo(struct gsgpu_device *ldev,
 
 	ring = container_of(vm->entity.rq->sched, struct gsgpu_ring, sched);
 
-	r = reservation_object_reserve_shared(bo->tbo.resv);
+	r = reservation_object_reserve_shared(resv);
 	if (r)
 		return r;
 
@@ -371,7 +376,7 @@ static int gsgpu_vm_clear_bo(struct gsgpu_device *ldev,
 	gsgpu_ring_pad_ib(ring, &job->ibs[0]);
 
 	WARN_ON(job->ibs[0].length_dw > 64);
-	r = gsgpu_sync_resv(ldev, &job->sync, bo->tbo.resv,
+	r = gsgpu_sync_resv(ldev, &job->sync, resv,
 			     GSGPU_FENCE_OWNER_UNDEFINED, false);
 	if (r)
 		goto error_free;
@@ -453,7 +458,7 @@ static int gsgpu_vm_alloc_levels(struct gsgpu_device *ldev,
 	 * walk over the address space and allocate the page tables
 	 */
 	for (pt_idx = from; pt_idx <= to; ++pt_idx) {
-		struct reservation_object *resv = vm->root.base.bo->tbo.resv;
+		struct reservation_object *resv = to_dma_resv(vm->root.base.bo);
 		struct gsgpu_vm_pt *entry = &parent->entries[pt_idx];
 		struct gsgpu_bo *pt;
 
@@ -825,10 +830,11 @@ static int gsgpu_vm_wait_pd(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 			     void *owner)
 {
 	struct gsgpu_sync sync;
+	struct reservation_object *resv = to_dma_resv(vm->root.base.bo);
 	int r;
 
 	gsgpu_sync_create(&sync);
-	gsgpu_sync_resv(ldev, &sync, vm->root.base.bo->tbo.resv, owner, false);
+	gsgpu_sync_resv(ldev, &sync, resv, owner, false);
 	r = gsgpu_sync_wait(&sync, true);
 	gsgpu_sync_free(&sync);
 
@@ -992,13 +998,13 @@ restart:
 		struct gsgpu_bo *root = vm->root.base.bo;
 		struct gsgpu_ring *ring;
 		struct dma_fence *fence;
+		struct reservation_object *resv = to_dma_resv(root);
 
 		ring = container_of(vm->entity.rq->sched, struct gsgpu_ring,
 				    sched);
 
 		gsgpu_ring_pad_ib(ring, params.ib);
-		gsgpu_sync_resv(ldev, &job->sync, root->tbo.resv,
-				 GSGPU_FENCE_OWNER_VM, false);
+		gsgpu_sync_resv(ldev, &job->sync, resv, GSGPU_FENCE_OWNER_VM, false);
 		WARN_ON(params.ib->length_dw > ndw);
 		r = gsgpu_job_submit(job, &vm->entity, GSGPU_FENCE_OWNER_VM, &fence);
 		if (r)
@@ -1192,6 +1198,7 @@ static int gsgpu_vm_bo_update_mapping(struct gsgpu_device *ldev,
 	struct gsgpu_job *job;
 	struct gsgpu_pte_update_params params;
 	struct dma_fence *f = NULL;
+	struct reservation_object *resv;
 	int r;
 
 	memset(&params, 0, sizeof(params));
@@ -1296,12 +1303,12 @@ static int gsgpu_vm_bo_update_mapping(struct gsgpu_device *ldev,
 	if (r)
 		goto error_free;
 
-	r = gsgpu_sync_resv(ldev, &job->sync, vm->root.base.bo->tbo.resv,
-			     owner, false);
+	resv = to_dma_resv(vm->root.base.bo);
+	r = gsgpu_sync_resv(ldev, &job->sync, resv, owner, false);
 	if (r)
 		goto error_free;
 
-	r = reservation_object_reserve_shared(vm->root.base.bo->tbo.resv);
+	r = reservation_object_reserve_shared(resv);
 	if (r)
 		goto error_free;
 
@@ -1432,6 +1439,7 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 	struct ttm_mem_reg *mem;
 	struct drm_mm_node *nodes;
 	struct dma_fence *exclusive, **last_update;
+	struct reservation_object *bo_resv, *root_resv;
 	u64 flags;
 	int r;
 
@@ -1449,7 +1457,8 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 			pages_addr = ttm->dma_address;
 		}
 
-		exclusive = reservation_object_get_excl(bo->tbo.resv);
+		bo_resv = to_dma_resv(bo);
+		exclusive = reservation_object_get_excl(bo_resv);
 	}
 
 	if (bo)
@@ -1461,7 +1470,8 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 		flags |= (bo->flags & GSGPU_GEM_CREATE_COMPRESSED_MASK)
 				  >> GSGPU_PTE_COMPRESSED_SHIFT;
 
-	if (clear || (bo && bo->tbo.resv == vm->root.base.bo->tbo.resv))
+	root_resv = to_dma_resv(vm->root.base.bo);
+	if (clear || (bo && bo_resv == root_resv))
 		last_update = &vm->last_update;
 	else
 		last_update = &bo_va->last_pt_update;
@@ -1492,7 +1502,7 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 	 * the evicted list so that it gets validated again on the
 	 * next command submission.
 	 */
-	if (bo && bo->tbo.resv == vm->root.base.bo->tbo.resv) {
+	if (bo && bo_resv == root_resv) {
 		u32 mem_type = bo->tbo.mem.mem_type;
 
 		if (!(bo->preferred_domains & gsgpu_mem_type_to_domain(mem_type)))
@@ -1607,10 +1617,11 @@ int gsgpu_vm_handle_moved(struct gsgpu_device *ldev,
 	spin_unlock(&vm->moved_lock);
 
 	list_for_each_entry_safe(bo_va, tmp, &moved, base.vm_status) {
-		struct reservation_object *resv = bo_va->base.bo->tbo.resv;
+		struct reservation_object *resv = to_dma_resv(bo_va->base.bo);
+		struct reservation_object *root_resv = to_dma_resv(vm->root.base.bo);
 
 		/* Per VM BOs never need to bo cleared in the page tables */
-		if (resv == vm->root.base.bo->tbo.resv)
+		if (resv == root_resv)
 			clear = false;
 		/* Try to reserve the BO to avoid clearing its ptes */
 		else if (!gsgpu_vm_debug && reservation_object_trylock(resv))
@@ -1627,7 +1638,7 @@ int gsgpu_vm_handle_moved(struct gsgpu_device *ldev,
 			return r;
 		}
 
-		if (!clear && resv != vm->root.base.bo->tbo.resv)
+		if (!clear && resv != root_resv)
 			reservation_object_unlock(resv);
 
 	}
@@ -1685,17 +1696,23 @@ static void gsgpu_vm_bo_insert_map(struct gsgpu_device *ldev,
 {
 	struct gsgpu_vm *vm = bo_va->base.vm;
 	struct gsgpu_bo *bo = bo_va->base.bo;
+	struct reservation_object *resv, *root_resv;
 
 	mapping->bo_va = bo_va;
 	list_add(&mapping->list, &bo_va->invalids);
 	gsgpu_vm_it_insert(mapping, &vm->va);
 
-	if (bo && bo->tbo.resv == vm->root.base.bo->tbo.resv &&
-	    !bo_va->base.moved) {
-		spin_lock(&vm->moved_lock);
-		list_move(&bo_va->base.vm_status, &vm->moved);
-		spin_unlock(&vm->moved_lock);
+	if (bo) {
+		resv = to_dma_resv(bo);
+		root_resv = to_dma_resv(vm->root.base.bo);
+
+		if (resv == root_resv && !bo_va->base.moved) {
+			spin_lock(&vm->moved_lock);
+			list_move(&bo_va->base.vm_status, &vm->moved);
+			spin_unlock(&vm->moved_lock);
+		}
 	}
+
 	trace_gsgpu_vm_bo_map(bo_va, mapping);
 }
 
@@ -2017,10 +2034,10 @@ void gsgpu_vm_bo_trace_cs(struct gsgpu_vm *vm, struct ww_acquire_ctx *ticket)
 	for (mapping = gsgpu_vm_it_iter_first(&vm->va, 0, U64_MAX); mapping;
 	     mapping = gsgpu_vm_it_iter_next(mapping, 0, U64_MAX)) {
 		if (mapping->bo_va && mapping->bo_va->base.bo) {
-			struct gsgpu_bo *bo;
+			struct gsgpu_bo *bo = mapping->bo_va->base.bo;
+			struct reservation_object *resv = to_dma_resv(bo);
 
-			bo = mapping->bo_va->base.bo;
-			if (READ_ONCE(bo->tbo.resv->lock.ctx) != ticket)
+			if (READ_ONCE(resv->lock.ctx) != ticket)
 				continue;
 		}
 
@@ -2088,10 +2105,12 @@ void gsgpu_vm_bo_invalidate(struct gsgpu_device *ldev,
 
 	list_for_each_entry(bo_base, &bo->va, bo_list) {
 		struct gsgpu_vm *vm = bo_base->vm;
+		struct reservation_object *root_resv = to_dma_resv(vm->root.base.bo);
+		struct reservation_object *resv = to_dma_resv(bo);
 		bool was_moved = bo_base->moved;
 
 		bo_base->moved = true;
-		if (evicted && bo->tbo.resv == vm->root.base.bo->tbo.resv) {
+		if (evicted && resv == root_resv) {
 			if (bo->tbo.type == ttm_bo_type_kernel)
 				list_move(&bo_base->vm_status, &vm->evicted);
 			else

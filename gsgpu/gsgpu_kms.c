@@ -598,6 +598,7 @@ void gsgpu_driver_postclose_kms(struct drm_device *dev,
 	struct gsgpu_fpriv *fpriv = file_priv->driver_priv;
 	struct gsgpu_bo_list *list;
 	struct gsgpu_bo *pd;
+	struct reservation_object *resv;
 	unsigned int pasid;
 	int handle;
 
@@ -614,8 +615,10 @@ void gsgpu_driver_postclose_kms(struct drm_device *dev,
 	gsgpu_vm_fini(adev, &fpriv->vm);
 	gsgpu_ctx_mgr_fini(&fpriv->ctx_mgr);
 
-	if (pasid)
-		gsgpu_pasid_free_delayed(pd->tbo.resv, pasid);
+	if (pasid) {
+		resv = to_dma_resv(pd);
+		gsgpu_pasid_free_delayed(resv, pasid);
+	}
 	gsgpu_bo_unref(&pd);
 
 	idr_for_each_entry(&fpriv->bo_list_handles, list, handle)

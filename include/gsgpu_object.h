@@ -136,6 +136,12 @@ static inline unsigned gsgpu_bo_gpu_page_alignment(struct gsgpu_bo *bo)
 	return (bo->tbo.mem.page_alignment << PAGE_SHIFT) / GSGPU_GPU_PAGE_SIZE;
 }
 
+#if defined(LS_TTM_BUFFER_OBJECT_HAS_BASE)
+#define to_dma_resv(bo) ((bo)->tbo.base.resv)
+#else
+#define to_dma_resv(bo) ((bo)->tbo.resv)
+#endif
+
 /**
  * gsgpu_bo_mmap_offset - return mmap offset of bo
  * @bo:	gsgpu object for which we query the offset
@@ -144,7 +150,11 @@ static inline unsigned gsgpu_bo_gpu_page_alignment(struct gsgpu_bo *bo)
  */
 static inline u64 gsgpu_bo_mmap_offset(struct gsgpu_bo *bo)
 {
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE)
+	return drm_vma_node_offset_addr(&bo->tbo.base.vma_node);
+#else
 	return drm_vma_node_offset_addr(&bo->tbo.vma_node);
+#endif
 }
 
 /**

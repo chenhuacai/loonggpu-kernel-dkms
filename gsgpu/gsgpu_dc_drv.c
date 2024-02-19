@@ -384,6 +384,7 @@ static void gsgpu_dc_do_flip(struct drm_crtc *crtc,
 	struct gsgpu_framebuffer *afb = to_gsgpu_framebuffer(fb);
 	struct gsgpu_bo *abo = gem_to_gsgpu_bo(fb->obj[0]);
 	struct gsgpu_device *adev = crtc->dev->dev_private;
+	ls_dma_resv_t *resv;
 	uint64_t crtc_array_mode, crtc_address;
 
 	/* Prepare wait for target vblank early - before the fence-waits */
@@ -402,8 +403,9 @@ static void gsgpu_dc_do_flip(struct drm_crtc *crtc,
 	}
 
 	/* Wait for all fences on this FB */
-	WARN_ON(reservation_object_wait_timeout_rcu(abo->tbo.resv, true, false,
-								    MAX_SCHEDULE_TIMEOUT) < 0);
+	resv = to_dma_resv(abo);
+	WARN_ON(reservation_object_wait_timeout_rcu(resv, true, false,
+						    MAX_SCHEDULE_TIMEOUT) < 0);
 
 	gsgpu_bo_unreserve(abo);
 
