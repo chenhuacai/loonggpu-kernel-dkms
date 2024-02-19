@@ -499,9 +499,15 @@ gsgpu_get_crtc_scanout_position(struct drm_device *dev, unsigned int pipe,
 }
 
 static struct drm_driver kms_driver = {
-	.driver_features = DRIVER_HAVE_IRQ | DRIVER_IRQ_SHARED | DRIVER_GEM |
-		DRIVER_PRIME |  DRIVER_MODESET | DRIVER_SYNCOBJ
-		|DRIVER_RENDER | DRIVER_ATOMIC,
+	.driver_features = DRIVER_HAVE_IRQ | DRIVER_GEM
+#if defined(LG_DRM_DRIVER_IRQ_SHARED_FLAG_PRESENT)
+		| DRIVER_IRQ_SHARED
+#endif
+#if defined(LG_DRM_DRIVER_PRIME_FLAG_PRESENT)
+		| DRIVER_PRIME
+#endif
+		| DRIVER_MODESET | DRIVER_SYNCOBJ
+		| DRIVER_RENDER | DRIVER_ATOMIC,
 	.load = gsgpu_driver_load_kms,
 	.open = gsgpu_driver_open_kms,
 	.postclose = gsgpu_driver_postclose_kms,

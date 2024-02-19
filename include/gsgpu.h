@@ -38,6 +38,10 @@
 #include "gsgpu_bo_list.h"
 #include "gsgpu_hw_sema.h"
 
+#if defined(LG_DRM_DRM_PROBE_HELPER_H_PRESENT)
+#include <drm/drm_probe_helper.h>
+#endif
+
 /*
  * Modules parameters.
  */

@@ -443,6 +443,50 @@ check_for_ib_peer_memory_symbols() {
 
 compile_test() {
     case "$1" in
+        drm_driver_prime_flag_present)
+            #
+            # Determine whether driver feature flag DRIVER_PRIME is present.
+            #
+            # The DRIVER_PRIME flag was added by commit 3248877ea179 (drm:
+            # base prime/dma-buf support (v5)) in v3.4 (2011-11-25) and is
+            # removed by commit 0424fdaf883a ("drm/prime: Actually remove
+            # DRIVER_PRIME everywhere") in v5.4.
+            #
+            # DRIVER_PRIME define is changed to enum value by commit
+            # 0e2a933b02c9 (drm: Switch DRIVER_ flags to an enum) in v5.1
+            # (2019-01-29).
+            #
+            CODE="
+            #if defined(LG_DRM_DRM_DRV_H_PRESENT)
+            #include <drm/drm_drv.h>
+            #endif
+
+            unsigned int drm_driver_prime_flag_present_conftest(void) {
+                return DRIVER_PRIME;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_PRIME_FLAG_PRESENT" "" "types"
+        ;;
+
+        drm_driver_irq_shared_flag_present)
+            #
+            # Determine whether driver feature flag DRIVER_IRQ_SHARED is present.
+            #
+            # The DRIVER_IRQ_SHARED flag is removed by commit 1ff494813baf
+            # ("drm/irq: Ditch DRIVER_IRQ_SHARED") in v5.1-rc1.
+            #
+            CODE="
+            #if defined(LG_DRM_DRM_DRV_H_PRESENT)
+            #include <drm/drm_drv.h>
+            #endif
+
+            unsigned int drm_driver_irq_shared_flag_present_conftest(void) {
+                return DRIVER_IRQ_SHARED;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_IRQ_SHARED_FLAG_PRESENT" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
