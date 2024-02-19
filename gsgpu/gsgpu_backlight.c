@@ -143,6 +143,7 @@ static int gsgpu_backlight_hw_request_init(struct gsgpu_backlight *ls_bl)
 {
 	int ret = 0;
 	bool pwm_enable_default;
+	struct pwm_state state;
 
 	ls_bl->pwm = pwm_request(ls_bl->pwm_id, "Loongson_bl");
 	if (IS_ERR(ls_bl->pwm)) {
@@ -154,7 +155,14 @@ static int gsgpu_backlight_hw_request_init(struct gsgpu_backlight *ls_bl)
 	pwm_enable_default = pwm_is_enabled(ls_bl->pwm);
 	/* pwm init.*/
 	pwm_disable(ls_bl->pwm);
-	pwm_set_polarity(ls_bl->pwm, ls_bl->pwm_polarity);
+
+	pwm_init_state(ls_bl->pwm, &state);
+	ret = pwm_apply_state(ls_bl->pwm, &state);
+	if (ret) {
+		DRM_ERROR("failed to apply initial PWM state \n");
+		goto ERROR_PWM;
+	}
+
 	gsgpu_backlight_set(ls_bl, ls_bl->level);
 	if (pwm_enable_default)
 		pwm_enable(ls_bl->pwm);
