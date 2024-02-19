@@ -4,6 +4,7 @@
 #include "gsgpu.h"
 #include "gsgpu_mmu.h"
 #include "gsgpu_irq.h"
+#include "gsgpu_helper.h"
 
 #define GSGPU_NUM_OF_VMIDS			4
 
@@ -360,7 +361,7 @@ static int mmu_sw_init(void *handle)
 
 	mmu_set_dma_consistent(adev);
 
-	adev->need_swiotlb = drm_get_max_iomem() > (u64)BIT(adev->gmc.dma_bits);
+	adev->need_swiotlb = lg_drm_need_swiotlb(adev->gmc.dma_bits);
 
 	r = mmu_mc_init(adev);
 	if (r)

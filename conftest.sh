@@ -769,6 +769,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_CRTC_STATE_HAS_ASYNC_FLIP" "" "types"
         ;;
 
+        drm_need_swiotlb)
+            #
+            # Determine if the funcion drm_need_swiotlb() is present.
+            #
+            # Added by commit 913b2cb727b7 ("drm: change func to
+            # better detect wether swiotlb is needed") in v5.2-rc1.
+            #
+            CODE="
+            #include <drm/drm_cache.h>
+            bool conftest_drm_need_swiotlb(void) {
+                return drm_need_swiotlb();
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_NEED_SWIOTLB_PRESENT" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

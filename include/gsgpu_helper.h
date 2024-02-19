@@ -4,6 +4,7 @@
 #include <drm/gsgpu_drm.h>
 #include <drm/gpu_scheduler.h>
 #include <drm/drm_syncobj.h>
+#include <drm/drm_cache.h>
 
 #include "gsgpu.h"
 
@@ -200,6 +201,18 @@ static inline bool lg_drm_crtc_state_async_flip(struct drm_crtc_state *state)
 	return state->async_flip;
 #else
 	return (state->pageflip_flags & DRM_MODE_PAGE_FLIP_ASYNC);
+#endif
+}
+
+/*
+ * fix case 32
+ */
+static inline bool lg_drm_need_swiotlb(int dma_bits)
+{
+#if defined(LG_DRM_NEED_SWIOTLB_PRESENT)
+	return drm_need_swiotlb(dma_bits);
+#else
+	return drm_get_max_iomem() > ((u64)1 << dma_bits);
 #endif
 }
 
