@@ -651,6 +651,22 @@ compile_test() {
             fi
         ;;
 
+        mmu_notifier_put)
+            #
+            # Determine if mmu_notifier_put() is present.
+            #
+            # mmu_notifier_unregister_no_release() is removed
+            # by commit c96245148c1e ("mm/mmu_notifiers: remove unregister_no_release") in v5.3-rc6.
+            #
+            CODE="
+            #include <linux/mmu_notifier.h>
+            void conftest_mmu_notifier_put(void) {
+                mmu_notifier_put(NULL);
+            }"
+
+            compile_check_conftest "$CODE" "LG_MMU_NOTIFIER_PUT_PRESENT" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
