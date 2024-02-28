@@ -1,5 +1,5 @@
 ###########################################################################
-# Kbuild fragment for gsgpu.ko
+# Kbuild fragment for loonggpu.ko
 ###########################################################################
 
 #
@@ -12,14 +12,14 @@ include $(src)/gsgpu-bridge/gsgpu-bridge.Kbuild
 GSGPU_OBJECTS = $(patsubst %.c,%.o,$(GSGPU_SOURCES))
 GSGPU_BRIDGE_OBJECTS = $(patsubst %.c,%.o,$(GSGPU_BRIDGE_SOURCES))
 
-obj-m += gsgpu.o
-gsgpu-y := $(GSGPU_OBJECTS)
-gsgpu-y += $(GSGPU_BRIDGE_OBJECTS)
+obj-m += loonggpu.o
+loonggpu-y := $(GSGPU_OBJECTS)
+loonggpu-y += $(GSGPU_BRIDGE_OBJECTS)
 
-GSGPU_KO = gsgpu/gsgpu.ko
+GSGPU_KO = gsgpu/loonggpu.ko
 
 #
-# Define gsgpu.ko-specific CFLAGS.
+# Define loonggpu.ko-specific CFLAGS.
 #
 
 GSGPU_CFLAGS += -I$(src)/gsgpu
@@ -52,7 +52,7 @@ $(obj)/$(GSGPU_INTERFACE): $(addprefix $(obj)/,$(GSGPU_OBJECTS))
 
 
 #
-# Register the conftests needed by gsgpu.ko
+# Register the conftests needed by loonggpu.ko
 #
 LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_OBJECTS)
 LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_BRIDGE_OBJECTS)

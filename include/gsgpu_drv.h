@@ -8,8 +8,8 @@
 
 #define DRIVER_AUTHOR		"Loongson graphics driver team"
 
-#define DRIVER_NAME		"gsgpu"
-#define DRIVER_DESC		"GS GPU Driver"
+#define DRIVER_NAME		"loonggpu"
+#define DRIVER_DESC		"Loongson LGxx GPU Driver"
 #define DRIVER_DATE		"20200501"
 
 long gsgpu_drm_ioctl(struct file *filp,
