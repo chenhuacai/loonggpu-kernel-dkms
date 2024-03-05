@@ -149,10 +149,18 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	switch (crtc->array_mode) {
 	case 0:
 		value &= CRTC_CFG_LINEAR;
+		if (adev->chip == dev_2k2000) {
+			value &= CRTC_CFG_TILE8_DISABLE;
+			value &= CRTC_CFG_ZIP_DISABLE;
+		}
 		stride_reg = timing->stride;
 		break;
 	case 2:
 		value |= CRTC_CFG_TILE4x4;
+		if (adev->chip == dev_2k2000) {
+			value &= CRTC_CFG_TILE8_DISABLE;
+			value |= CRTC_CFG_ZIP_ENABLE;
+		}
 		stride_reg = timing->stride * 4;
 		break;
 	}
