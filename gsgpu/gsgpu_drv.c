@@ -595,7 +595,7 @@ static int __init gsgpu_init(void)
 		if (!gsgpu_lg100_support || (pdev->device != 0x7a36))
 			return -EINVAL;
 
-		fw_file = filp_open("/lib/firmware/loongson/lg100_cp.bin",
+		fw_file = filp_open("/lib/firmware/loonggpu/lg100_cp.bin",
 				    O_RDONLY, 0600);
 		if (IS_ERR(fw_file))
 			return -EINVAL;

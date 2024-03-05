@@ -62,7 +62,7 @@ static int gsgpu_init_microcode(struct gsgpu_device *adev)
 		BUG();
 	}
 
-	snprintf(fw_name, sizeof(fw_name), "loongson/%s_cp.bin", chip_name);
+	snprintf(fw_name, sizeof(fw_name), "loonggpu/%s_cp.bin", chip_name);
 	err = request_firmware(&adev->gfx.cp_fw, fw_name, adev->dev);
 	if (err)
 		goto out;
