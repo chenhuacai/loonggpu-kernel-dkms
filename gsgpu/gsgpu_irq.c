@@ -175,7 +175,7 @@ int gsgpu_irq_init(struct gsgpu_device *adev)
 	INIT_WORK(&adev->reset_work, gsgpu_irq_reset_work_func);
 
 	adev->irq.installed = true;
-	r = drm_irq_install(adev->ddev, adev->ddev->pdev->irq);
+	r = drm_irq_install(adev->ddev, adev->pdev->irq);
 	if (r) {
 		adev->irq.installed = false;
 		cancel_work_sync(&adev->reset_work);

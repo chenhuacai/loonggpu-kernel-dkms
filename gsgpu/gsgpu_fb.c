@@ -246,7 +246,7 @@ static int gsgpufb_create(struct drm_fb_helper *helper,
 	DRM_INFO("screen_base 0x%llX\n", (u64)info->screen_base);
 	DRM_INFO("screen_size 0x%lX\n", info->screen_size);
 
-	vga_switcheroo_client_fb_set(adev->ddev->pdev, info);
+	vga_switcheroo_client_fb_set(adev->pdev, info);
 	return 0;
 
 out:

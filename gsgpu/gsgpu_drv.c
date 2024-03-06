@@ -218,6 +218,9 @@ static const struct pci_device_id pciidlist[] = {
 
 MODULE_DEVICE_TABLE(pci, pciidlist);
 
+struct pci_dev *loongson_gpu_pdev;
+static unsigned long pci_gpu_flags;
+
 static struct drm_driver kms_driver;
 
 static int gsgpu_kick_out_firmware_fb(struct pci_dev *pdev)
@@ -241,7 +244,6 @@ static int gsgpu_kick_out_firmware_fb(struct pci_dev *pdev)
 static int gsgpu_pci_probe(struct pci_dev *pdev,
 			    const struct pci_device_id *ent)
 {
-	struct drm_device *dev;
 	unsigned long flags = ent->driver_data;
 	int ret, retry = 0;
 
@@ -250,52 +252,20 @@ static int gsgpu_pci_probe(struct pci_dev *pdev,
 			 "See modparam exp_hw_support\n");
 		return -ENODEV;
 	}
-
-	/* Get rid of things like offb */
-	ret = gsgpu_kick_out_firmware_fb(pdev);
-	if (ret)
-		return ret;
-
-	dev = drm_dev_alloc(&kms_driver, &pdev->dev);
-	if (IS_ERR(dev))
-		return PTR_ERR(dev);
-
 	ret = pci_enable_device(pdev);
 	if (ret)
-		goto err_free;
+		return -EINVAL;
 
-	dev->pdev = pdev;
-
-	pci_set_drvdata(pdev, dev);
-
-retry_init:
-	ret = drm_dev_register(dev, ent->driver_data);
-	if (ret == -EAGAIN && ++retry <= 3) {
-		DRM_INFO("retry init %d\n", retry);
-		/* Don't request EX mode too frequently which is attacking */
-		msleep(5000);
-		goto retry_init;
-	} else if (ret)
-		goto err_pci;
+	loongson_gpu_pdev = pdev;
+	pci_gpu_flags = flags;
 
 	return 0;
-
-err_pci:
-	pci_disable_device(pdev);
-err_free:
-	drm_dev_put(dev);
-	return ret;
 }
 
 static void
 gsgpu_pci_remove(struct pci_dev *pdev)
 {
-	struct drm_device *dev = pci_get_drvdata(pdev);
-
-	drm_dev_unregister(dev);
-	drm_dev_put(dev);
 	pci_disable_device(pdev);
-	pci_set_drvdata(pdev, NULL);
 }
 
 static void
@@ -427,8 +397,13 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	resource_size_t dc_rmmio_base;
 	resource_size_t dc_rmmio_size;
 	void __iomem *dc_rmmio;
+	struct drm_device *dev;
+	int retry = 0;
 
 	ret = pci_enable_device(pdev);
+	if (ret)
+		return ret;
+
 	loongson_dc_pdev = pdev;
 	dc_rmmio_base = pci_resource_start(pdev, 0);
 	dc_rmmio_size = pci_resource_len(pdev, 0);
@@ -440,6 +415,36 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 		writel(crtc_cfg, dc_rmmio + DC_CRTC_CFG_REG + (i * 0x10));
 	}
 
+	/* Get rid of things like offb */
+	ret = gsgpu_kick_out_firmware_fb(loongson_gpu_pdev);
+	if (ret)
+		return ret;
+
+	dev = drm_dev_alloc(&kms_driver, &pdev->dev);
+	if (IS_ERR(dev))
+		return PTR_ERR(dev);
+
+	dev->pdev = pdev;
+
+	pci_set_drvdata(pdev, dev);
+
+retry_init:
+	ret = drm_dev_register(dev, pci_gpu_flags);
+	if (ret == -EAGAIN && ++retry <= 3) {
+		DRM_INFO("retry init %d\n", retry);
+		/* Don't request EX mode too frequently which is attacking */
+		msleep(5000);
+		goto retry_init;
+	} else if (ret)
+		goto err_pci;
+
+
+	return ret;
+
+err_pci:
+	pci_disable_device(pdev);
+err_free:
+	drm_dev_put(dev);
 	return ret;
 }
 
@@ -450,7 +455,12 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
  */
 static void loongson_vga_pci_unregister(struct pci_dev *pdev)
 {
+	struct drm_device *dev = pci_get_drvdata(pdev);
+
+	drm_dev_unregister(dev);
+	drm_dev_put(dev);
 	pci_disable_device(pdev);
+	pci_set_drvdata(pdev, NULL);
 }
 
 static const struct dev_pm_ops gsgpu_pm_ops = {
@@ -556,8 +566,6 @@ static struct pci_driver gsgpu_kms_pci_driver = {
 	.id_table = pciidlist,
 	.probe = gsgpu_pci_probe,
 	.remove = gsgpu_pci_remove,
-	.shutdown = gsgpu_pci_shutdown,
-	.driver.pm = &gsgpu_pm_ops,
 };
 
 /**
@@ -574,6 +582,8 @@ static struct pci_driver loongson_vga_pci_driver = {
 	.id_table = loongson_vga_pci_devices,
 	.probe = loongson_vga_pci_register,
 	.remove = loongson_vga_pci_unregister,
+	.shutdown = gsgpu_pci_shutdown,
+	.driver.pm = &gsgpu_pm_ops,
 };
 
 static int __init gsgpu_init(void)
@@ -622,12 +632,12 @@ static int __init gsgpu_init(void)
 	loongson_dc_pdriver = &loongson_vga_pci_driver;
 	driver->num_ioctls = gsgpu_max_kms_ioctl;
 
-	r = pci_register_driver(loongson_dc_pdriver);
+	r = pci_register_driver(pdriver);
 	if (r) {
 		goto error_sync;
 	}
 
-	r = pci_register_driver(pdriver);
+	pci_register_driver(loongson_dc_pdriver);
 	if (r) {
 		goto error_sync;
 	}
@@ -643,8 +653,8 @@ error_sync:
 
 static void __exit gsgpu_exit(void)
 {
-	pci_unregister_driver(pdriver);
 	pci_unregister_driver(loongson_dc_pdriver);
+	pci_unregister_driver(pdriver);
 	gsgpu_sync_fini();
 	gsgpu_fence_slab_fini();
 }

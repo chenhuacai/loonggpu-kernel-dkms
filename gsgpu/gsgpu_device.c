@@ -1641,11 +1641,11 @@ int gsgpu_device_suspend(struct drm_device *dev, bool suspend, bool fbcon)
 	 */
 	gsgpu_bo_evict_vram(adev);
 
-	pci_save_state(dev->pdev);
+	pci_save_state(adev->pdev);
 	if (suspend) {
 		/* Shut down the device */
-		pci_disable_device(dev->pdev);
-		pci_set_power_state(dev->pdev, PCI_D3hot);
+		pci_disable_device(adev->pdev);
+		pci_set_power_state(adev->pdev, PCI_D3hot);
 	} else {
 		r = gsgpu_asic_reset(adev);
 		if (r)
@@ -1676,9 +1676,9 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 		return 0;
 
 	if (resume) {
-		pci_set_power_state(dev->pdev, PCI_D0);
-		pci_restore_state(dev->pdev);
-		r = pci_enable_device(dev->pdev);
+		pci_set_power_state(adev->pdev, PCI_D0);
+		pci_restore_state(adev->pdev);
+		r = pci_enable_device(adev->pdev);
 		if (r)
 			return r;
 	}
