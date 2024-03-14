@@ -1,5 +1,5 @@
 #include <drm/drmP.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include "gsgpu.h"
 
 #define GSGPU_BENCHMARK_ITERATIONS 1024

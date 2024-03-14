@@ -2,7 +2,7 @@
 #define __GSGPU_BO_LIST_H__
 
 #include <drm/ttm/ttm_execbuf_util.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 
 struct gsgpu_device;
 struct gsgpu_bo;

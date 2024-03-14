@@ -1,5 +1,5 @@
 #include <drm/drmP.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include "gsgpu.h"
 
 /* Test BO GTT->VRAM and VRAM->GTT GPU copies across the whole GTT aperture */

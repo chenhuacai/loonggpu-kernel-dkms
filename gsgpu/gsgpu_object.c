@@ -1,7 +1,7 @@
 #include <linux/list.h>
 #include <linux/slab.h>
 #include <drm/drmP.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include <drm/drm_cache.h>
 #include <asm/dma.h>
 #include "gsgpu.h"

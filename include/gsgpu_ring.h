@@ -1,7 +1,7 @@
 #ifndef __GSGPU_RING_H__
 #define __GSGPU_RING_H__
 
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include <drm/gpu_scheduler.h>
 #include <drm/drm_print.h>
 

@@ -1,6 +1,6 @@
 #include <drm/drmP.h>
 #include "gsgpu.h"
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include "gsgpu_sched.h"
 
 #include <linux/vga_switcheroo.h>

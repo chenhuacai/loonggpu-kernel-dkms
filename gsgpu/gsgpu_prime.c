@@ -1,7 +1,7 @@
 #include <drm/drmP.h>
 #include "gsgpu.h"
 #include "gsgpu_display.h"
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include <linux/dma-buf.h>
 #include <linux/dma-fence-array.h>
 #include "gsgpu_helper.h"

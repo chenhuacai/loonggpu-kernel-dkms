@@ -2,7 +2,7 @@
 #include <linux/slab.h>
 #include <linux/debugfs.h>
 #include <drm/drmP.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include "gsgpu.h"
 
 /*

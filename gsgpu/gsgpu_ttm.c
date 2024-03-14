@@ -5,7 +5,7 @@
 #include <drm/ttm/ttm_page_alloc.h>
 #include <drm/drmP.h>
 #include <drm/drm_cache.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include <linux/seq_file.h>
 #include <linux/slab.h>
 #include <linux/swiotlb.h>

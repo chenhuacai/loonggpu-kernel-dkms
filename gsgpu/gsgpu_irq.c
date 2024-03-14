@@ -3,7 +3,7 @@
 
 #include <drm/drmP.h>
 #include <drm/drm_crtc_helper.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 
 #include "gsgpu.h"
 #include "gsgpu_ih.h"

@@ -1,7 +1,7 @@
 #include <linux/compat.h>
 
 #include <drm/drmP.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include "gsgpu_drv.h"
 
 long gsgpu_kms_compat_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)

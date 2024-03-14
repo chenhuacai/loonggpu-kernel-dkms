@@ -5,7 +5,7 @@
 #include <drm/drm_edid.h>
 #include <drm/drm_gem_framebuffer_helper.h>
 #include <drm/drm_fb_helper.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 
 #include "gsgpu.h"
 #include "gsgpu_display.h"

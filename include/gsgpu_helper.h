@@ -1,7 +1,7 @@
 #ifndef __GSGPU_HELPER_H__
 #define __GSGPU_HELPER_H__
 
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include <drm/gpu_scheduler.h>
 #include <drm/drm_syncobj.h>
 #include <drm/drm_cache.h>

@@ -17,7 +17,7 @@
 
 #include <drm/drmP.h>
 #include <drm/drm_gem.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include <drm/gpu_scheduler.h>
 
 #include "conftest.h"

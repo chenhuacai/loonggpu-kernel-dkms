@@ -1,7 +1,7 @@
 #ifndef __GSGPU_OBJECT_H__
 #define __GSGPU_OBJECT_H__
 
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include "gsgpu.h"
 
 #define GSGPU_BO_INVALID_OFFSET	LONG_MAX

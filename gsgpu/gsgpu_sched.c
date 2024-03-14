@@ -1,6 +1,6 @@
 #include <linux/fdtable.h>
 #include <linux/pid.h>
-#include <drm/gsgpu_drm.h>
+#include "gsgpu_drm.h"
 #include "gsgpu.h"
 
 #include "gsgpu_vm.h"
