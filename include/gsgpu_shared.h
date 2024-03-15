@@ -1,7 +1,7 @@
 #ifndef __GSGPU_SHARED_H__
 #define __GSGPU_SHARED_H__
 
-#include <drm/gsgpu_family_type.h>
+#include "gsgpu_family_type.h"
 
 /*
  * Chip flags
