@@ -156,11 +156,10 @@ static int gsgpu_backlight_hw_request_init(struct gsgpu_backlight *ls_bl)
 	/* pwm init.*/
 	pwm_disable(ls_bl->pwm);
 
-	pwm_init_state(ls_bl->pwm, &state);
-	ret = pwm_apply_state(ls_bl->pwm, &state);
-	if (ret) {
-		DRM_ERROR("failed to apply initial PWM state \n");
-		goto ERROR_PWM;
+	pwm_get_state(ls_bl->pwm, &state);
+	if (state.polarity != ls_bl->pwm_polarity && !state.enabled) {
+		state.polarity = ls_bl->pwm_polarity;
+		pwm_apply_state(ls_bl->pwm, &state);
 	}
 
 	gsgpu_backlight_set(ls_bl, ls_bl->level);
