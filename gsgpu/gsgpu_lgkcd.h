@@ -185,7 +185,7 @@ struct gsgpu_lgkcd_fence *gsgpu_lgkcd_fence_create(u64 context,
 #if defined(CONFIG_DEBUG_FS)
 int kcd_debugfs_kcd_mem_limits(struct seq_file *m, void *data);
 #endif
-#if IS_ENABLED(CONFIG_HSA_LOONGSON)
+#if IS_ENABLED(CONFIG_VDD_LOONGSON)
 bool lgkcd_fence_check_mm(struct dma_fence *f, struct mm_struct *mm);
 struct gsgpu_lgkcd_fence *to_gsgpu_lgkcd_fence(struct dma_fence *f);
 int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo);
@@ -345,7 +345,7 @@ u64 gsgpu_lgkcd_xcp_memory_size(struct gsgpu_device *adev, int xcp_id);
 #define KCD_XCP_MEMORY_SIZE(adev, xcp_id) gsgpu_lgkcd_xcp_memory_size((adev), (xcp_id))
 
 
-#if IS_ENABLED(CONFIG_HSA_LOONGSON)
+#if IS_ENABLED(CONFIG_VDD_LOONGSON)
 void gsgpu_lgkcd_gpuvm_init_mem_limits(void);
 void gsgpu_lgkcd_gpuvm_destroy_cb(struct gsgpu_device *adev,
 				struct gsgpu_vm *vm);
@@ -375,7 +375,7 @@ void gsgpu_lgkcd_release_notify(struct gsgpu_bo *bo)
 }
 #endif
 
-#if IS_ENABLED(CONFIG_HSA_LOONGSON_SVM)
+#if IS_ENABLED(CONFIG_VDD_LOONGSON_SVM)
 int kgd2kcd_init_zone_device(struct gsgpu_device *adev);
 #else
 static inline
@@ -390,7 +390,7 @@ int kgd2kcd_quiesce_mm(struct mm_struct *mm, uint32_t trigger);
 int kgd2kcd_resume_mm(struct mm_struct *mm);
 int kgd2kcd_schedule_evict_and_restore_process(struct mm_struct *mm,
 						struct dma_fence *fence);
-#if IS_ENABLED(CONFIG_HSA_LOONGSON)
+#if IS_ENABLED(CONFIG_VDD_LOONGSON)
 int kgd2kcd_init(void);
 void kgd2kcd_exit(void);
 struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev, bool vf);
