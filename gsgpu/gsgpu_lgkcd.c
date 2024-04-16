@@ -22,19 +22,13 @@
  */
 
 #include "gsgpu_lgkcd.h"
-#include "loongson_pcie.h"
-#include "loongson_shared.h"
 
 #include "gsgpu.h"
 #include "gsgpu_gfx.h"
-#include "gsgpu_dma_buf.h"
 #include <linux/module.h>
 #include <linux/dma-buf.h>
-#include "gsgpu_xgmi.h"
 #include <uapi/linux/kcd_ioctl.h>
-#include "gsgpu_ras.h"
-#include "gsgpu_umc.h"
-#include "gsgpu_reset.h"
+
 
 /* Total memory size in system memory and all GPU VRAM. Used to
  * estimate worst case amount of memory to reserve for page tables
@@ -68,12 +62,10 @@ void gsgpu_lgkcd_fini(void)
 
 void gsgpu_lgkcd_device_probe(struct gsgpu_device *adev)
 {
-	bool vf = gsgpu_sriov_vf(adev);
-
 	if (!kcd_initialized)
 		return;
 
-	adev->kcd.dev = kgd2kcd_probe(adev, vf);
+	adev->kcd.dev = kgd2kcd_probe(adev, false);
 }
 
 /**
@@ -386,29 +378,11 @@ uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 				      enum kgd_engine_type type)
 {
 	switch (type) {
-	case KGD_ENGINE_PFP:
-		return adev->gfx.pfp_fw_version;
-
-	case KGD_ENGINE_ME:
-		return adev->gfx.me_fw_version;
-
-	case KGD_ENGINE_CE:
-		return adev->gfx.ce_fw_version;
-
 	case KGD_ENGINE_MEC1:
 		return adev->gfx.mec_fw_version;
 
-	case KGD_ENGINE_MEC2:
-		return adev->gfx.mec2_fw_version;
-
-	case KGD_ENGINE_RLC:
-		return adev->gfx.rlc_fw_version;
-
 	case KGD_ENGINE_SDMA1:
 		return adev->sdma.instance[0].fw_version;
-
-	case KGD_ENGINE_SDMA2:
-		return adev->sdma.instance[1].fw_version;
 
 	default:
 		return 0;
@@ -423,18 +397,10 @@ void gsgpu_lgkcd_get_local_mem_info(struct gsgpu_device *adev,
 {
 	memset(mem_info, 0, sizeof(*mem_info));
 
-	if (xcp) {
-		if (adev->gmc.real_vram_size == adev->gmc.visible_vram_size)
-			mem_info->local_mem_size_public =
-					KCD_XCP_MEMORY_SIZE(adev, xcp->id);
-		else
-			mem_info->local_mem_size_private =
-					KCD_XCP_MEMORY_SIZE(adev, xcp->id);
-	} else {
-		mem_info->local_mem_size_public = adev->gmc.visible_vram_size;
-		mem_info->local_mem_size_private = adev->gmc.real_vram_size -
-						adev->gmc.visible_vram_size;
-	}
+	mem_info->local_mem_size_public = adev->gmc.visible_vram_size;
+	mem_info->local_mem_size_private = adev->gmc.real_vram_size -
+					adev->gmc.visible_vram_size;
+
 	mem_info->vram_width = adev->gmc.vram_width;
 
 	pr_debug("Address base: %pap public 0x%llx private 0x%llx\n",
@@ -442,13 +408,8 @@ void gsgpu_lgkcd_get_local_mem_info(struct gsgpu_device *adev,
 			mem_info->local_mem_size_public,
 			mem_info->local_mem_size_private);
 
-	if (adev->pm.dpm_enabled) {
-		if (gsgpu_emu_mode == 1)
-			mem_info->mem_clk_max = 0;
-		else
-			mem_info->mem_clk_max = gsgpu_dpm_get_mclk(adev, false) / 100;
-	} else
-		mem_info->mem_clk_max = 100;
+	/* TODO */
+	mem_info->mem_clk_max = 2400;
 }
 
 uint64_t gsgpu_lgkcd_get_gpu_clock_counter(struct gsgpu_device *adev)
@@ -460,11 +421,8 @@ uint64_t gsgpu_lgkcd_get_gpu_clock_counter(struct gsgpu_device *adev)
 
 uint32_t gsgpu_lgkcd_get_max_engine_clock_in_mhz(struct gsgpu_device *adev)
 {
-	/* the sclk is in quantas of 10kHz */
-	if (adev->pm.dpm_enabled)
-		return gsgpu_dpm_get_sclk(adev, false) / 100;
-	else
-		return 100;
+	/* TODO */
+	return 600;
 }
 
 void gsgpu_lgkcd_get_cu_info(struct gsgpu_device *adev, struct kcd_cu_info *cu_info)
@@ -548,98 +506,22 @@ out_put:
 uint8_t gsgpu_lgkcd_get_xgmi_hops_count(struct gsgpu_device *dst,
 					  struct gsgpu_device *src)
 {
-	struct gsgpu_device *peer_adev = src;
-	struct gsgpu_device *adev = dst;
-	int ret = gsgpu_xgmi_get_hops_count(adev, peer_adev);
-
-	if (ret < 0) {
-		DRM_ERROR("gsgpu: failed to get  xgmi hops count between node %d and %d. ret = %d\n",
-			adev->gmc.xgmi.physical_node_id,
-			peer_adev->gmc.xgmi.physical_node_id, ret);
-		ret = 0;
-	}
-	return  (uint8_t)ret;
+	return 0;
 }
 
 int gsgpu_lgkcd_get_xgmi_bandwidth_mbytes(struct gsgpu_device *dst,
 					    struct gsgpu_device *src,
 					    bool is_min)
 {
-	struct gsgpu_device *adev = dst, *peer_adev;
-	int num_links;
-
-	if (adev->asic_type != CHIP_ALDEBARAN)
-		return 0;
-
-	if (src)
-		peer_adev = src;
-
-	/* num links returns 0 for indirect peers since indirect route is unknown. */
-	num_links = is_min ? 1 : gsgpu_xgmi_get_num_links(adev, peer_adev);
-	if (num_links < 0) {
-		DRM_ERROR("gsgpu: failed to get xgmi num links between node %d and %d. ret = %d\n",
-			adev->gmc.xgmi.physical_node_id,
-			peer_adev->gmc.xgmi.physical_node_id, num_links);
-		num_links = 0;
-	}
-
-	/* Aldebaran xGMI DPM is defeatured so assume x16 x 25Gbps for bandwidth. */
-	return (num_links * 16 * 25000)/BITS_PER_BYTE;
+	return 0;
 }
 
 int gsgpu_lgkcd_get_pcie_bandwidth_mbytes(struct gsgpu_device *adev, bool is_min)
 {
-	int num_lanes_shift = (is_min ? ffs(adev->pm.pcie_mlw_mask) :
-							fls(adev->pm.pcie_mlw_mask)) - 1;
-	int gen_speed_shift = (is_min ? ffs(adev->pm.pcie_gen_mask &
-						CAIL_PCIE_LINK_SPEED_SUPPORT_MASK) :
-					fls(adev->pm.pcie_gen_mask &
-						CAIL_PCIE_LINK_SPEED_SUPPORT_MASK)) - 1;
-	uint32_t num_lanes_mask = 1 << num_lanes_shift;
-	uint32_t gen_speed_mask = 1 << gen_speed_shift;
 	int num_lanes_factor = 0, gen_speed_mbits_factor = 0;
 
-	switch (num_lanes_mask) {
-	case CAIL_PCIE_LINK_WIDTH_SUPPORT_X1:
-		num_lanes_factor = 1;
-		break;
-	case CAIL_PCIE_LINK_WIDTH_SUPPORT_X2:
-		num_lanes_factor = 2;
-		break;
-	case CAIL_PCIE_LINK_WIDTH_SUPPORT_X4:
-		num_lanes_factor = 4;
-		break;
-	case CAIL_PCIE_LINK_WIDTH_SUPPORT_X8:
-		num_lanes_factor = 8;
-		break;
-	case CAIL_PCIE_LINK_WIDTH_SUPPORT_X12:
-		num_lanes_factor = 12;
-		break;
-	case CAIL_PCIE_LINK_WIDTH_SUPPORT_X16:
-		num_lanes_factor = 16;
-		break;
-	case CAIL_PCIE_LINK_WIDTH_SUPPORT_X32:
-		num_lanes_factor = 32;
-		break;
-	}
-
-	switch (gen_speed_mask) {
-	case CAIL_PCIE_LINK_SPEED_SUPPORT_GEN1:
-		gen_speed_mbits_factor = 2500;
-		break;
-	case CAIL_PCIE_LINK_SPEED_SUPPORT_GEN2:
-		gen_speed_mbits_factor = 5000;
-		break;
-	case CAIL_PCIE_LINK_SPEED_SUPPORT_GEN3:
-		gen_speed_mbits_factor = 8000;
-		break;
-	case CAIL_PCIE_LINK_SPEED_SUPPORT_GEN4:
-		gen_speed_mbits_factor = 16000;
-		break;
-	case CAIL_PCIE_LINK_SPEED_SUPPORT_GEN5:
-		gen_speed_mbits_factor = 32000;
-		break;
-	}
+	num_lanes_factor = 16; /* PCIE x16 */
+	gen_speed_mbits_factor = 8000; /* PCIE 3.0 */
 
 	return (num_lanes_factor * gen_speed_mbits_factor)/BITS_PER_BYTE;
 }
@@ -649,71 +531,12 @@ int gsgpu_lgkcd_submit_ib(struct gsgpu_device *adev,
 				uint32_t vmid, uint64_t gpu_addr,
 				uint32_t *ib_cmd, uint32_t ib_len)
 {
-	struct gsgpu_job *job;
-	struct gsgpu_ib *ib;
-	struct gsgpu_ring *ring;
-	struct dma_fence *f = NULL;
-	int ret;
-
-	switch (engine) {
-	case KGD_ENGINE_MEC1:
-		ring = &adev->gfx.compute_ring[0];
-		break;
-	case KGD_ENGINE_SDMA1:
-		ring = &adev->sdma.instance[0].ring;
-		break;
-	case KGD_ENGINE_SDMA2:
-		ring = &adev->sdma.instance[1].ring;
-		break;
-	default:
-		pr_err("Invalid engine in IB submission: %d\n", engine);
-		ret = -EINVAL;
-		goto err;
-	}
-
-	ret = gsgpu_job_alloc(adev, NULL, NULL, NULL, 1, &job);
-	if (ret)
-		goto err;
-
-	ib = &job->ibs[0];
-	memset(ib, 0, sizeof(struct gsgpu_ib));
-
-	ib->gpu_addr = gpu_addr;
-	ib->ptr = ib_cmd;
-	ib->length_dw = ib_len;
-	/* This works for NO_HWS. TODO: need to handle without knowing VMID */
-	job->vmid = vmid;
-	job->num_ibs = 1;
-
-	ret = gsgpu_ib_schedule(ring, 1, ib, job, &f);
-
-	if (ret) {
-		DRM_ERROR("gsgpu: failed to schedule IB.\n");
-		goto err_ib_sched;
-	}
-
-	/* Drop the initial kref_init count (see drm_sched_main as example) */
-	dma_fence_put(f);
-	ret = dma_fence_wait(f, false);
-
-err_ib_sched:
-	gsgpu_job_free(job);
-err:
-	return ret;
+	/* TODO */
 }
 
 void gsgpu_lgkcd_set_compute_idle(struct gsgpu_device *adev, bool idle)
 {
-	/* Temporary workaround to fix issues observed in some
-	 * compute applications when GFXOFF is enabled on GFX11.
-	 */
-	if (IP_VERSION_MAJ(adev->ip_versions[GC_HWIP][0]) == 11) {
-		pr_debug("GFXOFF is %s\n", idle ? "enabled" : "disabled");
-		gsgpu_gfx_off_ctrl(adev, idle);
-	}
-	gsgpu_dpm_switch_power_profile(adev,
-					PP_SMC_POWER_PROFILE_COMPUTE,
-					!idle);
+	/* TODO */
 }
 
 bool gsgpu_lgkcd_is_kcd_vmid(struct gsgpu_device *adev, u32 vmid)
@@ -755,12 +578,11 @@ int gsgpu_lgkcd_flush_gpu_tlb_pasid(struct gsgpu_device *adev,
 
 bool gsgpu_lgkcd_have_atomics_support(struct gsgpu_device *adev)
 {
-	return adev->have_atomics_support;
+	return false;
 }
 
 void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev)
 {
-	gsgpu_device_flush_hdp(adev, NULL);
 }
 
 void gsgpu_lgkcd_ras_poison_consumption_handler(struct gsgpu_device *adev, bool reset)
@@ -786,10 +608,7 @@ int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 
 bool gsgpu_lgkcd_ras_query_utcl2_poison_status(struct gsgpu_device *adev)
 {
-	if (adev->gfx.ras && adev->gfx.ras->query_utcl2_poison_status)
-		return adev->gfx.ras->query_utcl2_poison_status(adev);
-	else
-		return false;
+	return false;
 }
 
 int gsgpu_lgkcd_check_and_lock_kcd(struct gsgpu_device *adev)
@@ -802,19 +621,9 @@ void gsgpu_lgkcd_unlock_kcd(struct gsgpu_device *adev)
 	kgd2kcd_unlock_kcd();
 }
 
-
 u64 gsgpu_lgkcd_xcp_memory_size(struct gsgpu_device *adev, int xcp_id)
 {
-	u64 tmp;
-	s8 mem_id = KCD_XCP_MEM_ID(adev, xcp_id);
-
-	if (adev->gmc.num_mem_partitions && xcp_id >= 0 && mem_id >= 0) {
-		tmp = adev->gmc.mem_partitions[mem_id].size;
-		do_div(tmp, adev->xcp_mgr->num_xcp_per_mem_partition);
-		return ALIGN_DOWN(tmp, PAGE_SIZE);
-	} else {
-		return adev->gmc.real_vram_size;
-	}
+	return adev->gmc.real_vram_size;
 }
 
 int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev, u32 doorbell_off,

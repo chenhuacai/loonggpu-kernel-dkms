@@ -27,16 +27,12 @@
 #include <linux/sched/task.h>
 #include <drm/ttm/ttm_tt.h>
 
-#include <drm/drm_exec.h>
-
 #include "gsgpu_object.h"
 #include "gsgpu_gem.h"
 #include "gsgpu_vm.h"
-#include "gsgpu_hmm.h"
 #include "gsgpu_lgkcd.h"
 #include "gsgpu_dma_buf.h"
 #include <uapi/linux/kcd_ioctl.h>
-#include "gsgpu_xgmi.h"
 #include "kcd_priv.h"
 #include "kcd_smi_events.h"
 
@@ -64,9 +60,6 @@ static const char * const domain_bit_to_string[] = {
 		"CPU",
 		"GTT",
 		"VRAM",
-		"GDS",
-		"GWS",
-		"OA"
 };
 
 #define domain_string(domain) domain_bit_to_string[ffs(domain)-1]
@@ -1551,11 +1544,7 @@ void gsgpu_lgkcd_gpuvm_release_process_vm(struct gsgpu_device *adev,
 uint64_t gsgpu_lgkcd_gpuvm_get_process_page_dir(void *drm_priv)
 {
 	struct gsgpu_vm *avm = drm_priv_to_vm(drm_priv);
-	struct gsgpu_bo *pd = avm->root.bo;
-	struct gsgpu_device *adev = gsgpu_ttm_adev(pd->tbo.bdev);
 
-	if (adev->asic_type < CHIP_VEGA10)
-		return avm->pd_phys_addr >> GSGPU_GPU_PAGE_SHIFT;
 	return avm->pd_phys_addr;
 }
 
@@ -2979,18 +2968,14 @@ int gsgpu_lgkcd_remove_gws_from_process(void *info, void *mem)
 int gsgpu_lgkcd_get_tile_config(struct gsgpu_device *adev,
 				struct tile_config *config)
 {
-	config->gb_addr_config = adev->gfx.config.gb_addr_config;
-	config->tile_config_ptr = adev->gfx.config.tile_mode_array;
-	config->num_tile_configs =
-			ARRAY_SIZE(adev->gfx.config.tile_mode_array);
-	config->macro_tile_config_ptr =
-			adev->gfx.config.macrotile_mode_array;
-	config->num_macro_tile_configs =
-			ARRAY_SIZE(adev->gfx.config.macrotile_mode_array);
+	config->gb_addr_config = 0;
+	config->tile_config_ptr = NULL;
+	config->num_tile_configs = 0;
+	config->macro_tile_config_ptr = NULL;
+	config->num_macro_tile_configs = 0;
 
-	/* Those values are not set from GFX9 onwards */
-	config->num_banks = adev->gfx.config.num_banks;
-	config->num_ranks = adev->gfx.config.num_ranks;
+	config->num_banks = 0;
+	config->num_ranks = 0;
 
 	return 0;
 }

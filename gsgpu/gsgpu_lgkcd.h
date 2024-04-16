@@ -108,14 +108,8 @@ struct gsgpu_kcd_dev {
 };
 
 enum kgd_engine_type {
-	KGD_ENGINE_PFP = 1,
-	KGD_ENGINE_ME,
-	KGD_ENGINE_CE,
-	KGD_ENGINE_MEC1,
-	KGD_ENGINE_MEC2,
-	KGD_ENGINE_RLC,
+	KGD_ENGINE_MEC1 = 1,
 	KGD_ENGINE_SDMA1,
-	KGD_ENGINE_SDMA2,
 	KGD_ENGINE_MAX
 };
 
