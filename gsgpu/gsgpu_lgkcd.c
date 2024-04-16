@@ -393,7 +393,7 @@ uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 
 void gsgpu_lgkcd_get_local_mem_info(struct gsgpu_device *adev,
 				      struct kcd_local_mem_info *mem_info,
-				      struct gsgpu_xcp *xcp)
+				      void *xcp)
 {
 	memset(mem_info, 0, sizeof(*mem_info));
 

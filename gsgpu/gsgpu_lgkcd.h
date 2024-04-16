@@ -35,7 +35,8 @@
 #include <kgd_kcd_interface.h>
 #include "gsgpu_sync.h"
 #include "gsgpu_vm.h"
-#include "gsgpu_xcp.h"
+
+#define MAX_XCP 1
 
 extern uint64_t gsgpu_lgkcd_total_mem_size;
 
@@ -183,7 +184,7 @@ int kcd_debugfs_kcd_mem_limits(struct seq_file *m, void *data);
 bool lgkcd_fence_check_mm(struct dma_fence *f, struct mm_struct *mm);
 struct gsgpu_lgkcd_fence *to_gsgpu_lgkcd_fence(struct dma_fence *f);
 int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo);
-int gsgpu_lgkcd_evict_userptr(struct mmu_interval_notifier *mni,
+int gsgpu_lgkcd_evict_userptr(void *mni,
 				unsigned long cur_seq, struct kgd_mem *mem);
 #else
 static inline
@@ -205,7 +206,7 @@ int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo)
 }
 
 static inline
-int gsgpu_lgkcd_evict_userptr(struct mmu_interval_notifier *mni,
+int gsgpu_lgkcd_evict_userptr(void *mni,
 				unsigned long cur_seq, struct kgd_mem *mem)
 {
 	return 0;
@@ -225,7 +226,7 @@ uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 				      enum kgd_engine_type type);
 void gsgpu_lgkcd_get_local_mem_info(struct gsgpu_device *adev,
 				      struct kcd_local_mem_info *mem_info,
-				      struct gsgpu_xcp *xcp);
+				      void *xcp);
 uint64_t gsgpu_lgkcd_get_gpu_clock_counter(struct gsgpu_device *adev);
 
 uint32_t gsgpu_lgkcd_get_max_engine_clock_in_mhz(struct gsgpu_device *adev);
