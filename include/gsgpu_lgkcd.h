@@ -73,9 +73,7 @@ struct kgd_mem {
 	struct hmm_range *range;
 	struct list_head attachments;
 	/* protected by lgkcd_process_info.lock */
-	struct list_head validate_list;
-	/* protected by lgkcd.lock */
-	struct ttm_validate_buffer validate_list_ttm;
+	struct ttm_validate_buffer validate_list;
 	struct ttm_validate_buffer resv_list;
 	uint32_t domain;
 	unsigned int mapped_to_gpu_memory;

@@ -1066,12 +1066,18 @@ static void add_kgd_mem_to_kcd_bo_list(struct kgd_mem *mem,
 				struct lgkcd_process_info *process_info,
 				bool userptr)
 {
+	struct ttm_validate_buffer *entry = &mem->validate_list;
+	struct gsgpu_bo *bo = mem->bo;
+
+	INIT_LIST_HEAD(&entry->head);
+	entry->shared = true;
+	entry->bo = &bo->tbo;
 	mutex_lock(&process_info->lock);
 	if (userptr)
-		list_add_tail(&mem->validate_list,
+		list_add_tail(&entry->head,
 			      &process_info->userptr_valid_list);
 	else
-		list_add_tail(&mem->validate_list, &process_info->kcd_bo_list);
+		list_add_tail(&entry->head, &process_info->kcd_bo_list);
 	mutex_unlock(&process_info->lock);
 }
 
@@ -1079,7 +1085,7 @@ static void remove_kgd_mem_from_kcd_bo_list(struct kgd_mem *mem,
 		struct lgkcd_process_info *process_info)
 {
 	mutex_lock(&process_info->lock);
-	list_del(&mem->validate_list);
+	list_del(&mem->validate_list.head);
 	mutex_unlock(&process_info->lock);
 }
 
@@ -1946,7 +1952,7 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 
 	/* Make sure restore workers don't access the BO any more */
 	mutex_lock(&process_info->lock);
-	list_del(&mem->validate_list);
+	list_del(&mem->validate_list.head);
 	mutex_unlock(&process_info->lock);
 
 	/* Cleanup user pages and MMU notifiers */
@@ -2498,14 +2504,14 @@ static int update_invalid_user_pages(struct lgkcd_process_info *process_info,
 	/* Move all invalidated BOs to the userptr_inval_list */
 	list_for_each_entry_safe(mem, tmp_mem,
 				 &process_info->userptr_valid_list,
-				 validate_list)
+				 validate_list.head)
 		if (mem->invalid)
-			list_move_tail(&mem->validate_list,
+			list_move_tail(&mem->validate_list.head,
 				       &process_info->userptr_inval_list);
 
 	/* Go through userptr_inval_list and update any invalid user_pages */
 	list_for_each_entry(mem, &process_info->userptr_inval_list,
-			    validate_list) {
+			    validate_list.head) {
 		invalid = mem->invalid;
 		if (!invalid)
 			/* BO hasn't been invalidated since the last
@@ -2613,10 +2619,10 @@ static int validate_invalid_user_pages(struct lgkcd_process_info *process_info)
 
 	/* Add the userptr_inval_list entries to resv_list */
 	list_for_each_entry(mem, &process_info->userptr_inval_list,
-			    validate_list) {
+			    validate_list.head) {
 		list_add_tail(&mem->resv_list.head, &resv_list);
-		mem->resv_list.bo = mem->validate_list_ttm.bo;
-		mem->resv_list.shared = mem->validate_list_ttm.shared;
+		mem->resv_list.bo = mem->validate_list.bo;
+		mem->resv_list.shared = mem->validate_list.shared;
 	}
 
 	/* Reserve all BOs and page tables for validation */
@@ -2644,7 +2650,7 @@ static int validate_invalid_user_pages(struct lgkcd_process_info *process_info)
 	/* Validate BOs and update GPUVM page tables */
 	list_for_each_entry_safe(mem, tmp_mem,
 				 &process_info->userptr_inval_list,
-				 validate_list) {
+				 validate_list.head) {
 		struct kcd_mem_attachment *attachment;
 
 		bo = mem->bo;
@@ -2710,7 +2716,7 @@ static int confirm_valid_user_pages_locked(struct lgkcd_process_info *process_in
 
 	list_for_each_entry_safe(mem, tmp_mem,
 				 &process_info->userptr_inval_list,
-				 validate_list) {
+				 validate_list.head) {
 		bool valid;
 
 		/* Only check mem with ttm range associated */
@@ -2729,7 +2735,7 @@ static int confirm_valid_user_pages_locked(struct lgkcd_process_info *process_in
 			continue;
 		}
 
-		list_move_tail(&mem->validate_list,
+		list_move_tail(&mem->validate_list.head,
 			       &process_info->userptr_valid_list);
 	}
 
@@ -2872,11 +2878,11 @@ int gsgpu_lgkcd_gpuvm_restore_process_bos(void *info, struct dma_fence **ef)
 	 * kfd_bo_list to ctx.list
 	 */
 	list_for_each_entry(mem, &process_info->kcd_bo_list,
-			    validate_list) {
+			    validate_list.head) {
 
 		list_add_tail(&mem->resv_list.head, &ctx.list);
-		mem->resv_list.bo = mem->validate_list_ttm.bo;
-		mem->resv_list.shared = mem->validate_list_ttm.shared;
+		mem->resv_list.bo = mem->validate_list.bo;
+		mem->resv_list.shared = mem->validate_list.shared;
 	}
 
 	ret = ttm_eu_reserve_buffers(&ctx.ticket, &ctx.list,
@@ -2901,7 +2907,7 @@ int gsgpu_lgkcd_gpuvm_restore_process_bos(void *info, struct dma_fence **ef)
 
 	/* Validate BOs and map them to GPUVM (update VM page tables). */
 	list_for_each_entry(mem, &process_info->kcd_bo_list,
-			    validate_list) {
+			    validate_list.head) {
 
 		struct gsgpu_bo *bo = mem->bo;
 		uint32_t domain = mem->domain;
@@ -2969,11 +2975,11 @@ int gsgpu_lgkcd_gpuvm_restore_process_bos(void *info, struct dma_fence **ef)
 
 	/* Wait for validate to finish and attach new eviction fence */
 	list_for_each_entry(mem, &process_info->kcd_bo_list,
-		validate_list)
+		validate_list.head)
 		ttm_bo_wait(&mem->bo->tbo, false, false);
 
 	list_for_each_entry(mem, &process_info->kcd_bo_list,
-		validate_list)
+		validate_list.head)
 		gsgpu_bo_fence(mem->bo,
 			&process_info->eviction_fence->base, true);
 
