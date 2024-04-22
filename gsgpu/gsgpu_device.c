@@ -2204,7 +2204,7 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 		dev_info(adev->dev, "GPU reset(%d) succeeded!\n", atomic_read(&adev->gpu_reset_counter));
 	}
 
-	/*unlock kfd */
+	/*unlock kcd */
 	gsgpu_lgkcd_post_reset(adev);
 	adev->in_gpu_reset = 0;
 	mutex_unlock(&adev->lock_reset);

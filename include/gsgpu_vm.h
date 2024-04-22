@@ -230,6 +230,9 @@ struct gsgpu_vm {
 
 	/* Some basic info about the task */
 	struct gsgpu_task_info task_info;
+
+	/* Flag to indicate if VM is used for compute */
+	bool			is_compute_context;
 };
 
 struct gsgpu_vm_manager {
@@ -282,6 +285,7 @@ void gsgpu_vm_manager_fini(struct gsgpu_device *adev);
 int gsgpu_vm_set_pasid(struct gsgpu_device *adev, struct gsgpu_vm *vm,
 			u32 pasid);
 int gsgpu_vm_make_compute(struct gsgpu_device *adev, struct gsgpu_vm *vm);
+void gsgpu_vm_release_compute(struct gsgpu_device *adev, struct gsgpu_vm *vm);
 int gsgpu_vm_init(struct gsgpu_device *adev, struct gsgpu_vm *vm,
 		   int vm_context, unsigned int pasid);
 void gsgpu_vm_fini(struct gsgpu_device *adev, struct gsgpu_vm *vm);

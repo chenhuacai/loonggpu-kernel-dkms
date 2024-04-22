@@ -2224,6 +2224,7 @@ int gsgpu_vm_init(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 		return r;
 
 	vm->pte_support_ats = false;
+	vm->is_compute_context = false;
 
 	vm->use_cpu_for_update = ldev->vm_manager.vm_update_mode;
 
@@ -2344,15 +2345,10 @@ int gsgpu_vm_make_compute(struct gsgpu_device *adev, struct gsgpu_vm *vm)
 	WARN_ONCE((vm->use_cpu_for_update & !gsgpu_gmc_vram_full_visible(&adev->gmc)),
 		  "CPU update of VM recommended only for large BAR system\n");
 
-	if (vm->pasid) {
-		unsigned long flags;
-
-		spin_lock_irqsave(&adev->vm_manager.pasid_lock, flags);
-		idr_remove(&adev->vm_manager.pasid_idr, vm->pasid);
-		spin_unlock_irqrestore(&adev->vm_manager.pasid_lock, flags);
-
-		vm->pasid = 0;
-	}
+	vm->is_compute_context = true;
+	r = gsgpu_lgkcd_gpuvm_set_vm_pasid(adev, vm, 0);
+	if (r)
+		goto error;
 
 	/* Free the shadow bo for compute VM */
 	gsgpu_bo_unref(&vm->root.base.bo->shadow);
@@ -2360,6 +2356,20 @@ int gsgpu_vm_make_compute(struct gsgpu_device *adev, struct gsgpu_vm *vm)
 error:
 	gsgpu_bo_unreserve(vm->root.base.bo);
 	return r;
+}
+
+/**
+ * gsgpu_vm_release_compute - release a compute vm
+ * @adev: gsgpu_device pointer
+ * @vm: a vm turned into compute vm by calling gsgpu_vm_make_compute
+ *
+ * This is a correspondant of gsgpu_vm_make_compute. It decouples compute
+ * pasid from vm. Compute should stop use of vm after this call.
+ */
+void gsgpu_vm_release_compute(struct gsgpu_device *adev, struct gsgpu_vm *vm)
+{
+	gsgpu_vm_set_pasid(adev, vm, 0);
+	vm->is_compute_context = false;
 }
 
 /**

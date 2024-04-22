@@ -31,9 +31,8 @@
 #include "gsgpu_vm.h"
 #include "gsgpu_lgkcd.h"
 #include "gsgpu_shared.h"
-#include <uapi/linux/kcd_ioctl.h>
-// #include "kcd_priv.h"
-#include "kcd_smi_events.h"
+#include "kcd_ioctl.h"
+#include "../lgkcd/kcd_smi_events.h"
 
 /* Userptr restore delay, just long enough to allow consecutive VM
  * changes to accumulate
@@ -190,9 +189,7 @@ int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 		}
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 		system_mem_needed = size;
-	} else if (!(alloc_flag &
-				(KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL |
-				 KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP))) {
+	} else if (!(alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		return -ENOMEM;
 	}
@@ -259,9 +256,7 @@ void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,
 		}
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 		kcd_mem_limit.system_mem_used -= size;
-	} else if (!(alloc_flag &
-				(KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL |
-				 KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP))) {
+	} else if (!(alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		goto release;
 	}
@@ -284,7 +279,7 @@ void gsgpu_lgkcd_release_notify(struct gsgpu_bo *bo)
 
 	gsgpu_lgkcd_unreserve_mem_limit(adev, size, alloc_flags,
 					  0);
-
+	mutex_destroy(&bo->kcd_bo->lock);
 	kfree(bo->kcd_bo);
 }
 
@@ -538,6 +533,12 @@ static int vm_validate_pt_pd_bos(struct gsgpu_vm *vm)
 		return ret;
 	}
 
+	ret = gsgpu_lgkcd_validate_vm_bo(NULL, pd);
+	if (ret) {
+		pr_err("gsgpu: failed to validate PD\n");
+		return ret;
+	}
+
 	vm->pd_phys_addr = gsgpu_bo_gpu_offset(vm->root.base.bo);
 
 	if (vm->use_cpu_for_update) {
@@ -730,27 +731,21 @@ kcd_mem_dmamap_sg_bo(struct kgd_mem *mem,
 	struct ttm_tt *ttm = bo->tbo.ttm;
 	enum dma_data_direction dir;
 	dma_addr_t dma_addr;
-	bool mmio;
 	int ret;
 
 	/* Expect SG Table of dmapmap BO to be NULL */
-	mmio = (mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP);
-	if (unlikely(ttm->sg)) {
-		pr_err("SG Table of %d BO for peer device is UNEXPECTEDLY NON-NULL", mmio);
-		return -EINVAL;
-	}
 
 	dir = mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
 			DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
 	dma_addr = mem->bo->tbo.sg->sgl->dma_address;
-	pr_debug("%d BO size: %d\n", mmio, mem->bo->tbo.sg->sgl->length);
-	pr_debug("%d BO address before DMA mapping: %llx\n", mmio, dma_addr);
+	pr_debug("BO size: %d\n", mem->bo->tbo.sg->sgl->length);
+	pr_debug("BO address before DMA mapping: %llx\n", dma_addr);
 	dma_addr = dma_map_resource(adev->dev, dma_addr,
 			mem->bo->tbo.sg->sgl->length, dir, DMA_ATTR_SKIP_CPU_SYNC);
 	ret = dma_mapping_error(adev->dev, dma_addr);
 	if (unlikely(ret))
 		return ret;
-	pr_debug("%d BO address after DMA mapping: %llx\n", mmio, dma_addr);
+	pr_debug("BO address after DMA mapping: %llx\n", dma_addr);
 
 	ttm->sg = create_sg_table(dma_addr, mem->bo->tbo.sg->sgl->length);
 	if (unlikely(!ttm->sg)) {
@@ -946,6 +941,7 @@ static int kcd_mem_attach(struct gsgpu_device *adev, struct kgd_mem *mem,
 {
 	struct gsgpu_device *bo_adev = gsgpu_ttm_adev(mem->bo->tbo.bdev);
 	unsigned long bo_size = mem->bo->gem_base.size;
+	struct gsgpu_bo *pd = vm->root.base.bo;
 	uint64_t va = mem->va;
 	struct kcd_mem_attachment *attachment[2] = {NULL, NULL};
 	struct gsgpu_bo *bo[2] = {NULL, NULL};
@@ -966,7 +962,7 @@ static int kcd_mem_attach(struct gsgpu_device *adev, struct kgd_mem *mem,
 		pr_debug("\t add VA 0x%llx - 0x%llx to vm %p\n", va,
 			 va + bo_size, vm);
 
-		if ((adev == bo_adev && !(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP)) ||
+		if (adev == bo_adev ||
 		    (gsgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm) && reuse_dmamap(adev, bo_adev))) {
 			/* Mappings on the local GPU, or VRAM mappings in the
 			 * local hive, or userptr mapping can reuse dma map
@@ -988,8 +984,7 @@ static int kcd_mem_attach(struct gsgpu_device *adev, struct kgd_mem *mem,
 				goto unwind;
 		/* Handle DOORBELL BOs of peer devices and MMIO BOs of local and peer devices */
 		} else if (mem->bo->tbo.type == ttm_bo_type_sg) {
-			WARN_ONCE(!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL ||
-				    mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP),
+			WARN_ONCE(!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL),
 				  "Handing invalid SG BO in ATTACH request");
 			attachment[i]->type = KCD_MEM_ATT_SG;
 			ret = create_dmamap_sg_bo(adev, mem, &bo[i]);
@@ -1028,11 +1023,43 @@ static int kcd_mem_attach(struct gsgpu_device *adev, struct kgd_mem *mem,
 		attachment[i]->adev = adev;
 		list_add(&attachment[i]->list, &mem->attachments);
 
+		/* Allocate new page tables if needed and validate
+		* them. Clearing of new page tables and validate need to wait
+		* on move fences. We don't want that to trigger the eviction
+		* fence, so remove it temporarily.
+		*/
+		ret = gsgpu_bo_reserve(pd, false);
+		if (ret) {
+			pr_debug("Unable to reserve pd during memory attach");
+			goto unwind;
+		}
+		gsgpu_lgkcd_remove_eviction_fence(pd,
+						vm->process_info->eviction_fence,
+						NULL, NULL);
+
+		ret = gsgpu_vm_alloc_pts(adev, vm, va, bo_size);
+		if (ret) {
+			pr_err("Failed to allocate pts, err=%d\n", ret);
+			goto err_alloc_pts;
+		}
+
+		ret = vm_validate_pt_pd_bos(vm);
+		if (ret) {
+			pr_err("validate_pt_pd_bos() failed\n");
+			goto err_alloc_pts;
+		}
+
+		/* Add the eviction fence back */
+		gsgpu_bo_fence(pd, &vm->process_info->eviction_fence->base, true);
+		gsgpu_bo_unreserve(pd);
 		va += bo_size;
 	}
 
 	return 0;
 
+err_alloc_pts:
+	gsgpu_bo_unreserve(pd);
+	gsgpu_bo_fence(pd, &vm->process_info->eviction_fence->base, true);
 unwind:
 	for (; i >= 0; i--) {
 		if (!attachment[i])
@@ -1044,7 +1071,7 @@ unwind:
 			list_del(&attachment[i]->list);
 		}
 		if (bo[i])
-			drm_gem_object_put(&bo[i]->gem_base);
+			drm_gem_object_put_unlocked(&bo[i]->gem_base);
 		kfree(attachment[i]);
 	}
 	return ret;
@@ -1057,7 +1084,7 @@ static void kcd_mem_detach(struct kcd_mem_attachment *attachment)
 	pr_debug("\t remove VA 0x%llx in entry %p\n",
 			attachment->va, attachment);
 	gsgpu_vm_bo_rmv(attachment->adev, attachment->bo_va);
-	drm_gem_object_put(&bo->gem_base);
+	drm_gem_object_put_unlocked(&bo->gem_base);
 	list_del(&attachment->list);
 	kfree(attachment);
 }
@@ -1124,6 +1151,20 @@ static int init_user_pages(struct kgd_mem *mem, uint64_t user_addr,
 		goto out;
 	}
 
+	/* If no restore worker is running concurrently, user_pages
+	 * should not be allocated
+	 */
+	WARN(mem->user_pages, "Leaking user_pages array");
+
+	mem->user_pages = kvmalloc_array(bo->tbo.ttm->num_pages,
+					   sizeof(struct page *),
+					   GFP_KERNEL | __GFP_ZERO);
+	if (!mem->user_pages) {
+		pr_err("%s: Failed to allocate pages array\n", __func__);
+		ret = -ENOMEM;
+		goto unregister_out;
+	}
+
 	if (criu_resume) {
 		/*
 		 * During a CRIU restore operation, the userptr buffer objects
@@ -1138,13 +1179,13 @@ static int init_user_pages(struct kgd_mem *mem, uint64_t user_addr,
 		return 0;
 	}
 
-	ret = gsgpu_ttm_tt_get_user_pages(bo->tbo.ttm, bo->tbo.ttm->pages);
+	ret = gsgpu_ttm_tt_get_user_pages(bo->tbo.ttm, mem->user_pages);
 	if (ret) {
 		pr_err("%s: Failed to get user pages: %d\n", __func__, ret);
-		goto unregister_out;
+		goto free_out;
 	}
 
-	gsgpu_ttm_tt_set_user_pages(bo->tbo.ttm, bo->tbo.ttm->pages);
+	gsgpu_ttm_tt_set_user_pages(bo->tbo.ttm, mem->user_pages);
 
 	ret = gsgpu_bo_reserve(bo, true);
 	if (ret) {
@@ -1159,7 +1200,10 @@ static int init_user_pages(struct kgd_mem *mem, uint64_t user_addr,
 
 release_out:
 	if (ret)
-		release_pages(bo->tbo.ttm->pages, bo->tbo.ttm->num_pages);
+		release_pages(mem->user_pages, bo->tbo.ttm->num_pages);
+free_out:
+	kvfree(mem->user_pages);
+	mem->user_pages = NULL;
 unregister_out:
 	if (ret)
 		gsgpu_mn_unregister(bo);
@@ -1174,7 +1218,7 @@ out:
  * object can track VM updates.
  */
 struct bo_vm_reservation_context {
-	struct gsgpu_bo_list_entry kfd_bo; /* BO list entry for the KFD BO */
+	struct gsgpu_bo_list_entry kcd_bo; /* BO list entry for the KFD BO */
 	unsigned int n_vms;		    /* Number of VMs reserved	    */
 	struct gsgpu_bo_list_entry *vm_pd; /* Array of VM BO list entries  */
 	struct ww_acquire_ctx ticket;	    /* Reservation ticket	    */
@@ -1215,12 +1259,12 @@ static int reserve_bo_and_vm(struct kgd_mem *mem,
 	if (!ctx->vm_pd)
 		return -ENOMEM;
 
-	ctx->kfd_bo.robj = bo;
-	ctx->kfd_bo.priority = 0;
-	ctx->kfd_bo.tv.bo = &bo->tbo;
-	ctx->kfd_bo.tv.shared = true;
-	ctx->kfd_bo.user_pages = NULL;
-	list_add(&ctx->kfd_bo.tv.head, &ctx->list);
+	ctx->kcd_bo.robj = bo;
+	ctx->kcd_bo.priority = 0;
+	ctx->kcd_bo.tv.bo = &bo->tbo;
+	ctx->kcd_bo.tv.shared = true;
+	ctx->kcd_bo.user_pages = NULL;
+	list_add(&ctx->kcd_bo.tv.head, &ctx->list);
 
 	gsgpu_vm_get_pd_bo(vm, &ctx->list, &ctx->vm_pd[0]);
 
@@ -1280,12 +1324,12 @@ static int reserve_bo_and_cond_vms(struct kgd_mem *mem,
 			return -ENOMEM;
 	}
 
-	ctx->kfd_bo.robj = bo;
-	ctx->kfd_bo.priority = 0;
-	ctx->kfd_bo.tv.bo = &bo->tbo;
-	ctx->kfd_bo.tv.shared = true;
-	ctx->kfd_bo.user_pages = NULL;
-	list_add(&ctx->kfd_bo.tv.head, &ctx->list);
+	ctx->kcd_bo.robj = bo;
+	ctx->kcd_bo.priority = 0;
+	ctx->kcd_bo.tv.bo = &bo->tbo;
+	ctx->kcd_bo.tv.shared = true;
+	ctx->kcd_bo.user_pages = NULL;
+	list_add(&ctx->kcd_bo.tv.head, &ctx->list);
 
 	i = 0;
 	list_for_each_entry(entry, &mem->attachments, list) {
@@ -1678,9 +1722,8 @@ void gsgpu_lgkcd_gpuvm_destroy_cb(struct gsgpu_device *adev,
 		return;
 
 	/* Release eviction fence from PD */
-	gsgpu_bo_reserve(pd, false);
-	gsgpu_bo_fence(pd, NULL, false);
-	gsgpu_bo_unreserve(pd);
+	if (pd->tbo.resv == &pd->tbo.ttm_resv)
+		gsgpu_lgkcd_remove_fence_on_pt_pd_bos(pd);
 
 	/* Update process info */
 	mutex_lock(&process_info->lock);
@@ -1717,9 +1760,13 @@ void gsgpu_lgkcd_gpuvm_release_process_vm(struct gsgpu_device *adev,
 
 	pr_debug("Releasing process vm %p\n", avm);
 
-	/* Release the VM context */
-	gsgpu_vm_fini(adev, avm);
-	kfree(avm);
+	/* The original pasid of gsgpu vm has already been
+	 * released during making a gsgpu vm to a compute vm
+	 * The current pasid is managed by kcd and will be
+	 * released on kfd process destroy. Set gsgpu pasid
+	 * to 0 to avoid duplicate release.
+	 */
+	gsgpu_vm_release_compute(adev, avm);
 }
 
 uint64_t gsgpu_lgkcd_gpuvm_get_process_page_dir(void *drm_priv)
@@ -1832,6 +1879,7 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 	} else {
 		domain = GSGPU_GEM_DOMAIN_GTT;
 		alloc_domain = GSGPU_GEM_DOMAIN_CPU;
+		alloc_flags = 0;
 
 		if (flags & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 			if (!offset || !*offset)
@@ -1875,8 +1923,8 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		 domain_string(alloc_domain));
 
 	memset(&bp, 0, sizeof(bp));
-	bp.size = size;
-	bp.byte_align = aligned_size;
+	bp.size = aligned_size;
+	bp.byte_align = 1;
 	bp.domain = alloc_domain;
 	bp.flags = alloc_flags;
 	bp.type = ttm_bo_type_device;
@@ -1913,14 +1961,16 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 	return 0;
 
 allocate_init_user_pages_failed:
+	remove_kgd_mem_from_kcd_bo_list(*mem, avm->process_info);
 	gsgpu_bo_unref(&bo);
 	/* Don't unreserve system mem limit twice */
-	goto err_reserve_limit;
+	goto err_out;
 err_bo_create:
 	gsgpu_lgkcd_unreserve_mem_limit(adev, aligned_size, flags, 0);
 err_reserve_limit:
 	mutex_destroy(&(*mem)->lock);
 	kfree(*mem);
+err_out:
 	return ret;
 }
 
@@ -1957,13 +2007,16 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 	list_del(&mem->validate_list.head);
 	mutex_unlock(&process_info->lock);
 
-	/* Cleanup user pages and MMU notifiers */
-	if (gsgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
-		/* No more MMU notifiers */
+	/* Free user pages if necessary */
+	if (mem->user_pages) {
+		pr_debug("%s: Freeing user_pages array\n", __func__);
 		gsgpu_mn_unregister(mem->bo);
-		mutex_lock(&process_info->notifier_lock);
-		release_pages(mem->bo->tbo.ttm->pages, mem->bo->tbo.ttm->num_pages);
-		mutex_unlock(&process_info->notifier_lock);
+		if (mem->user_pages[0]) {
+			release_pages(mem->user_pages,
+					mem->bo->tbo.ttm->num_pages);
+		}
+		kvfree(mem->user_pages);
+		mem->user_pages = NULL;
 	}
 
 	ret = reserve_bo_and_cond_vms(mem, NULL, BO_VM_ALL, &ctx);
@@ -2003,13 +2056,13 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 			*size = 0;
 	}
 
-	/* Free the BO*/
-	gsgpu_bo_unref(&mem->bo);
 
 	if (mem->dmabuf)
 		dma_buf_put(mem->dmabuf);
-	
-	mutex_destroy(&mem->lock);
+
+	/* Free the BO*/
+	gsgpu_bo_unref(&mem->bo);
+
 	if (!use_release_notifier)
 		kfree(mem);
 
@@ -2426,7 +2479,7 @@ int gsgpu_lgkcd_gpuvm_import_dmabuf(struct gsgpu_device *adev,
 err_free_mem:
 	kfree(*mem);
 err_put_obj:
-	drm_gem_object_put(obj);
+	drm_gem_object_put_unlocked(obj);
 	return ret;
 }
 
@@ -2544,13 +2597,24 @@ static int update_invalid_user_pages(struct lgkcd_process_info *process_info,
 			}
 		}
 
-		if (mem->bo->tbo.ttm->pages[0])
-			release_pages(mem->bo->tbo.ttm->pages,
-				      mem->bo->tbo.ttm->num_pages);
+		if (!mem->user_pages) {
+			mem->user_pages =
+				kvmalloc_array(bo->tbo.ttm->num_pages,
+					       sizeof(struct page *),
+					       GFP_KERNEL | __GFP_ZERO);
+			if (!mem->user_pages) {
+				pr_err("%s: Failed to allocate pages array\n",
+				       __func__);
+				return -ENOMEM;
+			}
+		} else if (mem->user_pages[0]) {
+			release_pages(mem->user_pages, bo->tbo.ttm->num_pages);
+		}
 
 		/* Get updated user pages */
-		ret = gsgpu_ttm_tt_get_user_pages(bo->tbo.ttm, bo->tbo.ttm->pages);
+		ret = gsgpu_ttm_tt_get_user_pages(bo->tbo.ttm, mem->user_pages);
 		if (ret) {
+			mem->user_pages[0] = NULL;
 			pr_debug("Failed %d to get user pages\n", ret);
 
 			/* Return -EFAULT bad address error as success. It will
@@ -2659,8 +2723,10 @@ static int validate_invalid_user_pages(struct lgkcd_process_info *process_info)
 
 		bo = mem->bo;
 
-		/* Validate the BO if we got user pages */
-		if (bo->tbo.ttm->pages[0]) {
+		/* Copy pages array and validate the BO if we got user pages */
+		if (mem->user_pages[0]) {
+			gsgpu_ttm_tt_set_user_pages(bo->tbo.ttm,
+						     mem->user_pages);
 			gsgpu_bo_placement_from_domain(bo, mem->domain);
 			ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 			if (ret) {
@@ -2669,6 +2735,14 @@ static int validate_invalid_user_pages(struct lgkcd_process_info *process_info)
 			}
 		}
 
+		/* Validate succeeded, now the BO owns the pages, free
+		 * our copy of the pointer array. Put this BO back on
+		 * the userptr_valid_list. If we need to revalidate
+		 * it, we need to start from scratch.
+		 */
+		kvfree(mem->user_pages);
+		mem->user_pages = NULL;
+	
 		/* Update mapping. If the BO was not validated
 		 * (because we couldn't get user pages), this will
 		 * clear the page table entries, which will result in
@@ -2721,18 +2795,6 @@ static int confirm_valid_user_pages_locked(struct lgkcd_process_info *process_in
 	list_for_each_entry_safe(mem, tmp_mem,
 				 &process_info->userptr_inval_list,
 				 validate_list.head) {
-		bool valid;
-
-		/* Only check mem with ttm range associated */
-		valid = gsgpu_ttm_tt_get_user_pages(mem->bo->tbo.ttm, 
-					mem->bo->tbo.ttm->pages);
-
-		if (!valid) {
-			WARN(!mem->invalid, "Invalid BO not marked invalid");
-			ret = -EAGAIN;
-			continue;
-		}
-
 		if (mem->invalid) {
 			WARN(1, "Valid BO is marked invalid");
 			ret = -EAGAIN;
@@ -2822,8 +2884,8 @@ unlock_out:
 	if (evicted_bos) {
 		schedule_delayed_work(&process_info->restore_userptr_work,
 			msecs_to_jiffies(GSGPU_USERPTR_RESTORE_DELAY_MS));
-
-		kcd_smi_event_queue_restore_rescheduled(mm);
+		/* TODO */
+		// kcd_smi_event_queue_restore_rescheduled(mm);
 	}
 	mmput(mm);
 	put_task_struct(usertask);
@@ -2879,7 +2941,7 @@ int gsgpu_lgkcd_gpuvm_restore_process_bos(void *info, struct dma_fence **ef)
 		gsgpu_vm_get_pd_bo(peer_vm, &ctx.list, &pd_bo_list[i++]);
 
 	/* Reserve all BOs and page tables/directory. Add all BOs from
-	 * kfd_bo_list to ctx.list
+	 * kcd_bo_list to ctx.list
 	 */
 	list_for_each_entry(mem, &process_info->kcd_bo_list,
 			    validate_list.head) {

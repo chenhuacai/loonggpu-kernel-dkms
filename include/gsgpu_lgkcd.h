@@ -83,6 +83,7 @@ struct kgd_mem {
 
 	uint32_t invalid;
 	struct lgkcd_process_info *process_info;
+	struct page **user_pages;
 
 	struct gsgpu_sync sync;
 
