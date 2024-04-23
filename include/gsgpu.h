@@ -1206,7 +1206,6 @@ struct gsgpu_device {
 	int cursor_crtc_id;
 	bool inited;
 
-	struct amdgpu_kfd_dev	kfd;
 	uint64_t	unique_id;
 };
 
