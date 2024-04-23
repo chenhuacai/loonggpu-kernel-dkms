@@ -6,6 +6,7 @@
 config VDD_LOONGSON
 	bool "VDD kernel driver for LOONGSON GPU devices"
 	depends on DRM_GSGPU && (LOONGARCH)
+	default y
 	select MMU_NOTIFIER
 	select DRM_GSGPU_USERPTR
 	help
