@@ -28,7 +28,7 @@
 #include "gsgpu_shared.h"
 #include <linux/module.h>
 #include <linux/dma-buf.h>
-#include <uapi/linux/kcd_ioctl.h>
+#include "kcd_ioctl.h"
 
 
 /* Total memory size in system memory and all GPU VRAM. Used to
@@ -66,31 +66,7 @@ void gsgpu_lgkcd_device_probe(struct gsgpu_device *adev)
 	if (!kcd_initialized)
 		return;
 
-	adev->kcd.dev = kgd2kcd_probe(adev, false);
-}
-
-/**
- * gsgpu_doorbell_get_kcd_info - Report doorbell configuration required to
- *                                setup lgkcd
- *
- * @adev: gsgpu_device pointer
- * @aperture_base: output returning doorbell aperture base physical address
- * @aperture_size: output returning doorbell aperture size in bytes
- * @start_offset: output returning # of doorbell bytes reserved for gsgpu.
- *
- * gsgpu and lgkcd share the doorbell aperture. gsgpu sets it up,
- * takes doorbells required for its own rings and reports the setup to lgkcd.
- * gsgpu reserved doorbells are at the start of the doorbell aperture.
- */
-static void gsgpu_doorbell_get_kcd_info(struct gsgpu_device *adev,
-					 phys_addr_t *aperture_base,
-					 size_t *aperture_size,
-					 size_t *start_offset)
-{
-	/* TODO */
-	*aperture_base = 0;
-	*aperture_size = 0;
-	*start_offset = 0;
+	adev->kcd.dev = kgd2kcd_probe(adev);
 }
 
 static void gsgpu_lgkcd_reset_work(struct work_struct *work)
@@ -119,7 +95,6 @@ void gsgpu_lgkcd_device_init(struct gsgpu_device *adev)
 					  << GSGPU_GPU_PAGE_SHIFT,
 					  GSGPU_VA_HOLE_START),
 			.drm_render_minor = adev->ddev->render->index,
-			.sdma_doorbell_idx = 0, /* TODO */
 			.enable_mes = true,
 		};
 
@@ -138,27 +113,6 @@ void gsgpu_lgkcd_device_init(struct gsgpu_device *adev)
 				* adev->gfx.mec.num_queue_per_pipe;
 		for (i = last_valid_bit; i < KGD_MAX_QUEUES; ++i)
 			clear_bit(i, gpu_resources.cp_queue_bitmap);
-
-		gsgpu_doorbell_get_kcd_info(adev,
-				&gpu_resources.doorbell_physical_address,
-				&gpu_resources.doorbell_aperture_size,
-				&gpu_resources.doorbell_start_offset);
-
-		/* Since SOC15, BIF starts to statically use the
-		 * lower 12 bits of doorbell addresses for routing
-		 * based on settings in registers like
-		 * SDMA0_DOORBELL_RANGE etc..
-		 * In order to route a doorbell to CP engine, the lower
-		 * 12 bits of its address has to be outside the range
-		 * set for SDMA, VCN, and IH blocks.
-		 */
-		/* TODO */
-		// if (adev->asic_type >= CHIP_VEGA10) {
-		// 	gpu_resources.non_cp_doorbells_start =
-		// 			adev->doorbell_index.first_non_cp;
-		// 	gpu_resources.non_cp_doorbells_end =
-		// 			adev->doorbell_index.last_non_cp;
-		// }
 
 		adev->kcd.init_complete = kgd2kcd_device_init(adev->kcd.dev,
 							&gpu_resources);
@@ -335,8 +289,7 @@ uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 }
 
 void gsgpu_lgkcd_get_local_mem_info(struct gsgpu_device *adev,
-				      struct kcd_local_mem_info *mem_info,
-				      void *xcp)
+				      struct kcd_local_mem_info *mem_info)
 {
 	memset(mem_info, 0, sizeof(*mem_info));
 
@@ -373,13 +326,10 @@ void gsgpu_lgkcd_get_cu_info(struct gsgpu_device *adev, struct kcd_cu_info *cu_i
 	struct gsgpu_cu_info acu_info = adev->gfx.cu_info;
 
 	memset(cu_info, 0, sizeof(*cu_info));
-	if (sizeof(cu_info->cu_bitmap) != sizeof(acu_info.bitmap))
-		return;
 
 	cu_info->cu_active_number = acu_info.number;
 	cu_info->cu_ao_mask = acu_info.ao_cu_mask;
-	memcpy(&cu_info->cu_bitmap[0], &acu_info.bitmap[0],
-	       sizeof(cu_info->cu_bitmap));
+
 	cu_info->num_shader_engines = adev->gfx.config.max_shader_engines;
 	cu_info->num_shader_arrays_per_engine = adev->gfx.config.max_sh_per_se;
 	cu_info->num_cu_per_sh = adev->gfx.config.max_cu_per_sh;
@@ -501,8 +451,7 @@ int gsgpu_lgkcd_flush_gpu_tlb_vmid(struct gsgpu_device *adev,
 
 int gsgpu_lgkcd_flush_gpu_tlb_pasid(struct gsgpu_device *adev,
 				      uint16_t pasid,
-				      enum TLB_FLUSH_TYPE flush_type,
-				      uint32_t inst)
+				      enum TLB_FLUSH_TYPE flush_type)
 {
 	mb();
 	/* TODO */
@@ -555,8 +504,7 @@ u64 gsgpu_lgkcd_xcp_memory_size(struct gsgpu_device *adev, int xcp_id)
 	return adev->gmc.real_vram_size;
 }
 
-int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev, u32 doorbell_off,
-			    u32 inst)
+int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev)
 {
 	return 0;
 }
