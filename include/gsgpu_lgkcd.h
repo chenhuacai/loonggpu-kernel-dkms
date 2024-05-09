@@ -164,7 +164,8 @@ bool gsgpu_lgkcd_have_atomics_support(struct gsgpu_device *adev);
 int gsgpu_lgkcd_flush_gpu_tlb_vmid(struct gsgpu_device *adev,
 				uint16_t vmid);
 int gsgpu_lgkcd_flush_gpu_tlb_pasid(struct gsgpu_device *adev,
-				uint16_t pasid, enum TLB_FLUSH_TYPE flush_type);
+				uint16_t pasid, enum TLB_FLUSH_TYPE flush_type,
+				uint32_t inst);
 
 bool gsgpu_lgkcd_is_kcd_vmid(struct gsgpu_device *adev, u32 vmid);
 
@@ -173,6 +174,9 @@ int gsgpu_lgkcd_pre_reset(struct gsgpu_device *adev);
 int gsgpu_lgkcd_post_reset(struct gsgpu_device *adev);
 
 void gsgpu_lgkcd_gpu_reset(struct gsgpu_device *adev);
+
+int gsgpu_queue_mask_bit_to_set_resource_bit(struct gsgpu_device *adev,
+					int queue_bit);
 
 struct gsgpu_lgkcd_fence *gsgpu_lgkcd_fence_create(u64 context,
 				struct mm_struct *mm,
@@ -225,7 +229,8 @@ int gsgpu_lgkcd_remove_gws_from_process(void *info, void *mem);
 uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 				      enum kgd_engine_type type);
 void gsgpu_lgkcd_get_local_mem_info(struct gsgpu_device *adev,
-				      struct kcd_local_mem_info *mem_info);
+				      struct kcd_local_mem_info *mem_info,
+				      void *xcp);
 uint64_t gsgpu_lgkcd_get_gpu_clock_counter(struct gsgpu_device *adev);
 
 uint32_t gsgpu_lgkcd_get_max_engine_clock_in_mhz(struct gsgpu_device *adev);
@@ -244,7 +249,8 @@ int gsgpu_lgkcd_get_xgmi_bandwidth_mbytes(struct gsgpu_device *dst,
 int gsgpu_lgkcd_get_pcie_bandwidth_mbytes(struct gsgpu_device *adev, bool is_min);
 int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 					uint32_t *payload);
-int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev);
+int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev, u32 doorbell_off,
+				u32 inst);
 
 /* Read user wptr from a specified user address space with page fault
  * disabled. The memory must be pinned and mapped to the hardware when
@@ -386,7 +392,7 @@ int kgd2kcd_schedule_evict_and_restore_process(struct mm_struct *mm,
 #if IS_ENABLED(CONFIG_VDD_LOONGSON)
 int kgd2kcd_init(void);
 void kgd2kcd_exit(void);
-struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev);
+struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev, bool vf);
 bool kgd2kcd_device_init(struct kcd_dev *kcd,
 			 const struct kgd2kcd_shared_resources *gpu_resources);
 void kgd2kcd_device_exit(struct kcd_dev *kcd);

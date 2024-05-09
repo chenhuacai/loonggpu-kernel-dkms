@@ -31,8 +31,9 @@
 #include "gsgpu_vm.h"
 #include "gsgpu_lgkcd.h"
 #include "gsgpu_shared.h"
-#include "kcd_ioctl.h"
-#include "../lgkcd/kcd_smi_events.h"
+#include <uapi/linux/kcd_ioctl.h>
+// #include "kcd_priv.h"
+#include "kcd_smi_events.h"
 
 /* Userptr restore delay, just long enough to allow consecutive VM
  * changes to accumulate
@@ -189,7 +190,9 @@ int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 		}
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 		system_mem_needed = size;
-	} else if (!(alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
+	} else if (!(alloc_flag &
+				(KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL |
+				 KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP))) {
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		return -ENOMEM;
 	}
@@ -256,7 +259,9 @@ void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,
 		}
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 		kcd_mem_limit.system_mem_used -= size;
-	} else if (!(alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
+	} else if (!(alloc_flag &
+				(KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL |
+				 KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP))) {
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		goto release;
 	}
@@ -725,20 +730,27 @@ kcd_mem_dmamap_sg_bo(struct kgd_mem *mem,
 	struct ttm_tt *ttm = bo->tbo.ttm;
 	enum dma_data_direction dir;
 	dma_addr_t dma_addr;
+	bool mmio;
 	int ret;
 
 	/* Expect SG Table of dmapmap BO to be NULL */
+	mmio = (mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP);
+	if (unlikely(ttm->sg)) {
+		pr_err("SG Table of %d BO for peer device is UNEXPECTEDLY NON-NULL", mmio);
+		return -EINVAL;
+	}
+
 	dir = mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
 			DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
 	dma_addr = mem->bo->tbo.sg->sgl->dma_address;
-	pr_debug("BO size: %d\n", mem->bo->tbo.sg->sgl->length);
-	pr_debug("BO address before DMA mapping: %llx\n", dma_addr);
+	pr_debug("%d BO size: %d\n", mmio, mem->bo->tbo.sg->sgl->length);
+	pr_debug("%d BO address before DMA mapping: %llx\n", mmio, dma_addr);
 	dma_addr = dma_map_resource(adev->dev, dma_addr,
 			mem->bo->tbo.sg->sgl->length, dir, DMA_ATTR_SKIP_CPU_SYNC);
 	ret = dma_mapping_error(adev->dev, dma_addr);
 	if (unlikely(ret))
 		return ret;
-	pr_debug("BO address after DMA mapping: %llx\n", dma_addr);
+	pr_debug("%d BO address after DMA mapping: %llx\n", mmio, dma_addr);
 
 	ttm->sg = create_sg_table(dma_addr, mem->bo->tbo.sg->sgl->length);
 	if (unlikely(!ttm->sg)) {
@@ -954,7 +966,7 @@ static int kcd_mem_attach(struct gsgpu_device *adev, struct kgd_mem *mem,
 		pr_debug("\t add VA 0x%llx - 0x%llx to vm %p\n", va,
 			 va + bo_size, vm);
 
-		if (adev == bo_adev ||
+		if ((adev == bo_adev && !(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP)) ||
 		    (gsgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm) && reuse_dmamap(adev, bo_adev))) {
 			/* Mappings on the local GPU, or VRAM mappings in the
 			 * local hive, or userptr mapping can reuse dma map
@@ -976,7 +988,8 @@ static int kcd_mem_attach(struct gsgpu_device *adev, struct kgd_mem *mem,
 				goto unwind;
 		/* Handle DOORBELL BOs of peer devices and MMIO BOs of local and peer devices */
 		} else if (mem->bo->tbo.type == ttm_bo_type_sg) {
-			WARN_ONCE(!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL),
+			WARN_ONCE(!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL ||
+				    mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP),
 				  "Handing invalid SG BO in ATTACH request");
 			attachment[i]->type = KCD_MEM_ATT_SG;
 			ret = create_dmamap_sg_bo(adev, mem, &bo[i]);
@@ -1155,7 +1168,7 @@ out:
  * object can track VM updates.
  */
 struct bo_vm_reservation_context {
-	struct gsgpu_bo_list_entry kcd_bo; /* BO list entry for the KFD BO */
+	struct gsgpu_bo_list_entry kfd_bo; /* BO list entry for the KFD BO */
 	unsigned int n_vms;		    /* Number of VMs reserved	    */
 	struct gsgpu_bo_list_entry *vm_pd; /* Array of VM BO list entries  */
 	struct ww_acquire_ctx ticket;	    /* Reservation ticket	    */
@@ -1196,12 +1209,12 @@ static int reserve_bo_and_vm(struct kgd_mem *mem,
 	if (!ctx->vm_pd)
 		return -ENOMEM;
 
-	ctx->kcd_bo.robj = bo;
-	ctx->kcd_bo.priority = 0;
-	ctx->kcd_bo.tv.bo = &bo->tbo;
-	ctx->kcd_bo.tv.shared = true;
-	ctx->kcd_bo.user_pages = NULL;
-	list_add(&ctx->kcd_bo.tv.head, &ctx->list);
+	ctx->kfd_bo.robj = bo;
+	ctx->kfd_bo.priority = 0;
+	ctx->kfd_bo.tv.bo = &bo->tbo;
+	ctx->kfd_bo.tv.shared = true;
+	ctx->kfd_bo.user_pages = NULL;
+	list_add(&ctx->kfd_bo.tv.head, &ctx->list);
 
 	gsgpu_vm_get_pd_bo(vm, &ctx->list, &ctx->vm_pd[0]);
 
@@ -1261,12 +1274,12 @@ static int reserve_bo_and_cond_vms(struct kgd_mem *mem,
 			return -ENOMEM;
 	}
 
-	ctx->kcd_bo.robj = bo;
-	ctx->kcd_bo.priority = 0;
-	ctx->kcd_bo.tv.bo = &bo->tbo;
-	ctx->kcd_bo.tv.shared = true;
-	ctx->kcd_bo.user_pages = NULL;
-	list_add(&ctx->kcd_bo.tv.head, &ctx->list);
+	ctx->kfd_bo.robj = bo;
+	ctx->kfd_bo.priority = 0;
+	ctx->kfd_bo.tv.bo = &bo->tbo;
+	ctx->kfd_bo.tv.shared = true;
+	ctx->kfd_bo.user_pages = NULL;
+	list_add(&ctx->kfd_bo.tv.head, &ctx->list);
 
 	i = 0;
 	list_for_each_entry(entry, &mem->attachments, list) {
@@ -2856,7 +2869,7 @@ int gsgpu_lgkcd_gpuvm_restore_process_bos(void *info, struct dma_fence **ef)
 		gsgpu_vm_get_pd_bo(peer_vm, &ctx.list, &pd_bo_list[i++]);
 
 	/* Reserve all BOs and page tables/directory. Add all BOs from
-	 * kcd_bo_list to ctx.list
+	 * kfd_bo_list to ctx.list
 	 */
 	list_for_each_entry(mem, &process_info->kcd_bo_list,
 			    validate_list) {

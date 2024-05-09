@@ -222,7 +222,7 @@ struct gsgpu_vm {
 	/* Points to the KCD process VM info */
 	struct lgkcd_process_info *process_info;
 
-	/* List node in lgkcd_process_info.vm_list_head */
+	/* List node in amdkfd_process_info.vm_list_head */
 	struct list_head	vm_list_node;
 
 	/* Valid while the PD is reserved or fenced */

@@ -22,15 +22,64 @@
 
 #include "gsgpu.h"
 #include "gsgpu_lgkcd.h"
+#include "cikd.h"
+#include "cik_sdma.h"
+#include "gfx_v7_0.h"
+#include "gca/gfx_7_2_d.h"
+#include "gca/gfx_7_2_enum.h"
+#include "gca/gfx_7_2_sh_mask.h"
+#include "oss/oss_2_0_d.h"
+#include "oss/oss_2_0_sh_mask.h"
+#include "gmc/gmc_7_1_d.h"
+#include "gmc/gmc_7_1_sh_mask.h"
+#include "cik_structs.h"
 
+enum hqd_dequeue_request_type {
+	NO_ACTION = 0,
+	DRAIN_PIPE,
+	RESET_WAVES
+};
+
+enum {
+	MAX_TRAPID = 8,		/* 3 bits in the bitfield. */
+	MAX_WATCH_ADDRESSES = 4
+};
+
+static void lock_srbm(struct gsgpu_device *adev, uint32_t mec, uint32_t pipe,
+			uint32_t queue, uint32_t vmid)
+{
+	uint32_t value = PIPEID(pipe) | MEID(mec) | VMID(vmid) | QUEUEID(queue);
+
+	mutex_lock(&adev->srbm_mutex);
+	WREG32(mmSRBM_GFX_CNTL, value);
+}
+
+static void unlock_srbm(struct gsgpu_device *adev)
+{
+	WREG32(mmSRBM_GFX_CNTL, 0);
+	mutex_unlock(&adev->srbm_mutex);
+}
+
+static void acquire_queue(struct gsgpu_device *adev, uint32_t pipe_id,
+				uint32_t queue_id)
+{
+	uint32_t mec = (pipe_id / adev->gfx.mec.num_pipe_per_mec) + 1;
+	uint32_t pipe = (pipe_id % adev->gfx.mec.num_pipe_per_mec);
+
+	lock_srbm(adev, mec, pipe, queue_id, 0);
+}
+
+static void release_queue(struct gsgpu_device *adev)
+{
+	unlock_srbm(adev);
+}
 
 static void kgd_program_sh_mem_settings(struct gsgpu_device *adev, uint32_t vmid,
 					uint32_t sh_mem_config,
 					uint32_t sh_mem_ape1_base,
 					uint32_t sh_mem_ape1_limit,
-					uint32_t sh_mem_bases)
+					uint32_t sh_mem_bases, uint32_t inst)
 {
-#if 0
 	lock_srbm(adev, 0, 0, 0, vmid);
 
 	WREG32(mmSH_MEM_CONFIG, sh_mem_config);
@@ -39,13 +88,11 @@ static void kgd_program_sh_mem_settings(struct gsgpu_device *adev, uint32_t vmid
 	WREG32(mmSH_MEM_BASES, sh_mem_bases);
 
 	unlock_srbm(adev);
-#endif
 }
 
 static int kgd_set_pasid_vmid_mapping(struct gsgpu_device *adev, u32 pasid,
-					unsigned int vmid)
+					unsigned int vmid, uint32_t inst)
 {
-#if 0
 	/*
 	 * We have to assume that there is no outstanding mapping.
 	 * The ATC_VMID_PASID_MAPPING_UPDATE_STATUS bit could be 0 because
@@ -63,13 +110,13 @@ static int kgd_set_pasid_vmid_mapping(struct gsgpu_device *adev, u32 pasid,
 
 	/* Mapping vmid to pasid also for IH block */
 	WREG32(mmIH_VMID_0_LUT + vmid, pasid_mapping);
-#endif
+
 	return 0;
 }
 
-static int kgd_init_interrupts(struct gsgpu_device *adev, uint32_t pipe_id)
+static int kgd_init_interrupts(struct gsgpu_device *adev, uint32_t pipe_id,
+				uint32_t inst)
 {
-#if 0
 	uint32_t mec;
 	uint32_t pipe;
 
@@ -82,16 +129,38 @@ static int kgd_init_interrupts(struct gsgpu_device *adev, uint32_t pipe_id)
 			CP_INT_CNTL_RING0__OPCODE_ERROR_INT_ENABLE_MASK);
 
 	unlock_srbm(adev);
-#endif
+
 	return 0;
+}
+
+static inline uint32_t get_sdma_rlc_reg_offset(struct cik_sdma_rlc_registers *m)
+{
+	uint32_t retval;
+
+	retval = m->sdma_engine_id * SDMA1_REGISTER_OFFSET +
+			m->sdma_queue_id * KCD_CIK_SDMA_QUEUE_OFFSET;
+
+	pr_debug("RLC register offset for SDMA%d RLC%d: 0x%x\n",
+			m->sdma_engine_id, m->sdma_queue_id, retval);
+
+	return retval;
+}
+
+static inline struct cik_mqd *get_mqd(void *mqd)
+{
+	return (struct cik_mqd *)mqd;
+}
+
+static inline struct cik_sdma_rlc_registers *get_sdma_mqd(void *mqd)
+{
+	return (struct cik_sdma_rlc_registers *)mqd;
 }
 
 static int kgd_hqd_load(struct gsgpu_device *adev, void *mqd,
 			uint32_t pipe_id, uint32_t queue_id,
 			uint32_t __user *wptr, uint32_t wptr_shift,
-			uint32_t wptr_mask, struct mm_struct *mm)
+			uint32_t wptr_mask, struct mm_struct *mm, uint32_t inst)
 {
-#if 0
 	struct cik_mqd *m;
 	uint32_t *mqd_hqd;
 	uint32_t reg, wptr_val, data;
@@ -128,15 +197,14 @@ static int kgd_hqd_load(struct gsgpu_device *adev, void *mqd,
 	WREG32(mmCP_HQD_ACTIVE, data);
 
 	release_queue(adev);
-#endif
+
 	return 0;
 }
 
 static int kgd_hqd_dump(struct gsgpu_device *adev,
 			uint32_t pipe_id, uint32_t queue_id,
-			uint32_t (**dump)[2], uint32_t *n_regs)
+			uint32_t (**dump)[2], uint32_t *n_regs, uint32_t inst)
 {
-#if 0
 	uint32_t i = 0, reg;
 #define HQD_N_REGS (35+4)
 #define DUMP_REG(addr) do {				\
@@ -164,14 +232,13 @@ static int kgd_hqd_dump(struct gsgpu_device *adev,
 
 	WARN_ON_ONCE(i != HQD_N_REGS);
 	*n_regs = i;
-#endif
+
 	return 0;
 }
 
 static int kgd_hqd_sdma_load(struct gsgpu_device *adev, void *mqd,
 			     uint32_t __user *wptr, struct mm_struct *mm)
 {
-#if 0
 	struct cik_sdma_rlc_registers *m;
 	unsigned long end_jiffies;
 	uint32_t sdma_rlc_reg_offset;
@@ -220,7 +287,7 @@ static int kgd_hqd_sdma_load(struct gsgpu_device *adev, void *mqd,
 	data = REG_SET_FIELD(m->sdma_rlc_rb_cntl, SDMA0_RLC0_RB_CNTL,
 			     RB_ENABLE, 1);
 	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL, data);
-#endif
+
 	return 0;
 }
 
@@ -228,7 +295,6 @@ static int kgd_hqd_sdma_dump(struct gsgpu_device *adev,
 			     uint32_t engine_id, uint32_t queue_id,
 			     uint32_t (**dump)[2], uint32_t *n_regs)
 {
-#if 0
 	uint32_t sdma_offset = engine_id * SDMA1_REGISTER_OFFSET +
 		queue_id * KCD_CIK_SDMA_QUEUE_OFFSET;
 	uint32_t i = 0, reg;
@@ -247,15 +313,14 @@ static int kgd_hqd_sdma_dump(struct gsgpu_device *adev,
 
 	WARN_ON_ONCE(i != HQD_N_REGS);
 	*n_regs = i;
-#endif
+
 	return 0;
 }
 
 static bool kgd_hqd_is_occupied(struct gsgpu_device *adev,
 				uint64_t queue_address, uint32_t pipe_id,
-				uint32_t queue_id)
+				uint32_t queue_id, uint32_t inst)
 {
-#if 0
 	uint32_t act;
 	bool retval = false;
 	uint32_t low, high;
@@ -271,13 +336,11 @@ static bool kgd_hqd_is_occupied(struct gsgpu_device *adev,
 			retval = true;
 	}
 	release_queue(adev);
-#endif
-	return 0;
+	return retval;
 }
 
 static bool kgd_hqd_sdma_is_occupied(struct gsgpu_device *adev, void *mqd)
 {
-#if 0
 	struct cik_sdma_rlc_registers *m;
 	uint32_t sdma_rlc_reg_offset;
 	uint32_t sdma_rlc_rb_cntl;
@@ -290,16 +353,14 @@ static bool kgd_hqd_sdma_is_occupied(struct gsgpu_device *adev, void *mqd)
 	if (sdma_rlc_rb_cntl & SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK)
 		return true;
 
-#endif
 	return false;
 }
 
 static int kgd_hqd_destroy(struct gsgpu_device *adev, void *mqd,
 				enum kcd_preempt_type reset_type,
 				unsigned int utimeout, uint32_t pipe_id,
-				uint32_t queue_id)
+				uint32_t queue_id, uint32_t inst)
 {
-#if 0
 	uint32_t temp;
 	enum hqd_dequeue_request_type type;
 	unsigned long flags, end_jiffies;
@@ -393,14 +454,12 @@ loop:
 	}
 
 	release_queue(adev);
-#endif
 	return 0;
 }
 
 static int kgd_hqd_sdma_destroy(struct gsgpu_device *adev, void *mqd,
 				unsigned int utimeout)
 {
-#if 0
 	struct cik_sdma_rlc_registers *m;
 	uint32_t sdma_rlc_reg_offset;
 	uint32_t temp;
@@ -430,15 +489,14 @@ static int kgd_hqd_sdma_destroy(struct gsgpu_device *adev, void *mqd,
 		SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK);
 
 	m->sdma_rlc_rb_rptr = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR);
-#endif
+
 	return 0;
 }
 
 static int kgd_wave_control_execute(struct gsgpu_device *adev,
 					uint32_t gfx_index_val,
-					uint32_t sq_cmd)
+					uint32_t sq_cmd, uint32_t inst)
 {
-#if 0
 	uint32_t data;
 
 	mutex_lock(&adev->grbm_idx_mutex);
@@ -455,43 +513,38 @@ static int kgd_wave_control_execute(struct gsgpu_device *adev,
 	WREG32(mmGRBM_GFX_INDEX, data);
 
 	mutex_unlock(&adev->grbm_idx_mutex);
-#endif
+
 	return 0;
 }
 
 static bool get_atc_vmid_pasid_mapping_info(struct gsgpu_device *adev,
 					uint8_t vmid, uint16_t *p_pasid)
 {
-	uint32_t value = 0;
+	uint32_t value;
 
-#if 0
 	value = RREG32(mmATC_VMID0_PASID_MAPPING + vmid);
 	*p_pasid = value & ATC_VMID0_PASID_MAPPING__PASID_MASK;
-#endif
-	return value;
+
+	return !!(value & ATC_VMID0_PASID_MAPPING__VALID_MASK);
 }
 
 static void set_scratch_backing_va(struct gsgpu_device *adev,
 					uint64_t va, uint32_t vmid)
 {
-#if 0
 	lock_srbm(adev, 0, 0, 0, vmid);
 	WREG32(mmSH_HIDDEN_PRIVATE_BASE_VMID, va);
 	unlock_srbm(adev);
-#endif
 }
 
 static void set_vm_context_page_table_base(struct gsgpu_device *adev,
 			uint32_t vmid, uint64_t page_table_base)
 {
-#if 0
 	if (!gsgpu_lgkcd_is_kcd_vmid(adev, vmid)) {
 		pr_err("trying to set page table base for wrong VMID\n");
 		return;
 	}
 	WREG32(mmVM_CONTEXT8_PAGE_TABLE_BASE_ADDR + vmid - 8,
 		lower_32_bits(page_table_base));
-#endif
 }
 
  /**
@@ -499,18 +552,16 @@ static void set_vm_context_page_table_base(struct gsgpu_device *adev,
   *
   * adev: gsgpu_device pointer
   * @vmid: vmid pointer
+  * read vmid from register (CIK).
   */
 static uint32_t read_vmid_from_vmfault_reg(struct gsgpu_device *adev)
 {
-#if 0
 	uint32_t status = RREG32(mmVM_CONTEXT1_PROTECTION_FAULT_STATUS);
 
 	return REG_GET_FIELD(status, VM_CONTEXT1_PROTECTION_FAULT_STATUS, VMID);
-#endif
-	return 0;
 }
 
-const struct kcd2kgd_calls gfx_lg2xx_kcd2kgd = {
+const struct kcd2kgd_calls gfx_v7_kcd2kgd = {
 	.program_sh_mem_settings = kgd_program_sh_mem_settings,
 	.set_pasid_vmid_mapping = kgd_set_pasid_vmid_mapping,
 	.init_interrupts = kgd_init_interrupts,
