@@ -256,8 +256,6 @@ static int set_queue_properties_from_user(struct queue_properties *q_properties,
 		q_properties->type = KCD_QUEUE_TYPE_COMPUTE;
 	else if (args->queue_type == KCD_IOC_QUEUE_TYPE_SDMA)
 		q_properties->type = KCD_QUEUE_TYPE_SDMA;
-	else if (args->queue_type == KCD_IOC_QUEUE_TYPE_SDMA_XGMI)
-		q_properties->type = KCD_QUEUE_TYPE_SDMA_XGMI;
 	else
 		return -ENOTSUPP;
 

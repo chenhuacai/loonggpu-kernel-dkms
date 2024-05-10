@@ -807,7 +807,6 @@ static void kcd_find_numa_node_in_srat(struct kcd_node *kdev)
 #endif
 
 #define KCD_CRAT_INTRA_SOCKET_WEIGHT	13
-#define KCD_CRAT_XGMI_WEIGHT		15
 
 /* kcd_fill_gpu_direct_io_link - Fill in direct io link from GPU
  * to its NUMA node

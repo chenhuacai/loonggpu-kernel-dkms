@@ -40,7 +40,6 @@
 			(30 << HSA_DBG_WATCH_ADDR_MASK_HI_BIT_SHIFT)
 
 struct kcd_node_properties {
-	uint64_t hive_id;
 	uint32_t cpu_cores_count;
 	uint32_t simd_count;
 	uint32_t mem_banks_count;
@@ -71,7 +70,6 @@ struct kcd_node_properties {
 	uint32_t max_engine_clk_ccompute;
 	int32_t  drm_render_minor;
 	uint32_t num_sdma_engines;
-	uint32_t num_sdma_xgmi_engines;
 	uint32_t num_sdma_queues_per_engine;
 	uint32_t num_cp_queues;
 	char name[KCD_TOPOLOGY_PUBLIC_NAME_SIZE];

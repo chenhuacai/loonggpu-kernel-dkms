@@ -494,12 +494,8 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 			      dev->node_props.domain);
 	sysfs_show_32bit_prop(buffer, offs, "drm_render_minor",
 			      dev->node_props.drm_render_minor);
-	sysfs_show_64bit_prop(buffer, offs, "hive_id",
-			      dev->node_props.hive_id);
 	sysfs_show_32bit_prop(buffer, offs, "num_sdma_engines",
 			      dev->node_props.num_sdma_engines);
-	sysfs_show_32bit_prop(buffer, offs, "num_sdma_xgmi_engines",
-			      dev->node_props.num_sdma_xgmi_engines);
 	sysfs_show_32bit_prop(buffer, offs, "num_sdma_queues_per_engine",
 			      dev->node_props.num_sdma_queues_per_engine);
 	sysfs_show_32bit_prop(buffer, offs, "num_cp_queues",
@@ -1599,9 +1595,7 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	dev->node_props.drm_render_minor =
 			gpu->kcd->shared_resources.drm_render_minor;
 
-	dev->node_props.hive_id = gpu->kcd->hive_id;
 	dev->node_props.num_sdma_engines = kcd_get_num_sdma_engines(gpu);
-	dev->node_props.num_sdma_xgmi_engines = 0;
 	dev->node_props.num_sdma_queues_per_engine =
 				gpu->kcd->device_info.num_sdma_queues_per_engine -
 				gpu->kcd->device_info.num_reserved_sdma_queues_per_engine;
@@ -1630,7 +1624,8 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	if (KCD_IS_SVM_API_SUPPORTED(dev->gpu->adev))
 		dev->node_props.capability |= HSA_CAP_SVMAPI_SUPPORTED;
 
-	dev->node_props.capability |= HSA_CAP_FLAGS_COHERENTHOSTACCESS;
+	if (dev->gpu->adev->gmc.is_app_apu)
+		dev->node_props.capability |= HSA_CAP_FLAGS_COHERENTHOSTACCESS;
 
 	kcd_debug_print_topology();
 
