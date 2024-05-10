@@ -542,19 +542,12 @@ static int kcd_fill_mem_info_for_cpu(int numa_node_id, int *avail_size,
 	return 0;
 }
 
-#ifdef CONFIG_X86_64
 static int kcd_fill_iolink_info_for_cpu(int numa_node_id, int *avail_size,
 				uint32_t *num_entries,
 				struct crat_subtype_iolink *sub_type_hdr)
 {
 	int nid;
-	struct cpuinfo_x86 *c = &cpu_data(0);
-	uint8_t link_type;
-
-	if (c->x86_vendor == X86_VENDOR_AMD)
-		link_type = CRAT_IOLINK_TYPE_HYPERTRANSPORT;
-	else
-		link_type = CRAT_IOLINK_TYPE_QPI_1_1;
+	uint8_t link_type = CRAT_IOLINK_TYPE_HYPERTRANSPORT;
 
 	*num_entries = 0;
 
@@ -585,7 +578,6 @@ static int kcd_fill_iolink_info_for_cpu(int numa_node_id, int *avail_size,
 
 	return 0;
 }
-#endif
 
 /* kcd_create_vcrat_image_cpu - Create Virtual CRAT for CPU
  *
@@ -601,9 +593,7 @@ static int kcd_create_vcrat_image_cpu(void *pcrat_image, size_t *size)
 	struct crat_subtype_generic *sub_type_hdr;
 	int avail_size = *size;
 	int numa_node_id;
-#ifdef CONFIG_X86_64
 	uint32_t entries = 0;
-#endif
 	int ret = 0;
 
 	if (!pcrat_image)
@@ -666,7 +656,6 @@ static int kcd_create_vcrat_image_cpu(void *pcrat_image, size_t *size)
 			sub_type_hdr->length);
 
 		/* Fill in Subtype: IO Link */
-#ifdef CONFIG_X86_64
 		ret = kcd_fill_iolink_info_for_cpu(numa_node_id, &avail_size,
 				&entries,
 				(struct crat_subtype_iolink *)sub_type_hdr);
@@ -680,9 +669,6 @@ static int kcd_create_vcrat_image_cpu(void *pcrat_image, size_t *size)
 			sub_type_hdr = (typeof(sub_type_hdr))((char *)sub_type_hdr +
 					sub_type_hdr->length * entries);
 		}
-#else
-		pr_info("IO link not available for non x86 platforms\n");
-#endif
 
 		crat_table->num_domains++;
 	}
