@@ -1770,11 +1770,8 @@ static int kcd_cpumask_to_apic_id(const struct cpumask *cpumask)
 	first_cpu_of_numa_node = cpumask_first(cpumask);
 	if (first_cpu_of_numa_node >= nr_cpu_ids)
 		return -1;
-#ifdef CONFIG_X86_64
-	return cpu_data(first_cpu_of_numa_node).apicid;
-#else
-	return first_cpu_of_numa_node;
-#endif
+
+	return cpu_physical_id(first_cpu_of_numa_node);
 }
 
 /* kcd_numa_node_to_apic_id - Returns the APIC ID of the first logical processor
