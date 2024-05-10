@@ -32,6 +32,7 @@
 
 const char *gsgpu_family_name[] = {
 	"LG100",
+	"LG200",
 };
 
 /**
