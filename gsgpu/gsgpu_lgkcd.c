@@ -259,18 +259,6 @@ void gsgpu_lgkcd_free_gtt_mem(struct gsgpu_device *adev, void *mem_obj)
 	gsgpu_bo_unref(&(bo));
 }
 
-int gsgpu_lgkcd_alloc_gws(struct gsgpu_device *adev, size_t size,
-				void **mem_obj)
-{
-	/* TODO */
-	return -EINVAL;
-}
-
-void gsgpu_lgkcd_free_gws(struct gsgpu_device *adev, void *mem_obj)
-{
-	/* TODO */
-}
-
 uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 				      enum kgd_engine_type type)
 {
@@ -396,19 +384,6 @@ out_put:
 	return r;
 }
 
-uint8_t gsgpu_lgkcd_get_xgmi_hops_count(struct gsgpu_device *dst,
-					  struct gsgpu_device *src)
-{
-	return 0;
-}
-
-int gsgpu_lgkcd_get_xgmi_bandwidth_mbytes(struct gsgpu_device *dst,
-					    struct gsgpu_device *src,
-					    bool is_min)
-{
-	return 0;
-}
-
 int gsgpu_lgkcd_get_pcie_bandwidth_mbytes(struct gsgpu_device *adev, bool is_min)
 {
 	int num_lanes_factor = 0, gen_speed_mbits_factor = 0;
@@ -417,15 +392,6 @@ int gsgpu_lgkcd_get_pcie_bandwidth_mbytes(struct gsgpu_device *adev, bool is_min
 	gen_speed_mbits_factor = 8000; /* PCIE 3.0 */
 
 	return (num_lanes_factor * gen_speed_mbits_factor)/BITS_PER_BYTE;
-}
-
-int gsgpu_lgkcd_submit_ib(struct gsgpu_device *adev,
-				enum kgd_engine_type engine,
-				uint32_t vmid, uint64_t gpu_addr,
-				uint32_t *ib_cmd, uint32_t ib_len)
-{
-	/* TODO */
-	return 0;
 }
 
 void gsgpu_lgkcd_set_compute_idle(struct gsgpu_device *adev, bool idle)
@@ -471,10 +437,6 @@ void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev)
 {
 }
 
-void gsgpu_lgkcd_ras_poison_consumption_handler(struct gsgpu_device *adev, bool reset)
-{
-}
-
 int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 					uint32_t *payload)
 {
@@ -482,21 +444,6 @@ int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 	gsgpu_lgkcd_interrupt(adev, payload);
 
 	return 0;
-}
-
-bool gsgpu_lgkcd_ras_query_utcl2_poison_status(struct gsgpu_device *adev)
-{
-	return false;
-}
-
-int gsgpu_lgkcd_check_and_lock_kcd(struct gsgpu_device *adev)
-{
-	return kgd2kcd_check_and_lock_kcd();
-}
-
-void gsgpu_lgkcd_unlock_kcd(struct gsgpu_device *adev)
-{
-	kgd2kcd_unlock_kcd();
 }
 
 u64 gsgpu_lgkcd_xcp_memory_size(struct gsgpu_device *adev, int xcp_id)

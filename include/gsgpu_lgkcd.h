@@ -140,7 +140,6 @@ struct lgkcd_process_info {
 	uint32_t evicted_bos;
 	struct delayed_work restore_userptr_work;
 	struct pid *pid;
-	bool block_mmu_notifications;
 };
 
 int gsgpu_lgkcd_init(void);
@@ -153,12 +152,6 @@ void gsgpu_lgkcd_interrupt(struct gsgpu_device *adev,
 void gsgpu_lgkcd_device_probe(struct gsgpu_device *adev);
 void gsgpu_lgkcd_device_init(struct gsgpu_device *adev);
 void gsgpu_lgkcd_device_fini_sw(struct gsgpu_device *adev);
-int gsgpu_lgkcd_check_and_lock_kcd(struct gsgpu_device *adev);
-void gsgpu_lgkcd_unlock_kcd(struct gsgpu_device *adev);
-int gsgpu_lgkcd_submit_ib(struct gsgpu_device *adev,
-				enum kgd_engine_type engine,
-				uint32_t vmid, uint64_t gpu_addr,
-				uint32_t *ib_cmd, uint32_t ib_len);
 void gsgpu_lgkcd_set_compute_idle(struct gsgpu_device *adev, bool idle);
 bool gsgpu_lgkcd_have_atomics_support(struct gsgpu_device *adev);
 int gsgpu_lgkcd_flush_gpu_tlb_vmid(struct gsgpu_device *adev,
@@ -220,11 +213,6 @@ int gsgpu_lgkcd_alloc_gtt_mem(struct gsgpu_device *adev, size_t size,
 				void **mem_obj, uint64_t *gpu_addr,
 				void **cpu_ptr, bool mqd_gfx9);
 void gsgpu_lgkcd_free_gtt_mem(struct gsgpu_device *adev, void *mem_obj);
-int gsgpu_lgkcd_alloc_gws(struct gsgpu_device *adev, size_t size,
-				void **mem_obj);
-void gsgpu_lgkcd_free_gws(struct gsgpu_device *adev, void *mem_obj);
-int gsgpu_lgkcd_add_gws_to_process(void *info, void *gws, struct kgd_mem **mem);
-int gsgpu_lgkcd_remove_gws_from_process(void *info, void *mem);
 uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 				      enum kgd_engine_type type);
 void gsgpu_lgkcd_get_local_mem_info(struct gsgpu_device *adev,
@@ -239,11 +227,6 @@ int gsgpu_lgkcd_get_dmabuf_info(struct gsgpu_device *adev, int dma_buf_fd,
 				  uint64_t *bo_size, void *metadata_buffer,
 				  size_t buffer_size, uint32_t *metadata_size,
 				  uint32_t *flags, int8_t *xcp_id);
-uint8_t gsgpu_lgkcd_get_xgmi_hops_count(struct gsgpu_device *dst,
-					  struct gsgpu_device *src);
-int gsgpu_lgkcd_get_xgmi_bandwidth_mbytes(struct gsgpu_device *dst,
-					    struct gsgpu_device *src,
-					    bool is_min);
 int gsgpu_lgkcd_get_pcie_bandwidth_mbytes(struct gsgpu_device *adev, bool is_min);
 int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 					uint32_t *payload);
@@ -321,12 +304,6 @@ int gsgpu_lgkcd_gpuvm_export_dmabuf(struct kgd_mem *mem,
 void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev);
 int gsgpu_lgkcd_get_tile_config(struct gsgpu_device *adev,
 				struct tile_config *config);
-void gsgpu_lgkcd_ras_poison_consumption_handler(struct gsgpu_device *adev,
-				bool reset);
-bool gsgpu_lgkcd_bo_mapped_to_dev(struct gsgpu_device *adev, struct kgd_mem *mem);
-void gsgpu_lgkcd_block_mmu_notifications(void *p);
-int gsgpu_lgkcd_criu_resume(void *p);
-bool gsgpu_lgkcd_ras_query_utcl2_poison_status(struct gsgpu_device *adev);
 int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 		uint64_t size, u32 alloc_flag, int8_t xcp_id);
 void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,

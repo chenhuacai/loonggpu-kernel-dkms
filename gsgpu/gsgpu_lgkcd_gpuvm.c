@@ -1614,58 +1614,6 @@ create_evict_fence_fail:
 	return ret;
 }
 
-/**
- * gsgpu_lgkcd_gpuvm_pin_bo() - Pins a BO using following criteria
- * @bo: Handle of buffer object being pinned
- * @domain: Domain into which BO should be pinned
- *
- *   - USERPTR BOs are UNPINNABLE and will return error
- *   - All other BO types (GTT, VRAM, MMIO and DOORBELL) will have their
- *     PIN count incremented. It is valid to PIN a BO multiple times
- *
- * Return: ZERO if successful in pinning, Non-Zero in case of error.
- */
-/* static int gsgpu_lgkcd_gpuvm_pin_bo(struct gsgpu_bo *bo, u32 domain)
-{
-	int ret = 0;
-
-	ret = gsgpu_bo_reserve(bo, false);
-	if (unlikely(ret))
-		return ret;
-
-	ret = gsgpu_bo_pin_restricted(bo, domain, 0, 0);
-	if (ret)
-		pr_err("Error in Pinning BO to domain: %d\n", domain);
-
-	ret = ttm_bo_wait(&bo->tbo, false, false);
-	if (ret)
-		pr_err("Error in wait BO to domain: %d\n", domain);
-
-	gsgpu_bo_unreserve(bo);
-
-	return ret;
-} */
-
-/**
- * gsgpu_lgkcd_gpuvm_unpin_bo() - Unpins BO using following criteria
- * @bo: Handle of buffer object being unpinned
- *
- *   - Is a illegal request for USERPTR BOs and is ignored
- *   - All other BO types (GTT, VRAM, MMIO and DOORBELL) will have their
- *     PIN count decremented. Calls to UNPIN must balance calls to PIN
- */
-/* static void gsgpu_lgkcd_gpuvm_unpin_bo(struct gsgpu_bo *bo)
-{
-	int ret = 0;
-
-	ret = gsgpu_bo_reserve(bo, false);
-	if (unlikely(ret))
-		return;
-
-	gsgpu_bo_unpin(bo);
-	gsgpu_bo_unreserve(bo);
-} */
-
 int gsgpu_lgkcd_gpuvm_set_vm_pasid(struct gsgpu_device *adev,
 				     struct gsgpu_vm *avm, u32 pasid)
 
@@ -1775,37 +1723,6 @@ uint64_t gsgpu_lgkcd_gpuvm_get_process_page_dir(void *drm_priv)
 	struct gsgpu_vm *avm = drm_priv_to_vm(drm_priv);
 
 	return avm->pd_phys_addr >> GSGPU_GPU_PAGE_SHIFT;
-}
-
-void gsgpu_lgkcd_block_mmu_notifications(void *p)
-{
-	struct lgkcd_process_info *pinfo = (struct lgkcd_process_info *)p;
-
-	mutex_lock(&pinfo->lock);
-	WRITE_ONCE(pinfo->block_mmu_notifications, true);
-	mutex_unlock(&pinfo->lock);
-}
-
-int gsgpu_lgkcd_criu_resume(void *p)
-{
-	int ret = 0;
-	struct lgkcd_process_info *pinfo = (struct lgkcd_process_info *)p;
-
-	mutex_lock(&pinfo->lock);
-	pr_debug("scheduling work\n");
-	mutex_lock(&pinfo->notifier_lock);
-	pinfo->evicted_bos++;
-	mutex_unlock(&pinfo->notifier_lock);
-	if (!READ_ONCE(pinfo->block_mmu_notifications)) {
-		ret = -EINVAL;
-		goto out_unlock;
-	}
-	WRITE_ONCE(pinfo->block_mmu_notifications, false);
-	schedule_delayed_work(&pinfo->restore_userptr_work, 0);
-
-out_unlock:
-	mutex_unlock(&pinfo->lock);
-	return ret;
 }
 
 size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev,
@@ -2519,12 +2436,6 @@ int gsgpu_lgkcd_evict_userptr(struct kgd_mem *mem,
 	struct lgkcd_process_info *process_info = mem->process_info;
 	int r = 0;
 
-	/* Do not process MMU notifications during CRIU restore until
-	 * KCD_CRIU_OP_RESUME IOCTL is received
-	 */
-	if (READ_ONCE(process_info->block_mmu_notifications))
-		return 0;
-
 	mutex_lock(&process_info->notifier_lock);
 
 	mem->invalid++;
@@ -3068,93 +2979,6 @@ ttm_reserve_fail:
 	return ret;
 }
 
-int gsgpu_lgkcd_add_gws_to_process(void *info, void *gws, struct kgd_mem **mem)
-{
-	struct lgkcd_process_info *process_info = (struct lgkcd_process_info *)info;
-	struct gsgpu_bo *gws_bo = (struct gsgpu_bo *)gws;
-	int ret;
-
-	if (!info || !gws)
-		return -EINVAL;
-
-	*mem = kzalloc(sizeof(struct kgd_mem), GFP_KERNEL);
-	if (!*mem)
-		return -ENOMEM;
-
-	mutex_init(&(*mem)->lock);
-	INIT_LIST_HEAD(&(*mem)->attachments);
-	(*mem)->bo = gsgpu_bo_ref(gws_bo);
-	(*mem)->domain = GSGPU_GEM_DOMAIN_GWS;
-	(*mem)->process_info = process_info;
-	add_kgd_mem_to_kcd_bo_list(*mem, process_info, false);
-	gsgpu_sync_create(&(*mem)->sync);
-
-
-	/* Validate gws bo the first time it is added to process */
-	mutex_lock(&(*mem)->process_info->lock);
-	ret = gsgpu_bo_reserve(gws_bo, false);
-	if (unlikely(ret)) {
-		pr_err("Reserve gws bo failed %d\n", ret);
-		goto bo_reservation_failure;
-	}
-
-	ret = gsgpu_lgkcd_bo_validate(gws_bo, GSGPU_GEM_DOMAIN_GWS, true);
-	if (ret) {
-		pr_err("GWS BO validate failed %d\n", ret);
-		goto bo_validation_failure;
-	}
-	/* GWS resource is shared b/t gsgpu and lgkcd
-	 * Add process eviction fence to bo so they can
-	 * evict each other.
-	 */
-	gsgpu_bo_fence(gws_bo, &process_info->eviction_fence->base, true);
-
-	gsgpu_bo_unreserve(gws_bo);
-	mutex_unlock(&(*mem)->process_info->lock);
-
-	return ret;
-
-bo_validation_failure:
-	gsgpu_bo_unreserve(gws_bo);
-bo_reservation_failure:
-	mutex_unlock(&(*mem)->process_info->lock);
-	gsgpu_sync_free(&(*mem)->sync);
-	remove_kgd_mem_from_kcd_bo_list(*mem, process_info);
-	gsgpu_bo_unref(&gws_bo);
-	mutex_destroy(&(*mem)->lock);
-	kfree(*mem);
-	*mem = NULL;
-	return ret;
-}
-
-int gsgpu_lgkcd_remove_gws_from_process(void *info, void *mem)
-{
-	int ret;
-	struct lgkcd_process_info *process_info = (struct lgkcd_process_info *)info;
-	struct kgd_mem *kgd_mem = (struct kgd_mem *)mem;
-	struct gsgpu_bo *gws_bo = kgd_mem->bo;
-
-	/* Remove BO from process's validate list so restore worker won't touch
-	 * it anymore
-	 */
-	remove_kgd_mem_from_kcd_bo_list(kgd_mem, process_info);
-
-	ret = gsgpu_bo_reserve(gws_bo, false);
-	if (unlikely(ret)) {
-		pr_err("Reserve gws bo failed %d\n", ret);
-		//TODO add BO back to validate_list?
-		return ret;
-	}
-	gsgpu_lgkcd_remove_eviction_fence(gws_bo,
-			process_info->eviction_fence, NULL, NULL);
-	gsgpu_bo_unreserve(gws_bo);
-	gsgpu_sync_free(&kgd_mem->sync);
-	gsgpu_bo_unref(&gws_bo);
-	mutex_destroy(&kgd_mem->lock);
-	kfree(mem);
-	return 0;
-}
-
 /* Returns GPU-specific tiling mode information */
 int gsgpu_lgkcd_get_tile_config(struct gsgpu_device *adev,
 				struct tile_config *config)
@@ -3169,17 +2993,6 @@ int gsgpu_lgkcd_get_tile_config(struct gsgpu_device *adev,
 	config->num_ranks = 0;
 
 	return 0;
-}
-
-bool gsgpu_lgkcd_bo_mapped_to_dev(struct gsgpu_device *adev, struct kgd_mem *mem)
-{
-	struct kcd_mem_attachment *entry;
-
-	list_for_each_entry(entry, &mem->attachments, list) {
-		if (entry->is_mapped && entry->adev == adev)
-			return true;
-	}
-	return false;
 }
 
 #if defined(CONFIG_DEBUG_FS)
