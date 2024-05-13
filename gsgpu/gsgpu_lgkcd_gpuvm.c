@@ -2002,6 +2002,9 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 		return -EBUSY;
 	}
 
+	/* No more MMU notifiers */
+	gsgpu_mn_unregister(mem->bo);
+
 	/* Make sure restore workers don't access the BO any more */
 	mutex_lock(&process_info->lock);
 	list_del(&mem->validate_list.head);
@@ -2010,7 +2013,6 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 	/* Free user pages if necessary */
 	if (mem->user_pages) {
 		pr_debug("%s: Freeing user_pages array\n", __func__);
-		gsgpu_mn_unregister(mem->bo);
 		if (mem->user_pages[0]) {
 			release_pages(mem->user_pages,
 					mem->bo->tbo.ttm->num_pages);
@@ -2736,13 +2738,15 @@ static int validate_invalid_user_pages(struct lgkcd_process_info *process_info)
 		}
 
 		/* Validate succeeded, now the BO owns the pages, free
-		 * our copy of the pointer array. Put this BO back on
-		 * the userptr_valid_list. If we need to revalidate
-		 * it, we need to start from scratch.
-		 */
+		* our copy of the pointer array. Put this BO back on
+		* the userptr_valid_list. If we need to revalidate
+		* it, we need to start from scratch.
+		*/
 		kvfree(mem->user_pages);
 		mem->user_pages = NULL;
-	
+		list_move_tail(&mem->validate_list.head,
+			       &process_info->userptr_valid_list);
+
 		/* Update mapping. If the BO was not validated
 		 * (because we couldn't get user pages), this will
 		 * clear the page table entries, which will result in
@@ -2800,9 +2804,6 @@ static int confirm_valid_user_pages_locked(struct lgkcd_process_info *process_in
 			ret = -EAGAIN;
 			continue;
 		}
-
-		list_move_tail(&mem->validate_list.head,
-			       &process_info->userptr_valid_list);
 	}
 
 	return ret;
@@ -2858,14 +2859,14 @@ static void gsgpu_lgkcd_restore_userptr_worker(struct work_struct *work)
 	 * reference counting inside KCD will handle this case.
 	 */
 	mutex_lock(&process_info->notifier_lock);
-	if (process_info->evicted_bos != evicted_bos)
-		goto unlock_notifier_out;
 
 	if (confirm_valid_user_pages_locked(process_info)) {
 		WARN(1, "User pages unexpectedly invalid");
 		goto unlock_notifier_out;
 	}
 
+	if (process_info->evicted_bos != evicted_bos)
+		goto unlock_notifier_out;
 	process_info->evicted_bos = evicted_bos = 0;
 
 	if (kgd2kcd_resume_mm(mm)) {

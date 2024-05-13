@@ -412,7 +412,8 @@ int gsgpu_mn_register(struct gsgpu_bo *bo, unsigned long addr)
 {
 	unsigned long end = addr + gsgpu_bo_size(bo) - 1;
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
-	enum gsgpu_mn_type type = GSGPU_MN_TYPE_GFX;
+	enum gsgpu_mn_type type =
+		bo->kcd_bo ? GSGPU_MN_TYPE_VDD : GSGPU_MN_TYPE_GFX;
 	struct gsgpu_mn *amn;
 	struct gsgpu_mn_node *node = NULL, *new_node;
 	struct list_head bos;
