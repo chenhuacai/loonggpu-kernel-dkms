@@ -1962,7 +1962,7 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 
 allocate_init_user_pages_failed:
 	remove_kgd_mem_from_kcd_bo_list(*mem, avm->process_info);
-	gsgpu_bo_unref(&bo);
+	drm_gem_object_put_unlocked(&bo->gem_base);
 	/* Don't unreserve system mem limit twice */
 	goto err_out;
 err_bo_create:
@@ -2063,7 +2063,7 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 		dma_buf_put(mem->dmabuf);
 
 	/* Free the BO*/
-	gsgpu_bo_unref(&mem->bo);
+	drm_gem_object_put_unlocked(&mem->bo->gem_base);
 
 	if (!use_release_notifier)
 		kfree(mem);
