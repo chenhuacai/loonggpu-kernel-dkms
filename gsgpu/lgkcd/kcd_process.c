@@ -1152,6 +1152,7 @@ static void kcd_process_notifier_release_internal(struct kcd_process *p)
 	cancel_delayed_work_sync(&p->restore_work);
 
 	/* Indicate to other users that MM is no longer valid */
+	void *mm = p->mm;
 	p->mm = NULL;
 	kcd_dbg_trap_disable(p);
 
@@ -1173,7 +1174,7 @@ static void kcd_process_notifier_release_internal(struct kcd_process *p)
 		srcu_read_unlock(&kcd_processes_srcu, idx);
 	}
 
-	mmu_notifier_unregister_no_release(&p->mmu_notifier, p->mm);
+	mmu_notifier_unregister_no_release(&p->mmu_notifier, mm);
 	mmu_notifier_call_srcu(&p->rcu, &kcd_process_destroy_delayed);
 }
 
