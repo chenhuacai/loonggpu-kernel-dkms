@@ -29,16 +29,16 @@ LGKCD_FILES	:= $(LGKCD_PATH)/kcd_module.o \
 		$(LGKCD_PATH)/kcd_process.o \
 		$(LGKCD_PATH)/kcd_queue.o \
 		$(LGKCD_PATH)/kcd_mqd_manager.o \
-		$(LGKCD_PATH)/kcd_mqd_manager_lg200.o \
+		$(LGKCD_PATH)/kcd_mqd_manager_lg2xx.o \
 		$(LGKCD_PATH)/kcd_kernel_queue.o \
 		$(LGKCD_PATH)/kcd_packet_manager.o \
-		$(LGKCD_PATH)/kcd_packet_manager_lg200.o \
+		$(LGKCD_PATH)/kcd_packet_manager_lg2xx.o \
 		$(LGKCD_PATH)/kcd_process_queue_manager.o \
 		$(LGKCD_PATH)/kcd_device_queue_manager.o \
-		$(LGKCD_PATH)/kcd_device_queue_manager_lg200.o \
+		$(LGKCD_PATH)/kcd_device_queue_manager_lg2xx.o \
 		$(LGKCD_PATH)/kcd_interrupt.o \
 		$(LGKCD_PATH)/kcd_events.o \
-		$(LGKCD_PATH)/lg200_event_interrupt.o \
+		$(LGKCD_PATH)/lg2xx_event_interrupt.o \
 		$(LGKCD_PATH)/kcd_smi_events.o \
 		$(LGKCD_PATH)/kcd_crat.o \
 		$(LGKCD_PATH)/kcd_debug.o
