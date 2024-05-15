@@ -125,6 +125,23 @@ err1:
 	return r;
 }
 
+static int gfx_gpu_get_cu_info(struct gsgpu_device *adev)
+{
+	struct gsgpu_cu_info *acu_info = &adev->gfx.cu_info;
+
+	memset(acu_info, 0, sizeof(*acu_info));
+
+	acu_info->simd_per_cu = 4;
+	acu_info->max_waves_per_simd = 10;
+	acu_info->wave_front_size = 32;
+	acu_info->max_scratch_slots_per_cu = 0;
+	acu_info->lds_size = 128;
+
+	acu_info->number = 2;
+
+	return 0;
+}
+
 static int gfx_gpu_early_init(struct gsgpu_device *adev)
 {
 	u32 gb_addr_config;
@@ -173,6 +190,12 @@ static int gfx_gpu_early_init(struct gsgpu_device *adev)
 		break;
 	}
 	adev->gfx.config.gb_addr_config = gb_addr_config;
+
+	gfx_gpu_get_cu_info(adev);
+
+	adev->gfx.mec.num_mec = 1;
+	adev->gfx.mec.num_pipe_per_mec = 1;
+	adev->gfx.mec.num_queue_per_pipe = 128;
 
 	return 0;
 }
