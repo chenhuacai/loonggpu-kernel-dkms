@@ -148,7 +148,6 @@ int gsgpu_hdmi_resume(struct gsgpu_device *adev)
 	u32 reg_val;
 
 	for (link = 0; link < 2; link++) {
-		dc_crtc_enable(adev->mode_info.crtcs[link], true);
 		dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), adev->dc->hdmi_ctrl_reg);
 		dc_writel(adev, DC_HDMI_ZONEIDLE_REG + (link * 0x10), 0x00400040);
 
@@ -159,6 +158,7 @@ int gsgpu_hdmi_resume(struct gsgpu_device *adev)
 		reg_val |= 0x4;
 		dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), reg_val);
 		dc_writel(adev, DC_HDMI_AUDIO_SAMPLE_REG + (link * 0x10), 0x1);
+		dc_crtc_enable(adev->mode_info.crtcs[link], true);
 	}
 
 	return 0;

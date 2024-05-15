@@ -195,8 +195,8 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 		value |= (DC_FB_FORMAT32 & CRTC_CFG_FORMAT_MASK);
 		break;
 	}
-	temp = value | CRTC_CFG_ENABLE;
 
+	temp = value;
 	dc_writel(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link), stride_reg);
 
 	value = ((timing->hdisplay & CRTC_HPIXEL_MASK) << CRTC_HPIXEL_SHIFT);
@@ -257,6 +257,12 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		crtc_pan |= CRTC_PANCFG_CLKEN;
 		hsync_val |= CRTC_HSYNC_POLSE;
 		vsync_val |= CRTC_VSYNC_POLSE;
+
+		dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, crtc_id), hdmi_phy);
+		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
+		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
+		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
+		dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
 	} else {
 		crtc_cfg &= ~CRTC_CFG_ENABLE;
 		hdmi_phy &= ~HDMI_PHY_CTRL_ENABLE;
@@ -264,13 +270,14 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		crtc_pan &= ~CRTC_PANCFG_CLKEN;
 		hsync_val &= ~CRTC_HSYNC_POLSE;
 		vsync_val &= ~CRTC_VSYNC_POLSE;
+
+		dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
+		dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, crtc_id), hdmi_phy);
+		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
+		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
+		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
 	}
 
-	dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
-	dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, crtc_id), hdmi_phy);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
 
 	return true;
 }

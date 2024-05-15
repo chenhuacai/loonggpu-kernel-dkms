@@ -602,7 +602,10 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 				timing.use_dma = CRTC_CFG_DMA_128;
 		}
 
+		dc_crtc_enable(acrtc, false);
+		msleep(20);
 		dc_submit_timing_update(adev->dc, acrtc->crtc_id, &timing);
+		dc_crtc_enable(acrtc, true);
 
 		bridge = adev->mode_info.encoders[acrtc->crtc_id]->bridge;
 		if (bridge)
