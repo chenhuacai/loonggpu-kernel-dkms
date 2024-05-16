@@ -23,17 +23,14 @@
 
 #include "kcd_device_queue_manager.h"
 
-static int update_qpd_lg200(struct device_queue_manager *dqm,
+static int update_qpd_lg2xx(struct device_queue_manager *dqm,
 			 struct qcm_process_device *qpd);
-static void init_sdma_vm_lg200(struct device_queue_manager *dqm, struct queue *q,
-			    struct qcm_process_device *qpd);
 
-void device_queue_manager_init_lg200(
+void device_queue_manager_init_lg2xx(
 	struct device_queue_manager_asic_ops *asic_ops)
 {
-	asic_ops->update_qpd = update_qpd_lg200;
-	asic_ops->init_sdma_vm = init_sdma_vm_lg200;
-	asic_ops->mqd_manager_init = mqd_manager_init_lg200;
+	asic_ops->update_qpd = update_qpd_lg2xx;
+	asic_ops->mqd_manager_init = mqd_manager_init_lg2xx;
 }
 
 static uint32_t compute_sh_mem_bases_64bit(struct kcd_process_device *pdd)
@@ -45,7 +42,7 @@ static uint32_t compute_sh_mem_bases_64bit(struct kcd_process_device *pdd)
 		private_base;
 }
 
-static int update_qpd_lg200(struct device_queue_manager *dqm,
+static int update_qpd_lg2xx(struct device_queue_manager *dqm,
 			 struct qcm_process_device *qpd)
 {
 	struct kcd_process_device *pdd;
@@ -65,11 +62,4 @@ static int update_qpd_lg200(struct device_queue_manager *dqm,
 	pr_debug("sh_mem_bases 0x%X\n", qpd->sh_mem_bases);
 
 	return 0;
-}
-
-static void init_sdma_vm_lg200(struct device_queue_manager *dqm, struct queue *q,
-			    struct qcm_process_device *qpd)
-{
-	/* Not needed on SDMAv4 onwards any more */
-	q->properties.sdma_vm_addr = 0;
 }

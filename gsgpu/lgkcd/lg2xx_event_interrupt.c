@@ -25,7 +25,7 @@
 #include "gsgpu_lgkcd.h"
 #include "kcd_smi_events.h"
 
-struct lg200_ih_ring_entry {
+struct lg2xx_ih_ring_entry {
 	uint32_t source_id;
 	uint32_t data;
 	uint32_t ring_id;
@@ -34,13 +34,13 @@ struct lg200_ih_ring_entry {
 
 #define LG200_INTSRC_CP_END_OF_PIPE	0xB5
 
-static bool lg200_event_interrupt_isr(struct kcd_node *dev,
+static bool lg2xx_event_interrupt_isr(struct kcd_node *dev,
 					const uint32_t *ih_ring_entry,
 					uint32_t *patched_ihre,
 					bool *patched_flag)
 {
-	const struct lg200_ih_ring_entry *ihre =
-			(const struct lg200_ih_ring_entry *)ih_ring_entry;
+	const struct lg2xx_ih_ring_entry *ihre =
+			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
 	unsigned int vmid;
 	uint16_t pasid;
 
@@ -58,11 +58,11 @@ static bool lg200_event_interrupt_isr(struct kcd_node *dev,
 	return ihre->source_id == LG200_INTSRC_CP_END_OF_PIPE;
 }
 
-static void lg200_event_interrupt_wq(struct kcd_node *dev,
+static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
 					const uint32_t *ih_ring_entry)
 {
-	const struct lg200_ih_ring_entry *ihre =
-			(const struct lg200_ih_ring_entry *)ih_ring_entry;
+	const struct lg2xx_ih_ring_entry *ihre =
+			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
 	uint32_t context_id = ihre->data & 0xfffffff;
 	u32 pasid = (ihre->ring_id & 0xffff0000) >> 16;
 
@@ -73,7 +73,7 @@ static void lg200_event_interrupt_wq(struct kcd_node *dev,
 		kcd_signal_event_interrupt(pasid, context_id, 28);
 }
 
-const struct kcd_event_interrupt_class event_interrupt_class_lg200 = {
-	.interrupt_isr = lg200_event_interrupt_isr,
-	.interrupt_wq = lg200_event_interrupt_wq,
+const struct kcd_event_interrupt_class event_interrupt_class_lg2xx = {
+	.interrupt_isr = lg2xx_event_interrupt_isr,
+	.interrupt_wq = lg2xx_event_interrupt_wq,
 };

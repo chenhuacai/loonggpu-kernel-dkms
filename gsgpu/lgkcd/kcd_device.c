@@ -61,7 +61,7 @@ static void kcd_device_info_set_sdma_info(struct kcd_dev *kcd)
 
 static void kcd_device_info_set_event_interrupt_class(struct kcd_dev *kcd)
 {
-	kcd->device_info.event_interrupt_class = &event_interrupt_class_lg200;
+	kcd->device_info.event_interrupt_class = &event_interrupt_class_lg2xx;
 }
 
 static void kcd_device_info_init(struct kcd_dev *kcd,

@@ -1217,7 +1217,7 @@ void uninit_queue(struct queue *q);
 void print_queue_properties(struct queue_properties *q);
 void print_queue(struct queue *q);
 
-struct mqd_manager *mqd_manager_init_lg200(enum KCD_MQD_TYPE type,
+struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		struct kcd_node *dev);
 struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev);
 void device_queue_manager_uninit(struct device_queue_manager *dqm);
@@ -1344,7 +1344,7 @@ int pm_update_grace_period(struct packet_manager *pm, uint32_t grace_period);
 uint64_t kcd_get_number_elems(struct kcd_dev *kcd);
 
 /* Events */
-extern const struct kcd_event_interrupt_class event_interrupt_class_lg200;
+extern const struct kcd_event_interrupt_class event_interrupt_class_lg2xx;
 
 extern const struct kcd_device_global_init_class device_global_init_class_cik;
 
