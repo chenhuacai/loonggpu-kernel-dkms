@@ -8,7 +8,7 @@ struct gsgpu_mn;
 
 enum gsgpu_mn_type {
 	GSGPU_MN_TYPE_GFX,
-	GSGPU_MN_TYPE_HSA,
+	GSGPU_MN_TYPE_VDD,
 };
 
 #if defined(CONFIG_MMU_NOTIFIER)

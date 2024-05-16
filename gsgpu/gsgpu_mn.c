@@ -245,6 +245,58 @@ static int gsgpu_mn_invalidate_range_start_gfx(struct mmu_notifier *mn,
 }
 
 /**
+ * gsgpu_mn_invalidate_range_start_hsa - callback to notify about mm change
+ *
+ * @mn: our notifier
+ * @mm: the mm this callback is about
+ * @start: start of updated range
+ * @end: end of updated range
+ *
+ * We temporarily evict all BOs between start and end. This
+ * necessitates evicting all user-mode queues of the process. The BOs
+ * are restorted in gsgpu_mn_invalidate_range_end_hsa.
+ */
+static int gsgpu_mn_invalidate_range_start_vdd(struct mmu_notifier *mn,
+						 struct mm_struct *mm,
+						 unsigned long start,
+						 unsigned long end,
+						 bool blockable)
+{
+	struct gsgpu_mn *amn = container_of(mn, struct gsgpu_mn, mn);
+	struct interval_tree_node *it;
+
+	/* notification is exclusive, but interval is inclusive */
+	end -= 1;
+
+	if (gsgpu_mn_read_lock(amn, blockable))
+		return -EAGAIN;
+
+	it = interval_tree_iter_first(&amn->objects, start, end);
+	while (it) {
+		struct gsgpu_mn_node *node;
+		struct gsgpu_bo *bo;
+
+		if (!blockable) {
+			gsgpu_mn_read_unlock(amn);
+			return -EAGAIN;
+		}
+
+		node = container_of(it, struct gsgpu_mn_node, it);
+		it = interval_tree_iter_next(it, start, end);
+
+		list_for_each_entry(bo, &node->bos, mn_list) {
+			struct kgd_mem *mem = bo->kcd_bo;
+
+			if (gsgpu_ttm_tt_affect_userptr(bo->tbo.ttm,
+							 start, end))
+				gsgpu_lgkcd_evict_userptr(mem, mm);
+		}
+	}
+
+	return 0;
+}
+
+/**
  * gsgpu_mn_invalidate_range_end - callback to notify about mm change
  *
  * @mn: our notifier
@@ -272,6 +324,11 @@ static const struct mmu_notifier_ops gsgpu_mn_ops[] = {
 		.invalidate_range_start = gsgpu_mn_invalidate_range_start_gfx,
 		.invalidate_range_end = gsgpu_mn_invalidate_range_end,
 #endif
+	},
+	[GSGPU_MN_TYPE_VDD] = {
+		.release = gsgpu_mn_release,
+		.invalidate_range_start = gsgpu_mn_invalidate_range_start_vdd,
+		.invalidate_range_end = gsgpu_mn_invalidate_range_end,
 	},
 };
 

@@ -2455,8 +2455,8 @@ out:
  * restore, where we get updated page addresses. This function only
  * ensures that GPU access to the BO is stopped.
  */
-int gsgpu_lgkcd_evict_userptr(void *mm,
-				unsigned long cur_seq, struct kgd_mem *mem)
+int gsgpu_lgkcd_evict_userptr(struct kgd_mem *mem,
+				struct mm_struct *mm)
 {
 	struct lgkcd_process_info *process_info = mem->process_info;
 	int r = 0;
@@ -2520,8 +2520,6 @@ static int update_invalid_user_pages(struct lgkcd_process_info *process_info,
 			continue;
 
 		bo = mem->bo;
-		if (mem->bo->tbo.ttm->pages[0])
-			release_pages(mem->bo->tbo.ttm->pages, mem->bo->tbo.ttm->num_pages);
 
 		/* BO reservations and getting user pages (hmm_range_fault)
 		 * must happen outside the notifier lock
@@ -2543,6 +2541,10 @@ static int update_invalid_user_pages(struct lgkcd_process_info *process_info,
 				return -EAGAIN;
 			}
 		}
+
+		if (mem->bo->tbo.ttm->pages[0])
+			release_pages(mem->bo->tbo.ttm->pages,
+				      mem->bo->tbo.ttm->num_pages);
 
 		/* Get updated user pages */
 		ret = gsgpu_ttm_tt_get_user_pages(bo->tbo.ttm, bo->tbo.ttm->pages);

@@ -186,8 +186,8 @@ int kcd_debugfs_kcd_mem_limits(struct seq_file *m, void *data);
 bool lgkcd_fence_check_mm(struct dma_fence *f, struct mm_struct *mm);
 struct gsgpu_lgkcd_fence *to_gsgpu_lgkcd_fence(struct dma_fence *f);
 int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo);
-int gsgpu_lgkcd_evict_userptr(void *mm,
-				unsigned long cur_seq, struct kgd_mem *mem);
+int gsgpu_lgkcd_evict_userptr(struct kgd_mem *mem,
+				struct mm_struct *mm);
 #else
 static inline
 bool lgkcd_fence_check_mm(struct dma_fence *f, struct mm_struct *mm)
@@ -208,8 +208,8 @@ int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo)
 }
 
 static inline
-int gsgpu_lgkcd_evict_userptr(void *mm,
-				unsigned long cur_seq, struct kgd_mem *mem)
+int gsgpu_lgkcd_evict_userptr(struct kgd_mem *mem,
+				struct mm_struct *mm)
 {
 	return 0;
 }
