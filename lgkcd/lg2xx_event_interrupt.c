@@ -28,7 +28,7 @@
 struct lg2xx_ih_ring_entry {
 	uint32_t source_id;
 	uint32_t data;
-	uint32_t ring_id;
+	uint32_t reserved;
 	uint32_t reserved;
 };
 
@@ -41,19 +41,6 @@ static bool lg2xx_event_interrupt_isr(struct kcd_node *dev,
 {
 	const struct lg2xx_ih_ring_entry *ihre =
 			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
-	unsigned int vmid;
-	uint16_t pasid;
-
-	/* Only handle interrupts from KFD VMIDs */
-	vmid  = (ihre->ring_id & 0x0000ff00) >> 8;
-	if (vmid < dev->vm_info.first_vmid_kcd ||
-	    vmid > dev->vm_info.last_vmid_kcd)
-		return false;
-
-	/* If there is no valid PASID, it's likely a firmware bug */
-	pasid = (ihre->ring_id & 0xffff0000) >> 16;
-	if (WARN_ONCE(pasid == 0, "FW bug: No PASID in KFD interrupt"))
-		return false;
 
 	return ihre->source_id == LG200_INTSRC_CP_END_OF_PIPE;
 }
@@ -64,10 +51,6 @@ static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
 	const struct lg2xx_ih_ring_entry *ihre =
 			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
 	uint32_t context_id = ihre->data & 0xfffffff;
-	u32 pasid = (ihre->ring_id & 0xffff0000) >> 16;
-
-	if (pasid == 0)
-		return;
 
 	if (ihre->source_id == LG200_INTSRC_CP_END_OF_PIPE)
 		kcd_signal_event_interrupt(pasid, context_id, 28);
