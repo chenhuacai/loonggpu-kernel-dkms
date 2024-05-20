@@ -27,9 +27,9 @@
 
 struct lg2xx_ih_ring_entry {
 	uint32_t source_id;
-	uint32_t data;
-	uint32_t reserved;
-	uint32_t reserved;
+	uint32_t data1; /* event id*/
+	uint32_t data2; /* pasid */
+	uint32_t data3;
 };
 
 #define LG200_INTSRC_CP_END_OF_PIPE	0xB5
@@ -50,7 +50,8 @@ static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
 {
 	const struct lg2xx_ih_ring_entry *ihre =
 			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
-	uint32_t context_id = ihre->data & 0xfffffff;
+	uint32_t context_id = ihre->data1 & 0xfffffff;
+	uint32_t pasid = ihre->data2 & 0xfffffff;
 
 	if (ihre->source_id == LG200_INTSRC_CP_END_OF_PIPE)
 		kcd_signal_event_interrupt(pasid, context_id, 28);
