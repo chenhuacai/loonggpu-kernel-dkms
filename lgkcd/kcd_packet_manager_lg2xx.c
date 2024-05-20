@@ -124,6 +124,7 @@ static int pm_query_status(struct packet_manager *pm, uint32_t *buffer,
 	packet = (struct pm_query_status *)buffer;
 	memset(buffer, 0, sizeof(struct pm_query_status));
 
+	packet->cmd32 = LG2XX_SCMD32(LG2XX_SCMD32_OP_WB64, 0);
 	packet->addr_hi = upper_32_bits((uint64_t)fence_address);
 	packet->addr_lo = lower_32_bits((uint64_t)fence_address);
 	packet->data_hi = upper_32_bits((uint64_t)fence_value);
