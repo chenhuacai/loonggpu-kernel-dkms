@@ -26,8 +26,7 @@
 #include <linux/slab.h>
 #include "kcd_priv.h"
 #include "kcd_device_queue_manager.h"
-#include "kcd_pm4_headers_vi.h"
-#include "kcd_pm4_headers_aldebaran.h"
+#include "kcd_pm_headers_lg2xx.h"
 #include "cwsr_trap_handler.h"
 #include "gsgpu_lgkcd.h"
 #include "kcd_smi_events.h"
@@ -262,12 +261,9 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 	 * calculate max size of runlist packet.
 	 * There can be only 2 packets at once
 	 */
-	map_process_packet_size = KCD_GC_VERSION(kcd) == IP_VERSION(9, 4, 2) ?
-				sizeof(struct pm4_mes_map_process_aldebaran) :
-				sizeof(struct pm4_mes_map_process);
+	map_process_packet_size = sizeof(struct pm_map_process);
 	size += (KCD_MAX_NUM_OF_PROCESSES * map_process_packet_size +
-		max_num_of_queues_per_device * sizeof(struct pm4_mes_map_queues)
-		+ sizeof(struct pm4_mes_runlist)) * 2;
+		max_num_of_queues_per_device * sizeof(struct pm_map_queues)) * 2;
 
 	/* Add size of HIQ & DIQ */
 	size += KCD_KERNEL_QUEUE_SIZE * 2;

@@ -30,10 +30,6 @@
 #include "kcd_kernel_queue.h"
 #include "kcd_priv.h"
 #include "kcd_device_queue_manager.h"
-#include "kcd_pm4_headers.h"
-#include "kcd_pm4_opcodes.h"
-
-#define PM4_COUNT_ZERO (((1 << 15) - 1) << 16)
 
 /* Initialize a kernel queue, including allocations of GART memory
  * needed for the queue.
@@ -43,7 +39,6 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 {
 	struct queue_properties prop;
 	int retval;
-	union PM4_MES_TYPE_3_HEADER nop;
 
 	if (WARN_ON(type != KCD_QUEUE_TYPE_DIQ && type != KCD_QUEUE_TYPE_HIQ))
 		return false;
@@ -52,14 +47,9 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 			queue_size);
 
 	memset(&prop, 0, sizeof(prop));
-	memset(&nop, 0, sizeof(nop));
-
-	nop.opcode = IT_NOP;
-	nop.type = PM4_TYPE_3;
-	nop.u32all |= PM4_COUNT_ZERO;
 
 	kq->dev = dev;
-	kq->nop_packet = nop.u32all;
+	kq->nop_packet = LG2XX_SCMD32_OP_NOP;
 	switch (type) {
 	case KCD_QUEUE_TYPE_DIQ:
 		kq->mqd_mgr = dev->dqm->mqd_mgrs[KCD_MQD_TYPE_DIQ];

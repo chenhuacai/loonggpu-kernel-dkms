@@ -33,7 +33,6 @@
 #include "kcd_priv.h"
 #include "kcd_device_queue_manager.h"
 #include "kcd_mqd_manager.h"
-#include "cik_regs.h"
 #include "kcd_kernel_queue.h"
 #include "gsgpu_lgkcd.h"
 #include "kcd_debug.h"
