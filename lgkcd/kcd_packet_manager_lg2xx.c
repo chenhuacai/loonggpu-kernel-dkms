@@ -134,6 +134,21 @@ static int pm_query_status(struct packet_manager *pm, uint32_t *buffer,
 	return 0;
 }
 
+static int pm_submit_one_queue(struct packet_manager *pm, uint32_t *buffer,
+			uint32_t pasid,	uint32_t queue_id)
+{
+	struct pm_submit_queue *packet;
+
+	packet = (struct pm_submit_queue *)buffer;
+	memset(buffer, 0, sizeof(struct pm_submit_queue));
+
+	packet->cmd32 = LG2XX_SCMD32(LG2XX_SCMD32_OP_DOORBELL, 0);
+	packet->pasid = pasid;
+	packet->queue_id = queue_id;
+
+	return 0;
+}
+
 const struct packet_manager_funcs kcd_lg2xx_pm_funcs = {
 	.map_process		= pm_map_process,
 	.runlist		= pm_runlist,
@@ -143,6 +158,7 @@ const struct packet_manager_funcs kcd_lg2xx_pm_funcs = {
 	.set_grace_period       = pm_set_grace_period,
 	.query_status		= pm_query_status,
 	.release_mem		= NULL,
+	.submit_queue		= pm_submit_one_queue,
 	.map_process_size	= sizeof(struct pm_map_process),
 	.runlist_size		= 0,
 	.set_resources_size	= 0,
@@ -151,4 +167,5 @@ const struct packet_manager_funcs kcd_lg2xx_pm_funcs = {
 	.set_grace_period_size  = 0,
 	.query_status_size	= sizeof(struct pm_query_status),
 	.release_mem_size	= 0,
+	.submit_queue_size	= sizeof(struct pm_submit_queue)
 };

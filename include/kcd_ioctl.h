@@ -1450,6 +1450,19 @@ struct kcd_ioctl_dbg_trap_args {
 	};
 };
 
+/**
+ * kcd_ioctl_submit_queue_args
+ *
+ * Arguments to submit a queue.
+ *
+ *     @queue_id - the queue id to be submitted
+ *
+ */
+struct kcd_ioctl_submit_queue_args {
+	__u32 queue_id;
+	__u32 pad;
+};
+
 #define LGKCD_IOCTL_BASE 'K'
 #define LGKCD_IO(nr)			_IO(LGKCD_IOCTL_BASE, nr)
 #define LGKCD_IOR(nr, type)		_IOR(LGKCD_IOCTL_BASE, nr, type)
@@ -1564,7 +1577,10 @@ struct kcd_ioctl_dbg_trap_args {
 #define LGKCD_IOC_DBG_TRAP			\
 		LGKCD_IOWR(0x24, struct kcd_ioctl_dbg_trap_args)
 
+#define LGKCD_IOC_SUBMIT_QUEUE			\
+		LGKCD_IOWR(0x25, struct kcd_ioctl_submit_queue_args)
+
 #define LGKCD_COMMAND_START		0x01
-#define LGKCD_COMMAND_END		0x25
+#define LGKCD_COMMAND_END		0x26
 
 #endif

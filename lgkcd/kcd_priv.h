@@ -1309,6 +1309,8 @@ struct packet_manager_funcs {
 	int (*query_status)(struct packet_manager *pm, uint32_t *buffer,
 			uint64_t fence_address,	uint64_t fence_value);
 	int (*release_mem)(uint64_t gpu_addr, uint32_t *buffer);
+	int (*submit_queue)(struct packet_manager *pm, uint32_t *buffer,
+			uint32_t pasid, uint32_t queue_id);
 
 	/* Packet sizes */
 	int map_process_size;
@@ -1319,6 +1321,7 @@ struct packet_manager_funcs {
 	int set_grace_period_size;
 	int query_status_size;
 	int release_mem_size;
+	int submit_queue_size;
 };
 
 extern const struct packet_manager_funcs kcd_lg2xx_pm_funcs;
@@ -1339,6 +1342,8 @@ int pm_send_unmap_queue(struct packet_manager *pm,
 void pm_release_ib(struct packet_manager *pm);
 
 int pm_update_grace_period(struct packet_manager *pm, uint32_t grace_period);
+
+int pm_submit_queue(struct packet_manager *pm, uint32_t pasid, uint32_t queue_id);
 
 /* Following PM funcs can be shared among VI and AI */
 

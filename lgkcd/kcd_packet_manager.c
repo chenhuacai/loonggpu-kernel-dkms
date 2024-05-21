@@ -486,6 +486,34 @@ out:
 	return retval;
 }
 
+int pm_submit_queue(struct packet_manager *pm,
+			uint32_t pasid,
+			uint32_t queue_id)
+{
+	uint32_t *buffer, size;
+	int retval = 0;
+
+	size = pm->pmf->submit_queue_size;
+	mutex_lock(&pm->lock);
+	kq_acquire_packet_buffer(pm->priv_queue,
+			size / sizeof(uint32_t), (unsigned int **)&buffer);
+	if (!buffer) {
+		pr_err("Failed to allocate buffer on kernel queue\n");
+		retval = -EBUSY;
+		goto out;
+	}
+
+	retval = pm->pmf->submit_queue(pm, buffer, pasid, queue_id);
+	if (!retval)
+		kq_submit_packet(pm->priv_queue);
+	else
+		kq_rollback_packet(pm->priv_queue);
+
+out:
+	mutex_unlock(&pm->lock);
+	return retval;
+}
+
 void pm_release_ib(struct packet_manager *pm)
 {
 	mutex_lock(&pm->lock);

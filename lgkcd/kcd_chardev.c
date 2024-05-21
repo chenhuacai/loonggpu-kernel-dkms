@@ -1897,6 +1897,40 @@ out:
 	return r;
 }
 
+static int kcd_ioctl_submit_queue(struct file *filep, struct kcd_process *p, void *data)
+{
+	struct kcd_ioctl_submit_queue_args *args = data;
+	struct queue *q;
+	struct kcd_process_device *pdd;
+	struct device_queue_manager *dqm;
+	struct kcd_node *dev;
+	struct process_queue_manager *pqm = &p->pqm;
+
+	dqm = NULL;
+
+	q = pqm_get_user_queue(pqm, args->queue_id);
+	if (!q) {
+		pr_err("Queue id does not match any known queue\n");
+		return -EINVAL;
+	}
+
+	dev = q->device;
+	if (WARN_ON(!dev))
+		return -ENODEV;
+
+	pdd = kcd_get_process_device_data(dev, pqm->process);
+	if (!pdd) {
+		pr_err("Process device data doesn't exist\n");
+		return -1;
+	}
+
+	dqm = q->device->dqm;
+	if (dqm)
+		return dqm->ops.submit_queue(dqm, &pdd->qpd, q);
+
+	return -1;
+}
+
 #define LGKCD_IOCTL_DEF(ioctl, _func, _flags) \
 	[_IOC_NR(ioctl)] = {.cmd = ioctl, .func = _func, .flags = _flags, \
 			    .cmd_drv = 0, .name = #ioctl}
@@ -2006,6 +2040,9 @@ static const struct amdkcd_ioctl_desc amdkcd_ioctls[] = {
 
 	LGKCD_IOCTL_DEF(LGKCD_IOC_DBG_TRAP,
 			kcd_ioctl_set_debug_trap, 0),
+
+	LGKCD_IOCTL_DEF(LGKCD_IOC_SUBMIT_QUEUE,
+			kcd_ioctl_submit_queue, 0),
 };
 
 #define LGKCD_CORE_IOCTL_COUNT	ARRAY_SIZE(amdkcd_ioctls)

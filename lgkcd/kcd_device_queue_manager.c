@@ -1724,6 +1724,13 @@ failed_try_destroy_debugged_queue:
 	return retval;
 }
 
+static int submit_queue_cpsch(struct device_queue_manager *dqm,
+				struct qcm_process_device *qpd,
+				struct queue *q)
+{
+	return pm_submit_queue(&dqm->packet_mgr, q->process->pasid, q->queue);
+}
+
 /*
  * Low bits must be 0000/FFFF as required by HW, high bits must be 0 to
  * stay in user mode.
@@ -2092,6 +2099,7 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.reset_queues = reset_queues_cpsch;
 		dqm->ops.get_queue_checkpoint_info = get_queue_checkpoint_info;
 		dqm->ops.checkpoint_mqd = checkpoint_mqd;
+		dqm->ops.submit_queue = submit_queue_cpsch;
 		break;
 	case KCD_SCHED_POLICY_NO_HWS:
 		/* initialize dqm for no cp scheduling */

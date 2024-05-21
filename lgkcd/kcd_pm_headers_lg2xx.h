@@ -52,5 +52,10 @@ struct pm_unmap_queues {
 	uint32_t	data;
 };
 
+struct pm_submit_queue {
+	uint32_t	cmd32;
+	uint32_t	pasid;
+	uint32_t	queue_id;
+};
 #endif
 
