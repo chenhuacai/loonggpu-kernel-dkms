@@ -155,11 +155,6 @@ extern bool debug_evictions;
 
 extern struct mutex kcd_processes_mutex;
 
-enum cache_policy {
-	cache_policy_coherent,
-	cache_policy_noncoherent
-};
-
 #define KCD_GC_VERSION(dev) (0)
 #define KCD_IS_SOC15(dev)   (0)
 #define KCD_SUPPORT_XNACK_PER_PROCESS(dev) (0)

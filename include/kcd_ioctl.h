@@ -90,45 +90,6 @@ struct kcd_ioctl_get_available_memory_args {
 	__u32 pad;
 };
 
-struct kcd_dbg_device_info_entry {
-	__u64 exception_status;
-	__u64 lds_base;
-	__u64 lds_limit;
-	__u64 scratch_base;
-	__u64 scratch_limit;
-	__u64 gpuvm_base;
-	__u64 gpuvm_limit;
-	__u32 gpu_id;
-	__u32 location_id;
-	__u32 vendor_id;
-	__u32 device_id;
-	__u32 revision_id;
-	__u32 subsystem_vendor_id;
-	__u32 subsystem_device_id;
-	__u32 fw_version;
-	__u32 gfx_target_version;
-	__u32 simd_count;
-	__u32 max_waves_per_simd;
-	__u32 array_count;
-	__u32 simd_arrays_per_engine;
-	__u32 num_xcc;
-	__u32 capability;
-};
-
-/* For kcd_ioctl_set_memory_policy_args.default_policy and alternate_policy */
-#define KCD_IOC_CACHE_POLICY_COHERENT 0
-#define KCD_IOC_CACHE_POLICY_NONCOHERENT 1
-
-struct kcd_ioctl_set_memory_policy_args {
-	__u64 alternate_aperture_base;	/* to KFD */
-	__u64 alternate_aperture_size;	/* to KFD */
-
-	__u32 gpu_id;			/* to KFD */
-	__u32 default_policy;		/* to KFD */
-	__u32 alternate_policy;		/* to KFD */
-	__u32 pad;
-};
-
 /*
  * All counters are monotonic. They are used for profiling of compute jobs.
  * The profiling is done by userspace.
@@ -185,32 +146,6 @@ struct kcd_ioctl_get_process_apertures_new_args {
 	__u32 pad;
 };
 
-#define MAX_ALLOWED_NUM_POINTS    100
-#define MAX_ALLOWED_AW_BUFF_SIZE 4096
-#define MAX_ALLOWED_WAC_BUFF_SIZE  128
-
-struct kcd_ioctl_dbg_register_args {
-	__u32 gpu_id;		/* to KFD */
-	__u32 pad;
-};
-
-struct kcd_ioctl_dbg_unregister_args {
-	__u32 gpu_id;		/* to KFD */
-	__u32 pad;
-};
-
-struct kcd_ioctl_dbg_address_watch_args {
-	__u64 content_ptr;		/* a pointer to the actual content */
-	__u32 gpu_id;		/* to KFD */
-	__u32 buf_size_in_bytes;	/*including gpu_id and buf_size */
-};
-
-struct kcd_ioctl_dbg_wave_control_args {
-	__u64 content_ptr;		/* a pointer to the actual content */
-	__u32 gpu_id;		/* to KFD */
-	__u32 buf_size_in_bytes;	/*including gpu_id and buf_size */
-};
-
 #define KCD_INVALID_FD     0xffffffff
 
 /* Matching HSA_EVENTTYPE */
@@ -219,8 +154,6 @@ struct kcd_ioctl_dbg_wave_control_args {
 #define KCD_IOC_EVENT_DEVICESTATECHANGE		2
 #define KCD_IOC_EVENT_HW_EXCEPTION		3
 #define KCD_IOC_EVENT_SYSTEM_EVENT		4
-#define KCD_IOC_EVENT_DEBUG_EVENT		5
-#define KCD_IOC_EVENT_PROFILE_EVENT		6
 #define KCD_IOC_EVENT_QUEUE_EVENT		7
 #define KCD_IOC_EVENT_MEMORY			8
 
@@ -236,11 +169,8 @@ struct kcd_ioctl_dbg_wave_control_args {
 
 /* For kcd_event_data.hw_exception_data.reset_cause. */
 #define KCD_HW_EXCEPTION_GPU_HANG	0
-#define KCD_HW_EXCEPTION_ECC		1
 
 /* For kcd_hsa_memory_exception_data.ErrorType */
-#define KCD_MEM_ERR_NO_RAS		0
-#define KCD_MEM_ERR_SRAM_ECC		1
 #define KCD_MEM_ERR_POISON_CONSUMED	2
 #define KCD_MEM_ERR_GPU_HANG		3
 
@@ -729,9 +659,6 @@ struct kcd_ioctl_submit_queue_args {
 #define LGKCD_IOC_DESTROY_QUEUE		\
 		LGKCD_IOWR(0x03, struct kcd_ioctl_destroy_queue_args)
 
-#define LGKCD_IOC_SET_MEMORY_POLICY		\
-		LGKCD_IOW(0x04, struct kcd_ioctl_set_memory_policy_args)
-
 #define LGKCD_IOC_GET_CLOCK_COUNTERS		\
 		LGKCD_IOWR(0x05, struct kcd_ioctl_get_clock_counters_args)
 
@@ -755,18 +682,6 @@ struct kcd_ioctl_submit_queue_args {
 
 #define LGKCD_IOC_WAIT_EVENTS			\
 		LGKCD_IOWR(0x0C, struct kcd_ioctl_wait_events_args)
-
-#define LGKCD_IOC_DBG_REGISTER_DEPRECATED	\
-		LGKCD_IOW(0x0D, struct kcd_ioctl_dbg_register_args)
-
-#define LGKCD_IOC_DBG_UNREGISTER_DEPRECATED	\
-		LGKCD_IOW(0x0E, struct kcd_ioctl_dbg_unregister_args)
-
-#define LGKCD_IOC_DBG_ADDRESS_WATCH_DEPRECATED	\
-		LGKCD_IOW(0x0F, struct kcd_ioctl_dbg_address_watch_args)
-
-#define LGKCD_IOC_DBG_WAVE_CONTROL_DEPRECATED	\
-		LGKCD_IOW(0x10, struct kcd_ioctl_dbg_wave_control_args)
 
 #define LGKCD_IOC_SET_SCRATCH_BACKING_VA	\
 		LGKCD_IOWR(0x11, struct kcd_ioctl_set_scratch_backing_va_args)

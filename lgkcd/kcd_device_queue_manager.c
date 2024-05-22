@@ -1617,68 +1617,6 @@ static int submit_queue_cpsch(struct device_queue_manager *dqm,
 /* APE1 limit is inclusive and 64K aligned. */
 #define APE1_LIMIT_ALIGNMENT 0xFFFF
 
-static bool set_cache_memory_policy(struct device_queue_manager *dqm,
-				   struct qcm_process_device *qpd,
-				   enum cache_policy default_policy,
-				   enum cache_policy alternate_policy,
-				   void __user *alternate_aperture_base,
-				   uint64_t alternate_aperture_size)
-{
-	bool retval = true;
-
-	if (!dqm->asic_ops.set_cache_memory_policy)
-		return retval;
-
-	dqm_lock(dqm);
-
-	if (alternate_aperture_size == 0) {
-		/* base > limit disables APE1 */
-		qpd->sh_mem_ape1_base = 1;
-		qpd->sh_mem_ape1_limit = 0;
-	} else {
-		/*
-		 * In FSA64, APE1_Base[63:0] = { 16{SH_MEM_APE1_BASE[31]},
-		 *			SH_MEM_APE1_BASE[31:0], 0x0000 }
-		 * APE1_Limit[63:0] = { 16{SH_MEM_APE1_LIMIT[31]},
-		 *			SH_MEM_APE1_LIMIT[31:0], 0xFFFF }
-		 * Verify that the base and size parameters can be
-		 * represented in this format and convert them.
-		 * Additionally restrict APE1 to user-mode addresses.
-		 */
-
-		uint64_t base = (uintptr_t)alternate_aperture_base;
-		uint64_t limit = base + alternate_aperture_size - 1;
-
-		if (limit <= base || (base & APE1_FIXED_BITS_MASK) != 0 ||
-		   (limit & APE1_FIXED_BITS_MASK) != APE1_LIMIT_ALIGNMENT) {
-			retval = false;
-			goto out;
-		}
-
-		qpd->sh_mem_ape1_base = base >> 16;
-		qpd->sh_mem_ape1_limit = limit >> 16;
-	}
-
-	retval = dqm->asic_ops.set_cache_memory_policy(
-			dqm,
-			qpd,
-			default_policy,
-			alternate_policy,
-			alternate_aperture_base,
-			alternate_aperture_size);
-
-	if ((dqm->sched_policy == KCD_SCHED_POLICY_NO_HWS) && (qpd->vmid != 0))
-		program_sh_mem_settings(dqm, qpd);
-
-	pr_debug("sh_mem_config: 0x%x, ape1_base: 0x%x, ape1_limit: 0x%x\n",
-		qpd->sh_mem_config, qpd->sh_mem_ape1_base,
-		qpd->sh_mem_ape1_limit);
-
-out:
-	dqm_unlock(dqm);
-	return retval;
-}
-
 static int process_termination_nocpsch(struct device_queue_manager *dqm,
 		struct qcm_process_device *qpd)
 {
@@ -1888,7 +1826,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.uninitialize = uninitialize;
 		dqm->ops.create_kernel_queue = create_kernel_queue_cpsch;
 		dqm->ops.destroy_kernel_queue = destroy_kernel_queue_cpsch;
-		dqm->ops.set_cache_memory_policy = set_cache_memory_policy;
 		dqm->ops.process_termination = process_termination_cpsch;
 		dqm->ops.evict_process_queues = evict_process_queues_cpsch;
 		dqm->ops.restore_process_queues = restore_process_queues_cpsch;
@@ -1907,7 +1844,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.unregister_process = unregister_process;
 		dqm->ops.initialize = initialize_nocpsch;
 		dqm->ops.uninitialize = uninitialize;
-		dqm->ops.set_cache_memory_policy = set_cache_memory_policy;
 		dqm->ops.process_termination = process_termination_nocpsch;
 		dqm->ops.evict_process_queues = evict_process_queues_nocpsch;
 		dqm->ops.restore_process_queues =

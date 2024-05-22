@@ -396,60 +396,6 @@ static int kcd_ioctl_update_queue(struct file *filp, struct kcd_process *p,
 	return retval;
 }
 
-static int kcd_ioctl_set_memory_policy(struct file *filep,
-					struct kcd_process *p, void *data)
-{
-	struct kcd_ioctl_set_memory_policy_args *args = data;
-	int err = 0;
-	struct kcd_process_device *pdd;
-	enum cache_policy default_policy, alternate_policy;
-
-	if (args->default_policy != KCD_IOC_CACHE_POLICY_COHERENT
-	    && args->default_policy != KCD_IOC_CACHE_POLICY_NONCOHERENT) {
-		return -EINVAL;
-	}
-
-	if (args->alternate_policy != KCD_IOC_CACHE_POLICY_COHERENT
-	    && args->alternate_policy != KCD_IOC_CACHE_POLICY_NONCOHERENT) {
-		return -EINVAL;
-	}
-
-	mutex_lock(&p->mutex);
-	pdd = kcd_process_device_data_by_id(p, args->gpu_id);
-	if (!pdd) {
-		pr_debug("Could not find gpu id 0x%x\n", args->gpu_id);
-		err = -EINVAL;
-		goto err_pdd;
-	}
-
-	pdd = kcd_bind_process_to_device(pdd->dev, p);
-	if (IS_ERR(pdd)) {
-		err = -ESRCH;
-		goto out;
-	}
-
-	default_policy = (args->default_policy == KCD_IOC_CACHE_POLICY_COHERENT)
-			 ? cache_policy_coherent : cache_policy_noncoherent;
-
-	alternate_policy =
-		(args->alternate_policy == KCD_IOC_CACHE_POLICY_COHERENT)
-		   ? cache_policy_coherent : cache_policy_noncoherent;
-
-	if (!pdd->dev->dqm->ops.set_cache_memory_policy(pdd->dev->dqm,
-				&pdd->qpd,
-				default_policy,
-				alternate_policy,
-				(void __user *)args->alternate_aperture_base,
-				args->alternate_aperture_size))
-		err = -EINVAL;
-
-out:
-err_pdd:
-	mutex_unlock(&p->mutex);
-
-	return err;
-}
-
 static int kcd_ioctl_dbg_register(struct file *filep,
 				struct kcd_process *p, void *data)
 {
@@ -1476,9 +1422,6 @@ static const struct amdkcd_ioctl_desc amdkcd_ioctls[] = {
 	LGKCD_IOCTL_DEF(LGKCD_IOC_DESTROY_QUEUE,
 			kcd_ioctl_destroy_queue, 0),
 
-	LGKCD_IOCTL_DEF(LGKCD_IOC_SET_MEMORY_POLICY,
-			kcd_ioctl_set_memory_policy, 0),
-
 	LGKCD_IOCTL_DEF(LGKCD_IOC_GET_CLOCK_COUNTERS,
 			kcd_ioctl_get_clock_counters, 0),
 
@@ -1502,18 +1445,6 @@ static const struct amdkcd_ioctl_desc amdkcd_ioctls[] = {
 
 	LGKCD_IOCTL_DEF(LGKCD_IOC_WAIT_EVENTS,
 			kcd_ioctl_wait_events, 0),
-
-	LGKCD_IOCTL_DEF(LGKCD_IOC_DBG_REGISTER_DEPRECATED,
-			kcd_ioctl_dbg_register, 0),
-
-	LGKCD_IOCTL_DEF(LGKCD_IOC_DBG_UNREGISTER_DEPRECATED,
-			kcd_ioctl_dbg_unregister, 0),
-
-	LGKCD_IOCTL_DEF(LGKCD_IOC_DBG_ADDRESS_WATCH_DEPRECATED,
-			kcd_ioctl_dbg_address_watch, 0),
-
-	LGKCD_IOCTL_DEF(LGKCD_IOC_DBG_WAVE_CONTROL_DEPRECATED,
-			kcd_ioctl_dbg_wave_control, 0),
 
 	LGKCD_IOCTL_DEF(LGKCD_IOC_SET_SCRATCH_BACKING_VA,
 			kcd_ioctl_set_scratch_backing_va, 0),

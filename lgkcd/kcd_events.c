@@ -1067,7 +1067,7 @@ void kcd_signal_reset_event(struct kcd_node *dev)
 	unsigned int temp;
 	uint32_t id, idx;
 	int reset_cause = atomic_read(&dev->sram_ecc_flag) ?
-			KCD_HW_EXCEPTION_ECC :
+			KCD_HW_EXCEPTION_GPU_HANG :
 			KCD_HW_EXCEPTION_GPU_HANG;
 
 	/* Whole gpu reset caused by GPU hang and memory is lost */
@@ -1076,7 +1076,7 @@ void kcd_signal_reset_event(struct kcd_node *dev)
 	hw_exception_data.reset_cause = reset_cause;
 
 	memset(&memory_exception_data, 0, sizeof(memory_exception_data));
-	memory_exception_data.ErrorType = KCD_MEM_ERR_SRAM_ECC;
+	memory_exception_data.ErrorType = 0;
 	memory_exception_data.failure.imprecise = true;
 
 	idx = srcu_read_lock(&kcd_processes_srcu);
@@ -1099,8 +1099,7 @@ void kcd_signal_reset_event(struct kcd_node *dev)
 				set_event(ev);
 				spin_unlock(&ev->lock);
 			}
-			if (ev->type == KCD_EVENT_TYPE_MEMORY &&
-			    reset_cause == KCD_HW_EXCEPTION_ECC) {
+			if (ev->type == KCD_EVENT_TYPE_MEMORY) {
 				spin_lock(&ev->lock);
 				ev->memory_exception_data = memory_exception_data;
 				ev->memory_exception_data.gpu_id = user_gpu_id;
@@ -1135,7 +1134,7 @@ void kcd_signal_poison_consumed_event(struct kcd_node *dev, u32 pasid)
 	memset(&hw_exception_data, 0, sizeof(hw_exception_data));
 	hw_exception_data.gpu_id = user_gpu_id;
 	hw_exception_data.memory_lost = 1;
-	hw_exception_data.reset_cause = KCD_HW_EXCEPTION_ECC;
+	hw_exception_data.reset_cause = 0;
 
 	memset(&memory_exception_data, 0, sizeof(memory_exception_data));
 	memory_exception_data.ErrorType = KCD_MEM_ERR_POISON_CONSUMED;
