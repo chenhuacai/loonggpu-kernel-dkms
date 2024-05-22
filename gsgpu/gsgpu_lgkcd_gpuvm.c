@@ -2964,22 +2964,6 @@ ttm_reserve_fail:
 	return ret;
 }
 
-/* Returns GPU-specific tiling mode information */
-int gsgpu_lgkcd_get_tile_config(struct gsgpu_device *adev,
-				struct tile_config *config)
-{
-	config->gb_addr_config = 0;
-	config->tile_config_ptr = NULL;
-	config->num_tile_configs = 0;
-	config->macro_tile_config_ptr = NULL;
-	config->num_macro_tile_configs = 0;
-
-	config->num_banks = 0;
-	config->num_ranks = 0;
-
-	return 0;
-}
-
 #if defined(CONFIG_DEBUG_FS)
 
 int kcd_debugfs_kcd_mem_limits(struct seq_file *m, void *data)

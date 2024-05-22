@@ -567,7 +567,6 @@ struct qcm_process_device {
 	uint32_t gds_size;
 	uint32_t num_gws;
 	uint32_t num_oac;
-	uint32_t sh_hidden_private_base;
 
 	/* IB memory */
 	struct kgd_mem *ib_mem;

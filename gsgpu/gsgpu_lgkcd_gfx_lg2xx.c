@@ -471,16 +471,6 @@ static bool get_atc_vmid_pasid_mapping_info(struct gsgpu_device *adev,
 	return value;
 }
 
-static void set_scratch_backing_va(struct gsgpu_device *adev,
-					uint64_t va, uint32_t vmid)
-{
-#if 0
-	lock_srbm(adev, 0, 0, 0, vmid);
-	WREG32(mmSH_HIDDEN_PRIVATE_BASE_VMID, va);
-	unlock_srbm(adev);
-#endif
-}
-
 static void set_vm_context_page_table_base(struct gsgpu_device *adev,
 			uint32_t vmid, uint64_t page_table_base)
 {
@@ -524,7 +514,6 @@ const struct kcd2kgd_calls gfx_lg2xx_kcd2kgd = {
 	.hqd_sdma_destroy = kgd_hqd_sdma_destroy,
 	.wave_control_execute = kgd_wave_control_execute,
 	.get_atc_vmid_pasid_mapping_info = get_atc_vmid_pasid_mapping_info,
-	.set_scratch_backing_va = set_scratch_backing_va,
 	.set_vm_context_page_table_base = set_vm_context_page_table_base,
 	.read_vmid_from_vmfault_reg = read_vmid_from_vmfault_reg,
 };

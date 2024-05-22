@@ -257,35 +257,6 @@ struct kcd_ioctl_wait_events_args {
 	__u32 wait_result;		/* from KFD */
 };
 
-struct kcd_ioctl_set_scratch_backing_va_args {
-	__u64 va_addr;	/* to KFD */
-	__u32 gpu_id;	/* to KFD */
-	__u32 pad;
-};
-
-struct kcd_ioctl_get_tile_config_args {
-	/* to KFD: pointer to tile array */
-	__u64 tile_config_ptr;
-	/* to KFD: pointer to macro tile array */
-	__u64 macro_tile_config_ptr;
-	/* to KFD: array size allocated by user mode
-	 * from KFD: array size filled by kernel
-	 */
-	__u32 num_tile_configs;
-	/* to KFD: array size allocated by user mode
-	 * from KFD: array size filled by kernel
-	 */
-	__u32 num_macro_tile_configs;
-
-	__u32 gpu_id;		/* to KFD */
-	__u32 gb_addr_config;	/* from KFD */
-	__u32 num_banks;		/* from KFD */
-	__u32 num_ranks;		/* from KFD */
-	/* struct size can be extended later if needed
-	 * without breaking ABI compatibility
-	 */
-};
-
 struct kcd_ioctl_acquire_vm_args {
 	__u32 drm_fd;	/* to KFD */
 	__u32 gpu_id;	/* to KFD */
@@ -682,12 +653,6 @@ struct kcd_ioctl_submit_queue_args {
 
 #define LGKCD_IOC_WAIT_EVENTS			\
 		LGKCD_IOWR(0x0C, struct kcd_ioctl_wait_events_args)
-
-#define LGKCD_IOC_SET_SCRATCH_BACKING_VA	\
-		LGKCD_IOWR(0x11, struct kcd_ioctl_set_scratch_backing_va_args)
-
-#define LGKCD_IOC_GET_TILE_CONFIG                                      \
-		LGKCD_IOWR(0x12, struct kcd_ioctl_get_tile_config_args)
 
 #define LGKCD_IOC_GET_PROCESS_APERTURES_NEW	\
 		LGKCD_IOWR(0x14,		\

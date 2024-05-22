@@ -134,17 +134,6 @@ struct kgd2kcd_shared_resources {
 	bool enable_mes;
 };
 
-struct tile_config {
-	uint32_t *tile_config_ptr;
-	uint32_t *macro_tile_config_ptr;
-	uint32_t num_tile_configs;
-	uint32_t num_macro_tile_configs;
-
-	uint32_t gb_addr_config;
-	uint32_t num_banks;
-	uint32_t num_ranks;
-};
-
 #define KCD_MAX_NUM_OF_QUEUES_PER_DEVICE_DEFAULT 4096
 
 /**
@@ -178,9 +167,6 @@ struct tile_config {
  *
  * @hqd_sdma_destroy: Destructs and preempts the SDMA queue assigned to that
  * SDMA hqd slot.
- *
- * @set_scratch_backing_va: Sets VA for scratch backing memory of a VMID.
- * Only used for no cp scheduling mode
  *
  * @set_vm_context_page_table_base: Program page table base for a VMID
  *
@@ -255,13 +241,6 @@ struct kcd2kgd_calls {
 	bool (*get_atc_vmid_pasid_mapping_info)(struct gsgpu_device *adev,
 					uint8_t vmid,
 					uint16_t *p_pasid);
-
-	/* No longer needed from GFXv9 onward. The scratch base address is
-	 * passed to the shader by the CP. It's the user mode driver's
-	 * responsibility.
-	 */
-	void (*set_scratch_backing_va)(struct gsgpu_device *adev,
-				uint64_t va, uint32_t vmid);
 
 	void (*set_vm_context_page_table_base)(struct gsgpu_device *adev,
 			uint32_t vmid, uint64_t page_table_base);

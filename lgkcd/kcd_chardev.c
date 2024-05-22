@@ -639,88 +639,6 @@ static int kcd_ioctl_wait_events(struct file *filp, struct kcd_process *p,
 			(args->wait_for_all != 0),
 			&args->timeout, &args->wait_result);
 }
-static int kcd_ioctl_set_scratch_backing_va(struct file *filep,
-					struct kcd_process *p, void *data)
-{
-	struct kcd_ioctl_set_scratch_backing_va_args *args = data;
-	struct kcd_process_device *pdd;
-	struct kcd_node *dev;
-	long err;
-
-	mutex_lock(&p->mutex);
-	pdd = kcd_process_device_data_by_id(p, args->gpu_id);
-	if (!pdd) {
-		err = -EINVAL;
-		goto err_pdd;
-	}
-	dev = pdd->dev;
-
-	pdd = kcd_bind_process_to_device(dev, p);
-	if (IS_ERR(pdd)) {
-		err = PTR_ERR(pdd);
-		goto bind_process_to_device_fail;
-	}
-
-	pdd->qpd.sh_hidden_private_base = args->va_addr;
-
-	mutex_unlock(&p->mutex);
-
-	if (dev->dqm->sched_policy == KCD_SCHED_POLICY_NO_HWS &&
-	    pdd->qpd.vmid != 0 && dev->kcd2kgd->set_scratch_backing_va)
-		dev->kcd2kgd->set_scratch_backing_va(
-			dev->adev, args->va_addr, pdd->qpd.vmid);
-
-	return 0;
-
-bind_process_to_device_fail:
-err_pdd:
-	mutex_unlock(&p->mutex);
-	return err;
-}
-
-static int kcd_ioctl_get_tile_config(struct file *filep,
-		struct kcd_process *p, void *data)
-{
-	struct kcd_ioctl_get_tile_config_args *args = data;
-	struct kcd_process_device *pdd;
-	struct tile_config config;
-	int err = 0;
-
-	mutex_lock(&p->mutex);
-	pdd = kcd_process_device_data_by_id(p, args->gpu_id);
-	mutex_unlock(&p->mutex);
-	if (!pdd)
-		return -EINVAL;
-
-	gsgpu_lgkcd_get_tile_config(pdd->dev->adev, &config);
-
-	args->gb_addr_config = config.gb_addr_config;
-	args->num_banks = config.num_banks;
-	args->num_ranks = config.num_ranks;
-
-	if (args->num_tile_configs > config.num_tile_configs)
-		args->num_tile_configs = config.num_tile_configs;
-	err = copy_to_user((void __user *)args->tile_config_ptr,
-			config.tile_config_ptr,
-			args->num_tile_configs * sizeof(uint32_t));
-	if (err) {
-		args->num_tile_configs = 0;
-		return -EFAULT;
-	}
-
-	if (args->num_macro_tile_configs > config.num_macro_tile_configs)
-		args->num_macro_tile_configs =
-				config.num_macro_tile_configs;
-	err = copy_to_user((void __user *)args->macro_tile_config_ptr,
-			config.macro_tile_config_ptr,
-			args->num_macro_tile_configs * sizeof(uint32_t));
-	if (err) {
-		args->num_macro_tile_configs = 0;
-		return -EFAULT;
-	}
-
-	return 0;
-}
 
 static int kcd_ioctl_acquire_vm(struct file *filep, struct kcd_process *p,
 				void *data)
@@ -1445,12 +1363,6 @@ static const struct amdkcd_ioctl_desc amdkcd_ioctls[] = {
 
 	LGKCD_IOCTL_DEF(LGKCD_IOC_WAIT_EVENTS,
 			kcd_ioctl_wait_events, 0),
-
-	LGKCD_IOCTL_DEF(LGKCD_IOC_SET_SCRATCH_BACKING_VA,
-			kcd_ioctl_set_scratch_backing_va, 0),
-
-	LGKCD_IOCTL_DEF(LGKCD_IOC_GET_TILE_CONFIG,
-			kcd_ioctl_get_tile_config, 0),
 
 	LGKCD_IOCTL_DEF(LGKCD_IOC_GET_PROCESS_APERTURES_NEW,
 			kcd_ioctl_get_process_apertures_new, 0),

@@ -218,10 +218,6 @@ static int allocate_vmid(struct device_queue_manager *dqm,
 	/* invalidate the VM context after pasid and vmid mapping is set up */
 	kcd_flush_tlb(qpd_to_pdd(qpd), TLB_FLUSH_LEGACY);
 
-	if (dqm->dev->kcd2kgd->set_scratch_backing_va)
-		dqm->dev->kcd2kgd->set_scratch_backing_va(dqm->dev->adev,
-				qpd->sh_hidden_private_base, qpd->vmid);
-
 	return 0;
 }
 

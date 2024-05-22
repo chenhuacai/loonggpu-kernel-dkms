@@ -302,8 +302,6 @@ int gsgpu_lgkcd_gpuvm_import_dmabuf(struct gsgpu_device *adev,
 int gsgpu_lgkcd_gpuvm_export_dmabuf(struct kgd_mem *mem,
 				      struct dma_buf **dmabuf);
 void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev);
-int gsgpu_lgkcd_get_tile_config(struct gsgpu_device *adev,
-				struct tile_config *config);
 int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 		uint64_t size, u32 alloc_flag, int8_t xcp_id);
 void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,
