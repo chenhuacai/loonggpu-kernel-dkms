@@ -292,56 +292,6 @@ int kcd_dbg_send_exception_to_runtime(struct kcd_process *p,
 	return 0;
 }
 
-static int kcd_dbg_set_queue_workaround(struct queue *q, bool enable)
-{
-	struct mqd_update_info minfo = {0};
-	int err;
-
-	if (!q)
-		return 0;
-
-	if (!kcd_dbg_has_cwsr_workaround(q->device))
-		return 0;
-
-	if (enable && q->properties.is_user_cu_masked)
-		return -EBUSY;
-
-	minfo.update_flag = enable ? UPDATE_FLAG_DBG_WA_ENABLE : UPDATE_FLAG_DBG_WA_DISABLE;
-
-	q->properties.is_dbg_wa = enable;
-	err = q->device->dqm->ops.update_queue(q->device->dqm, q, &minfo);
-	if (err)
-		q->properties.is_dbg_wa = false;
-
-	return err;
-}
-
-static int kcd_dbg_set_workaround(struct kcd_process *target, bool enable)
-{
-	struct process_queue_manager *pqm = &target->pqm;
-	struct process_queue_node *pqn;
-	int r = 0;
-
-	list_for_each_entry(pqn, &pqm->queues, process_queue_list) {
-		r = kcd_dbg_set_queue_workaround(pqn->q, enable);
-		if (enable && r)
-			goto unwind;
-	}
-
-	return 0;
-
-unwind:
-	list_for_each_entry(pqn, &pqm->queues, process_queue_list)
-		kcd_dbg_set_queue_workaround(pqn->q, false);
-
-	if (enable)
-		target->runtime_info.runtime_state = r == -EBUSY ?
-				DEBUG_RUNTIME_STATE_ENABLED_BUSY :
-				DEBUG_RUNTIME_STATE_ENABLED_ERROR;
-
-	return r;
-}
-
 #define KCD_DEBUGGER_INVALID_WATCH_POINT_ID -1
 static int kcd_dbg_get_dev_watch_id(struct kcd_process_device *pdd, int *watch_id)
 {
@@ -561,8 +511,6 @@ void kcd_dbg_trap_deactivate(struct kcd_process *target, bool unwind, int unwind
 
 		debug_refresh_runlist(pdd->dev->dqm);
 	}
-
-	kcd_dbg_set_workaround(target, false);
 }
 
 static void kcd_dbg_clean_exception_status(struct kcd_process *target)
@@ -622,10 +570,6 @@ int kcd_dbg_trap_disable(struct kcd_process *target)
 int kcd_dbg_trap_activate(struct kcd_process *target)
 {
 	int i, r = 0;
-
-	r = kcd_dbg_set_workaround(target, true);
-	if (r)
-		return r;
 
 	for (i = 0; i < target->n_pdds; i++) {
 		struct kcd_process_device *pdd = target->pdds[i];

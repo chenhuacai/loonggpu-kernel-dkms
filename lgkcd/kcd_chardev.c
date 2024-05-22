@@ -404,78 +404,6 @@ static int kcd_ioctl_update_queue(struct file *filp, struct kcd_process *p,
 	return retval;
 }
 
-static int kcd_ioctl_set_cu_mask(struct file *filp, struct kcd_process *p,
-					void *data)
-{
-	int retval;
-	const int max_num_cus = 1024;
-	struct kcd_ioctl_set_cu_mask_args *args = data;
-	struct mqd_update_info minfo = {0};
-	uint32_t __user *cu_mask_ptr = (uint32_t __user *)args->cu_mask_ptr;
-	size_t cu_mask_size = sizeof(uint32_t) * (args->num_cu_mask / 32);
-
-	if ((args->num_cu_mask % 32) != 0) {
-		pr_debug("num_cu_mask 0x%x must be a multiple of 32",
-				args->num_cu_mask);
-		return -EINVAL;
-	}
-
-	minfo.cu_mask.count = args->num_cu_mask;
-	if (minfo.cu_mask.count == 0) {
-		pr_debug("CU mask cannot be 0");
-		return -EINVAL;
-	}
-
-	/* To prevent an unreasonably large CU mask size, set an arbitrary
-	 * limit of max_num_cus bits.  We can then just drop any CU mask bits
-	 * past max_num_cus bits and just use the first max_num_cus bits.
-	 */
-	if (minfo.cu_mask.count > max_num_cus) {
-		pr_debug("CU mask cannot be greater than 1024 bits");
-		minfo.cu_mask.count = max_num_cus;
-		cu_mask_size = sizeof(uint32_t) * (max_num_cus/32);
-	}
-
-	minfo.cu_mask.ptr = kzalloc(cu_mask_size, GFP_KERNEL);
-	if (!minfo.cu_mask.ptr)
-		return -ENOMEM;
-
-	retval = copy_from_user(minfo.cu_mask.ptr, cu_mask_ptr, cu_mask_size);
-	if (retval) {
-		pr_debug("Could not copy CU mask from userspace");
-		retval = -EFAULT;
-		goto out;
-	}
-
-	mutex_lock(&p->mutex);
-
-	retval = pqm_update_mqd(&p->pqm, args->queue_id, &minfo);
-
-	mutex_unlock(&p->mutex);
-
-out:
-	kfree(minfo.cu_mask.ptr);
-	return retval;
-}
-
-static int kcd_ioctl_get_queue_wave_state(struct file *filep,
-					  struct kcd_process *p, void *data)
-{
-	struct kcd_ioctl_get_queue_wave_state_args *args = data;
-	int r;
-
-	mutex_lock(&p->mutex);
-
-	r = pqm_get_wave_state(&p->pqm, args->queue_id,
-			       (void __user *)args->ctl_stack_address,
-			       &args->ctl_stack_used_size,
-			       &args->save_area_used_size);
-
-	mutex_unlock(&p->mutex);
-
-	return r;
-}
-
 static int kcd_ioctl_set_memory_policy(struct file *filep,
 					struct kcd_process *p, void *data)
 {
@@ -1983,12 +1911,6 @@ static const struct amdkcd_ioctl_desc amdkcd_ioctls[] = {
 
 	LGKCD_IOCTL_DEF(LGKCD_IOC_UNMAP_MEMORY_FROM_GPU,
 			kcd_ioctl_unmap_memory_from_gpu, 0),
-
-	LGKCD_IOCTL_DEF(LGKCD_IOC_SET_CU_MASK,
-			kcd_ioctl_set_cu_mask, 0),
-
-	LGKCD_IOCTL_DEF(LGKCD_IOC_GET_QUEUE_WAVE_STATE,
-			kcd_ioctl_get_queue_wave_state, 0),
 
 	LGKCD_IOCTL_DEF(LGKCD_IOC_GET_DMABUF_INFO,
 				kcd_ioctl_get_dmabuf_info, 0),

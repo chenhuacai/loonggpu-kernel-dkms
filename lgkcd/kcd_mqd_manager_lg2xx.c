@@ -68,7 +68,7 @@ static void init_mqd(struct mqd_manager *mm, void **mqd,
 	*mqd = m;
 	if (gart_addr)
 		*gart_addr = addr;
-	mm->update_mqd(mm, m, q, NULL);
+	mm->update_mqd(mm, m, q);
 }
 
 static int load_mqd(struct mqd_manager *mm, void *mqd,
@@ -86,8 +86,7 @@ static int load_mqd(struct mqd_manager *mm, void *mqd,
 }
 
 static void update_mqd(struct mqd_manager *mm, void *mqd,
-		       struct queue_properties *q,
-		       struct mqd_update_info *minfo)
+		       struct queue_properties *q)
 {
 	struct lg2xx_mqd *m;
 
@@ -105,26 +104,6 @@ static void update_mqd(struct mqd_manager *mm, void *mqd,
 	m->status = q->is_active = QUEUE_IS_ACTIVE(*q);
 	m->queue_id = q->queue_id;
 	m->queue_type = q->type;
-}
-
-static int get_wave_state(struct mqd_manager *mm, void *mqd,
-			  struct queue_properties *q,
-			  void __user *ctl_stack,
-			  u32 *ctl_stack_used_size,
-			  u32 *save_area_used_size)
-{
-	struct kcd_context_save_area_header header;
-
-	/* TODO: lg2xx firmware doesn't support context save and restore, so
-	 * set default here to user.
-	 * */
-	header.wave_state.control_stack_size = 0;
-	header.wave_state.wave_state_size = 0;
-
-	if (copy_to_user(ctl_stack, &header, sizeof(header.wave_state)))
-		return -EFAULT;
-
-	return 0;
 }
 
 static void checkpoint_mqd(struct mqd_manager *mm, void *mqd, void *mqd_dst, void *ctl_stack_dst)
@@ -205,14 +184,13 @@ static void init_mqd_sdma(struct mqd_manager *mm, void **mqd,
 	if (gart_addr)
 		*gart_addr = mqd_mem_obj->gpu_addr;
 
-	mm->update_mqd(mm, m, q, NULL);
+	mm->update_mqd(mm, m, q);
 }
 
 #define SDMA_RLC_DUMMY_DEFAULT 0xf
 
 static void update_mqd_sdma(struct mqd_manager *mm, void *mqd,
-		struct queue_properties *q,
-		struct mqd_update_info *minfo)
+		struct queue_properties *q)
 {
 	struct lg2xx_mqd *m;
 
@@ -264,7 +242,6 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->destroy_mqd = kcd_destroy_mqd_cp;
 		mqd->is_occupied = kcd_is_occupied_cp;
 		mqd->mqd_size = sizeof(struct lg2xx_mqd);
-		mqd->get_wave_state = get_wave_state;
 		mqd->mqd_stride = kcd_mqd_stride;
 		mqd->checkpoint_mqd = checkpoint_mqd;
 		mqd->restore_mqd = restore_mqd;

@@ -93,20 +93,6 @@ struct kcd_ioctl_update_queue_args {
 	__u32 queue_priority;	/* to KFD */
 };
 
-struct kcd_ioctl_set_cu_mask_args {
-	__u32 queue_id;		/* to KFD */
-	__u32 num_cu_mask;		/* to KFD */
-	__u64 cu_mask_ptr;		/* to KFD */
-};
-
-struct kcd_ioctl_get_queue_wave_state_args {
-	__u64 ctl_stack_address;	/* to KFD */
-	__u32 ctl_stack_used_size;	/* from KFD */
-	__u32 save_area_used_size;	/* from KFD */
-	__u32 queue_id;			/* to KFD */
-	__u32 pad;
-};
-
 struct kcd_ioctl_get_available_memory_args {
 	__u64 available;	/* from KFD */
 	__u32 gpu_id;		/* to KFD */
@@ -1536,12 +1522,6 @@ struct kcd_ioctl_submit_queue_args {
 
 #define LGKCD_IOC_UNMAP_MEMORY_FROM_GPU	\
 		LGKCD_IOWR(0x19, struct kcd_ioctl_unmap_memory_from_gpu_args)
-
-#define LGKCD_IOC_SET_CU_MASK		\
-		LGKCD_IOW(0x1A, struct kcd_ioctl_set_cu_mask_args)
-
-#define LGKCD_IOC_GET_QUEUE_WAVE_STATE		\
-		LGKCD_IOWR(0x1B, struct kcd_ioctl_get_queue_wave_state_args)
 
 #define LGKCD_IOC_GET_DMABUF_INFO		\
 		LGKCD_IOWR(0x1C, struct kcd_ioctl_get_dmabuf_info_args)

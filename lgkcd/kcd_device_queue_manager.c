@@ -561,8 +561,7 @@ static int destroy_queue_nocpsch(struct device_queue_manager *dqm,
 	return retval;
 }
 
-static int update_queue(struct device_queue_manager *dqm, struct queue *q,
-			struct mqd_update_info *minfo)
+static int update_queue(struct device_queue_manager *dqm, struct queue *q)
 {
 	int retval = 0;
 	struct mqd_manager *mqd_mgr;
@@ -611,7 +610,7 @@ static int update_queue(struct device_queue_manager *dqm, struct queue *q,
 		}
 	}
 
-	mqd_mgr->update_mqd(mqd_mgr, q->mqd, &q->properties, minfo);
+	mqd_mgr->update_mqd(mqd_mgr, q->mqd, &q->properties);
 
 	/*
 	 * check active state vs. the previous state and modify
@@ -1847,36 +1846,6 @@ static int process_termination_nocpsch(struct device_queue_manager *dqm,
 	return retval;
 }
 
-static int get_wave_state(struct device_queue_manager *dqm,
-			  struct queue *q,
-			  void __user *ctl_stack,
-			  u32 *ctl_stack_used_size,
-			  u32 *save_area_used_size)
-{
-	struct mqd_manager *mqd_mgr;
-
-	dqm_lock(dqm);
-
-	mqd_mgr = dqm->mqd_mgrs[KCD_MQD_TYPE_CP];
-
-	if (q->properties.type != KCD_QUEUE_TYPE_COMPUTE ||
-	    q->properties.is_active || !q->device->kcd->cwsr_enabled ||
-	    !mqd_mgr->get_wave_state) {
-		dqm_unlock(dqm);
-		return -EINVAL;
-	}
-
-	dqm_unlock(dqm);
-
-	/*
-	 * get_wave_state is outside the dqm lock to prevent circular locking
-	 * and the queue should be protected against destruction by the process
-	 * lock.
-	 */
-	return mqd_mgr->get_wave_state(mqd_mgr, q->mqd, &q->properties,
-			ctl_stack, ctl_stack_used_size, save_area_used_size);
-}
-
 static int checkpoint_mqd(struct device_queue_manager *dqm,
 			  const struct queue *q,
 			  void *mqd,
@@ -2073,7 +2042,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.process_termination = process_termination_cpsch;
 		dqm->ops.evict_process_queues = evict_process_queues_cpsch;
 		dqm->ops.restore_process_queues = restore_process_queues_cpsch;
-		dqm->ops.get_wave_state = get_wave_state;
 		dqm->ops.reset_queues = reset_queues_cpsch;
 		dqm->ops.checkpoint_mqd = checkpoint_mqd;
 		dqm->ops.submit_queue = submit_queue_cpsch;
@@ -2095,7 +2063,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.evict_process_queues = evict_process_queues_nocpsch;
 		dqm->ops.restore_process_queues =
 			restore_process_queues_nocpsch;
-		dqm->ops.get_wave_state = get_wave_state;
 		dqm->ops.checkpoint_mqd = checkpoint_mqd;
 		break;
 	default:

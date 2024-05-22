@@ -467,7 +467,6 @@ struct queue_properties {
 	bool is_active;
 	bool is_gws;
 	bool is_dbg_wa;
-	bool is_user_cu_masked;
 	/* Not relevant for user mode queues in cp scheduling */
 	unsigned int vmid;
 	/* Relevant only for sdma queues*/
@@ -485,21 +484,6 @@ struct queue_properties {
 			    (q).queue_percent > 0 &&	\
 			    !(q).is_evicted &&		\
 			    !(q).is_suspended)
-
-enum mqd_update_flag {
-	UPDATE_FLAG_DBG_WA_ENABLE = 1,
-	UPDATE_FLAG_DBG_WA_DISABLE = 2,
-};
-
-struct mqd_update_info {
-	union {
-		struct {
-			uint32_t count; /* Must be a multiple of 32 */
-			uint32_t *ptr;
-		} cu_mask;
-	};
-	enum mqd_update_flag update_flag;
-};
 
 /**
  * struct queue
@@ -1238,17 +1222,11 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid);
 int pqm_update_queue_properties(struct process_queue_manager *pqm, unsigned int qid,
 			struct queue_properties *p);
-int pqm_update_mqd(struct process_queue_manager *pqm, unsigned int qid,
-			struct mqd_update_info *minfo);
+int pqm_update_mqd(struct process_queue_manager *pqm, unsigned int qid);
 struct kernel_queue *pqm_get_kernel_queue(struct process_queue_manager *pqm,
 						unsigned int qid);
 struct queue *pqm_get_user_queue(struct process_queue_manager *pqm,
 						unsigned int qid);
-int pqm_get_wave_state(struct process_queue_manager *pqm,
-		       unsigned int qid,
-		       void __user *ctl_stack,
-		       u32 *ctl_stack_used_size,
-		       u32 *save_area_used_size);
 int pqm_get_queue_snapshot(struct process_queue_manager *pqm,
 			   uint64_t exception_clear_mask,
 			   void __user *buf,

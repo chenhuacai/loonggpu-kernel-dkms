@@ -398,7 +398,7 @@ int pqm_update_queue_properties(struct process_queue_manager *pqm,
 	pqn->q->properties.priority = p->priority;
 
 	retval = pqn->q->device->dqm->ops.update_queue(pqn->q->device->dqm,
-							pqn->q, NULL);
+							pqn->q);
 	if (retval != 0)
 		return retval;
 
@@ -406,7 +406,7 @@ int pqm_update_queue_properties(struct process_queue_manager *pqm,
 }
 
 int pqm_update_mqd(struct process_queue_manager *pqm,
-				unsigned int qid, struct mqd_update_info *minfo)
+				unsigned int qid)
 {
 	int retval;
 	struct process_queue_node *pqn;
@@ -417,32 +417,10 @@ int pqm_update_mqd(struct process_queue_manager *pqm,
 		return -EFAULT;
 	}
 
-	/* CUs are masked for debugger requirements so deny user mask  */
-	if (pqn->q->properties.is_dbg_wa && minfo && minfo->cu_mask.ptr)
-		return -EBUSY;
-
-	/* ASICs that have WGPs must enforce pairwise enabled mask checks. */
-	if (minfo && minfo->cu_mask.ptr &&
-			KCD_GC_VERSION(pqn->q->device) >= IP_VERSION(10, 0, 0)) {
-		int i;
-
-		for (i = 0; i < minfo->cu_mask.count; i += 2) {
-			uint32_t cu_pair = (minfo->cu_mask.ptr[i / 32] >> (i % 32)) & 0x3;
-
-			if (cu_pair && cu_pair != 0x3) {
-				pr_debug("CUs must be adjacent pairwise enabled.\n");
-				return -EINVAL;
-			}
-		}
-	}
-
 	retval = pqn->q->device->dqm->ops.update_queue(pqn->q->device->dqm,
-							pqn->q, minfo);
+							pqn->q);
 	if (retval != 0)
 		return retval;
-
-	if (minfo && minfo->cu_mask.ptr)
-		pqn->q->properties.is_user_cu_masked = true;
 
 	return 0;
 }
@@ -467,28 +445,6 @@ struct queue *pqm_get_user_queue(struct process_queue_manager *pqm,
 
 	pqn = get_queue_by_qid(pqm, qid);
 	return pqn ? pqn->q : NULL;
-}
-
-int pqm_get_wave_state(struct process_queue_manager *pqm,
-		       unsigned int qid,
-		       void __user *ctl_stack,
-		       u32 *ctl_stack_used_size,
-		       u32 *save_area_used_size)
-{
-	struct process_queue_node *pqn;
-
-	pqn = get_queue_by_qid(pqm, qid);
-	if (!pqn) {
-		pr_debug("amdkcd: No queue %d exists for operation\n",
-			 qid);
-		return -EFAULT;
-	}
-
-	return pqn->q->device->dqm->ops.get_wave_state(pqn->q->device->dqm,
-						       pqn->q,
-						       ctl_stack,
-						       ctl_stack_used_size,
-						       save_area_used_size);
 }
 
 int pqm_get_queue_snapshot(struct process_queue_manager *pqm,
