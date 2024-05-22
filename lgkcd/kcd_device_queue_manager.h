@@ -44,26 +44,6 @@ struct device_process_node {
 	struct list_head list;
 };
 
-union SQ_CMD_BITS {
-	struct {
-		uint32_t cmd:3;
-		uint32_t:1;
-		uint32_t mode:3;
-		uint32_t check_vmid:1;
-		uint32_t trap_id:3;
-		uint32_t:5;
-		uint32_t wave_id:4;
-		uint32_t simd_id:2;
-		uint32_t:2;
-		uint32_t queue_id:3;
-		uint32_t:1;
-		uint32_t vm_id:4;
-	} bitfields, bits;
-	uint32_t u32All;
-	signed int i32All;
-	float f32All;
-};
-
 union GRBM_GFX_INDEX_BITS {
 	struct {
 		uint32_t instance_index:8;
@@ -121,14 +101,12 @@ union GRBM_GFX_INDEX_BITS {
  *
  * @reset_queues: reset queues which consume RAS poison
  *
- * @checkpoint_mqd: checkpoint queue MQD contents for CRIU.
  */
 
 struct device_queue_manager_ops {
 	int	(*create_queue)(struct device_queue_manager *dqm,
 				struct queue *q,
 				struct qcm_process_device *qpd,
-				const struct kcd_criu_queue_priv_data *qd,
 				const void *restore_mqd);
 
 	int	(*destroy_queue)(struct device_queue_manager *dqm,
@@ -175,10 +153,6 @@ struct device_queue_manager_ops {
 	int (*reset_queues)(struct device_queue_manager *dqm,
 					uint16_t pasid);
 
-	int	(*checkpoint_mqd)(struct device_queue_manager *dqm,
-				  const struct queue *q,
-				  void *mqd,
-				  void *ctl_stack);
 	int	(*submit_queue)(struct device_queue_manager *dqm,
 				struct qcm_process_device *qpd,
 				struct queue *q);
@@ -239,7 +213,6 @@ struct device_queue_manager {
 	struct kcd_mem_obj	*fence_mem;
 	bool			active_runlist;
 	int			sched_policy;
-	uint32_t		trap_debug_vmid;
 
 	/* hw exception  */
 	bool			is_hws_hang;
@@ -265,10 +238,6 @@ unsigned int get_queues_per_pipe(struct device_queue_manager *dqm);
 unsigned int get_pipes_per_mec(struct device_queue_manager *dqm);
 unsigned int get_num_sdma_queues(struct device_queue_manager *dqm);
 unsigned int get_num_xgmi_sdma_queues(struct device_queue_manager *dqm);
-int reserve_debug_trap_vmid(struct device_queue_manager *dqm,
-			struct qcm_process_device *qpd);
-int release_debug_trap_vmid(struct device_queue_manager *dqm,
-			struct qcm_process_device *qpd);
 int suspend_queues(struct kcd_process *p,
 			uint32_t num_queues,
 			uint32_t grace_period,
@@ -277,12 +246,6 @@ int suspend_queues(struct kcd_process *p,
 int resume_queues(struct kcd_process *p,
 		uint32_t num_queues,
 		uint32_t *usr_queue_id_array);
-void set_queue_snapshot_entry(struct queue *q,
-			      uint64_t exception_clear_mask,
-			      struct kcd_queue_snapshot_entry *qss_entry);
-int debug_lock_and_unmap(struct device_queue_manager *dqm);
-int debug_map_and_unlock(struct device_queue_manager *dqm);
-int debug_refresh_runlist(struct device_queue_manager *dqm);
 
 static inline unsigned int get_sh_mem_bases_32(struct kcd_process_device *pdd)
 {

@@ -72,7 +72,6 @@ static struct kcd_process *create_process(const struct task_struct *thread);
 static void evict_process_worker(struct work_struct *work);
 static void restore_process_worker(struct work_struct *work);
 
-static void kcd_process_device_destroy_cwsr_dgpu(struct kcd_process_device *pdd);
 
 struct kcd_procfs_tree {
 	struct kobject *kobj;
@@ -715,7 +714,7 @@ static int kcd_process_alloc_gpuvm(struct kcd_process_device *pdd,
 
 	err = gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(kdev->adev, gpu_va, size,
 						 pdd->drm_priv, mem, NULL,
-						 flags, false);
+						 flags);
 	if (err)
 		goto err_alloc_mem;
 
@@ -1019,7 +1018,6 @@ static void kcd_process_destroy_pdds(struct kcd_process *p)
 		pr_debug("Releasing pdd (topology id %d) for process (pasid 0x%x)\n",
 				pdd->dev->id, p->pasid);
 
-		kcd_process_device_destroy_cwsr_dgpu(pdd);
 		kcd_process_device_destroy_ib_mem(pdd);
 
 		if (pdd->drm_file) {
@@ -1027,10 +1025,6 @@ static void kcd_process_destroy_pdds(struct kcd_process *p)
 					pdd->dev->adev, pdd->drm_priv);
 			fput(pdd->drm_file);
 		}
-
-		if (pdd->qpd.cwsr_kaddr && !pdd->qpd.cwsr_base)
-			free_pages((unsigned long)pdd->qpd.cwsr_kaddr,
-				get_order(KCD_CWSR_TBA_TMA_SIZE));
 
 		idr_destroy(&pdd->alloc_idr);
 
@@ -1156,25 +1150,6 @@ static void kcd_process_notifier_release_internal(struct kcd_process *p)
 	/* Indicate to other users that MM is no longer valid */
 	mm = p->mm;
 	p->mm = NULL;
-	kcd_dbg_trap_disable(p);
-
-	if (atomic_read(&p->debugged_process_count) > 0) {
-		struct kcd_process *target;
-		unsigned int temp;
-		int idx = srcu_read_lock(&kcd_processes_srcu);
-
-		hash_for_each_rcu(kcd_processes_table, temp, target, kcd_processes) {
-			if (target->debugger_process && target->debugger_process == p) {
-				mutex_lock_nested(&target->mutex, 1);
-				kcd_dbg_trap_disable(target);
-				mutex_unlock(&target->mutex);
-				if (atomic_read(&p->debugged_process_count) == 0)
-					break;
-			}
-		}
-
-		srcu_read_unlock(&kcd_processes_srcu, idx);
-	}
 
 	mmu_notifier_unregister_no_release(&p->mmu_notifier, mm);
 	mmu_notifier_call_srcu(&p->rcu, &kcd_process_destroy_delayed);
@@ -1253,125 +1228,6 @@ void kcd_cleanup_processes(void)
 	mmu_notifier_synchronize();
 }
 
-int kcd_process_init_cwsr_apu(struct kcd_process *p, struct file *filep)
-{
-	unsigned long  offset;
-	int i;
-
-	if (p->has_cwsr)
-		return 0;
-
-	for (i = 0; i < p->n_pdds; i++) {
-		struct kcd_node *dev = p->pdds[i]->dev;
-		struct qcm_process_device *qpd = &p->pdds[i]->qpd;
-
-		if (!dev->kcd->cwsr_enabled || qpd->cwsr_kaddr || qpd->cwsr_base)
-			continue;
-
-		offset = KCD_MMAP_TYPE_RESERVED_MEM | KCD_MMAP_GPU_ID(dev->id);
-		qpd->tba_addr = (int64_t)vm_mmap(filep, 0,
-			KCD_CWSR_TBA_TMA_SIZE, PROT_READ | PROT_EXEC,
-			MAP_SHARED, offset);
-
-		if (IS_ERR_VALUE(qpd->tba_addr)) {
-			int err = qpd->tba_addr;
-
-			pr_err("Failure to set tba address. error %d.\n", err);
-			qpd->tba_addr = 0;
-			qpd->cwsr_kaddr = NULL;
-			return err;
-		}
-
-		memcpy(qpd->cwsr_kaddr, dev->kcd->cwsr_isa, dev->kcd->cwsr_isa_size);
-
-		kcd_process_set_trap_debug_flag(qpd, p->debug_trap_enabled);
-
-		qpd->tma_addr = qpd->tba_addr + KCD_CWSR_TMA_OFFSET;
-		pr_debug("set tba :0x%llx, tma:0x%llx, cwsr_kaddr:%p for pqm.\n",
-			qpd->tba_addr, qpd->tma_addr, qpd->cwsr_kaddr);
-	}
-
-	p->has_cwsr = true;
-
-	return 0;
-}
-
-static int kcd_process_device_init_cwsr_dgpu(struct kcd_process_device *pdd)
-{
-	struct kcd_node *dev = pdd->dev;
-	struct qcm_process_device *qpd = &pdd->qpd;
-	uint32_t flags = KCD_IOC_ALLOC_MEM_FLAGS_GTT
-			| KCD_IOC_ALLOC_MEM_FLAGS_NO_SUBSTITUTE
-			| KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE;
-	struct kgd_mem *mem;
-	void *kaddr;
-	int ret;
-
-	if (!dev->kcd->cwsr_enabled || qpd->cwsr_kaddr || !qpd->cwsr_base)
-		return 0;
-
-	/* cwsr_base is only set for dGPU */
-	ret = kcd_process_alloc_gpuvm(pdd, qpd->cwsr_base,
-				      KCD_CWSR_TBA_TMA_SIZE, flags, &mem, &kaddr);
-	if (ret)
-		return ret;
-
-	qpd->cwsr_mem = mem;
-	qpd->cwsr_kaddr = kaddr;
-	qpd->tba_addr = qpd->cwsr_base;
-
-	memcpy(qpd->cwsr_kaddr, dev->kcd->cwsr_isa, dev->kcd->cwsr_isa_size);
-
-	kcd_process_set_trap_debug_flag(&pdd->qpd,
-					pdd->process->debug_trap_enabled);
-
-	qpd->tma_addr = qpd->tba_addr + KCD_CWSR_TMA_OFFSET;
-	pr_debug("set tba :0x%llx, tma:0x%llx, cwsr_kaddr:%p for pqm.\n",
-		 qpd->tba_addr, qpd->tma_addr, qpd->cwsr_kaddr);
-
-	return 0;
-}
-
-static void kcd_process_device_destroy_cwsr_dgpu(struct kcd_process_device *pdd)
-{
-	struct kcd_node *dev = pdd->dev;
-	struct qcm_process_device *qpd = &pdd->qpd;
-
-	if (!dev->kcd->cwsr_enabled || !qpd->cwsr_kaddr || !qpd->cwsr_base)
-		return;
-
-	kcd_process_free_gpuvm(qpd->cwsr_mem, pdd, &qpd->cwsr_kaddr);
-}
-
-void kcd_process_set_trap_handler(struct qcm_process_device *qpd,
-				  uint64_t tba_addr,
-				  uint64_t tma_addr)
-{
-	if (qpd->cwsr_kaddr) {
-		/* KFD trap handler is bound, record as second-level TBA/TMA
-		 * in first-level TMA. First-level trap will jump to second.
-		 */
-		uint64_t *tma =
-			(uint64_t *)(qpd->cwsr_kaddr + KCD_CWSR_TMA_OFFSET);
-		tma[0] = tba_addr;
-		tma[1] = tma_addr;
-	} else {
-		/* No trap handler bound, bind as first-level TBA/TMA. */
-		qpd->tba_addr = tba_addr;
-		qpd->tma_addr = tma_addr;
-	}
-}
-
-void kcd_process_set_trap_debug_flag(struct qcm_process_device *qpd,
-				     bool enabled)
-{
-	if (qpd->cwsr_kaddr) {
-		uint64_t *tma =
-			(uint64_t *)(qpd->cwsr_kaddr + KCD_CWSR_TMA_OFFSET);
-		tma[2] = enabled;
-	}
-}
-
 /*
  * On return the kcd_process is fully operational and will be freed when the
  * mm is released
@@ -1398,11 +1254,7 @@ static struct kcd_process *create_process(const struct task_struct *thread)
 	if (err)
 		goto err_event_init;
 	process->is_32bit_user_mode = in_compat_syscall();
-	process->debug_trap_enabled = false;
-	process->debugger_process = NULL;
 	process->exception_enable_mask = 0;
-	atomic_set(&process->debugged_process_count, 0);
-	sema_init(&process->runtime_enable_sema, 0);
 
 	process->pasid = kcd_pasid_alloc();
 	if (process->pasid == 0) {
@@ -1443,8 +1295,6 @@ static struct kcd_process *create_process(const struct task_struct *thread)
 
 	kcd_unref_process(process);
 	get_task_struct(process->lead_thread);
-
-	INIT_WORK(&process->debug_event_workarea, debug_event_write_work_handler);
 
 	return process;
 
@@ -1507,11 +1357,6 @@ struct kcd_process_device *kcd_create_process_device_data(struct kcd_node *dev,
 	atomic64_set(&pdd->evict_duration_counter, 0);
 
 	p->pdds[p->n_pdds++] = pdd;
-	if (kcd_dbg_is_per_vmid_supported(pdd->dev))
-		pdd->spi_dbg_override = pdd->dev->kcd2kgd->disable_debug_trap(
-							pdd->dev->adev,
-							false,
-							0);
 
 	/* Init idr used for memory handle translation */
 	idr_init(&pdd->alloc_idr);
@@ -1569,9 +1414,6 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 	ret = kcd_process_device_reserve_ib_mem(pdd);
 	if (ret)
 		goto err_reserve_ib_mem;
-	ret = kcd_process_device_init_cwsr_dgpu(pdd);
-	if (ret)
-		goto err_init_cwsr;
 
 	ret = gsgpu_lgkcd_gpuvm_set_vm_pasid(dev->adev, avm, p->pasid);
 	if (ret)
@@ -1582,8 +1424,6 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 	return 0;
 
 err_set_pasid:
-	kcd_process_device_destroy_cwsr_dgpu(pdd);
-err_init_cwsr:
 	kcd_process_device_destroy_ib_mem(pdd);
 err_reserve_ib_mem:
 	pdd->drm_priv = NULL;
@@ -1923,37 +1763,6 @@ int kcd_resume_all_processes(void)
 	}
 	srcu_read_unlock(&kcd_processes_srcu, idx);
 	return ret;
-}
-
-int kcd_reserved_mem_mmap(struct kcd_node *dev, struct kcd_process *process,
-			  struct vm_area_struct *vma)
-{
-	struct kcd_process_device *pdd;
-	struct qcm_process_device *qpd;
-
-	if ((vma->vm_end - vma->vm_start) != KCD_CWSR_TBA_TMA_SIZE) {
-		pr_err("Incorrect CWSR mapping size.\n");
-		return -EINVAL;
-	}
-
-	pdd = kcd_get_process_device_data(dev, process);
-	if (!pdd)
-		return -EINVAL;
-	qpd = &pdd->qpd;
-
-	qpd->cwsr_kaddr = (void *)__get_free_pages(GFP_KERNEL | __GFP_ZERO,
-					get_order(KCD_CWSR_TBA_TMA_SIZE));
-	if (!qpd->cwsr_kaddr) {
-		pr_err("Error allocating per process CWSR buffer.\n");
-		return -ENOMEM;
-	}
-
-	vma->vm_flags |= VM_IO | VM_DONTCOPY | VM_DONTEXPAND
-		| VM_NORESERVE | VM_DONTDUMP | VM_PFNMAP;
-	/* Mapping pages to user process */
-	return remap_pfn_range(vma, vma->vm_start,
-			       PFN_DOWN(__pa(qpd->cwsr_kaddr)),
-			       KCD_CWSR_TBA_TMA_SIZE, vma->vm_page_prot);
 }
 
 void kcd_flush_tlb(struct kcd_process_device *pdd, enum TLB_FLUSH_TYPE type)

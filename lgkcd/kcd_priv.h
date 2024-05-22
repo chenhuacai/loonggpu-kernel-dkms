@@ -69,7 +69,6 @@
 #define KCD_MMAP_TYPE_MASK	(0x3ULL << KCD_MMAP_TYPE_SHIFT)
 #define KCD_MMAP_TYPE_DOORBELL	(0x3ULL << KCD_MMAP_TYPE_SHIFT)
 #define KCD_MMAP_TYPE_EVENTS	(0x2ULL << KCD_MMAP_TYPE_SHIFT)
-#define KCD_MMAP_TYPE_RESERVED_MEM	(0x1ULL << KCD_MMAP_TYPE_SHIFT)
 
 #define KCD_MMAP_GPU_ID_SHIFT 46
 #define KCD_MMAP_GPU_ID_MASK (((1ULL << KCD_GPU_ID_HASH_WIDTH) - 1) \
@@ -96,15 +95,6 @@
 #define KCD_MAX_NUM_OF_PROCESSES 512
 #define KCD_MAX_NUM_OF_QUEUES_PER_PROCESS 1024
 
-/*
- * Size of the per-process TBA+TMA buffer: 2 pages
- *
- * The first page is the TBA used for the CWSR ISA code. The second
- * page is used as TMA for user-mode trap handler setup in daisy-chain mode.
- */
-#define KCD_CWSR_TBA_TMA_SIZE (PAGE_SIZE * 2)
-#define KCD_CWSR_TMA_OFFSET PAGE_SIZE
-
 #define KCD_MAX_NUM_OF_QUEUES_PER_DEVICE		\
 	(KCD_MAX_NUM_OF_PROCESSES *			\
 			KCD_MAX_NUM_OF_QUEUES_PER_PROCESS)
@@ -115,26 +105,6 @@
 
 #define KCD_MAX_SDMA_QUEUES	128
 
-/**
- * enum kcd_ioctl_flags - KFD ioctl flags
- * Various flags that can be set in &amdkcd_ioctl_desc.flags to control how
- * userspace can use a given ioctl.
- */
-enum kcd_ioctl_flags {
-	/*
-	 * @KCD_IOC_FLAG_CHECKPOINT_RESTORE:
-	 * Certain KFD ioctls such as LGKCD_IOC_CRIU_OP can potentially
-	 * perform privileged operations and load arbitrary data into MQDs and
-	 * eventually HQD registers when the queue is mapped by HWS. In order to
-	 * prevent this we should perform additional security checks.
-	 *
-	 * This is equivalent to callers with the CHECKPOINT_RESTORE capability.
-	 *
-	 * Note: Since earlier versions of docker do not support CHECKPOINT_RESTORE,
-	 * we also allow ioctls with SYS_ADMIN capability.
-	 */
-	KCD_IOC_FLAG_CHECKPOINT_RESTORE = BIT(0),
-};
 /*
  * Kernel module parameter to specify maximum number of supported queues per
  * device
@@ -150,8 +120,6 @@ extern int sched_policy;
  * number per HW scheduler
  */
 extern int hws_max_conc_proc;
-
-extern int cwsr_enable;
 
 /*
  * Kernel module parameter to specify whether to send sigterm to HSA process on
@@ -214,7 +182,6 @@ struct kcd_device_info {
 	size_t ih_ring_entry_size;
 	uint8_t num_of_watch_points;
 	uint16_t mqd_size_aligned;
-	bool supports_cwsr;
 	bool needs_pci_atomics;
 	uint32_t no_atomic_fw_version;
 	unsigned int num_sdma_queues_per_engine;
@@ -318,11 +285,6 @@ struct kcd_dev {
 	/* Firmware versions */
 	uint16_t fw_version;
 	uint16_t sdma_fw_version;
-
-	/* CWSR */
-	bool cwsr_enabled;
-	const void *cwsr_isa;
-	unsigned int cwsr_isa_size;
 
 	/* xGMI */
 	uint64_t hive_id;
@@ -466,16 +428,13 @@ struct queue_properties {
 	bool is_being_destroyed;
 	bool is_active;
 	bool is_gws;
-	bool is_dbg_wa;
 	/* Not relevant for user mode queues in cp scheduling */
 	unsigned int vmid;
 	/* Relevant only for sdma queues*/
 	uint32_t sdma_engine_id;
 	uint32_t sdma_queue_id;
 	uint32_t sdma_vm_addr;
-	/* Relevant only for VI */
-	uint64_t tba_addr;
-	uint64_t tma_addr;
+
 	uint64_t exception_status;
 };
 
@@ -614,13 +573,6 @@ struct qcm_process_device {
 	uint32_t num_gws;
 	uint32_t num_oac;
 	uint32_t sh_hidden_private_base;
-
-	/* CWSR memory */
-	struct kgd_mem *cwsr_mem;
-	void *cwsr_kaddr;
-	uint64_t cwsr_base;
-	uint64_t tba_addr;
-	uint64_t tma_addr;
 
 	/* IB memory */
 	struct kgd_mem *ib_mem;
@@ -866,29 +818,10 @@ struct kcd_process {
 	 */
 	unsigned long last_restore_timestamp;
 
-	/* Indicates device process is debug attached with reserved vmid. */
-	bool debug_trap_enabled;
-
-	/* per-process-per device debug event fd file */
-	struct file *dbg_ev_file;
-
-	/* If the process is a kcd debugger, we need to know so we can clean
-	 * up at exit time.  If a process enables debugging on itself, it does
-	 * its own clean-up, so we don't set the flag here.  We track this by
-	 * counting the number of processes this process is debugging.
-	 */
-	atomic_t debugged_process_count;
-
-	/* If the process is a debugged, this is the debugger process */
-	struct kcd_process *debugger_process;
-
 	/* Kobj for our procfs */
 	struct kobject *kobj;
 	struct kobject *kobj_queues;
 	struct attribute attr_pasid;
-
-	/* Keep track cwsr init */
-	bool has_cwsr;
 
 	/* Exception code enable mask and status */
 	uint64_t exception_enable_mask;
@@ -903,9 +836,6 @@ struct kcd_process {
 
 	bool xnack_enabled;
 
-	/* Work area for debugger event writer worker. */
-	struct work_struct debug_event_workarea;
-
 	/* Tracks debug per-vmid request for debug flags */
 	bool dbg_flags;
 
@@ -913,10 +843,6 @@ struct kcd_process {
 	/* Queues are in paused stated because we are in the process of doing a CRIU checkpoint */
 	bool queues_paused;
 
-	/* Tracks runtime enable status */
-	struct semaphore runtime_enable_sema;
-	bool is_runtime_retry;
-	struct kcd_runtime_info runtime_info;
 	/* Use for delayed freeing of kcd_process structure */
 	struct rcu_head	rcu;
 };
@@ -987,9 +913,6 @@ struct kcd_process_device *kcd_create_process_device_data(struct kcd_node *dev,
 							struct kcd_process *p);
 
 bool kcd_process_xnack_mode(struct kcd_process *p, bool supported);
-
-int kcd_reserved_mem_mmap(struct kcd_node *dev, struct kcd_process *process,
-			  struct vm_area_struct *vma);
 
 /* KFD process API for creating and translating handles */
 int kcd_process_device_create_obj_handle(struct kcd_process_device *pdd,
@@ -1073,117 +996,10 @@ void kcd_process_close_interrupt_drain(unsigned int pasid);
 /* amdkcd Apertures */
 int kcd_init_apertures(struct kcd_process *process);
 
-void kcd_process_set_trap_handler(struct qcm_process_device *qpd,
-				  uint64_t tba_addr,
-				  uint64_t tma_addr);
-void kcd_process_set_trap_debug_flag(struct qcm_process_device *qpd,
-				     bool enabled);
-
-/* CWSR initialization */
-int kcd_process_init_cwsr_apu(struct kcd_process *process, struct file *filep);
-
-/* CRIU */
-/*
- * Need to increment KCD_CRIU_PRIV_VERSION each time a change is made to any of the CRIU private
- * structures:
- * kcd_criu_process_priv_data
- * kcd_criu_device_priv_data
- * kcd_criu_bo_priv_data
- * kcd_criu_queue_priv_data
- * kcd_criu_event_priv_data
- * kcd_criu_svm_range_priv_data
- */
-
-#define KCD_CRIU_PRIV_VERSION 1
-
-struct kcd_criu_process_priv_data {
-	uint32_t version;
-	uint32_t xnack_mode;
-};
-
-struct kcd_criu_device_priv_data {
-	/* For future use */
-	uint64_t reserved;
-};
-
-struct kcd_criu_bo_priv_data {
-	uint64_t user_addr;
-	uint32_t idr_handle;
-	uint32_t mapped_gpuids[MAX_GPU_INSTANCE];
-};
-
-/*
- * The first 4 bytes of kcd_criu_queue_priv_data, kcd_criu_event_priv_data,
- * kcd_criu_svm_range_priv_data is the object type
- */
-enum kcd_criu_object_type {
-	KCD_CRIU_OBJECT_TYPE_QUEUE,
-	KCD_CRIU_OBJECT_TYPE_EVENT,
-	KCD_CRIU_OBJECT_TYPE_SVM_RANGE,
-};
-
-struct kcd_criu_svm_range_priv_data {
-	uint32_t object_type;
-	uint64_t start_addr;
-	uint64_t size;
-	/* Variable length array of attributes */
-	struct kcd_ioctl_svm_attribute attrs[];
-};
-
-struct kcd_criu_queue_priv_data {
-	uint32_t object_type;
-	uint64_t q_address;
-	uint64_t q_size;
-	uint64_t read_ptr_addr;
-	uint64_t write_ptr_addr;
-	uint32_t gpu_id;
-	uint32_t type;
-	uint32_t format;
-	uint32_t q_id;
-	uint32_t priority;
-	uint32_t q_percent;
-	uint32_t gws;
-	uint32_t sdma_id;
-	uint32_t mqd_size;
-};
-
-struct kcd_criu_event_priv_data {
-	uint32_t object_type;
-	uint64_t user_handle;
-	uint32_t event_id;
-	uint32_t auto_reset;
-	uint32_t type;
-	uint32_t signaled;
-
-	union {
-		struct kcd_hsa_memory_exception_data memory_exception_data;
-		struct kcd_hsa_hw_exception_data hw_exception_data;
-	};
-};
 
 int kcd_process_get_queue_info(struct kcd_process *p,
 			       uint32_t *num_queues,
 			       uint64_t *priv_data_sizes);
-
-int kcd_criu_checkpoint_queues(struct kcd_process *p,
-			 uint8_t __user *user_priv_data,
-			 uint64_t *priv_data_offset);
-
-int kcd_criu_restore_queue(struct kcd_process *p,
-			   uint8_t __user *user_priv_data,
-			   uint64_t *priv_data_offset,
-			   uint64_t max_priv_data_size);
-
-int kcd_criu_checkpoint_events(struct kcd_process *p,
-			 uint8_t __user *user_priv_data,
-			 uint64_t *priv_data_offset);
-
-int kcd_criu_restore_event(struct file *devkcd,
-			   struct kcd_process *p,
-			   uint8_t __user *user_priv_data,
-			   uint64_t *priv_data_offset,
-			   uint64_t max_priv_data_size);
-/* CRIU - End */
 
 /* Queue Context Management */
 int init_queue(struct queue **q, const struct queue_properties *properties);
@@ -1217,7 +1033,6 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    struct queue_properties *properties,
 			    unsigned int *qid,
 			    struct gsgpu_bo *wptr_bo,
-			    const struct kcd_criu_queue_priv_data *q_data,
 			    const void *restore_mqd);
 int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid);
 int pqm_update_queue_properties(struct process_queue_manager *pqm, unsigned int qid,
@@ -1227,11 +1042,6 @@ struct kernel_queue *pqm_get_kernel_queue(struct process_queue_manager *pqm,
 						unsigned int qid);
 struct queue *pqm_get_user_queue(struct process_queue_manager *pqm,
 						unsigned int qid);
-int pqm_get_queue_snapshot(struct process_queue_manager *pqm,
-			   uint64_t exception_clear_mask,
-			   void __user *buf,
-			   int *num_qss_entries,
-			   uint32_t *entry_size);
 
 int amdkcd_fence_wait_timeout(uint64_t *fence_addr,
 			      uint64_t fence_value,

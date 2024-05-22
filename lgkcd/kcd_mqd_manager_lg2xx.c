@@ -106,15 +106,6 @@ static void update_mqd(struct mqd_manager *mm, void *mqd,
 	m->queue_type = q->type;
 }
 
-static void checkpoint_mqd(struct mqd_manager *mm, void *mqd, void *mqd_dst, void *ctl_stack_dst)
-{
-	struct lg2xx_mqd *m;
-
-	m = get_mqd(mqd);
-
-	memcpy(mqd_dst, m, sizeof(struct lg2xx_mqd));
-}
-
 static void restore_mqd(struct mqd_manager *mm, void **mqd,
 			struct kcd_mem_obj *mqd_mem_obj, uint64_t *gart_addr,
 			struct queue_properties *qp,
@@ -243,7 +234,6 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->is_occupied = kcd_is_occupied_cp;
 		mqd->mqd_size = sizeof(struct lg2xx_mqd);
 		mqd->mqd_stride = kcd_mqd_stride;
-		mqd->checkpoint_mqd = checkpoint_mqd;
 		mqd->restore_mqd = restore_mqd;
 #if defined(CONFIG_DEBUG_FS)
 		mqd->debugfs_show_mqd = debugfs_show_mqd;
@@ -288,7 +278,6 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->update_mqd = update_mqd_sdma;
 		mqd->destroy_mqd = kcd_destroy_mqd_sdma;
 		mqd->is_occupied = kcd_is_occupied_sdma;
-		mqd->checkpoint_mqd = checkpoint_mqd;
 		mqd->restore_mqd = restore_mqd;
 		mqd->mqd_size = sizeof(struct lg2xx_mqd);
 		mqd->mqd_stride = kcd_mqd_stride;

@@ -274,7 +274,7 @@ size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev,
 int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		struct gsgpu_device *adev, uint64_t va, uint64_t size,
 		void *drm_priv, struct kgd_mem **mem,
-		uint64_t *offset, uint32_t flags, bool criu_resume);
+		uint64_t *offset, uint32_t flags);
 int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 		struct gsgpu_device *adev, struct kgd_mem *mem, void *drm_priv,
 		uint64_t *size);

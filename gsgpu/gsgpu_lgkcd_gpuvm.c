@@ -1129,8 +1129,7 @@ static void remove_kgd_mem_from_kcd_bo_list(struct kgd_mem *mem,
  *
  * Returns 0 for success, negative errno for errors.
  */
-static int init_user_pages(struct kgd_mem *mem, uint64_t user_addr,
-			   bool criu_resume)
+static int init_user_pages(struct kgd_mem *mem, uint64_t user_addr)
 {
 	struct lgkcd_process_info *process_info = mem->process_info;
 	struct gsgpu_bo *bo = mem->bo;
@@ -1164,20 +1163,6 @@ static int init_user_pages(struct kgd_mem *mem, uint64_t user_addr,
 		pr_err("%s: Failed to allocate pages array\n", __func__);
 		ret = -ENOMEM;
 		goto unregister_out;
-	}
-
-	if (criu_resume) {
-		/*
-		 * During a CRIU restore operation, the userptr buffer objects
-		 * will be validated in the restore_userptr_work worker at a
-		 * later stage when it is scheduled by another ioctl called by
-		 * CRIU master process for the target pid for restore.
-		 */
-		mutex_lock(&process_info->notifier_lock);
-		mem->invalid++;
-		mutex_unlock(&process_info->notifier_lock);
-		mutex_unlock(&process_info->lock);
-		return 0;
 	}
 
 	ret = gsgpu_ttm_tt_get_user_pages(bo->tbo.ttm, mem->user_pages);
@@ -1766,7 +1751,7 @@ size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev,
 int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		struct gsgpu_device *adev, uint64_t va, uint64_t size,
 		void *drm_priv, struct kgd_mem **mem,
-		uint64_t *offset, uint32_t flags, bool criu_resume)
+		uint64_t *offset, uint32_t flags)
 {
 	struct gsgpu_vm *avm = drm_priv_to_vm(drm_priv);
 	uint64_t user_addr = 0;
@@ -1868,7 +1853,7 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 
 	if (user_addr) {
 		pr_debug("creating userptr BO for user_addr = %llx\n", user_addr);
-		ret = init_user_pages(*mem, user_addr, criu_resume);
+		ret = init_user_pages(*mem, user_addr);
 		if (ret)
 			goto allocate_init_user_pages_failed;
 	}

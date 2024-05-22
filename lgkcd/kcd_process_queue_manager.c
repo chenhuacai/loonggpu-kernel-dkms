@@ -134,7 +134,7 @@ static int init_user_queue(struct process_queue_manager *pqm,
 	int retval;
 
 	/* Doorbell initialized in user space*/
-	q_properties->exception_status = KCD_EC_MASK(EC_QUEUE_NEW);
+	q_properties->exception_status = 0;
 
 	/* let DQM handle it*/
 	q_properties->vmid = 0;
@@ -157,7 +157,6 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    struct queue_properties *properties,
 			    unsigned int *qid,
 			    struct gsgpu_bo *wptr_bo,
-			    const struct kcd_criu_queue_priv_data *q_data,
 			    const void *restore_mqd)
 {
 	int retval;
@@ -196,11 +195,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 	if (pdd->qpd.queue_count >= max_queues)
 		return -ENOSPC;
 
-	if (q_data) {
-		retval = assign_queue_slot_by_qid(pqm, q_data->q_id);
-		*qid = q_data->q_id;
-	} else
-		retval = find_available_queue_slot(pqm, qid);
+	retval = find_available_queue_slot(pqm, qid);
 
 	if (retval != 0)
 		return retval;
@@ -229,7 +224,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			goto err_create_queue;
 		pqn->q = q;
 		pqn->kq = NULL;
-		retval = dev->dqm->ops.create_queue(dev->dqm, q, &pdd->qpd, q_data,
+		retval = dev->dqm->ops.create_queue(dev->dqm, q, &pdd->qpd,
 						    restore_mqd);
 		print_queue(q);
 		break;
@@ -250,7 +245,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			goto err_create_queue;
 		pqn->q = q;
 		pqn->kq = NULL;
-		retval = dev->dqm->ops.create_queue(dev->dqm, q, &pdd->qpd, q_data,
+		retval = dev->dqm->ops.create_queue(dev->dqm, q, &pdd->qpd,
 						    restore_mqd);
 		print_queue(q);
 		break;
@@ -447,46 +442,6 @@ struct queue *pqm_get_user_queue(struct process_queue_manager *pqm,
 	return pqn ? pqn->q : NULL;
 }
 
-int pqm_get_queue_snapshot(struct process_queue_manager *pqm,
-			   uint64_t exception_clear_mask,
-			   void __user *buf,
-			   int *num_qss_entries,
-			   uint32_t *entry_size)
-{
-	struct process_queue_node *pqn;
-	struct kcd_queue_snapshot_entry src;
-	uint32_t tmp_entry_size = *entry_size, tmp_qss_entries = *num_qss_entries;
-	int r = 0;
-
-	*num_qss_entries = 0;
-	if (!(*entry_size))
-		return -EINVAL;
-
-	*entry_size = min_t(size_t, *entry_size, sizeof(struct kcd_queue_snapshot_entry));
-	mutex_lock(&pqm->process->event_mutex);
-
-	memset(&src, 0, sizeof(src));
-
-	list_for_each_entry(pqn, &pqm->queues, process_queue_list) {
-		if (!pqn->q)
-			continue;
-
-		if (*num_qss_entries < tmp_qss_entries) {
-			set_queue_snapshot_entry(pqn->q, exception_clear_mask, &src);
-
-			if (copy_to_user(buf, &src, *entry_size)) {
-				r = -EFAULT;
-				break;
-			}
-			buf += tmp_entry_size;
-		}
-		*num_qss_entries += 1;
-	}
-
-	mutex_unlock(&pqm->process->event_mutex);
-	return r;
-}
-
 static int get_queue_data_sizes(struct kcd_process_device *pdd,
 				struct queue *q,
 				uint32_t *mqd_size)
@@ -528,250 +483,9 @@ int kcd_process_get_queue_info(struct kcd_process *p,
 			}
 		}
 	}
-	*priv_data_sizes = extra_data_sizes +
-				(*num_queues * sizeof(struct kcd_criu_queue_priv_data));
+	*priv_data_sizes = extra_data_sizes;
 
 	return 0;
-}
-
-static int pqm_checkpoint_mqd(struct process_queue_manager *pqm,
-			      unsigned int qid,
-			      void *mqd,
-			      void *ctl_stack)
-{
-	struct process_queue_node *pqn;
-
-	pqn = get_queue_by_qid(pqm, qid);
-	if (!pqn) {
-		pr_debug("amdkcd: No queue %d exists for operation\n", qid);
-		return -EFAULT;
-	}
-
-	if (!pqn->q->device->dqm->ops.checkpoint_mqd) {
-		pr_err("amdkcd: queue dumping not supported on this device\n");
-		return -EOPNOTSUPP;
-	}
-
-	return pqn->q->device->dqm->ops.checkpoint_mqd(pqn->q->device->dqm,
-						       pqn->q, mqd, ctl_stack);
-}
-
-static int criu_checkpoint_queue(struct kcd_process_device *pdd,
-			   struct queue *q,
-			   struct kcd_criu_queue_priv_data *q_data)
-{
-	uint8_t *mqd, *ctl_stack;
-	int ret;
-
-	mqd = (void *)(q_data + 1);
-	ctl_stack = mqd + q_data->mqd_size;
-
-	q_data->gpu_id = pdd->user_gpu_id;
-	q_data->type = q->properties.type;
-	q_data->format = q->properties.format;
-	q_data->q_id =  q->properties.queue_id;
-	q_data->q_address = q->properties.queue_address;
-	q_data->q_size = q->properties.queue_size;
-	q_data->priority = q->properties.priority;
-	q_data->q_percent = q->properties.queue_percent;
-	q_data->read_ptr_addr = (uint64_t)q->properties.read_ptr;
-	q_data->write_ptr_addr = (uint64_t)q->properties.write_ptr;
-
-	q_data->sdma_id = q->sdma_id;
-
-	ret = pqm_checkpoint_mqd(&pdd->process->pqm, q->properties.queue_id, mqd, ctl_stack);
-	if (ret) {
-		pr_err("Failed checkpoint queue_mqd (%d)\n", ret);
-		return ret;
-	}
-
-	pr_debug("Dumping Queue: gpu_id:%x queue_id:%u\n", q_data->gpu_id, q_data->q_id);
-	return ret;
-}
-
-static int criu_checkpoint_queues_device(struct kcd_process_device *pdd,
-				   uint8_t __user *user_priv,
-				   unsigned int *q_index,
-				   uint64_t *queues_priv_data_offset)
-{
-	unsigned int q_private_data_size = 0;
-	uint8_t *q_private_data = NULL; /* Local buffer to store individual queue private data */
-	struct queue *q;
-	int ret = 0;
-
-	list_for_each_entry(q, &pdd->qpd.queues_list, list) {
-		struct kcd_criu_queue_priv_data *q_data;
-		uint64_t q_data_size;
-		uint32_t mqd_size;
-
-		if (q->properties.type != KCD_QUEUE_TYPE_COMPUTE &&
-			q->properties.type != KCD_QUEUE_TYPE_SDMA &&
-			q->properties.type != KCD_QUEUE_TYPE_SDMA_XGMI) {
-
-			pr_err("Unsupported queue type (%d)\n", q->properties.type);
-			ret = -EOPNOTSUPP;
-			break;
-		}
-
-		ret = get_queue_data_sizes(pdd, q, &mqd_size);
-		if (ret)
-			break;
-
-		q_data_size = sizeof(*q_data) + mqd_size;
-
-		/* Increase local buffer space if needed */
-		if (q_private_data_size < q_data_size) {
-			kfree(q_private_data);
-
-			q_private_data = kzalloc(q_data_size, GFP_KERNEL);
-			if (!q_private_data) {
-				ret = -ENOMEM;
-				break;
-			}
-			q_private_data_size = q_data_size;
-		}
-
-		q_data = (struct kcd_criu_queue_priv_data *)q_private_data;
-
-		/* data stored in this order: priv_data, mqd, ctl_stack */
-		q_data->mqd_size = mqd_size;
-
-		ret = criu_checkpoint_queue(pdd, q, q_data);
-		if (ret)
-			break;
-
-		q_data->object_type = KCD_CRIU_OBJECT_TYPE_QUEUE;
-
-		ret = copy_to_user(user_priv + *queues_priv_data_offset,
-				q_data, q_data_size);
-		if (ret) {
-			ret = -EFAULT;
-			break;
-		}
-		*queues_priv_data_offset += q_data_size;
-		*q_index = *q_index + 1;
-	}
-
-	kfree(q_private_data);
-
-	return ret;
-}
-
-int kcd_criu_checkpoint_queues(struct kcd_process *p,
-			 uint8_t __user *user_priv_data,
-			 uint64_t *priv_data_offset)
-{
-	int ret = 0, pdd_index, q_index = 0;
-
-	for (pdd_index = 0; pdd_index < p->n_pdds; pdd_index++) {
-		struct kcd_process_device *pdd = p->pdds[pdd_index];
-
-		/*
-		 * criu_checkpoint_queues_device will copy data to user and update q_index and
-		 * queues_priv_data_offset
-		 */
-		ret = criu_checkpoint_queues_device(pdd, user_priv_data, &q_index,
-					      priv_data_offset);
-
-		if (ret)
-			break;
-	}
-
-	return ret;
-}
-
-static void set_queue_properties_from_criu(struct queue_properties *qp,
-					  struct kcd_criu_queue_priv_data *q_data)
-{
-	qp->is_interop = false;
-	qp->queue_percent = q_data->q_percent;
-	qp->priority = q_data->priority;
-	qp->queue_address = q_data->q_address;
-	qp->queue_size = q_data->q_size;
-	qp->read_ptr = (uint32_t *) q_data->read_ptr_addr;
-	qp->write_ptr = (uint32_t *) q_data->write_ptr_addr;
-	qp->type = q_data->type;
-	qp->format = q_data->format;
-}
-
-int kcd_criu_restore_queue(struct kcd_process *p,
-			   uint8_t __user *user_priv_ptr,
-			   uint64_t *priv_data_offset,
-			   uint64_t max_priv_data_size)
-{
-	uint8_t *mqd, *q_extra_data = NULL;
-	struct kcd_criu_queue_priv_data *q_data;
-	struct kcd_process_device *pdd;
-	uint64_t q_extra_data_size;
-	struct queue_properties qp;
-	unsigned int queue_id;
-	int ret = 0;
-
-	if (*priv_data_offset + sizeof(*q_data) > max_priv_data_size)
-		return -EINVAL;
-
-	q_data = kmalloc(sizeof(*q_data), GFP_KERNEL);
-	if (!q_data)
-		return -ENOMEM;
-
-	ret = copy_from_user(q_data, user_priv_ptr + *priv_data_offset, sizeof(*q_data));
-	if (ret) {
-		ret = -EFAULT;
-		goto exit;
-	}
-
-	*priv_data_offset += sizeof(*q_data);
-	q_extra_data_size = q_data->mqd_size;
-
-	if (*priv_data_offset + q_extra_data_size > max_priv_data_size) {
-		ret = -EINVAL;
-		goto exit;
-	}
-
-	q_extra_data = kmalloc(q_extra_data_size, GFP_KERNEL);
-	if (!q_extra_data) {
-		ret = -ENOMEM;
-		goto exit;
-	}
-
-	ret = copy_from_user(q_extra_data, user_priv_ptr + *priv_data_offset, q_extra_data_size);
-	if (ret) {
-		ret = -EFAULT;
-		goto exit;
-	}
-
-	*priv_data_offset += q_extra_data_size;
-
-	pdd = kcd_process_device_data_by_id(p, q_data->gpu_id);
-	if (!pdd) {
-		pr_err("Failed to get pdd\n");
-		ret = -EINVAL;
-		goto exit;
-	}
-
-	/* data stored in this order: mqd */
-	mqd = q_extra_data;
-
-	memset(&qp, 0, sizeof(qp));
-	set_queue_properties_from_criu(&qp, q_data);
-
-	print_queue_properties(&qp);
-
-	ret = pqm_create_queue(&p->pqm, pdd->dev, NULL, &qp, &queue_id, NULL, q_data, mqd);
-	if (ret) {
-		pr_err("Failed to create new queue err:%d\n", ret);
-		goto exit;
-	}
-
-exit:
-	if (ret)
-		pr_err("Failed to restore queue (%d)\n", ret);
-	else
-		pr_debug("Queue id %d was restored successfully\n", queue_id);
-
-	kfree(q_data);
-
-	return ret;
 }
 
 #if defined(CONFIG_DEBUG_FS)

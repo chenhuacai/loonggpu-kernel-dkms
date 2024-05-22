@@ -305,12 +305,11 @@
 #define MAKE_SCRATCH_APP_BASE_V9() ((uint64_t)(0x2UL) << 48)
 
 /* User mode manages most of the SVM aperture address space. The low
- * 16MB are reserved for kernel use (CWSR trap handler and kernel IB
+ * 16MB are reserved for kernel use (kernel IB
  * for now).
  */
-#define SVM_USER_BASE (u64)(KCD_CWSR_TBA_TMA_SIZE + 2*PAGE_SIZE)
-#define SVM_CWSR_BASE (SVM_USER_BASE - KCD_CWSR_TBA_TMA_SIZE)
-#define SVM_IB_BASE   (SVM_CWSR_BASE - PAGE_SIZE)
+#define SVM_USER_BASE (u64)(2*PAGE_SIZE + 2*PAGE_SIZE)
+#define SVM_IB_BASE   (SVM_USER_BASE - 3*PAGE_SIZE)
 
 static void kcd_init_apertures_vi(struct kcd_process_device *pdd, uint8_t id)
 {
@@ -332,7 +331,6 @@ static void kcd_init_apertures_vi(struct kcd_process_device *pdd, uint8_t id)
 	/* dGPUs: the reserved space for kernel
 	 * before SVM
 	 */
-	pdd->qpd.cwsr_base = SVM_CWSR_BASE;
 	pdd->qpd.ib_base = SVM_IB_BASE;
 
 	pdd->scratch_base = MAKE_SCRATCH_APP_BASE_VI();

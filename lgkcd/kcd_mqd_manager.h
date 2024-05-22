@@ -93,11 +93,6 @@ struct mqd_manager {
 				uint64_t queue_address,	uint32_t pipe_id,
 				uint32_t queue_id);
 
-	void	(*checkpoint_mqd)(struct mqd_manager *mm,
-				  void *mqd,
-				  void *mqd_dst,
-				  void *ctl_stack_dst);
-
 	void	(*restore_mqd)(struct mqd_manager *mm, void **mqd,
 				struct kcd_mem_obj *mqd_mem_obj, uint64_t *gart_addr,
 				struct queue_properties *p,

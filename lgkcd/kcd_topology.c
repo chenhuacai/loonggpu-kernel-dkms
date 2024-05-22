@@ -37,7 +37,6 @@
 #include "kcd_topology.h"
 #include "kcd_device_queue_manager.h"
 #include "kcd_svm.h"
-#include "kcd_debug.h"
 #include "gsgpu_lgkcd.h"
 #include "gsgpu.h"
 
@@ -524,8 +523,6 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 				      dev->gpu->kcd->fw_version);
 		sysfs_show_32bit_prop(buffer, offs, "capability",
 				      dev->node_props.capability);
-		sysfs_show_64bit_prop(buffer, offs, "debug_prop",
-				      dev->node_props.debug_prop);
 		sysfs_show_32bit_prop(buffer, offs, "sdma_fw_version",
 				      dev->gpu->kcd->sdma_fw_version);
 		sysfs_show_64bit_prop(buffer, offs, "unique_id",

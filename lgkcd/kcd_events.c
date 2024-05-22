@@ -269,8 +269,7 @@ static void destroy_event(struct kcd_process *p, struct kcd_event *ev)
 	wake_up_all(&ev->wq);
 	spin_unlock(&ev->lock);
 
-	if (ev->type == KCD_EVENT_TYPE_SIGNAL ||
-	    ev->type == KCD_EVENT_TYPE_DEBUG)
+	if (ev->type == KCD_EVENT_TYPE_SIGNAL)
 		p->signal_event_count--;
 
 	idr_remove(&p->event_idr, ev->event_id);
@@ -313,8 +312,7 @@ void kcd_event_free_process(struct kcd_process *p)
 
 static bool event_can_be_gpu_signaled(const struct kcd_event *ev)
 {
-	return ev->type == KCD_EVENT_TYPE_SIGNAL ||
-					ev->type == KCD_EVENT_TYPE_DEBUG;
+	return ev->type == KCD_EVENT_TYPE_SIGNAL;
 }
 
 static bool event_can_be_cpu_signaled(const struct kcd_event *ev)
@@ -416,13 +414,6 @@ int kcd_event_create(struct file *devkcd, struct kcd_process *p,
 
 	switch (event_type) {
 	case KCD_EVENT_TYPE_SIGNAL:
-	case KCD_EVENT_TYPE_DEBUG:
-		ret = create_signal_event(devkcd, p, ev, NULL);
-		if (!ret) {
-			*event_page_offset = KCD_MMAP_TYPE_EVENTS;
-			*event_slot_index = ev->event_id;
-		}
-		break;
 	default:
 		ret = create_other_event(p, ev, NULL);
 		break;
@@ -438,154 +429,6 @@ int kcd_event_create(struct file *devkcd, struct kcd_process *p,
 
 	mutex_unlock(&p->event_mutex);
 
-	return ret;
-}
-
-int kcd_criu_restore_event(struct file *devkcd,
-			   struct kcd_process *p,
-			   uint8_t __user *user_priv_ptr,
-			   uint64_t *priv_data_offset,
-			   uint64_t max_priv_data_size)
-{
-	struct kcd_criu_event_priv_data *ev_priv;
-	struct kcd_event *ev = NULL;
-	int ret = 0;
-
-	ev_priv = kmalloc(sizeof(*ev_priv), GFP_KERNEL);
-	if (!ev_priv)
-		return -ENOMEM;
-
-	ev = kzalloc(sizeof(*ev), GFP_KERNEL);
-	if (!ev) {
-		ret = -ENOMEM;
-		goto exit;
-	}
-
-	if (*priv_data_offset + sizeof(*ev_priv) > max_priv_data_size) {
-		ret = -EINVAL;
-		goto exit;
-	}
-
-	ret = copy_from_user(ev_priv, user_priv_ptr + *priv_data_offset, sizeof(*ev_priv));
-	if (ret) {
-		ret = -EFAULT;
-		goto exit;
-	}
-	*priv_data_offset += sizeof(*ev_priv);
-
-	if (ev_priv->user_handle) {
-		ret = kcd_kmap_event_page(p, ev_priv->user_handle);
-		if (ret)
-			goto exit;
-	}
-
-	ev->type = ev_priv->type;
-	ev->auto_reset = ev_priv->auto_reset;
-	ev->signaled = ev_priv->signaled;
-
-	spin_lock_init(&ev->lock);
-	init_waitqueue_head(&ev->wq);
-
-	mutex_lock(&p->event_mutex);
-	switch (ev->type) {
-	case KCD_EVENT_TYPE_SIGNAL:
-	case KCD_EVENT_TYPE_DEBUG:
-		ret = create_signal_event(devkcd, p, ev, &ev_priv->event_id);
-		break;
-	case KCD_EVENT_TYPE_MEMORY:
-		memcpy(&ev->memory_exception_data,
-			&ev_priv->memory_exception_data,
-			sizeof(struct kcd_hsa_memory_exception_data));
-
-		ret = create_other_event(p, ev, &ev_priv->event_id);
-		break;
-	case KCD_EVENT_TYPE_HW_EXCEPTION:
-		memcpy(&ev->hw_exception_data,
-			&ev_priv->hw_exception_data,
-			sizeof(struct kcd_hsa_hw_exception_data));
-
-		ret = create_other_event(p, ev, &ev_priv->event_id);
-		break;
-	}
-	mutex_unlock(&p->event_mutex);
-
-exit:
-	if (ret)
-		kfree(ev);
-
-	kfree(ev_priv);
-
-	return ret;
-}
-
-int kcd_criu_checkpoint_events(struct kcd_process *p,
-			 uint8_t __user *user_priv_data,
-			 uint64_t *priv_data_offset)
-{
-	struct kcd_criu_event_priv_data *ev_privs;
-	int i = 0;
-	int ret =  0;
-	struct kcd_event *ev;
-	uint32_t ev_id;
-
-	uint32_t num_events = kcd_get_num_events(p);
-
-	if (!num_events)
-		return 0;
-
-	ev_privs = kvzalloc(num_events * sizeof(*ev_privs), GFP_KERNEL);
-	if (!ev_privs)
-		return -ENOMEM;
-
-
-	idr_for_each_entry(&p->event_idr, ev, ev_id) {
-		struct kcd_criu_event_priv_data *ev_priv;
-
-		/*
-		 * Currently, all events have same size of private_data, but the current ioctl's
-		 * and CRIU plugin supports private_data of variable sizes
-		 */
-		ev_priv = &ev_privs[i];
-
-		ev_priv->object_type = KCD_CRIU_OBJECT_TYPE_EVENT;
-
-		/* We store the user_handle with the first event */
-		if (i == 0 && p->signal_page)
-			ev_priv->user_handle = p->signal_handle;
-
-		ev_priv->event_id = ev->event_id;
-		ev_priv->auto_reset = ev->auto_reset;
-		ev_priv->type = ev->type;
-		ev_priv->signaled = ev->signaled;
-
-		if (ev_priv->type == KCD_EVENT_TYPE_MEMORY)
-			memcpy(&ev_priv->memory_exception_data,
-				&ev->memory_exception_data,
-				sizeof(struct kcd_hsa_memory_exception_data));
-		else if (ev_priv->type == KCD_EVENT_TYPE_HW_EXCEPTION)
-			memcpy(&ev_priv->hw_exception_data,
-				&ev->hw_exception_data,
-				sizeof(struct kcd_hsa_hw_exception_data));
-
-		pr_debug("Checkpointed event[%d] id = 0x%08x auto_reset = %x type = %x signaled = %x\n",
-			  i,
-			  ev_priv->event_id,
-			  ev_priv->auto_reset,
-			  ev_priv->type,
-			  ev_priv->signaled);
-		i++;
-	}
-
-	ret = copy_to_user(user_priv_data + *priv_data_offset,
-			   ev_privs, num_events * sizeof(*ev_privs));
-	if (ret) {
-		pr_err("Failed to copy events priv to user\n");
-		ret = -EFAULT;
-	}
-
-	*priv_data_offset += num_events * sizeof(*ev_privs);
-
-	kvfree(ev_privs);
 	return ret;
 }
 

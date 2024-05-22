@@ -27,7 +27,6 @@
 #include "kcd_priv.h"
 #include "kcd_device_queue_manager.h"
 #include "kcd_pm_headers_lg2xx.h"
-#include "cwsr_trap_handler.h"
 #include "gsgpu_lgkcd.h"
 #include "kcd_smi_events.h"
 #include "kcd_svm.h"
@@ -73,7 +72,6 @@ static void kcd_device_info_init(struct kcd_dev *kcd,
 	kcd->device_info.gfx_target_version = gfx_target_version;
 
 	kcd->device_info.ih_ring_entry_size = 8 * sizeof(uint32_t);
-	kcd->device_info.supports_cwsr = true;
 
 	kcd_device_info_set_sdma_info(kcd);
 
@@ -115,47 +113,6 @@ struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev)
 	atomic_set(&kcd->compute_profile, 0);
 
 	return kcd;
-}
-
-static void kcd_cwsr_init(struct kcd_dev *kcd)
-{
-	if (cwsr_enable && kcd->device_info.supports_cwsr) {
-		if (KCD_GC_VERSION(kcd) < IP_VERSION(9, 0, 1)) {
-			BUILD_BUG_ON(sizeof(cwsr_trap_gfx8_hex) > PAGE_SIZE);
-			kcd->cwsr_isa = cwsr_trap_gfx8_hex;
-			kcd->cwsr_isa_size = sizeof(cwsr_trap_gfx8_hex);
-		} else if (KCD_GC_VERSION(kcd) == IP_VERSION(9, 4, 1)) {
-			BUILD_BUG_ON(sizeof(cwsr_trap_arcturus_hex) > PAGE_SIZE);
-			kcd->cwsr_isa = cwsr_trap_arcturus_hex;
-			kcd->cwsr_isa_size = sizeof(cwsr_trap_arcturus_hex);
-		} else if (KCD_GC_VERSION(kcd) == IP_VERSION(9, 4, 2)) {
-			BUILD_BUG_ON(sizeof(cwsr_trap_aldebaran_hex) > PAGE_SIZE);
-			kcd->cwsr_isa = cwsr_trap_aldebaran_hex;
-			kcd->cwsr_isa_size = sizeof(cwsr_trap_aldebaran_hex);
-		} else if (KCD_GC_VERSION(kcd) == IP_VERSION(9, 4, 3)) {
-			BUILD_BUG_ON(sizeof(cwsr_trap_gfx9_4_3_hex) > PAGE_SIZE);
-			kcd->cwsr_isa = cwsr_trap_gfx9_4_3_hex;
-			kcd->cwsr_isa_size = sizeof(cwsr_trap_gfx9_4_3_hex);
-		} else if (KCD_GC_VERSION(kcd) < IP_VERSION(10, 1, 1)) {
-			BUILD_BUG_ON(sizeof(cwsr_trap_gfx9_hex) > PAGE_SIZE);
-			kcd->cwsr_isa = cwsr_trap_gfx9_hex;
-			kcd->cwsr_isa_size = sizeof(cwsr_trap_gfx9_hex);
-		} else if (KCD_GC_VERSION(kcd) < IP_VERSION(10, 3, 0)) {
-			BUILD_BUG_ON(sizeof(cwsr_trap_nv1x_hex) > PAGE_SIZE);
-			kcd->cwsr_isa = cwsr_trap_nv1x_hex;
-			kcd->cwsr_isa_size = sizeof(cwsr_trap_nv1x_hex);
-		} else if (KCD_GC_VERSION(kcd) < IP_VERSION(11, 0, 0)) {
-			BUILD_BUG_ON(sizeof(cwsr_trap_gfx10_hex) > PAGE_SIZE);
-			kcd->cwsr_isa = cwsr_trap_gfx10_hex;
-			kcd->cwsr_isa_size = sizeof(cwsr_trap_gfx10_hex);
-		} else {
-			BUILD_BUG_ON(sizeof(cwsr_trap_gfx11_hex) > PAGE_SIZE);
-			kcd->cwsr_isa = cwsr_trap_gfx11_hex;
-			kcd->cwsr_isa_size = sizeof(cwsr_trap_gfx11_hex);
-		}
-
-		kcd->cwsr_enabled = true;
-	}
 }
 
 static void kcd_smi_init(struct kcd_node *dev)
@@ -288,8 +245,6 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 	}
 
 	kcd->noretry = 0;
-
-	kcd_cwsr_init(kcd);
 
 	dev_info(kcd_device, "Total number of KFD nodes to be created: %d\n",
 				kcd->num_nodes);

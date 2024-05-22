@@ -35,7 +35,6 @@
 #include "kcd_mqd_manager.h"
 #include "kcd_kernel_queue.h"
 #include "gsgpu_lgkcd.h"
-#include "kcd_debug.h"
 
 /* Size of the per-pipe EOP queue */
 #define CIK_HPD_EOP_BYTES_LOG2 11
@@ -180,15 +179,6 @@ static void decrement_queue_count(struct device_queue_manager *dqm,
 	}
 }
 
-static void program_trap_handler_settings(struct device_queue_manager *dqm,
-				struct qcm_process_device *qpd)
-{
-	if (dqm->dev->kcd2kgd->program_trap_handler_settings)
-		dqm->dev->kcd2kgd->program_trap_handler_settings(
-			dqm->dev->adev, qpd->vmid, qpd->tba_addr,
-			qpd->tma_addr);
-}
-
 static int allocate_vmid(struct device_queue_manager *dqm,
 			struct qcm_process_device *qpd,
 			struct queue *q)
@@ -218,9 +208,6 @@ static int allocate_vmid(struct device_queue_manager *dqm,
 	q->properties.vmid = allocated_vmid;
 
 	program_sh_mem_settings(dqm, qpd);
-
-	if (KCD_IS_SOC15(dqm->dev) && dqm->dev->kcd->cwsr_enabled)
-		program_trap_handler_settings(dqm, qpd);
 
 	/* qpd->page_table_base is set earlier when register_process()
 	 * is called, i.e. when the first queue is created.
@@ -255,7 +242,6 @@ static void deallocate_vmid(struct device_queue_manager *dqm,
 static int create_queue_nocpsch(struct device_queue_manager *dqm,
 				struct queue *q,
 				struct qcm_process_device *qpd,
-				const struct kcd_criu_queue_priv_data *qd,
 				const void *restore_mqd)
 {
 	struct mqd_manager *mqd_mgr;
@@ -283,9 +269,6 @@ static int create_queue_nocpsch(struct device_queue_manager *dqm,
 	 */
 	q->properties.is_evicted = !!qpd->evicted;
 
-	q->properties.tba_addr = qpd->tba_addr;
-	q->properties.tma_addr = qpd->tma_addr;
-
 	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
 			q->properties.type)];
 	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE) {
@@ -296,7 +279,7 @@ static int create_queue_nocpsch(struct device_queue_manager *dqm,
 			q->pipe, q->queue);
 	} else if (q->properties.type == KCD_QUEUE_TYPE_SDMA ||
 		q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI) {
-		retval = allocate_sdma_queue(dqm, q, qd ? &qd->sdma_id : NULL);
+		retval = allocate_sdma_queue(dqm, q, NULL);
 		if (retval)
 			goto deallocate_vmid;
 		dqm->asic_ops.init_sdma_vm(dqm, q, qpd);
@@ -312,12 +295,8 @@ static int create_queue_nocpsch(struct device_queue_manager *dqm,
 		goto out_deallocate_hqd;
 	}
 
-	if (qd)
-		mqd_mgr->restore_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj, &q->gart_mqd_addr,
-				     &q->properties, restore_mqd);
-	else
-		mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
-					&q->gart_mqd_addr, &q->properties, q->process->pasid);
+	mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
+				&q->gart_mqd_addr, &q->properties, q->process->pasid);
 
 	if (q->properties.is_active) {
 		if (!dqm->sched_running) {
@@ -409,67 +388,6 @@ static inline void deallocate_hqd(struct device_queue_manager *dqm,
 #define SQ_IND_CMD_CMD_KILL		0x00000003
 #define SQ_IND_CMD_MODE_BROADCAST	0x00000001
 
-static int dbgdev_wave_reset_wavefronts(struct kcd_node *dev, struct kcd_process *p)
-{
-	int status = 0;
-	unsigned int vmid;
-	uint16_t queried_pasid;
-	union SQ_CMD_BITS reg_sq_cmd;
-	union GRBM_GFX_INDEX_BITS reg_gfx_index;
-	struct kcd_process_device *pdd;
-	int first_vmid_to_scan = dev->vm_info.first_vmid_kcd;
-	int last_vmid_to_scan = dev->vm_info.last_vmid_kcd;
-
-	reg_sq_cmd.u32All = 0;
-	reg_gfx_index.u32All = 0;
-
-	pr_debug("Killing all process wavefronts\n");
-
-	if (!dev->kcd2kgd->get_atc_vmid_pasid_mapping_info) {
-		pr_err("no vmid pasid mapping supported \n");
-		return -EOPNOTSUPP;
-	}
-
-	/* Scan all registers in the range ATC_VMID8_PASID_MAPPING ..
-	 * ATC_VMID15_PASID_MAPPING
-	 * to check which VMID the current process is mapped to.
-	 */
-
-	for (vmid = first_vmid_to_scan; vmid <= last_vmid_to_scan; vmid++) {
-		status = dev->kcd2kgd->get_atc_vmid_pasid_mapping_info
-				(dev->adev, vmid, &queried_pasid);
-
-		if (status && queried_pasid == p->pasid) {
-			pr_debug("Killing wave fronts of vmid %d and pasid 0x%x\n",
-					vmid, p->pasid);
-			break;
-		}
-	}
-
-	if (vmid > last_vmid_to_scan) {
-		pr_err("Didn't find vmid for pasid 0x%x\n", p->pasid);
-		return -EFAULT;
-	}
-
-	/* taking the VMID for that process on the safe way using PDD */
-	pdd = kcd_get_process_device_data(dev, p);
-	if (!pdd)
-		return -EFAULT;
-
-	reg_gfx_index.bits.sh_broadcast_writes = 1;
-	reg_gfx_index.bits.se_broadcast_writes = 1;
-	reg_gfx_index.bits.instance_broadcast_writes = 1;
-	reg_sq_cmd.bits.mode = SQ_IND_CMD_MODE_BROADCAST;
-	reg_sq_cmd.bits.cmd = SQ_IND_CMD_CMD_KILL;
-	reg_sq_cmd.bits.vm_id = vmid;
-
-	dev->kcd2kgd->wave_control_execute(
-		dev->adev, reg_gfx_index.u32All,
-		reg_sq_cmd.u32All);
-
-	return 0;
-}
-
 /* Access to DQM has to be locked before calling destroy_queue_nocpsch_locked
  * to avoid asynchronized access
  */
@@ -513,11 +431,6 @@ static int destroy_queue_nocpsch_locked(struct device_queue_manager *dqm,
 		if (qpd->reset_wavefronts) {
 			pr_warn("Resetting wave fronts (nocpsch) on dev %p\n",
 					dqm->dev);
-			/* dbgdev_wave_reset_wavefronts has to be called before
-			 * deallocate_vmid(), i.e. when vmid is still in use.
-			 */
-			dbgdev_wave_reset_wavefronts(dqm->dev,
-					qpd->pqm->process);
 			qpd->reset_wavefronts = false;
 		}
 
@@ -600,9 +513,7 @@ static int update_queue(struct device_queue_manager *dqm, struct queue *q)
 		}
 
 		retval = mqd_mgr->destroy_mqd(mqd_mgr, q->mqd,
-				(dqm->dev->kcd->cwsr_enabled ?
-				 KCD_PREEMPT_TYPE_WAVEFRONT_SAVE :
-				 KCD_PREEMPT_TYPE_WAVEFRONT_DRAIN),
+				 KCD_PREEMPT_TYPE_WAVEFRONT_DRAIN,
 				KCD_UNMAP_LATENCY_MS, q->pipe, q->queue);
 		if (retval) {
 			pr_err("destroy mqd failed\n");
@@ -677,7 +588,7 @@ static int suspend_single_queue(struct device_queue_manager *dqm,
 			pdd->process->pasid,
 			q->properties.queue_id);
 
-	is_new = q->properties.exception_status & KCD_EC_MASK(EC_QUEUE_NEW);
+	is_new = q->properties.exception_status;
 
 	if (is_new || q->properties.is_being_destroyed) {
 		pr_debug("Suspend: skip %s queue id %i\n",
@@ -762,9 +673,7 @@ static int evict_process_queues_nocpsch(struct device_queue_manager *dqm,
 			continue;
 
 		retval = mqd_mgr->destroy_mqd(mqd_mgr, q->mqd,
-				(dqm->dev->kcd->cwsr_enabled ?
-				 KCD_PREEMPT_TYPE_WAVEFRONT_SAVE :
-				 KCD_PREEMPT_TYPE_WAVEFRONT_DRAIN),
+				 KCD_PREEMPT_TYPE_WAVEFRONT_DRAIN,
 				KCD_UNMAP_LATENCY_MS, q->pipe, q->queue);
 		if (retval && !ret)
 			/* Return the first error, but keep going to
@@ -1242,7 +1151,6 @@ static int initialize_cpsch(struct device_queue_manager *dqm)
 	dqm->gws_queue_count = 0;
 	dqm->active_runlist = false;
 	INIT_WORK(&dqm->hw_exception_work, kcd_process_hw_exception);
-	dqm->trap_debug_vmid = 0;
 
 	init_sdma_bitmaps(dqm);
 
@@ -1383,7 +1291,6 @@ static void destroy_kernel_queue_cpsch(struct device_queue_manager *dqm,
 
 static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 			struct qcm_process_device *qpd,
-			const struct kcd_criu_queue_priv_data *qd,
 			const void *restore_mqd)
 {
 	int retval;
@@ -1399,7 +1306,7 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 	if (q->properties.type == KCD_QUEUE_TYPE_SDMA ||
 		q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI) {
 		dqm_lock(dqm);
-		retval = allocate_sdma_queue(dqm, q, qd ? &qd->sdma_id : NULL);
+		retval = allocate_sdma_queue(dqm, q, NULL);
 		dqm_unlock(dqm);
 		if (retval)
 			goto out;
@@ -1411,8 +1318,6 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 	if (q->properties.type == KCD_QUEUE_TYPE_SDMA ||
 		q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)
 		dqm->asic_ops.init_sdma_vm(dqm, q, qpd);
-	q->properties.tba_addr = qpd->tba_addr;
-	q->properties.tma_addr = qpd->tma_addr;
 	q->mqd_mem_obj = mqd_mgr->allocate_mqd(mqd_mgr->dev, &q->properties);
 	if (!q->mqd_mem_obj) {
 		retval = -ENOMEM;
@@ -1426,15 +1331,9 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 	 * updates the is_evicted flag but is a no-op otherwise.
 	 */
 	q->properties.is_evicted = !!qpd->evicted;
-	q->properties.is_dbg_wa = qpd->pqm->process->debug_trap_enabled &&
-				  kcd_dbg_has_cwsr_workaround(q->device);
 
-	if (qd)
-		mqd_mgr->restore_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj, &q->gart_mqd_addr,
-				     &q->properties, restore_mqd);
-	else
-		mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
-					&q->gart_mqd_addr, &q->properties, q->process->pasid);
+	mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
+				&q->gart_mqd_addr, &q->properties, q->process->pasid);
 
 	list_add(&q->list, &qpd->queues_list);
 	qpd->queue_count++;
@@ -1621,16 +1520,6 @@ static int wait_on_destroy_queue(struct device_queue_manager *dqm,
 
 	q->properties.is_being_destroyed = true;
 
-	if (pdd->process->debug_trap_enabled && q->properties.is_suspended) {
-		dqm_unlock(dqm);
-		mutex_unlock(&q->process->mutex);
-		ret = wait_event_interruptible(dqm->destroy_wait,
-						!q->properties.is_suspended);
-
-		mutex_lock(&q->process->mutex);
-		dqm_lock(dqm);
-	}
-
 	return ret;
 }
 
@@ -1702,14 +1591,6 @@ static int destroy_queue_cpsch(struct device_queue_manager *dqm,
 			dqm->total_queue_count);
 
 	dqm_unlock(dqm);
-
-	/*
-	 * Do free_mqd and raise delete event after dqm_unlock(dqm) to avoid
-	 * circular locking
-	 */
-	kcd_dbg_ev_raise(KCD_EC_MASK(EC_DEVICE_QUEUE_DELETE),
-				qpd->pqm->process, q->device,
-				-1, false, NULL, 0);
 
 	mqd_mgr->free_mqd(mqd_mgr, q->mqd, q->mqd_mem_obj);
 
@@ -1846,36 +1727,6 @@ static int process_termination_nocpsch(struct device_queue_manager *dqm,
 	return retval;
 }
 
-static int checkpoint_mqd(struct device_queue_manager *dqm,
-			  const struct queue *q,
-			  void *mqd,
-			  void *ctl_stack)
-{
-	struct mqd_manager *mqd_mgr;
-	int r = 0;
-	enum KCD_MQD_TYPE mqd_type =
-			get_mqd_type_from_queue_type(q->properties.type);
-
-	dqm_lock(dqm);
-
-	if (q->properties.is_active || !q->device->kcd->cwsr_enabled) {
-		r = -EINVAL;
-		goto dqm_unlock;
-	}
-
-	mqd_mgr = dqm->mqd_mgrs[mqd_type];
-	if (!mqd_mgr->checkpoint_mqd) {
-		r = -EOPNOTSUPP;
-		goto dqm_unlock;
-	}
-
-	mqd_mgr->checkpoint_mqd(mqd_mgr, q->mqd, mqd, ctl_stack);
-
-dqm_unlock:
-	dqm_unlock(dqm);
-	return r;
-}
-
 static int process_termination_cpsch(struct device_queue_manager *dqm,
 		struct qcm_process_device *qpd)
 {
@@ -1931,7 +1782,6 @@ static int process_termination_cpsch(struct device_queue_manager *dqm,
 
 	if ((!dqm->is_hws_hang) && (retval || qpd->reset_wavefronts)) {
 		pr_warn("Resetting wave fronts (cpsch) on dev %p\n", dqm->dev);
-		dbgdev_wave_reset_wavefronts(dqm->dev, qpd->pqm->process);
 		qpd->reset_wavefronts = false;
 	}
 
@@ -2043,7 +1893,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.evict_process_queues = evict_process_queues_cpsch;
 		dqm->ops.restore_process_queues = restore_process_queues_cpsch;
 		dqm->ops.reset_queues = reset_queues_cpsch;
-		dqm->ops.checkpoint_mqd = checkpoint_mqd;
 		dqm->ops.submit_queue = submit_queue_cpsch;
 		break;
 	case KCD_SCHED_POLICY_NO_HWS:
@@ -2063,7 +1912,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.evict_process_queues = evict_process_queues_nocpsch;
 		dqm->ops.restore_process_queues =
 			restore_process_queues_nocpsch;
-		dqm->ops.checkpoint_mqd = checkpoint_mqd;
 		break;
 	default:
 		pr_err("Invalid scheduling policy %d\n", dqm->sched_policy);
@@ -2138,98 +1986,6 @@ static void kcd_process_hw_exception(struct work_struct *work)
 	struct device_queue_manager *dqm = container_of(work,
 			struct device_queue_manager, hw_exception_work);
 	gsgpu_lgkcd_gpu_reset(dqm->dev->adev);
-}
-
-int reserve_debug_trap_vmid(struct device_queue_manager *dqm,
-				struct qcm_process_device *qpd)
-{
-	int r;
-	int updated_vmid_mask;
-
-	if (dqm->sched_policy == KCD_SCHED_POLICY_NO_HWS) {
-		pr_err("Unsupported on sched_policy: %i\n", dqm->sched_policy);
-		return -EINVAL;
-	}
-
-	dqm_lock(dqm);
-
-	if (dqm->trap_debug_vmid != 0) {
-		pr_err("Trap debug id already reserved\n");
-		r = -EBUSY;
-		goto out_unlock;
-	}
-
-	r = unmap_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES, 0,
-			USE_DEFAULT_GRACE_PERIOD, false);
-	if (r)
-		goto out_unlock;
-
-	updated_vmid_mask = dqm->dev->kcd->shared_resources.compute_vmid_bitmap;
-	updated_vmid_mask &= ~(1 << dqm->dev->vm_info.last_vmid_kcd);
-
-	dqm->dev->kcd->shared_resources.compute_vmid_bitmap = updated_vmid_mask;
-	dqm->trap_debug_vmid = dqm->dev->vm_info.last_vmid_kcd;
-	r = set_sched_resources(dqm);
-	if (r)
-		goto out_unlock;
-
-	r = map_queues_cpsch(dqm);
-	if (r)
-		goto out_unlock;
-
-	pr_debug("Reserved VMID for trap debug: %i\n", dqm->trap_debug_vmid);
-
-out_unlock:
-	dqm_unlock(dqm);
-	return r;
-}
-
-/*
- * Releases vmid for the trap debugger
- */
-int release_debug_trap_vmid(struct device_queue_manager *dqm,
-			struct qcm_process_device *qpd)
-{
-	int r;
-	int updated_vmid_mask;
-	uint32_t trap_debug_vmid;
-
-	if (dqm->sched_policy == KCD_SCHED_POLICY_NO_HWS) {
-		pr_err("Unsupported on sched_policy: %i\n", dqm->sched_policy);
-		return -EINVAL;
-	}
-
-	dqm_lock(dqm);
-	trap_debug_vmid = dqm->trap_debug_vmid;
-	if (dqm->trap_debug_vmid == 0) {
-		pr_err("Trap debug id is not reserved\n");
-		r = -EINVAL;
-		goto out_unlock;
-	}
-
-	r = unmap_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES, 0,
-			USE_DEFAULT_GRACE_PERIOD, false);
-	if (r)
-		goto out_unlock;
-
-	updated_vmid_mask = dqm->dev->kcd->shared_resources.compute_vmid_bitmap;
-	updated_vmid_mask |= (1 << dqm->dev->vm_info.last_vmid_kcd);
-
-	dqm->dev->kcd->shared_resources.compute_vmid_bitmap = updated_vmid_mask;
-	dqm->trap_debug_vmid = 0;
-	r = set_sched_resources(dqm);
-	if (r)
-		goto out_unlock;
-
-	r = map_queues_cpsch(dqm);
-	if (r)
-		goto out_unlock;
-
-	pr_debug("Released VMID for trap debug: %i\n", trap_debug_vmid);
-
-out_unlock:
-	dqm_unlock(dqm);
-	return r;
 }
 
 #define QUEUE_NOT_FOUND		-1
@@ -2485,71 +2241,6 @@ static uint32_t set_queue_type_for_user(struct queue_properties *q_props)
 		WARN_ONCE(true, "queue type not recognized!");
 		return 0xffffffff;
 	};
-}
-
-void set_queue_snapshot_entry(struct queue *q,
-			      uint64_t exception_clear_mask,
-			      struct kcd_queue_snapshot_entry *qss_entry)
-{
-	qss_entry->ring_base_address = q->properties.queue_address;
-	qss_entry->write_pointer_address = (uint64_t)q->properties.write_ptr;
-	qss_entry->read_pointer_address = (uint64_t)q->properties.read_ptr;
-	qss_entry->exception_status = q->properties.exception_status;
-	qss_entry->queue_id = q->properties.queue_id;
-	qss_entry->gpu_id = q->device->id;
-	qss_entry->ring_size = (uint32_t)q->properties.queue_size;
-	qss_entry->queue_type = set_queue_type_for_user(&q->properties);
-	q->properties.exception_status &= ~exception_clear_mask;
-}
-
-int debug_lock_and_unmap(struct device_queue_manager *dqm)
-{
-	int r;
-
-	if (dqm->sched_policy == KCD_SCHED_POLICY_NO_HWS) {
-		pr_err("Unsupported on sched_policy: %i\n", dqm->sched_policy);
-		return -EINVAL;
-	}
-
-	if (!kcd_dbg_is_per_vmid_supported(dqm->dev))
-		return 0;
-
-	dqm_lock(dqm);
-
-	r = unmap_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES, 0, 0, false);
-	if (r)
-		dqm_unlock(dqm);
-
-	return r;
-}
-
-int debug_map_and_unlock(struct device_queue_manager *dqm)
-{
-	int r;
-
-	if (dqm->sched_policy == KCD_SCHED_POLICY_NO_HWS) {
-		pr_err("Unsupported on sched_policy: %i\n", dqm->sched_policy);
-		return -EINVAL;
-	}
-
-	if (!kcd_dbg_is_per_vmid_supported(dqm->dev))
-		return 0;
-
-	r = map_queues_cpsch(dqm);
-
-	dqm_unlock(dqm);
-
-	return r;
-}
-
-int debug_refresh_runlist(struct device_queue_manager *dqm)
-{
-	int r = debug_lock_and_unmap(dqm);
-
-	if (r)
-		return r;
-
-	return debug_map_and_unlock(dqm);
 }
 
 #if defined(CONFIG_DEBUG_FS)
