@@ -52,7 +52,6 @@ struct kkcd_infod {
 /* For kcd_ioctl_create_queue_args.queue_type. */
 #define KCD_IOC_QUEUE_TYPE_COMPUTE		0x0
 #define KCD_IOC_QUEUE_TYPE_SDMA			0x1
-#define KCD_IOC_QUEUE_TYPE_SDMA_XGMI		0x3
 
 #define KCD_MAX_QUEUE_PERCENTAGE	100
 #define KCD_MAX_QUEUE_PRIORITY		15
@@ -266,13 +265,11 @@ struct kcd_ioctl_acquire_vm_args {
 #define KCD_IOC_ALLOC_MEM_FLAGS_VRAM		(1 << 0)
 #define KCD_IOC_ALLOC_MEM_FLAGS_GTT		(1 << 1)
 #define KCD_IOC_ALLOC_MEM_FLAGS_USERPTR		(1 << 2)
-#define KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL	(1 << 3)
 /* Allocation flags: attributes/access options */
 #define KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE	(1 << 31)
 #define KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE	(1 << 30)
 #define KCD_IOC_ALLOC_MEM_FLAGS_PUBLIC		(1 << 29)
 #define KCD_IOC_ALLOC_MEM_FLAGS_NO_SUBSTITUTE	(1 << 28)
-#define KCD_IOC_ALLOC_MEM_FLAGS_AQL_QUEUE_MEM	(1 << 27)
 #define KCD_IOC_ALLOC_MEM_FLAGS_COHERENT	(1 << 26)
 #define KCD_IOC_ALLOC_MEM_FLAGS_UNCACHED	(1 << 25)
 
@@ -336,20 +333,6 @@ struct kcd_ioctl_unmap_memory_from_gpu_args {
 	__u64 device_ids_array_ptr;	/* to KFD */
 	__u32 n_devices;		/* to KFD */
 	__u32 n_success;		/* to/from KFD */
-};
-
-/* Allocate GWS for specific queue
- *
- * @queue_id:    queue's id that GWS is allocated for
- * @num_gws:     how many GWS to allocate
- * @first_gws:   index of the first GWS allocated.
- *               only support contiguous GWS allocation
- */
-struct kcd_ioctl_alloc_queue_gws_args {
-	__u32 queue_id;		/* to KFD */
-	__u32 num_gws;		/* to KFD */
-	__u32 first_gws;	/* from KFD */
-	__u32 pad;
 };
 
 struct kcd_ioctl_get_dmabuf_info_args {
@@ -678,9 +661,6 @@ struct kcd_ioctl_submit_queue_args {
 
 #define LGKCD_IOC_IMPORT_DMABUF		\
 		LGKCD_IOWR(0x1D, struct kcd_ioctl_import_dmabuf_args)
-
-#define LGKCD_IOC_ALLOC_QUEUE_GWS		\
-		LGKCD_IOWR(0x1E, struct kcd_ioctl_alloc_queue_gws_args)
 
 #define LGKCD_IOC_SMI_EVENTS			\
 		LGKCD_IOWR(0x1F, struct kcd_ioctl_smi_events_args)

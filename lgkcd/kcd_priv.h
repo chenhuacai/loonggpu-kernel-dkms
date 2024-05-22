@@ -233,20 +233,10 @@ struct kcd_node {
 	/* QCM Device instance */
 	struct device_queue_manager *dqm;
 
-	/* Global GWS resource shared between processes */
-	void *gws;
-	bool gws_debug_workaround;
-
 	/* Clients watching SMI events */
 	struct list_head smi_clients;
 	spinlock_t smi_lock;
 	uint32_t reset_seq_num;
-
-	/* SRAM ECC flag */
-	atomic_t sram_ecc_flag;
-
-	/*spm process id */
-	unsigned int spm_pasid;
 
 	/* Maximum process number mapped to HW scheduler */
 	unsigned int max_proc_per_quantum;
@@ -339,15 +329,12 @@ enum kcd_unmap_queues_filter {
  * @KCD_QUEUE_TYPE_HIQ: HIQ queue type.
  *
  * @KCD_QUEUE_TYPE_DIQ: DIQ queue type.
- *
- * @KCD_QUEUE_TYPE_SDMA_XGMI: Special SDMA queue for XGMI interface.
  */
 enum kcd_queue_type  {
 	KCD_QUEUE_TYPE_COMPUTE,
 	KCD_QUEUE_TYPE_SDMA,
 	KCD_QUEUE_TYPE_HIQ,
-	KCD_QUEUE_TYPE_DIQ,
-	KCD_QUEUE_TYPE_SDMA_XGMI
+	KCD_QUEUE_TYPE_DIQ
 };
 
 enum kcd_queue_format {
@@ -395,10 +382,6 @@ enum KCD_QUEUE_PRIORITY {
  * @is_active: Defines if the queue is active or not. @is_active and
  * @is_evicted are protected by the DQM lock.
  *
- * @is_gws: Defines if the queue has been updated to be GWS-capable or not.
- * @is_gws should be protected by the DQM lock, since changing it can yield the
- * possibility of updating DQM state on number of GWS queues.
- *
  * @vmid: If the scheduling mode is no cp scheduling the field defines the vmid
  * of the queue.
  *
@@ -422,7 +405,6 @@ struct queue_properties {
 	bool is_suspended;
 	bool is_being_destroyed;
 	bool is_active;
-	bool is_gws;
 	/* Not relevant for user mode queues in cp scheduling */
 	unsigned int vmid;
 	/* Relevant only for sdma queues*/
@@ -464,9 +446,6 @@ struct queue_properties {
  *
  * @device: The kcd device that created this queue.
  *
- * @gws: Pointing to gws kgd_mem if this is a gws control queue; NULL
- * otherwise.
- *
  * This structure represents user mode compute queues.
  * It contains all the necessary data to handle such queues.
  *
@@ -487,7 +466,6 @@ struct queue {
 
 	struct kcd_process	*process;
 	struct kcd_node		*device;
-	void *gws;
 
 	/* procfs */
 	struct kobject kobj;
@@ -565,7 +543,6 @@ struct qcm_process_device {
 	uint32_t sh_mem_ape1_base;
 	uint32_t sh_mem_ape1_limit;
 	uint32_t gds_size;
-	uint32_t num_gws;
 	uint32_t num_oac;
 
 	/* IB memory */

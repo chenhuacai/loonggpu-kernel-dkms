@@ -97,7 +97,6 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 
 	prop.queue_size = queue_size;
 	prop.is_interop = false;
-	prop.is_gws = false;
 	prop.priority = 1;
 	prop.queue_percent = 100;
 	prop.type = type;

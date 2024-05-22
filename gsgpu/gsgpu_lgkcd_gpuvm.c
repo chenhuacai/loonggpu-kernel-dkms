@@ -190,7 +190,7 @@ int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 		}
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 		system_mem_needed = size;
-	} else if (!(alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
+	} else {
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		return -ENOMEM;
 	}
@@ -257,7 +257,7 @@ void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,
 		}
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 		kcd_mem_limit.system_mem_used -= size;
-	} else if (!(alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
+	} else {
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		goto release;
 	}
@@ -696,81 +696,6 @@ kcd_mem_dmamap_dmabuf(struct kcd_mem_attachment *attachment)
 	return ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 }
 
-/**
- * kcd_mem_dmamap_sg_bo() - Create DMA mapped sg_table to access DOORBELL or MMIO BO
- * @mem: SG BO of the DOORBELL or MMIO resource on the owning device
- * @attachment: Virtual address attachment of the BO on accessing device
- *
- * An access request from the device that owns DOORBELL does not require DMA mapping.
- * This is because the request doesn't go through PCIe root complex i.e. it instead
- * loops back. The need to DMA map arises only when accessing peer device's DOORBELL
- *
- * In contrast, all access requests for MMIO need to be DMA mapped without regard to
- * device ownership. This is because access requests for MMIO go through PCIe root
- * complex.
- *
- * This is accomplished in two steps:
- *   - Obtain DMA mapped address of DOORBELL or MMIO memory that could be used
- *         in updating requesting device's page table
- *   - Signal TTM to mark memory pointed to by requesting device's BO as GPU
- *         accessible. This allows an update of requesting device's page table
- *         with entries associated with DOOREBELL or MMIO memory
- *
- * This method is invoked in the following contexts:
- *   - Mapping of DOORBELL or MMIO BO of same or peer device
- *   - Validating an evicted DOOREBELL or MMIO BO on device seeking access
- *
- * Return: ZERO if successful, NON-ZERO otherwise
- */
-static int
-kcd_mem_dmamap_sg_bo(struct kgd_mem *mem,
-		     struct kcd_mem_attachment *attachment)
-{
-	struct ttm_operation_ctx ctx = {.interruptible = true};
-	struct gsgpu_bo *bo = attachment->bo_va->base.bo;
-	struct gsgpu_device *adev = attachment->adev;
-	struct ttm_tt *ttm = bo->tbo.ttm;
-	enum dma_data_direction dir;
-	dma_addr_t dma_addr;
-	int ret;
-
-	/* Expect SG Table of dmapmap BO to be NULL */
-
-	dir = mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
-			DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
-	dma_addr = mem->bo->tbo.sg->sgl->dma_address;
-	pr_debug("BO size: %d\n", mem->bo->tbo.sg->sgl->length);
-	pr_debug("BO address before DMA mapping: %llx\n", dma_addr);
-	dma_addr = dma_map_resource(adev->dev, dma_addr,
-			mem->bo->tbo.sg->sgl->length, dir, DMA_ATTR_SKIP_CPU_SYNC);
-	ret = dma_mapping_error(adev->dev, dma_addr);
-	if (unlikely(ret))
-		return ret;
-	pr_debug("BO address after DMA mapping: %llx\n", dma_addr);
-
-	ttm->sg = create_sg_table(dma_addr, mem->bo->tbo.sg->sgl->length);
-	if (unlikely(!ttm->sg)) {
-		ret = -ENOMEM;
-		goto unmap_sg;
-	}
-
-	gsgpu_bo_placement_from_domain(bo, GSGPU_GEM_DOMAIN_GTT);
-	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
-	if (unlikely(ret))
-		goto free_sg;
-
-	return ret;
-
-free_sg:
-	sg_free_table(ttm->sg);
-	kfree(ttm->sg);
-	ttm->sg = NULL;
-unmap_sg:
-	dma_unmap_resource(adev->dev, dma_addr, mem->bo->tbo.sg->sgl->length,
-			   dir, DMA_ATTR_SKIP_CPU_SYNC);
-	return ret;
-}
-
 static int
 kcd_mem_dmamap_attachment(struct kgd_mem *mem,
 			  struct kcd_mem_attachment *attachment)
@@ -782,8 +707,6 @@ kcd_mem_dmamap_attachment(struct kgd_mem *mem,
 		return kcd_mem_dmamap_userptr(mem, attachment);
 	case KCD_MEM_ATT_DMABUF:
 		return kcd_mem_dmamap_dmabuf(attachment);
-	case KCD_MEM_ATT_SG:
-		return kcd_mem_dmamap_sg_bo(mem, attachment);
 	default:
 		WARN_ON_ONCE(1);
 	}
@@ -823,50 +746,6 @@ kcd_mem_dmaunmap_dmabuf(struct kcd_mem_attachment *attachment)
 	 */
 }
 
-/**
- * kcd_mem_dmaunmap_sg_bo() - Free DMA mapped sg_table of DOORBELL or MMIO BO
- * @mem: SG BO of the DOORBELL or MMIO resource on the owning device
- * @attachment: Virtual address attachment of the BO on accessing device
- *
- * The method performs following steps:
- *   - Signal TTM to mark memory pointed to by BO as GPU inaccessible
- *   - Free SG Table that is used to encapsulate DMA mapped memory of
- *          peer device's DOORBELL or MMIO memory
- *
- * This method is invoked in the following contexts:
- *     UNMapping of DOORBELL or MMIO BO on a device having access to its memory
- *     Eviction of DOOREBELL or MMIO BO on device having access to its memory
- *
- * Return: void
- */
-static void
-kcd_mem_dmaunmap_sg_bo(struct kgd_mem *mem,
-		       struct kcd_mem_attachment *attachment)
-{
-	struct ttm_operation_ctx ctx = {.interruptible = true};
-	struct gsgpu_bo *bo = attachment->bo_va->base.bo;
-	struct gsgpu_device *adev = attachment->adev;
-	struct ttm_tt *ttm = bo->tbo.ttm;
-	enum dma_data_direction dir;
-
-	if (unlikely(!ttm->sg)) {
-		pr_err("SG Table of BO is UNEXPECTEDLY NULL");
-		return;
-	}
-
-	gsgpu_bo_placement_from_domain(bo, GSGPU_GEM_DOMAIN_CPU);
-	ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
-
-	dir = mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
-				DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
-	dma_unmap_resource(adev->dev, ttm->sg->sgl->dma_address,
-			ttm->sg->sgl->length, dir, DMA_ATTR_SKIP_CPU_SYNC);
-	sg_free_table(ttm->sg);
-	kfree(ttm->sg);
-	ttm->sg = NULL;
-	bo->tbo.sg = NULL;
-}
-
 static void
 kcd_mem_dmaunmap_attachment(struct kgd_mem *mem,
 			    struct kcd_mem_attachment *attachment)
@@ -879,9 +758,6 @@ kcd_mem_dmaunmap_attachment(struct kgd_mem *mem,
 		break;
 	case KCD_MEM_ATT_DMABUF:
 		kcd_mem_dmaunmap_dmabuf(attachment);
-		break;
-	case KCD_MEM_ATT_SG:
-		kcd_mem_dmaunmap_sg_bo(mem, attachment);
 		break;
 	default:
 		WARN_ON_ONCE(1);
@@ -938,7 +814,7 @@ kcd_mem_attach_dmabuf(struct gsgpu_device *adev, struct kgd_mem *mem,
  * 4a.  Validate new page tables and directories
  */
 static int kcd_mem_attach(struct gsgpu_device *adev, struct kgd_mem *mem,
-		struct gsgpu_vm *vm, bool is_aql)
+		struct gsgpu_vm *vm)
 {
 	struct gsgpu_device *bo_adev = gsgpu_ttm_adev(mem->bo->tbo.bdev);
 	unsigned long bo_size = mem->bo->gem_base.size;
@@ -946,115 +822,105 @@ static int kcd_mem_attach(struct gsgpu_device *adev, struct kgd_mem *mem,
 	uint64_t va = mem->va;
 	struct kcd_mem_attachment *attachment[2] = {NULL, NULL};
 	struct gsgpu_bo *bo[2] = {NULL, NULL};
-	int i, ret;
+	int i = 0, ret;
 
 	if (!va) {
 		pr_err("Invalid VA when adding BO to VM\n");
 		return -EINVAL;
 	}
 
-	for (i = 0; i <= is_aql; i++) {
-		attachment[i] = kzalloc(sizeof(*attachment[i]), GFP_KERNEL);
-		if (unlikely(!attachment[i])) {
-			ret = -ENOMEM;
-			goto unwind;
-		}
-
-		pr_debug("\t add VA 0x%llx - 0x%llx to vm %p\n", va,
-			 va + bo_size, vm);
-
-		if (adev == bo_adev ||
-		    (gsgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm) && reuse_dmamap(adev, bo_adev))) {
-			/* Mappings on the local GPU, or VRAM mappings in the
-			 * local hive, or userptr mapping can reuse dma map
-			 * address space share the original BO
-			 */
-			attachment[i]->type = KCD_MEM_ATT_SHARED;
-			bo[i] = mem->bo;
-			drm_gem_object_get(&bo[i]->gem_base);
-		} else if (i > 0) {
-			/* Multiple mappings on the same GPU share the BO */
-			attachment[i]->type = KCD_MEM_ATT_SHARED;
-			bo[i] = bo[0];
-			drm_gem_object_get(&bo[i]->gem_base);
-		} else if (gsgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
-			/* Create an SG BO to DMA-map userptrs on other GPUs */
-			attachment[i]->type = KCD_MEM_ATT_USERPTR;
-			ret = create_dmamap_sg_bo(adev, mem, &bo[i]);
-			if (ret)
-				goto unwind;
-		/* Handle DOORBELL BOs of peer devices and MMIO BOs of local and peer devices */
-		} else if (mem->bo->tbo.type == ttm_bo_type_sg) {
-			WARN_ONCE(!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL),
-				  "Handing invalid SG BO in ATTACH request");
-			attachment[i]->type = KCD_MEM_ATT_SG;
-			ret = create_dmamap_sg_bo(adev, mem, &bo[i]);
-			if (ret)
-				goto unwind;
-		/* Enable acces to GTT and VRAM BOs of peer devices */
-		} else if (mem->domain == GSGPU_GEM_DOMAIN_GTT ||
-			   mem->domain == GSGPU_GEM_DOMAIN_VRAM) {
-			attachment[i]->type = KCD_MEM_ATT_DMABUF;
-			ret = kcd_mem_attach_dmabuf(adev, mem, &bo[i]);
-			if (ret)
-				goto unwind;
-			pr_debug("Employ DMABUF mechanism to enable peer GPU access\n");
-		} else {
-			WARN_ONCE(true, "Handling invalid ATTACH request");
-			ret = -EINVAL;
-			goto unwind;
-		}
-
-		/* Add BO to VM internal data structures */
-		ret = gsgpu_bo_reserve(bo[i], false);
-		if (ret) {
-			pr_debug("Unable to reserve BO during memory attach");
-			goto unwind;
-		}
-		attachment[i]->bo_va = gsgpu_vm_bo_add(adev, vm, bo[i]);
-		gsgpu_bo_unreserve(bo[i]);
-		if (unlikely(!attachment[i]->bo_va)) {
-			ret = -ENOMEM;
-			pr_err("Failed to add BO object to VM. ret == %d\n",
-			       ret);
-			goto unwind;
-		}
-		attachment[i]->va = va;
-		attachment[i]->pte_flags = get_pte_flags(adev, mem);
-		attachment[i]->adev = adev;
-		list_add(&attachment[i]->list, &mem->attachments);
-
-		/* Allocate new page tables if needed and validate
-		* them. Clearing of new page tables and validate need to wait
-		* on move fences. We don't want that to trigger the eviction
-		* fence, so remove it temporarily.
-		*/
-		ret = gsgpu_bo_reserve(pd, false);
-		if (ret) {
-			pr_debug("Unable to reserve pd during memory attach");
-			goto unwind;
-		}
-		gsgpu_lgkcd_remove_eviction_fence(pd,
-						vm->process_info->eviction_fence,
-						NULL, NULL);
-
-		ret = gsgpu_vm_alloc_pts(adev, vm, va, bo_size);
-		if (ret) {
-			pr_err("Failed to allocate pts, err=%d\n", ret);
-			goto err_alloc_pts;
-		}
-
-		ret = vm_validate_pt_pd_bos(vm);
-		if (ret) {
-			pr_err("validate_pt_pd_bos() failed\n");
-			goto err_alloc_pts;
-		}
-
-		/* Add the eviction fence back */
-		gsgpu_bo_fence(pd, &vm->process_info->eviction_fence->base, true);
-		gsgpu_bo_unreserve(pd);
-		va += bo_size;
+	attachment[i] = kzalloc(sizeof(*attachment[i]), GFP_KERNEL);
+	if (unlikely(!attachment[i])) {
+		ret = -ENOMEM;
+		goto unwind;
 	}
+
+	pr_debug("\t add VA 0x%llx - 0x%llx to vm %p\n", va,
+			va + bo_size, vm);
+
+	if (adev == bo_adev ||
+		(gsgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm) && reuse_dmamap(adev, bo_adev))) {
+		/* Mappings on the local GPU, or VRAM mappings in the
+			* local hive, or userptr mapping can reuse dma map
+			* address space share the original BO
+			*/
+		attachment[i]->type = KCD_MEM_ATT_SHARED;
+		bo[i] = mem->bo;
+		drm_gem_object_get(&bo[i]->gem_base);
+	} else if (i > 0) {
+		/* Multiple mappings on the same GPU share the BO */
+		attachment[i]->type = KCD_MEM_ATT_SHARED;
+		bo[i] = bo[0];
+		drm_gem_object_get(&bo[i]->gem_base);
+	} else if (gsgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
+		/* Create an SG BO to DMA-map userptrs on other GPUs */
+		attachment[i]->type = KCD_MEM_ATT_USERPTR;
+		ret = create_dmamap_sg_bo(adev, mem, &bo[i]);
+		if (ret)
+			goto unwind;
+	/* Enable acces to GTT and VRAM BOs of peer devices */
+	} else if (mem->domain == GSGPU_GEM_DOMAIN_GTT ||
+			mem->domain == GSGPU_GEM_DOMAIN_VRAM) {
+		attachment[i]->type = KCD_MEM_ATT_DMABUF;
+		ret = kcd_mem_attach_dmabuf(adev, mem, &bo[i]);
+		if (ret)
+			goto unwind;
+		pr_debug("Employ DMABUF mechanism to enable peer GPU access\n");
+	} else {
+		WARN_ONCE(true, "Handling invalid ATTACH request");
+		ret = -EINVAL;
+		goto unwind;
+	}
+
+	/* Add BO to VM internal data structures */
+	ret = gsgpu_bo_reserve(bo[i], false);
+	if (ret) {
+		pr_debug("Unable to reserve BO during memory attach");
+		goto unwind;
+	}
+	attachment[i]->bo_va = gsgpu_vm_bo_add(adev, vm, bo[i]);
+	gsgpu_bo_unreserve(bo[i]);
+	if (unlikely(!attachment[i]->bo_va)) {
+		ret = -ENOMEM;
+		pr_err("Failed to add BO object to VM. ret == %d\n",
+			ret);
+		goto unwind;
+	}
+	attachment[i]->va = va;
+	attachment[i]->pte_flags = get_pte_flags(adev, mem);
+	attachment[i]->adev = adev;
+	list_add(&attachment[i]->list, &mem->attachments);
+
+	/* Allocate new page tables if needed and validate
+	* them. Clearing of new page tables and validate need to wait
+	* on move fences. We don't want that to trigger the eviction
+	* fence, so remove it temporarily.
+	*/
+	ret = gsgpu_bo_reserve(pd, false);
+	if (ret) {
+		pr_debug("Unable to reserve pd during memory attach");
+		goto unwind;
+	}
+	gsgpu_lgkcd_remove_eviction_fence(pd,
+					vm->process_info->eviction_fence,
+					NULL, NULL);
+
+	ret = gsgpu_vm_alloc_pts(adev, vm, va, bo_size);
+	if (ret) {
+		pr_err("Failed to allocate pts, err=%d\n", ret);
+		goto err_alloc_pts;
+	}
+
+	ret = vm_validate_pt_pd_bos(vm);
+	if (ret) {
+		pr_err("validate_pt_pd_bos() failed\n");
+		goto err_alloc_pts;
+	}
+
+	/* Add the eviction fence back */
+	gsgpu_bo_fence(pd, &vm->process_info->eviction_fence->base, true);
+	gsgpu_bo_unreserve(pd);
+	va += bo_size;
 
 	return 0;
 
@@ -1062,19 +928,17 @@ err_alloc_pts:
 	gsgpu_bo_unreserve(pd);
 	gsgpu_bo_fence(pd, &vm->process_info->eviction_fence->base, true);
 unwind:
-	for (; i >= 0; i--) {
-		if (!attachment[i])
-			continue;
-		if (attachment[i]->bo_va) {
-			gsgpu_bo_reserve(bo[i], true);
-			gsgpu_vm_bo_rmv(adev, attachment[i]->bo_va);
-			gsgpu_bo_unreserve(bo[i]);
-			list_del(&attachment[i]->list);
-		}
-		if (bo[i])
-			drm_gem_object_put_unlocked(&bo[i]->gem_base);
-		kfree(attachment[i]);
+	if (!attachment[i])
+		return ret;
+	if (attachment[i]->bo_va) {
+		gsgpu_bo_reserve(bo[i], true);
+		gsgpu_vm_bo_rmv(adev, attachment[i]->bo_va);
+		gsgpu_bo_unreserve(bo[i]);
+		list_del(&attachment[i]->list);
 	}
+	if (bo[i])
+		drm_gem_object_put_unlocked(&bo[i]->gem_base);
+	kfree(attachment[i]);
 	return ret;
 }
 
@@ -1800,14 +1664,7 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 	}
 	INIT_LIST_HEAD(&(*mem)->attachments);
 	mutex_init(&(*mem)->lock);
-	(*mem)->aql_queue = !!(flags & KCD_IOC_ALLOC_MEM_FLAGS_AQL_QUEUE_MEM);
 
-	/* Workaround for AQL queue wraparound bug. Map the same
-	 * memory twice. That means we only actually allocate half
-	 * the memory.
-	 */
-	if ((*mem)->aql_queue)
-		size >>= 1;
 	aligned_size = PAGE_ALIGN(size);
 
 	(*mem)->alloc_flags = flags;
@@ -1822,7 +1679,7 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 	}
 
 	pr_debug("\tcreate BO VA 0x%llx size 0x%llx domain %s \n",
-		 va, (*mem)->aql_queue ? size << 1 : size,
+		 va, size,
 		 domain_string(alloc_domain));
 
 	memset(&bp, 0, sizeof(bp));
@@ -1936,7 +1793,7 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 					process_info->eviction_fence,
 					NULL, NULL);
 	pr_debug("Release VA 0x%llx - 0x%llx\n", mem->va,
-		mem->va + bo_size * (1 + mem->aql_queue));
+		mem->va + bo_size);
 
 	/* Remove from VM internal data structures */
 	list_for_each_entry_safe(entry, tmp, &mem->attachments, list)
@@ -2016,11 +1873,11 @@ int gsgpu_lgkcd_gpuvm_map_memory_to_gpu(
 
 	pr_debug("Map VA 0x%llx - 0x%llx to vm %p domain %s\n",
 			mem->va,
-			mem->va + bo_size * (1 + mem->aql_queue),
+			mem->va + bo_size,
 			avm, domain_string(domain));
 
 	if (!kcd_mem_is_attached(avm, mem)) {
-		ret = kcd_mem_attach(adev, mem, avm, mem->aql_queue);
+		ret = kcd_mem_attach(adev, mem, avm);
 		if (ret)
 			goto out;
 	}
@@ -2124,7 +1981,7 @@ int gsgpu_lgkcd_gpuvm_unmap_memory_from_gpu(
 
 	pr_debug("Unmap VA 0x%llx - 0x%llx from vm %p\n",
 		mem->va,
-		mem->va + bo_size * (1 + mem->aql_queue),
+		mem->va + bo_size,
 		avm);
 
 	list_for_each_entry(entry, &mem->attachments, list) {

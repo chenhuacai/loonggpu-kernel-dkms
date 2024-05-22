@@ -54,7 +54,6 @@ enum kcd_mem_attachment_type {
 	KCD_MEM_ATT_SHARED,	/* Share kgd_mem->bo or another attachment's */
 	KCD_MEM_ATT_USERPTR,	/* SG bo to DMA map pages from a userptr bo */
 	KCD_MEM_ATT_DMABUF,	/* DMAbuf to DMA map TTM BOs */
-	KCD_MEM_ATT_SG		/* Tag to DMA map SG BOs */
 };
 
 struct kcd_mem_attachment {
@@ -88,7 +87,6 @@ struct kgd_mem {
 
 	struct gsgpu_sync sync;
 
-	bool aql_queue;
 	bool is_imported;
 };
 
@@ -373,7 +371,6 @@ int kgd2kcd_resume(struct kcd_dev *kcd, bool run_pm);
 int kgd2kcd_pre_reset(struct kcd_dev *kcd);
 int kgd2kcd_post_reset(struct kcd_dev *kcd);
 void kgd2kcd_interrupt(struct kcd_dev *kcd, const void *ih_ring_entry);
-void kgd2kcd_set_sram_ecc_flag(struct kcd_dev *kcd);
 void kgd2kcd_smi_event_throttle(struct kcd_dev *kcd, uint64_t throttle_bitmask);
 int kgd2kcd_check_and_lock_kcd(void);
 void kgd2kcd_unlock_kcd(void);
@@ -425,11 +422,6 @@ static inline int kgd2kcd_post_reset(struct kcd_dev *kcd)
 
 static inline
 void kgd2kcd_interrupt(struct kcd_dev *kcd, const void *ih_ring_entry)
-{
-}
-
-static inline
-void kgd2kcd_set_sram_ecc_flag(struct kcd_dev *kcd)
 {
 }
 

@@ -42,7 +42,6 @@ struct mm_struct;
 #include "kcd_device_queue_manager.h"
 #include "kcd_svm.h"
 #include "kcd_smi_events.h"
-#include "kcd_debug.h"
 
 /*
  * List of struct kcd_process (field kcd_process).
@@ -148,8 +147,7 @@ static void kcd_sdma_activity_worker(struct work_struct *work)
 	dqm_lock(dqm);
 
 	list_for_each_entry(q, &qpd->queues_list, list) {
-		if ((q->properties.type != KCD_QUEUE_TYPE_SDMA) &&
-		    (q->properties.type != KCD_QUEUE_TYPE_SDMA_XGMI))
+		if (q->properties.type != KCD_QUEUE_TYPE_SDMA)
 			continue;
 
 		sdma_q = kzalloc(sizeof(struct temp_sdma_queue_list), GFP_KERNEL);
@@ -213,8 +211,7 @@ static void kcd_sdma_activity_worker(struct work_struct *work)
 		if (list_empty(&sdma_q_list.list))
 			break;
 
-		if ((q->properties.type != KCD_QUEUE_TYPE_SDMA) &&
-		    (q->properties.type != KCD_QUEUE_TYPE_SDMA_XGMI))
+		if (q->properties.type != KCD_QUEUE_TYPE_SDMA)
 			continue;
 
 		list_for_each_entry_safe(sdma_q, next, &sdma_q_list.list, list) {

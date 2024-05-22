@@ -218,7 +218,6 @@ static int set_queue_properties_from_user(struct queue_properties *q_properties,
 	}
 
 	q_properties->is_interop = false;
-	q_properties->is_gws = false;
 	q_properties->queue_percent = args->queue_percentage & 0xFF;
 	q_properties->priority = args->queue_priority;
 	q_properties->queue_address = args->ring_base_address;
@@ -795,9 +794,6 @@ static int kcd_ioctl_alloc_memory_of_gpu(struct file *filep,
 	/* Update the VRAM usage count */
 	if (flags & KCD_IOC_ALLOC_MEM_FLAGS_VRAM) {
 		uint64_t size = args->size;
-
-		if (flags & KCD_IOC_ALLOC_MEM_FLAGS_AQL_QUEUE_MEM)
-			size >>= 1;
 		WRITE_ONCE(pdd->vram_usage, pdd->vram_usage + PAGE_ALIGN(size));
 	}
 

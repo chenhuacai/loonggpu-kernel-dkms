@@ -1066,9 +1066,7 @@ void kcd_signal_reset_event(struct kcd_node *dev)
 	struct kcd_event *ev;
 	unsigned int temp;
 	uint32_t id, idx;
-	int reset_cause = atomic_read(&dev->sram_ecc_flag) ?
-			KCD_HW_EXCEPTION_GPU_HANG :
-			KCD_HW_EXCEPTION_GPU_HANG;
+	int reset_cause = KCD_HW_EXCEPTION_GPU_HANG;
 
 	/* Whole gpu reset caused by GPU hang and memory is lost */
 	memset(&hw_exception_data, 0, sizeof(hw_exception_data));

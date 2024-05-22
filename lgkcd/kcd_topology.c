@@ -467,8 +467,6 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 			      dev->node_props.lds_size_in_kb);
 	sysfs_show_32bit_prop(buffer, offs, "gds_size_in_kb",
 			      dev->node_props.gds_size_in_kb);
-	sysfs_show_32bit_prop(buffer, offs, "num_gws",
-			      dev->node_props.num_gws);
 	sysfs_show_32bit_prop(buffer, offs, "wave_front_size",
 			      dev->node_props.wave_front_size);
 	sysfs_show_32bit_prop(buffer, offs, "array_count",
@@ -1596,7 +1594,6 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	dev->node_props.num_sdma_queues_per_engine =
 				gpu->kcd->device_info.num_sdma_queues_per_engine -
 				gpu->kcd->device_info.num_reserved_sdma_queues_per_engine;
-	dev->node_props.num_gws = 0;
 	dev->node_props.num_cp_queues = get_cp_queues_num(dev->gpu->dqm);
 
 	kcd_fill_mem_clk_max_info(dev);

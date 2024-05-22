@@ -212,7 +212,6 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 
 	switch (type) {
 	case KCD_QUEUE_TYPE_SDMA:
-	case KCD_QUEUE_TYPE_SDMA_XGMI:
 		/* SDMA queues are always allocated statically no matter
 		 * which scheduler mode is used. We also do not need to
 		 * check whether a SDMA queue can be allocated here, because
@@ -466,8 +465,7 @@ int kcd_process_get_queue_info(struct kcd_process *p,
 
 		list_for_each_entry(q, &pdd->qpd.queues_list, list) {
 			if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
-				q->properties.type == KCD_QUEUE_TYPE_SDMA ||
-				q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI) {
+				q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 				uint32_t mqd_size;
 
 				*num_queues = *num_queues + 1;
@@ -505,7 +503,6 @@ int pqm_debugfs_mqds(struct seq_file *m, void *data)
 			q = pqn->q;
 			switch (q->properties.type) {
 			case KCD_QUEUE_TYPE_SDMA:
-			case KCD_QUEUE_TYPE_SDMA_XGMI:
 				seq_printf(m, "  SDMA queue on device %x\n",
 					   q->device->id);
 				mqd_type = KCD_MQD_TYPE_SDMA;

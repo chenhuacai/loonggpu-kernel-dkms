@@ -68,7 +68,7 @@ static void kcd_process_hw_exception(struct work_struct *work);
 static inline
 enum KCD_MQD_TYPE get_mqd_type_from_queue_type(enum kcd_queue_type type)
 {
-	if (type == KCD_QUEUE_TYPE_SDMA || type == KCD_QUEUE_TYPE_SDMA_XGMI)
+	if (type == KCD_QUEUE_TYPE_SDMA)
 		return KCD_MQD_TYPE_SDMA;
 	return KCD_MQD_TYPE_CP;
 }
@@ -157,11 +157,6 @@ static void increment_queue_count(struct device_queue_manager *dqm,
 	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
 	    q->properties.type == KCD_QUEUE_TYPE_DIQ)
 		dqm->active_cp_queue_count++;
-
-	if (q->properties.is_gws) {
-		dqm->gws_queue_count++;
-		qpd->mapped_gws_queue = true;
-	}
 }
 
 static void decrement_queue_count(struct device_queue_manager *dqm,
@@ -172,11 +167,6 @@ static void decrement_queue_count(struct device_queue_manager *dqm,
 	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
 	    q->properties.type == KCD_QUEUE_TYPE_DIQ)
 		dqm->active_cp_queue_count--;
-
-	if (q->properties.is_gws) {
-		dqm->gws_queue_count--;
-		qpd->mapped_gws_queue = false;
-	}
 }
 
 static int allocate_vmid(struct device_queue_manager *dqm,
@@ -273,8 +263,7 @@ static int create_queue_nocpsch(struct device_queue_manager *dqm,
 			goto deallocate_vmid;
 		pr_debug("Loading mqd to hqd on pipe %d, queue %d\n",
 			q->pipe, q->queue);
-	} else if (q->properties.type == KCD_QUEUE_TYPE_SDMA ||
-		q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI) {
+	} else if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 		retval = allocate_sdma_queue(dqm, q, NULL);
 		if (retval)
 			goto deallocate_vmid;
@@ -330,8 +319,7 @@ out_free_mqd:
 out_deallocate_hqd:
 	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE)
 		deallocate_hqd(dqm, q);
-	else if (q->properties.type == KCD_QUEUE_TYPE_SDMA ||
-		q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)
+	else if (q->properties.type == KCD_QUEUE_TYPE_SDMA)
 		deallocate_sdma_queue(dqm, q);
 deallocate_vmid:
 	if (list_empty(&qpd->queues_list))
@@ -401,8 +389,6 @@ static int destroy_queue_nocpsch_locked(struct device_queue_manager *dqm,
 		deallocate_hqd(dqm, q);
 	else if (q->properties.type == KCD_QUEUE_TYPE_SDMA)
 		deallocate_sdma_queue(dqm, q);
-	else if (q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)
-		deallocate_sdma_queue(dqm, q);
 	else {
 		pr_debug("q->properties.type %d is invalid\n",
 				q->properties.type);
@@ -450,8 +436,7 @@ static int destroy_queue_nocpsch(struct device_queue_manager *dqm,
 		dqm->mqd_mgrs[get_mqd_type_from_queue_type(q->properties.type)];
 
 	/* Get the SDMA queue stats */
-	if ((q->properties.type == KCD_QUEUE_TYPE_SDMA) ||
-	    (q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)) {
+	if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 		retval = read_sdma_queue_counter((uint64_t __user *)q->properties.read_ptr,
 							&sdma_val);
 		if (retval)
@@ -500,8 +485,7 @@ static int update_queue(struct device_queue_manager *dqm, struct queue *q)
 		}
 	} else if (prev_active &&
 		   (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
-		    q->properties.type == KCD_QUEUE_TYPE_SDMA ||
-		    q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)) {
+		    q->properties.type == KCD_QUEUE_TYPE_SDMA)) {
 
 		if (!dqm->sched_running) {
 			WARN_ONCE(1, "Update non-HWS queue while stopped\n");
@@ -529,26 +513,13 @@ static int update_queue(struct device_queue_manager *dqm, struct queue *q)
 		increment_queue_count(dqm, &pdd->qpd, q);
 	} else if (!q->properties.is_active && prev_active) {
 		decrement_queue_count(dqm, &pdd->qpd, q);
-	} else if (q->gws && !q->properties.is_gws) {
-		if (q->properties.is_active) {
-			dqm->gws_queue_count++;
-			pdd->qpd.mapped_gws_queue = true;
-		}
-		q->properties.is_gws = true;
-	} else if (!q->gws && q->properties.is_gws) {
-		if (q->properties.is_active) {
-			dqm->gws_queue_count--;
-			pdd->qpd.mapped_gws_queue = false;
-		}
-		q->properties.is_gws = false;
-	}
+	} 
 
 	if (dqm->sched_policy != KCD_SCHED_POLICY_NO_HWS) {
 			retval = map_queues_cpsch(dqm);
 	} else if (q->properties.is_active &&
 		 (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
-		  q->properties.type == KCD_QUEUE_TYPE_SDMA ||
-		  q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)) {
+		  q->properties.type == KCD_QUEUE_TYPE_SDMA)) {
 		if (WARN(q->process->mm != current->mm,
 			 "should only run in user thread"))
 			retval = -EFAULT;
@@ -1299,8 +1270,7 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 		goto out;
 	}
 
-	if (q->properties.type == KCD_QUEUE_TYPE_SDMA ||
-		q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI) {
+	if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 		dqm_lock(dqm);
 		retval = allocate_sdma_queue(dqm, q, NULL);
 		dqm_unlock(dqm);
@@ -1311,8 +1281,7 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
 			q->properties.type)];
 
-	if (q->properties.type == KCD_QUEUE_TYPE_SDMA ||
-		q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)
+	if (q->properties.type == KCD_QUEUE_TYPE_SDMA)
 		dqm->asic_ops.init_sdma_vm(dqm, q, qpd);
 	q->mqd_mem_obj = mqd_mgr->allocate_mqd(mqd_mgr->dev, &q->properties);
 	if (!q->mqd_mem_obj) {
@@ -1364,8 +1333,7 @@ cleanup_queue:
 	mqd_mgr->free_mqd(mqd_mgr, q->mqd, q->mqd_mem_obj);
 	dqm_unlock(dqm);
 out_deallocate_sdma_queue:
-	if (q->properties.type == KCD_QUEUE_TYPE_SDMA ||
-		q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI) {
+	if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 		dqm_lock(dqm);
 		deallocate_sdma_queue(dqm, q);
 		dqm_unlock(dqm);
@@ -1529,8 +1497,7 @@ static int destroy_queue_cpsch(struct device_queue_manager *dqm,
 	struct kcd_process_device *pdd = qpd_to_pdd(qpd);
 
 	/* Get the SDMA queue stats */
-	if ((q->properties.type == KCD_QUEUE_TYPE_SDMA) ||
-	    (q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)) {
+	if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 		retval = read_sdma_queue_counter((uint64_t __user *)q->properties.read_ptr,
 							&sdma_val);
 		if (retval)
@@ -1561,8 +1528,7 @@ static int destroy_queue_cpsch(struct device_queue_manager *dqm,
 	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
 			q->properties.type)];
 
-	if ((q->properties.type == KCD_QUEUE_TYPE_SDMA) ||
-	    (q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)) {
+	if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 		deallocate_sdma_queue(dqm, q);
 		pdd->sdma_past_activity_counter += sdma_val;
 	}
@@ -1689,8 +1655,6 @@ static int process_termination_cpsch(struct device_queue_manager *dqm,
 	/* Clear all user mode queues */
 	list_for_each_entry(q, &qpd->queues_list, list) {
 		if (q->properties.type == KCD_QUEUE_TYPE_SDMA)
-			deallocate_sdma_queue(dqm, q);
-		else if (q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI)
 			deallocate_sdma_queue(dqm, q);
 
 		if (q->properties.is_active) {
@@ -2167,8 +2131,6 @@ static uint32_t set_queue_type_for_user(struct queue_properties *q_props)
 					: KCD_IOC_QUEUE_TYPE_COMPUTE;
 	case KCD_QUEUE_TYPE_SDMA:
 		return KCD_IOC_QUEUE_TYPE_SDMA;
-	case KCD_QUEUE_TYPE_SDMA_XGMI:
-		return KCD_IOC_QUEUE_TYPE_SDMA_XGMI;
 	default:
 		WARN_ONCE(true, "queue type not recognized!");
 		return 0xffffffff;

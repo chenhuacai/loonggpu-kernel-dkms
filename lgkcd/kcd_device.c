@@ -265,8 +265,6 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 		node->compute_vmid_bitmap =
 			gpu_resources->compute_vmid_bitmap;
 		node->max_proc_per_quantum = max_proc_per_quantum;
-		atomic_set(&node->sram_ecc_flag, 0);
-
 		gsgpu_lgkcd_get_local_mem_info(kcd->adev,
 					&node->local_mem_info);
 
@@ -367,7 +365,6 @@ int kgd2kcd_post_reset(struct kcd_dev *kcd)
 
 	for (i = 0; i < kcd->num_nodes; i++) {
 		node = kcd->nodes[i];
-		atomic_set(&node->sram_ecc_flag, 0);
 		kcd_smi_event_update_gpu_reset(node, true);
 	}
 
@@ -755,17 +752,6 @@ int kcd_gtt_sa_free(struct kcd_node *node, struct kcd_mem_obj *mem_obj)
 
 	kfree(mem_obj);
 	return 0;
-}
-
-void kgd2kcd_set_sram_ecc_flag(struct kcd_dev *kcd)
-{
-	/*
-	 * TODO: Currently update SRAM ECC flag for first node.
-	 * This needs to be updated later when we can
-	 * identify SRAM ECC error on other nodes also.
-	 */
-	if (kcd)
-		atomic_inc(&kcd->nodes[0]->sram_ecc_flag);
 }
 
 void kcd_inc_compute_active(struct kcd_node *node)
