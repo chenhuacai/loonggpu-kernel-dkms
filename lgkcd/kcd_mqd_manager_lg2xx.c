@@ -76,8 +76,8 @@ static int load_mqd(struct mqd_manager *mm, void *mqd,
 			struct queue_properties *p, struct mm_struct *mms)
 {
 	int r = 0;
-	/* AQL write pointer counts in 64B packets, PM4/CP counts in dwords. */
-	uint32_t wptr_shift = (p->format == KCD_QUEUE_FORMAT_AQL ? 4 : 0);
+
+	uint32_t wptr_shift = 0;
 
 	r = mm->dev->kcd2kgd->hqd_load(mm->dev->adev, mqd, pipe_id, queue_id,
 					  (uint32_t __user *)p->write_ptr,
@@ -255,19 +255,6 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->debugfs_show_mqd = debugfs_show_mqd;
 #endif
 		pr_debug("%s@%i\n", __func__, __LINE__);
-		break;
-	case KCD_MQD_TYPE_DIQ:
-		mqd->allocate_mqd = allocate_mqd;
-		mqd->init_mqd = init_mqd_hiq;
-		mqd->free_mqd = kcd_free_mqd_cp;
-		mqd->load_mqd = load_mqd;
-		mqd->update_mqd = update_mqd;
-		mqd->destroy_mqd = kcd_destroy_mqd_cp;
-		mqd->is_occupied = kcd_is_occupied_cp;
-		mqd->mqd_size = sizeof(struct lg2xx_mqd);
-#if defined(CONFIG_DEBUG_FS)
-		mqd->debugfs_show_mqd = debugfs_show_mqd;
-#endif
 		break;
 	case KCD_MQD_TYPE_SDMA:
 		pr_debug("%s@%i\n", __func__, __LINE__);

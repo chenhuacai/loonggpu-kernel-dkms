@@ -184,12 +184,10 @@ struct device_queue_manager {
 	unsigned int		processes_count;
 	unsigned int		active_queue_count;
 	unsigned int		active_cp_queue_count;
-	unsigned int		gws_queue_count;
 	unsigned int		total_queue_count;
 	unsigned int		next_pipe_to_allocate;
 	unsigned int		*allocated_queues;
 	DECLARE_BITMAP(sdma_bitmap, KCD_MAX_SDMA_QUEUES);
-	DECLARE_BITMAP(xgmi_sdma_bitmap, KCD_MAX_SDMA_QUEUES);
 	/* the pasid mapping for each kcd vmid */
 	uint16_t		vmid_pasid[VMID_NUM];
 	uint64_t		pipelines_addr;
@@ -206,9 +204,6 @@ struct device_queue_manager {
 	struct kcd_mem_obj	hiq_sdma_mqd;
 	bool			sched_running;
 
-	/* used for GFX 9.4.3 only */
-	uint32_t		current_logical_xcc_start;
-
 	uint32_t		wait_times;
 
 	wait_queue_head_t	destroy_wait;
@@ -222,7 +217,6 @@ unsigned int get_cp_queues_num(struct device_queue_manager *dqm);
 unsigned int get_queues_per_pipe(struct device_queue_manager *dqm);
 unsigned int get_pipes_per_mec(struct device_queue_manager *dqm);
 unsigned int get_num_sdma_queues(struct device_queue_manager *dqm);
-unsigned int get_num_xgmi_sdma_queues(struct device_queue_manager *dqm);
 int suspend_queues(struct kcd_process *p,
 			uint32_t num_queues,
 			uint32_t grace_period,

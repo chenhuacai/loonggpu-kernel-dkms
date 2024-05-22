@@ -419,7 +419,6 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 {
 	int offs = 0;
 	struct kcd_topology_device *dev;
-	uint32_t log_max_watch_addr;
 
 	/* Making sure that the buffer is an empty string */
 	buffer[0] = 0;
@@ -465,8 +464,6 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 			      dev->node_props.max_waves_per_simd);
 	sysfs_show_32bit_prop(buffer, offs, "lds_size_in_kb",
 			      dev->node_props.lds_size_in_kb);
-	sysfs_show_32bit_prop(buffer, offs, "gds_size_in_kb",
-			      dev->node_props.gds_size_in_kb);
 	sysfs_show_32bit_prop(buffer, offs, "wave_front_size",
 			      dev->node_props.wave_front_size);
 	sysfs_show_32bit_prop(buffer, offs, "array_count",
@@ -499,19 +496,6 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 			      dev->node_props.num_cp_queues);
 
 	if (dev->gpu) {
-		log_max_watch_addr =
-			__ilog2_u32(dev->gpu->kcd->device_info.num_of_watch_points);
-
-		if (log_max_watch_addr) {
-			dev->node_props.capability |=
-					HSA_CAP_WATCH_POINTS_SUPPORTED;
-
-			dev->node_props.capability |=
-				((log_max_watch_addr <<
-					HSA_CAP_WATCH_POINTS_TOTALBITS_SHIFT) &
-				HSA_CAP_WATCH_POINTS_TOTALBITS_MASK);
-		}
-
 		sysfs_show_32bit_prop(buffer, offs, "max_engine_clk_fcompute",
 			dev->node_props.max_engine_clk_fcompute);
 
@@ -1442,9 +1426,7 @@ static int kcd_dev_create_p2p_links(void)
 	list_for_each_entry(dev, &topology_device_list, list) {
 		if (dev == new_dev)
 			break;
-		if (!dev->gpu || !dev->gpu->adev ||
-		    (dev->gpu->kcd->hive_id &&
-		     dev->gpu->kcd->hive_id == new_dev->gpu->kcd->hive_id))
+		if (!dev->gpu || !dev->gpu->adev)
 			goto next;
 
 		/* check if node(s) is/are peer accessible in one direction or bi-direction */
@@ -1601,9 +1583,7 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 
 	switch (dev->gpu->adev->family_type) {
 	case CHIP_LG100:
-		dev->node_props.capability |= ((HSA_CAP_DOORBELL_TYPE_PRE_1_0 <<
-			HSA_CAP_DOORBELL_TYPE_TOTALBITS_SHIFT) &
-			HSA_CAP_DOORBELL_TYPE_TOTALBITS_MASK);
+		dev->node_props.capability |= 0;
 		break;
 	default:
 		break;

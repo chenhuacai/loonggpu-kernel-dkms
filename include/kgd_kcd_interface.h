@@ -89,11 +89,9 @@ enum kgd_memory_pool {
  *
  * @KCD_SCHED_POLICY_HWS: H/W scheduling policy known as command processor (cp)
  * scheduling. In this scheduling mode we're using the firmware code to
- * schedule the user mode queues and kernel queues such as HIQ and DIQ.
+ * schedule the user mode queues and kernel queues such as HIQ.
  * the HIQ queue is used as a special queue that dispatches the configuration
  * to the cp and the user mode queues list that are currently running.
- * the DIQ queue is a debugging queue that dispatches debugging commands to the
- * firmware.
  * in this scheduling mode user mode queues over subscription feature is
  * enabled.
  *

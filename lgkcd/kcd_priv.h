@@ -139,9 +139,6 @@ extern int amdgpu_noretry;
 /* Halt if HWS hang is detected */
 extern int halt_if_hws_hang;
 
-/* Whether MEC FW support GWS barriers */
-extern bool hws_gws_support;
-
 /* Queue preemption timeout in ms */
 extern int queue_preemption_timeout_ms;
 
@@ -175,7 +172,6 @@ struct kcd_device_info {
 	unsigned int max_pasid_bits;
 	unsigned int max_no_of_hqd;
 	size_t ih_ring_entry_size;
-	uint8_t num_of_watch_points;
 	uint16_t mqd_size_aligned;
 	bool needs_pci_atomics;
 	uint32_t no_atomic_fw_version;
@@ -185,7 +181,6 @@ struct kcd_device_info {
 };
 
 unsigned int kcd_get_num_sdma_engines(struct kcd_node *kdev);
-unsigned int kcd_get_num_xgmi_sdma_engines(struct kcd_node *kdev);
 
 struct kcd_mem_obj {
 	uint32_t range_start;
@@ -271,9 +266,6 @@ struct kcd_dev {
 	uint16_t fw_version;
 	uint16_t sdma_fw_version;
 
-	/* xGMI */
-	uint64_t hive_id;
-
 	bool pci_atomic_requested;
 
 	/* Compute Profile ref. count */
@@ -283,10 +275,6 @@ struct kcd_dev {
 
 	struct kcd_node *nodes[MAX_KCD_NODES];
 	unsigned int num_nodes;
-
-	/* Track per device allocated watch points */
-	uint32_t alloc_watch_ids;
-	spinlock_t watch_points_lock;
 
 };
 
@@ -327,19 +315,15 @@ enum kcd_unmap_queues_filter {
  * @KCD_QUEUE_TYPE_SDMA: SDMA user mode queue type.
  *
  * @KCD_QUEUE_TYPE_HIQ: HIQ queue type.
- *
- * @KCD_QUEUE_TYPE_DIQ: DIQ queue type.
  */
 enum kcd_queue_type  {
 	KCD_QUEUE_TYPE_COMPUTE,
 	KCD_QUEUE_TYPE_SDMA,
-	KCD_QUEUE_TYPE_HIQ,
-	KCD_QUEUE_TYPE_DIQ
+	KCD_QUEUE_TYPE_HIQ
 };
 
 enum kcd_queue_format {
-	KCD_QUEUE_FORMAT_PM4,
-	KCD_QUEUE_FORMAT_AQL
+	KCD_QUEUE_FORMAT_PM4
 };
 
 enum KCD_QUEUE_PRIORITY {
@@ -478,10 +462,9 @@ struct queue {
 };
 
 enum KCD_MQD_TYPE {
-	KCD_MQD_TYPE_CP = 0,		/* for cp queues and diq */
+	KCD_MQD_TYPE_CP = 0,		/* for cp queues */
 	KCD_MQD_TYPE_SDMA,		/* for sdma queues */
 	KCD_MQD_TYPE_HIQ,		/* for hiq */
-	KCD_MQD_TYPE_DIQ,		/* for diq */
 	KCD_MQD_TYPE_MAX
 };
 
@@ -495,10 +478,6 @@ struct scheduling_resources {
 	unsigned int vmid_mask;
 	enum kcd_queue_type type;
 	uint64_t queue_mask;
-	uint64_t gws_mask;
-	uint32_t oac_mask;
-	uint32_t gds_heap_base;
-	uint32_t gds_heap_size;
 };
 
 struct process_queue_manager {
@@ -526,23 +505,12 @@ struct qcm_process_device {
 	 */
 	bool reset_wavefronts;
 
-	/* This flag tells us if this process has a GWS-capable
-	 * queue that will be mapped into the runlist. It's
-	 * possible to request a GWS BO, but not have the queue
-	 * currently mapped, and this changes how the MAP_PROCESS
-	 * PM4 packet is configured.
-	 */
-	bool mapped_gws_queue;
-
-	/* All the memory management data should be here too */
-	uint64_t gds_context_area;
 	/* Contains page table flags such as AMDGPU_PTE_VALID since gfx9 */
 	uint64_t page_table_base;
 	uint32_t sh_mem_config;
 	uint32_t sh_mem_bases;
 	uint32_t sh_mem_ape1_base;
 	uint32_t sh_mem_ape1_limit;
-	uint32_t gds_size;
 	uint32_t num_oac;
 
 	/* IB memory */
@@ -678,22 +646,12 @@ struct kcd_process_device {
 	void *vm_fault_exc_data;
 	size_t vm_fault_exc_data_size;
 
-	/* Tracks debug per-vmid request settings */
-	uint32_t spi_dbg_override;
-	uint32_t spi_dbg_launch_mode;
-	uint32_t watch_points[4];
-	uint32_t alloc_watch_ids;
-
 	/*
 	 * If this process has been checkpointed before, then the user
 	 * application will use the original gpu_id on the
 	 * checkpointed node to refer to this device.
 	 */
 	uint32_t user_gpu_id;
-
-	void *proc_ctx_bo;
-	uint64_t proc_ctx_gpu_addr;
-	void *proc_ctx_cpu_ptr;
 };
 
 #define qpd_to_pdd(x) container_of(x, struct kcd_process_device, qpd)
@@ -804,11 +762,6 @@ struct kcd_process {
 
 	/* shared virtual memory registered by this process */
 	struct svm_range_list svms;
-
-	bool xnack_enabled;
-
-	/* Tracks debug per-vmid request for debug flags */
-	bool dbg_flags;
 
 	atomic_t poison;
 	/* Queues are in paused stated because we are in the process of doing a CRIU checkpoint */

@@ -40,7 +40,7 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 	struct queue_properties prop;
 	int retval;
 
-	if (WARN_ON(type != KCD_QUEUE_TYPE_DIQ && type != KCD_QUEUE_TYPE_HIQ))
+	if (WARN_ON(type != KCD_QUEUE_TYPE_HIQ))
 		return false;
 
 	pr_debug("Initializing queue type %d size %d\n", KCD_QUEUE_TYPE_HIQ,
@@ -51,9 +51,6 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 	kq->dev = dev;
 	kq->nop_packet = LG2XX_SCMD32_OP_NOP;
 	switch (type) {
-	case KCD_QUEUE_TYPE_DIQ:
-		kq->mqd_mgr = dev->dqm->mqd_mgrs[KCD_MQD_TYPE_DIQ];
-		break;
 	case KCD_QUEUE_TYPE_HIQ:
 		kq->mqd_mgr = dev->dqm->mqd_mgrs[KCD_MQD_TYPE_HIQ];
 		break;
@@ -128,24 +125,11 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 		kq->mqd_mgr->load_mqd(kq->mqd_mgr, kq->queue->mqd,
 				kq->queue->pipe, kq->queue->queue,
 				&kq->queue->properties, NULL);
-	} else {
-		/* allocate fence for DIQ */
-
-		retval = kcd_gtt_sa_allocate(dev, sizeof(uint32_t),
-						&kq->fence_mem_obj);
-
-		if (retval != 0)
-			goto err_alloc_fence;
-
-		kq->fence_kernel_address = kq->fence_mem_obj->cpu_ptr;
-		kq->fence_gpu_addr = kq->fence_mem_obj->gpu_addr;
 	}
 
 	print_queue(kq->queue);
 
 	return true;
-err_alloc_fence:
-	kq->mqd_mgr->free_mqd(kq->mqd_mgr, kq->queue->mqd, kq->queue->mqd_mem_obj);
 err_allocate_mqd:
 	uninit_queue(kq->queue);
 err_init_queue:
@@ -169,8 +153,6 @@ static void kq_uninitialize(struct kernel_queue *kq, bool hanging)
 					KCD_UNMAP_LATENCY_MS,
 					kq->queue->pipe,
 					kq->queue->queue);
-	else if (kq->queue->properties.type == KCD_QUEUE_TYPE_DIQ)
-		kcd_gtt_sa_free(kq->dev, kq->fence_mem_obj);
 
 	kq->mqd_mgr->free_mqd(kq->mqd_mgr, kq->queue->mqd,
 				kq->queue->mqd_mem_obj);

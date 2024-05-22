@@ -189,7 +189,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 	 * If we are just about to create DIQ, the is_debug flag is not set yet
 	 * Hence we also check the type as well
 	 */
-	if ((pdd->qpd.is_debug) || (type == KCD_QUEUE_TYPE_DIQ))
+	if (pdd->qpd.is_debug)
 		max_queues = dev->kcd->device_info.max_no_of_hqd/2;
 
 	if (pdd->qpd.queue_count >= max_queues)
@@ -247,22 +247,6 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 		retval = dev->dqm->ops.create_queue(dev->dqm, q, &pdd->qpd,
 						    restore_mqd);
 		print_queue(q);
-		break;
-	case KCD_QUEUE_TYPE_DIQ:
-		kq = kernel_queue_init(dev, KCD_QUEUE_TYPE_DIQ);
-		if (!kq) {
-			retval = -ENOMEM;
-			goto err_create_queue;
-		}
-		kq->queue->properties.queue_id = *qid;
-		pqn->kq = kq;
-		pqn->q = NULL;
-		retval = kcd_process_drain_interrupts(pdd);
-		if (retval)
-			break;
-
-		retval = dev->dqm->ops.create_kernel_queue(dev->dqm,
-							kq, &pdd->qpd);
 		break;
 	default:
 		WARN(1, "Invalid queue type %d", type);
@@ -525,10 +509,6 @@ int pqm_debugfs_mqds(struct seq_file *m, void *data)
 			q = pqn->kq->queue;
 			mqd_mgr = pqn->kq->mqd_mgr;
 			switch (q->properties.type) {
-			case KCD_QUEUE_TYPE_DIQ:
-				seq_printf(m, "  DIQ on device %x\n",
-					   pqn->kq->dev->id);
-				break;
 			default:
 				seq_printf(m,
 				"  Bad kernel queue type %d on device %x\n",

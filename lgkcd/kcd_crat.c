@@ -306,8 +306,6 @@ static int kcd_parse_subtype_iolink(struct crat_subtype_iolink *iolink,
 	 * means a GPU is detected and we are adding GPU->CPU to the topology.
 	 * At this time, also add the corresponded CPU->GPU link if GPU
 	 * is large bar.
-	 * For xGMI, we only added the link with one direction in the crat
-	 * table, add corresponded reversed direction link now.
 	 */
 	if (props && (iolink->flags & CRAT_IOLINK_FLAGS_BI_DIRECTIONAL)) {
 		to_dev = kcd_topology_device_by_proximity_domain_no_lock(id_to);

@@ -1268,9 +1268,6 @@ static struct kcd_process *create_process(const struct task_struct *thread)
 	if (err != 0)
 		goto err_init_apertures;
 
-	/* Check XNACK support after PDDs are created in kcd_init_apertures */
-	process->xnack_enabled = false;
-
 	err = svm_range_list_init(process);
 	if (err)
 		goto err_init_svm_range_list;
@@ -1343,7 +1340,6 @@ struct kcd_process_device *kcd_create_process_device_data(struct kcd_node *dev,
 	pdd->qpd.dqm = dev->dqm;
 	pdd->qpd.pqm = &p->pqm;
 	pdd->qpd.evicted = 0;
-	pdd->qpd.mapped_gws_queue = false;
 	pdd->process = p;
 	pdd->bound = PDD_UNBOUND;
 	pdd->already_dequeued = false;

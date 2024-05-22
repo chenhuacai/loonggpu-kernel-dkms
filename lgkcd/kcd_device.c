@@ -67,7 +67,6 @@ static void kcd_device_info_init(struct kcd_dev *kcd,
 {
 	kcd->device_info.max_pasid_bits = 16;
 	kcd->device_info.max_no_of_hqd = 24;
-	kcd->device_info.num_of_watch_points = 4;
 	kcd->device_info.mqd_size_aligned = MQD_SIZE_ALIGNED;
 	kcd->device_info.gfx_target_version = gfx_target_version;
 
@@ -222,7 +221,7 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 	size += (KCD_MAX_NUM_OF_PROCESSES * map_process_packet_size +
 		max_num_of_queues_per_device * sizeof(struct pm_map_queues)) * 2;
 
-	/* Add size of HIQ & DIQ */
+	/* Add size of HIQ */
 	size += KCD_KERNEL_QUEUE_SIZE * 2;
 
 	/* add another 512KB for all other allocations on gart (HPD, fences) */
@@ -277,8 +276,6 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 	}
 
 	svm_range_set_max_pages(kcd->adev);
-
-	spin_lock_init(&kcd->watch_points_lock);
 
 	kcd->init_complete = true;
 	dev_info(kcd_device, "added device %x:%x\n", kcd->adev->pdev->vendor,

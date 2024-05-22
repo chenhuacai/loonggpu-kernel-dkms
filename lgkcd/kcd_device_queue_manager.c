@@ -154,8 +154,7 @@ static void increment_queue_count(struct device_queue_manager *dqm,
 				  struct queue *q)
 {
 	dqm->active_queue_count++;
-	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
-	    q->properties.type == KCD_QUEUE_TYPE_DIQ)
+	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE)
 		dqm->active_cp_queue_count++;
 }
 
@@ -164,8 +163,7 @@ static void decrement_queue_count(struct device_queue_manager *dqm,
 				  struct queue *q)
 {
 	dqm->active_queue_count--;
-	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
-	    q->properties.type == KCD_QUEUE_TYPE_DIQ)
+	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE)
 		dqm->active_cp_queue_count--;
 }
 
@@ -947,7 +945,6 @@ static int initialize_nocpsch(struct device_queue_manager *dqm)
 	INIT_LIST_HEAD(&dqm->queues);
 	dqm->active_queue_count = dqm->next_pipe_to_allocate = 0;
 	dqm->active_cp_queue_count = 0;
-	dqm->gws_queue_count = 0;
 
 	for (pipe = 0; pipe < get_pipes_per_mec(dqm); pipe++) {
 		int pipe_offset = pipe * get_queues_per_pipe(dqm);
@@ -1096,8 +1093,6 @@ static int set_sched_resources(struct device_queue_manager *dqm)
 
 		res.queue_mask |= 1ull << i;
 	}
-	res.gws_mask = ~0ull;
-	res.oac_mask = res.gds_heap_base = res.gds_heap_size = 0;
 
 	pr_debug("Scheduling resources:\n"
 			"vmid mask: 0x%8X\n"
@@ -1115,7 +1110,6 @@ static int initialize_cpsch(struct device_queue_manager *dqm)
 	INIT_LIST_HEAD(&dqm->queues);
 	dqm->active_queue_count = dqm->processes_count = 0;
 	dqm->active_cp_queue_count = 0;
-	dqm->gws_queue_count = 0;
 	dqm->active_runlist = false;
 	INIT_WORK(&dqm->hw_exception_work, kcd_process_hw_exception);
 
