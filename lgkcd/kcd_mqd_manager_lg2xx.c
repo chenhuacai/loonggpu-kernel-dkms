@@ -121,9 +121,6 @@ static int get_wave_state(struct mqd_manager *mm, void *mqd,
 	header.wave_state.control_stack_size = 0;
 	header.wave_state.wave_state_size = 0;
 
-	header.wave_state.wave_state_offset = q->ctl_stack_size;
-	header.wave_state.control_stack_offset = q->ctl_stack_size;
-
 	if (copy_to_user(ctl_stack, &header, sizeof(header.wave_state)))
 		return -EFAULT;
 
@@ -142,8 +139,7 @@ static void checkpoint_mqd(struct mqd_manager *mm, void *mqd, void *mqd_dst, voi
 static void restore_mqd(struct mqd_manager *mm, void **mqd,
 			struct kcd_mem_obj *mqd_mem_obj, uint64_t *gart_addr,
 			struct queue_properties *qp,
-			const void *mqd_src,
-			const void *ctl_stack_src, const u32 ctl_stack_size)
+			const void *mqd_src)
 {
 	uint64_t addr;
 	struct lg2xx_mqd *m;

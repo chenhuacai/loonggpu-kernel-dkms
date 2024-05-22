@@ -103,8 +103,6 @@ struct mqd_manager {
 				  u32 *ctl_stack_used_size,
 				  u32 *save_area_used_size);
 
-	void	(*get_checkpoint_info)(struct mqd_manager *mm, void *mqd, uint32_t *ctl_stack_size);
-
 	void	(*checkpoint_mqd)(struct mqd_manager *mm,
 				  void *mqd,
 				  void *mqd_dst,
@@ -113,9 +111,7 @@ struct mqd_manager {
 	void	(*restore_mqd)(struct mqd_manager *mm, void **mqd,
 				struct kcd_mem_obj *mqd_mem_obj, uint64_t *gart_addr,
 				struct queue_properties *p,
-				const void *mqd_src,
-				const void *ctl_stack_src,
-				const u32 ctl_stack_size);
+				const void *mqd_src);
 
 #if defined(CONFIG_DEBUG_FS)
 	int	(*debugfs_show_mqd)(struct seq_file *m, void *data);

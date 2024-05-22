@@ -256,7 +256,7 @@ static int create_queue_nocpsch(struct device_queue_manager *dqm,
 				struct queue *q,
 				struct qcm_process_device *qpd,
 				const struct kcd_criu_queue_priv_data *qd,
-				const void *restore_mqd, const void *restore_ctl_stack)
+				const void *restore_mqd)
 {
 	struct mqd_manager *mqd_mgr;
 	int retval;
@@ -314,8 +314,7 @@ static int create_queue_nocpsch(struct device_queue_manager *dqm,
 
 	if (qd)
 		mqd_mgr->restore_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj, &q->gart_mqd_addr,
-				     &q->properties, restore_mqd, restore_ctl_stack,
-				     qd->ctl_stack_size);
+				     &q->properties, restore_mqd);
 	else
 		mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
 					&q->gart_mqd_addr, &q->properties, q->process->pasid);
@@ -1386,7 +1385,7 @@ static void destroy_kernel_queue_cpsch(struct device_queue_manager *dqm,
 static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 			struct qcm_process_device *qpd,
 			const struct kcd_criu_queue_priv_data *qd,
-			const void *restore_mqd, const void *restore_ctl_stack)
+			const void *restore_mqd)
 {
 	int retval;
 	struct mqd_manager *mqd_mgr;
@@ -1433,8 +1432,7 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 
 	if (qd)
 		mqd_mgr->restore_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj, &q->gart_mqd_addr,
-				     &q->properties, restore_mqd, restore_ctl_stack,
-				     qd->ctl_stack_size);
+				     &q->properties, restore_mqd);
 	else
 		mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
 					&q->gart_mqd_addr, &q->properties, q->process->pasid);
@@ -1879,26 +1877,6 @@ static int get_wave_state(struct device_queue_manager *dqm,
 			ctl_stack, ctl_stack_used_size, save_area_used_size);
 }
 
-static void get_queue_checkpoint_info(struct device_queue_manager *dqm,
-			const struct queue *q,
-			u32 *mqd_size,
-			u32 *ctl_stack_size)
-{
-	struct mqd_manager *mqd_mgr;
-	enum KCD_MQD_TYPE mqd_type =
-			get_mqd_type_from_queue_type(q->properties.type);
-
-	dqm_lock(dqm);
-	mqd_mgr = dqm->mqd_mgrs[mqd_type];
-	*mqd_size = mqd_mgr->mqd_size;
-	*ctl_stack_size = 0;
-
-	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE && mqd_mgr->get_checkpoint_info)
-		mqd_mgr->get_checkpoint_info(mqd_mgr, q->mqd, ctl_stack_size);
-
-	dqm_unlock(dqm);
-}
-
 static int checkpoint_mqd(struct device_queue_manager *dqm,
 			  const struct queue *q,
 			  void *mqd,
@@ -2097,7 +2075,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.restore_process_queues = restore_process_queues_cpsch;
 		dqm->ops.get_wave_state = get_wave_state;
 		dqm->ops.reset_queues = reset_queues_cpsch;
-		dqm->ops.get_queue_checkpoint_info = get_queue_checkpoint_info;
 		dqm->ops.checkpoint_mqd = checkpoint_mqd;
 		dqm->ops.submit_queue = submit_queue_cpsch;
 		break;
@@ -2119,7 +2096,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.restore_process_queues =
 			restore_process_queues_nocpsch;
 		dqm->ops.get_wave_state = get_wave_state;
-		dqm->ops.get_queue_checkpoint_info = get_queue_checkpoint_info;
 		dqm->ops.checkpoint_mqd = checkpoint_mqd;
 		break;
 	default:
@@ -2311,58 +2287,6 @@ static int q_array_get_index(unsigned int queue_id,
 			return i;
 
 	return QUEUE_NOT_FOUND;
-}
-
-struct copy_context_work_handler_workarea {
-	struct work_struct copy_context_work;
-	struct kcd_process *p;
-};
-
-static void copy_context_work_handler (struct work_struct *work)
-{
-	struct copy_context_work_handler_workarea *workarea;
-	struct mqd_manager *mqd_mgr;
-	struct queue *q;
-	struct mm_struct *mm;
-	struct kcd_process *p;
-	uint32_t tmp_ctl_stack_used_size, tmp_save_area_used_size;
-	int i;
-
-	workarea = container_of(work,
-			struct copy_context_work_handler_workarea,
-			copy_context_work);
-
-	p = workarea->p;
-	mm = get_task_mm(p->lead_thread);
-
-	if (!mm)
-		return;
-
-	use_mm(mm);
-	for (i = 0; i < p->n_pdds; i++) {
-		struct kcd_process_device *pdd = p->pdds[i];
-		struct device_queue_manager *dqm = pdd->dev->dqm;
-		struct qcm_process_device *qpd = &pdd->qpd;
-
-		list_for_each_entry(q, &qpd->queues_list, list) {
-			mqd_mgr = dqm->mqd_mgrs[KCD_MQD_TYPE_CP];
-
-			/* We ignore the return value from get_wave_state
-			 * because
-			 * i) right now, it always returns 0, and
-			 * ii) if we hit an error, we would continue to the
-			 *      next queue anyway.
-			 */
-			mqd_mgr->get_wave_state(mqd_mgr,
-					q->mqd,
-					&q->properties,
-					(void __user *)	q->properties.ctx_save_restore_area_address,
-					&tmp_ctl_stack_used_size,
-					&tmp_save_area_used_size);
-		}
-	}
-	unuse_mm(mm);
-	mmput(mm);
 }
 
 static uint32_t *get_queue_ids(uint32_t num_queues, uint32_t *usr_queue_id_array)
@@ -2570,22 +2494,6 @@ int suspend_queues(struct kcd_process *p,
 		/* Fixme, flush ring ...*/
 	}
 
-	if (total_suspended) {
-		struct copy_context_work_handler_workarea copy_context_worker;
-
-		INIT_WORK_ONSTACK(
-				&copy_context_worker.copy_context_work,
-				copy_context_work_handler);
-
-		copy_context_worker.p = p;
-
-		schedule_work(&copy_context_worker.copy_context_work);
-
-
-		flush_work(&copy_context_worker.copy_context_work);
-		destroy_work_on_stack(&copy_context_worker.copy_context_work);
-	}
-
 	if (copy_to_user((void __user *)usr_queue_id_array, queue_ids,
 			num_queues * sizeof(uint32_t)))
 		pr_err("copy_to_user failed on queue suspend\n");
@@ -2601,7 +2509,7 @@ static uint32_t set_queue_type_for_user(struct queue_properties *q_props)
 	case KCD_QUEUE_TYPE_COMPUTE:
 		return q_props->format == KCD_QUEUE_FORMAT_PM4
 					? KCD_IOC_QUEUE_TYPE_COMPUTE
-					: KCD_IOC_QUEUE_TYPE_COMPUTE_AQL;
+					: KCD_IOC_QUEUE_TYPE_COMPUTE;
 	case KCD_QUEUE_TYPE_SDMA:
 		return KCD_IOC_QUEUE_TYPE_SDMA;
 	case KCD_QUEUE_TYPE_SDMA_XGMI:
@@ -2619,10 +2527,6 @@ void set_queue_snapshot_entry(struct queue *q,
 	qss_entry->ring_base_address = q->properties.queue_address;
 	qss_entry->write_pointer_address = (uint64_t)q->properties.write_ptr;
 	qss_entry->read_pointer_address = (uint64_t)q->properties.read_ptr;
-	qss_entry->ctx_save_restore_address =
-				q->properties.ctx_save_restore_area_address;
-	qss_entry->ctx_save_restore_area_size =
-				q->properties.ctx_save_restore_area_size;
 	qss_entry->exception_status = q->properties.exception_status;
 	qss_entry->queue_id = q->properties.queue_id;
 	qss_entry->gpu_id = q->device->id;

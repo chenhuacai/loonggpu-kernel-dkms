@@ -158,8 +158,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    unsigned int *qid,
 			    struct gsgpu_bo *wptr_bo,
 			    const struct kcd_criu_queue_priv_data *q_data,
-			    const void *restore_mqd,
-			    const void *restore_ctl_stack)
+			    const void *restore_mqd)
 {
 	int retval;
 	struct kcd_process_device *pdd;
@@ -231,7 +230,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 		pqn->q = q;
 		pqn->kq = NULL;
 		retval = dev->dqm->ops.create_queue(dev->dqm, q, &pdd->qpd, q_data,
-						    restore_mqd, restore_ctl_stack);
+						    restore_mqd);
 		print_queue(q);
 		break;
 
@@ -252,7 +251,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 		pqn->q = q;
 		pqn->kq = NULL;
 		retval = dev->dqm->ops.create_queue(dev->dqm, q, &pdd->qpd, q_data,
-						    restore_mqd, restore_ctl_stack);
+						    restore_mqd);
 		print_queue(q);
 		break;
 	case KCD_QUEUE_TYPE_DIQ:
@@ -534,19 +533,9 @@ int pqm_get_queue_snapshot(struct process_queue_manager *pqm,
 
 static int get_queue_data_sizes(struct kcd_process_device *pdd,
 				struct queue *q,
-				uint32_t *mqd_size,
-				uint32_t *ctl_stack_size)
+				uint32_t *mqd_size)
 {
-	int ret;
-
-	ret = pqm_get_queue_checkpoint_info(&pdd->process->pqm,
-					    q->properties.queue_id,
-					    mqd_size,
-					    ctl_stack_size);
-	if (ret)
-		pr_err("Failed to get queue dump info (%d)\n", ret);
-
-	return ret;
+	return 0;
 }
 
 int kcd_process_get_queue_info(struct kcd_process *p,
@@ -568,15 +557,15 @@ int kcd_process_get_queue_info(struct kcd_process *p,
 			if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
 				q->properties.type == KCD_QUEUE_TYPE_SDMA ||
 				q->properties.type == KCD_QUEUE_TYPE_SDMA_XGMI) {
-				uint32_t mqd_size, ctl_stack_size;
+				uint32_t mqd_size;
 
 				*num_queues = *num_queues + 1;
 
-				ret = get_queue_data_sizes(pdd, q, &mqd_size, &ctl_stack_size);
+				ret = get_queue_data_sizes(pdd, q, &mqd_size);
 				if (ret)
 					return ret;
 
-				extra_data_sizes += mqd_size + ctl_stack_size;
+				extra_data_sizes += mqd_size;
 			} else {
 				pr_err("Unsupported queue type (%d)\n", q->properties.type);
 				return -EOPNOTSUPP;
@@ -634,18 +623,6 @@ static int criu_checkpoint_queue(struct kcd_process_device *pdd,
 
 	q_data->sdma_id = q->sdma_id;
 
-	q_data->eop_ring_buffer_address =
-		q->properties.eop_ring_buffer_address;
-
-	q_data->eop_ring_buffer_size = q->properties.eop_ring_buffer_size;
-
-	q_data->ctx_save_restore_area_address =
-		q->properties.ctx_save_restore_area_address;
-
-	q_data->ctx_save_restore_area_size =
-		q->properties.ctx_save_restore_area_size;
-
-
 	ret = pqm_checkpoint_mqd(&pdd->process->pqm, q->properties.queue_id, mqd, ctl_stack);
 	if (ret) {
 		pr_err("Failed checkpoint queue_mqd (%d)\n", ret);
@@ -670,7 +647,6 @@ static int criu_checkpoint_queues_device(struct kcd_process_device *pdd,
 		struct kcd_criu_queue_priv_data *q_data;
 		uint64_t q_data_size;
 		uint32_t mqd_size;
-		uint32_t ctl_stack_size;
 
 		if (q->properties.type != KCD_QUEUE_TYPE_COMPUTE &&
 			q->properties.type != KCD_QUEUE_TYPE_SDMA &&
@@ -681,11 +657,11 @@ static int criu_checkpoint_queues_device(struct kcd_process_device *pdd,
 			break;
 		}
 
-		ret = get_queue_data_sizes(pdd, q, &mqd_size, &ctl_stack_size);
+		ret = get_queue_data_sizes(pdd, q, &mqd_size);
 		if (ret)
 			break;
 
-		q_data_size = sizeof(*q_data) + mqd_size + ctl_stack_size;
+		q_data_size = sizeof(*q_data) + mqd_size;
 
 		/* Increase local buffer space if needed */
 		if (q_private_data_size < q_data_size) {
@@ -703,7 +679,6 @@ static int criu_checkpoint_queues_device(struct kcd_process_device *pdd,
 
 		/* data stored in this order: priv_data, mqd, ctl_stack */
 		q_data->mqd_size = mqd_size;
-		q_data->ctl_stack_size = ctl_stack_size;
 
 		ret = criu_checkpoint_queue(pdd, q, q_data);
 		if (ret)
@@ -759,11 +734,6 @@ static void set_queue_properties_from_criu(struct queue_properties *qp,
 	qp->queue_size = q_data->q_size;
 	qp->read_ptr = (uint32_t *) q_data->read_ptr_addr;
 	qp->write_ptr = (uint32_t *) q_data->write_ptr_addr;
-	qp->eop_ring_buffer_address = q_data->eop_ring_buffer_address;
-	qp->eop_ring_buffer_size = q_data->eop_ring_buffer_size;
-	qp->ctx_save_restore_area_address = q_data->ctx_save_restore_area_address;
-	qp->ctx_save_restore_area_size = q_data->ctx_save_restore_area_size;
-	qp->ctl_stack_size = q_data->ctl_stack_size;
 	qp->type = q_data->type;
 	qp->format = q_data->format;
 }
@@ -773,7 +743,7 @@ int kcd_criu_restore_queue(struct kcd_process *p,
 			   uint64_t *priv_data_offset,
 			   uint64_t max_priv_data_size)
 {
-	uint8_t *mqd, *ctl_stack, *q_extra_data = NULL;
+	uint8_t *mqd, *q_extra_data = NULL;
 	struct kcd_criu_queue_priv_data *q_data;
 	struct kcd_process_device *pdd;
 	uint64_t q_extra_data_size;
@@ -795,7 +765,7 @@ int kcd_criu_restore_queue(struct kcd_process *p,
 	}
 
 	*priv_data_offset += sizeof(*q_data);
-	q_extra_data_size = (uint64_t)q_data->ctl_stack_size + q_data->mqd_size;
+	q_extra_data_size = q_data->mqd_size;
 
 	if (*priv_data_offset + q_extra_data_size > max_priv_data_size) {
 		ret = -EINVAL;
@@ -823,16 +793,15 @@ int kcd_criu_restore_queue(struct kcd_process *p,
 		goto exit;
 	}
 
-	/* data stored in this order: mqd, ctl_stack */
+	/* data stored in this order: mqd */
 	mqd = q_extra_data;
-	ctl_stack = mqd + q_data->mqd_size;
 
 	memset(&qp, 0, sizeof(qp));
 	set_queue_properties_from_criu(&qp, q_data);
 
 	print_queue_properties(&qp);
 
-	ret = pqm_create_queue(&p->pqm, pdd->dev, NULL, &qp, &queue_id, NULL, q_data, mqd, ctl_stack);
+	ret = pqm_create_queue(&p->pqm, pdd->dev, NULL, &qp, &queue_id, NULL, q_data, mqd);
 	if (ret) {
 		pr_err("Failed to create new queue err:%d\n", ret);
 		goto exit;
@@ -847,30 +816,6 @@ exit:
 	kfree(q_data);
 
 	return ret;
-}
-
-int pqm_get_queue_checkpoint_info(struct process_queue_manager *pqm,
-				  unsigned int qid,
-				  uint32_t *mqd_size,
-				  uint32_t *ctl_stack_size)
-{
-	struct process_queue_node *pqn;
-
-	pqn = get_queue_by_qid(pqm, qid);
-	if (!pqn) {
-		pr_debug("amdkcd: No queue %d exists for operation\n", qid);
-		return -EFAULT;
-	}
-
-	if (!pqn->q->device->dqm->ops.get_queue_checkpoint_info) {
-		pr_err("amdkcd: queue dumping not supported on this device\n");
-		return -EOPNOTSUPP;
-	}
-
-	pqn->q->device->dqm->ops.get_queue_checkpoint_info(pqn->q->device->dqm,
-						       pqn->q, mqd_size,
-						       ctl_stack_size);
-	return 0;
 }
 
 #if defined(CONFIG_DEBUG_FS)

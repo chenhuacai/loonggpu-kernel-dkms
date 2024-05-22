@@ -2031,7 +2031,6 @@ static void send_exception_work_handler(struct work_struct *work)
 	struct kcd_process *p;
 	struct queue *q;
 	struct mm_struct *mm;
-	struct kcd_context_save_area_header __user *csa_header;
 	uint64_t __user *err_payload_ptr;
 	uint64_t cur_err;
 	uint32_t ev_id;
@@ -2053,13 +2052,9 @@ static void send_exception_work_handler(struct work_struct *work)
 	if (!q)
 		goto out;
 
-	csa_header = (void __user *)q->properties.ctx_save_restore_area_address;
-
-	get_user(err_payload_ptr, (uint64_t __user **)&csa_header->err_payload_addr);
 	get_user(cur_err, err_payload_ptr);
 	cur_err |= workarea->error_reason;
 	put_user(cur_err, err_payload_ptr);
-	get_user(ev_id, &csa_header->err_event_id);
 
 	kcd_set_event(p, ev_id);
 

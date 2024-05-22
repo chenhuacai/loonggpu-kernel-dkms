@@ -61,7 +61,6 @@ struct kkcd_infod {
 /* For kcd_ioctl_create_queue_args.queue_type. */
 #define KCD_IOC_QUEUE_TYPE_COMPUTE		0x0
 #define KCD_IOC_QUEUE_TYPE_SDMA			0x1
-#define KCD_IOC_QUEUE_TYPE_COMPUTE_AQL		0x2
 #define KCD_IOC_QUEUE_TYPE_SDMA_XGMI		0x3
 
 #define KCD_MAX_QUEUE_PERCENTAGE	100
@@ -78,12 +77,6 @@ struct kcd_ioctl_create_queue_args {
 	__u32 queue_percentage;	/* to KFD */
 	__u32 queue_priority;	/* to KFD */
 	__u32 queue_id;		/* from KFD */
-
-	__u64 eop_buffer_address;	/* to KFD */
-	__u64 eop_buffer_size;	/* to KFD */
-	__u64 ctx_save_restore_address; /* to KFD */
-	__u32 ctx_save_restore_size;	/* to KFD */
-	__u32 ctl_stack_size;		/* to KFD */
 };
 
 struct kcd_ioctl_destroy_queue_args {
@@ -981,7 +974,6 @@ struct kcd_queue_snapshot_entry {
 	__u32 gpu_id;
 	__u32 ring_size;
 	__u32 queue_type;
-	__u32 ctx_save_restore_area_size;
 	__u32 reserved;
 };
 

@@ -223,20 +223,6 @@ static int set_queue_properties_from_user(struct queue_properties *q_properties,
 		return -EFAULT;
 	}
 
-	if (args->eop_buffer_address &&
-		!access_ok(VERIFY_WRITE, (const void __user *) args->eop_buffer_address,
-			sizeof(uint32_t))) {
-		pr_debug("Can't access eop buffer");
-		return -EFAULT;
-	}
-
-	if (args->ctx_save_restore_address &&
-		!access_ok(VERIFY_WRITE, (const void __user *) args->ctx_save_restore_address,
-			sizeof(uint32_t))) {
-		pr_debug("Can't access ctx save restore buffer");
-		return -EFAULT;
-	}
-
 	q_properties->is_interop = false;
 	q_properties->is_gws = false;
 	q_properties->queue_percent = args->queue_percentage & 0xFF;
@@ -245,24 +231,15 @@ static int set_queue_properties_from_user(struct queue_properties *q_properties,
 	q_properties->queue_size = args->ring_size;
 	q_properties->read_ptr = (uint32_t *) args->read_pointer_address;
 	q_properties->write_ptr = (uint32_t *) args->write_pointer_address;
-	q_properties->eop_ring_buffer_address = args->eop_buffer_address;
-	q_properties->eop_ring_buffer_size = args->eop_buffer_size;
-	q_properties->ctx_save_restore_area_address =
-			args->ctx_save_restore_address;
-	q_properties->ctx_save_restore_area_size = args->ctx_save_restore_size;
-	q_properties->ctl_stack_size = args->ctl_stack_size;
-	if (args->queue_type == KCD_IOC_QUEUE_TYPE_COMPUTE ||
-		args->queue_type == KCD_IOC_QUEUE_TYPE_COMPUTE_AQL)
+
+	if (args->queue_type == KCD_IOC_QUEUE_TYPE_COMPUTE)
 		q_properties->type = KCD_QUEUE_TYPE_COMPUTE;
 	else if (args->queue_type == KCD_IOC_QUEUE_TYPE_SDMA)
 		q_properties->type = KCD_QUEUE_TYPE_SDMA;
 	else
 		return -ENOTSUPP;
 
-	if (args->queue_type == KCD_IOC_QUEUE_TYPE_COMPUTE_AQL)
-		q_properties->format = KCD_QUEUE_FORMAT_AQL;
-	else
-		q_properties->format = KCD_QUEUE_FORMAT_PM4;
+	q_properties->format = KCD_QUEUE_FORMAT_PM4;
 
 	pr_debug("Queue Percentage: %d, %d\n",
 			q_properties->queue_percent, args->queue_percentage);
@@ -281,11 +258,6 @@ static int set_queue_properties_from_user(struct queue_properties *q_properties,
 			q_properties->write_ptr);
 
 	pr_debug("Queue Format: %d\n", q_properties->format);
-
-	pr_debug("Queue EOP: 0x%llX\n", q_properties->eop_ring_buffer_address);
-
-	pr_debug("Queue CTX save area: 0x%llX\n",
-			q_properties->ctx_save_restore_area_address);
 
 	return 0;
 }
@@ -332,7 +304,7 @@ static int kcd_ioctl_create_queue(struct file *filep, struct kcd_process *p,
 			dev->id);
 
 	err = pqm_create_queue(&p->pqm, dev, filep, &q_properties, &queue_id, wptr_bo,
-			NULL, NULL, NULL);
+			NULL, NULL);
 	if (err != 0)
 		goto err_create_queue;
 

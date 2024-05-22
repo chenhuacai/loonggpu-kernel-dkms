@@ -475,11 +475,6 @@ struct queue_properties {
 	uint32_t sdma_queue_id;
 	uint32_t sdma_vm_addr;
 	/* Relevant only for VI */
-	uint64_t eop_ring_buffer_address;
-	uint32_t eop_ring_buffer_size;
-	uint64_t ctx_save_restore_area_address;
-	uint32_t ctx_save_restore_area_size;
-	uint32_t ctl_stack_size;
 	uint64_t tba_addr;
 	uint64_t tma_addr;
 	uint64_t exception_status;
@@ -1157,8 +1152,6 @@ struct kcd_criu_queue_priv_data {
 	uint64_t q_size;
 	uint64_t read_ptr_addr;
 	uint64_t write_ptr_addr;
-	uint64_t eop_ring_buffer_address;
-	uint64_t ctx_save_restore_area_address;
 	uint32_t gpu_id;
 	uint32_t type;
 	uint32_t format;
@@ -1167,9 +1160,6 @@ struct kcd_criu_queue_priv_data {
 	uint32_t q_percent;
 	uint32_t gws;
 	uint32_t sdma_id;
-	uint32_t eop_ring_buffer_size;
-	uint32_t ctx_save_restore_area_size;
-	uint32_t ctl_stack_size;
 	uint32_t mqd_size;
 };
 
@@ -1244,8 +1234,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    unsigned int *qid,
 			    struct gsgpu_bo *wptr_bo,
 			    const struct kcd_criu_queue_priv_data *q_data,
-			    const void *restore_mqd,
-			    const void *restore_ctl_stack);
+			    const void *restore_mqd);
 int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid);
 int pqm_update_queue_properties(struct process_queue_manager *pqm, unsigned int qid,
 			struct queue_properties *p);
@@ -1269,11 +1258,6 @@ int pqm_get_queue_snapshot(struct process_queue_manager *pqm,
 int amdkcd_fence_wait_timeout(uint64_t *fence_addr,
 			      uint64_t fence_value,
 			      unsigned int timeout_ms);
-
-int pqm_get_queue_checkpoint_info(struct process_queue_manager *pqm,
-				  unsigned int qid,
-				  u32 *mqd_size,
-				  u32 *ctl_stack_size);
 /* Packet Manager */
 
 #define KCD_FENCE_COMPLETED (100)
