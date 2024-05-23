@@ -1,5 +1,5 @@
 /*
- * Copyright 2014 Advanced Micro Devices, Inc.
+ * Copyright (c) 2024 Loongson, Inc.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -39,16 +39,13 @@
  * - 1.14 - Update kcd_event_data
  */
 #define KCD_IOCTL_MAJOR_VERSION 1
-#define KCD_IOCTL_MINOR_VERSION 14
+#define KCD_IOCTL_MINOR_VERSION 1
 
 struct kcd_ioctl_get_version_args {
 	__u32 major_version;	/* from KCD */
 	__u32 minor_version;	/* from KCD */
 };
 
-struct kkcd_infod {
-	__u32 minor_version;
-};
 /* For kcd_ioctl_create_queue_args.queue_type. */
 #define KCD_IOC_QUEUE_TYPE_COMPUTE		0x0
 #define KCD_IOC_QUEUE_TYPE_SDMA			0x1
@@ -83,11 +80,6 @@ struct kcd_ioctl_update_queue_args {
 	__u32 queue_priority;	/* to KCD */
 };
 
-struct kcd_ioctl_get_available_memory_args {
-	__u64 available;	/* from KCD */
-	__u32 gpu_id;		/* to KCD */
-	__u32 pad;
-};
 
 /*
  * All counters are monotonic. They are used for profiling of compute jobs.
@@ -145,7 +137,10 @@ struct kcd_ioctl_get_process_apertures_new_args {
 	__u32 pad;
 };
 
-#define KCD_INVALID_FD     0xffffffff
+struct kcd_ioctl_submit_queue_args {
+	__u32 queue_id;		/* to KCD */
+	__u32 pad;
+};
 
 /* Matching VDD_EVENTTYPE */
 #define KCD_IOC_EVENT_SIGNAL			0
@@ -302,6 +297,16 @@ struct kcd_ioctl_free_memory_of_gpu_args {
 	__u64 handle;		/* to KCD */
 };
 
+/* Inquire available memory with kcd_ioctl_get_available_memory
+ *
+ * @available: memory available for alloc
+ */
+struct  kcd_ioctl_get_available_memory_args {
+	__u64 available;	/* from KCD */
+	__u32 gpu_id;		/* to KCD */
+	__u32 pad;
+};
+
 /* Map memory to one or more GPUs
  *
  * @handle:                memory handle returned by alloc
@@ -413,14 +418,28 @@ struct kcd_ioctl_smi_events_args {
 	__u32 anon_fd;	/* from KCD */
 };
 
-/**************************************************************************************************/
+struct kcd_ioctl_ipc_export_handle_args {
+	__u64 handle;		/* to KCD */
+	__u32 share_handle[4];	/* from KCD */
+	__u32 gpu_id;		/* to KCD */
+	__u32 flags;		/* to KCD */
+};
+
+struct kcd_ioctl_ipc_import_handle_args {
+	__u64 handle;		/* from KCD */
+	__u64 va_addr;		/* to KCD */
+	__u64 mmap_offset;	/* from KCD */
+	__u32 share_handle[4];	/* to KCD */
+	__u32 gpu_id;		/* to KCD */
+	__u32 flags;		/* from KCD */
+};
 
 /* Guarantee host access to memory */
 #define KCD_IOCTL_SVM_FLAG_HOST_ACCESS 0x00000001
 /* Fine grained coherency between all devices with access */
 #define KCD_IOCTL_SVM_FLAG_COHERENT    0x00000002
-/* Use any GPU in same hive as preferred device */
-#define KCD_IOCTL_SVM_FLAG_HIVE_LOCAL  0x00000004
+/* Reserved */
+#define KCD_IOCTL_SVM_FLAG_RESERVED  0x00000004
 /* GPUs only read, allows replication */
 #define KCD_IOCTL_SVM_FLAG_GPU_RO      0x00000008
 /* Allow execution on GPU */
@@ -429,6 +448,8 @@ struct kcd_ioctl_smi_events_args {
 #define KCD_IOCTL_SVM_FLAG_GPU_READ_MOSTLY     0x00000020
 /* Keep GPU memory mapping always valid as if XNACK is disable */
 #define KCD_IOCTL_SVM_FLAG_GPU_ALWAYS_MAPPED   0x00000040
+/* Fine grained coherency between all devices using device-scope atomics */
+#define KCD_IOCTL_SVM_FLAG_EXT_COHERENT        0x00000080
 
 /**
  * kcd_ioctl_svm_op - SVM ioctl operations
@@ -555,11 +576,6 @@ struct kcd_ioctl_svm_args {
  *     @queue_id - the queue id to be submitted
  *
  */
-struct kcd_ioctl_submit_queue_args {
-	__u32 queue_id;
-	__u32 pad;
-};
-
 #define LGKCD_IOCTL_BASE 'K'
 #define LGKCD_IO(nr)			_IO(LGKCD_IOCTL_BASE, nr)
 #define LGKCD_IOR(nr, type)		_IOR(LGKCD_IOCTL_BASE, nr, type)
@@ -640,5 +656,15 @@ struct kcd_ioctl_submit_queue_args {
 
 #define LGKCD_COMMAND_START		0x01
 #define LGKCD_COMMAND_END		0x26
+
+/* non-upstream ioctls */
+#define LGKCD_IOC_IPC_IMPORT_HANDLE                                    \
+		LSKCD_IOWR(0x80, struct kcd_ioctl_ipc_import_handle_args)
+
+#define LSKCD_IOC_IPC_EXPORT_HANDLE		\
+		LSKCD_IOWR(0x81, struct kcd_ioctl_ipc_export_handle_args)
+
+#define LSKCD_COMMAND_START_2		0x80
+#define LSKCD_COMMAND_END_2		0x82
 
 #endif

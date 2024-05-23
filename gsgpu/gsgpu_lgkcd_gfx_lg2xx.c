@@ -23,25 +23,6 @@
 #include "gsgpu.h"
 #include "gsgpu_lgkcd.h"
 
-
-static void kgd_program_sh_mem_settings(struct gsgpu_device *adev, uint32_t vmid,
-					uint32_t sh_mem_config,
-					uint32_t sh_mem_ape1_base,
-					uint32_t sh_mem_ape1_limit,
-					uint32_t sh_mem_bases)
-{
-#if 0
-	lock_srbm(adev, 0, 0, 0, vmid);
-
-	WREG32(mmSH_MEM_CONFIG, sh_mem_config);
-	WREG32(mmSH_MEM_APE1_BASE, sh_mem_ape1_base);
-	WREG32(mmSH_MEM_APE1_LIMIT, sh_mem_ape1_limit);
-	WREG32(mmSH_MEM_BASES, sh_mem_bases);
-
-	unlock_srbm(adev);
-#endif
-}
-
 static int kgd_set_pasid_vmid_mapping(struct gsgpu_device *adev, u32 pasid,
 					unsigned int vmid)
 {
@@ -501,7 +482,6 @@ static uint32_t read_vmid_from_vmfault_reg(struct gsgpu_device *adev)
 }
 
 const struct kcd2kgd_calls gfx_lg2xx_kcd2kgd = {
-	.program_sh_mem_settings = kgd_program_sh_mem_settings,
 	.set_pasid_vmid_mapping = kgd_set_pasid_vmid_mapping,
 	.init_interrupts = kgd_init_interrupts,
 	.hqd_load = kgd_hqd_load,

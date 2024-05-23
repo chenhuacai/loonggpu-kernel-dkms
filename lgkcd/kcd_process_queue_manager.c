@@ -167,13 +167,6 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 	enum kcd_queue_type type = properties->type;
 	unsigned int max_queues = 127; /* HWS limit */
 
-	/*
-	 * On GFX 9.4.3, increase the number of queues that
-	 * can be created to 255. No HWS limit on GFX 9.4.3.
-	 */
-	if (KCD_GC_VERSION(dev) == IP_VERSION(9, 4, 3))
-		max_queues = 255;
-
 	q = NULL;
 	kq = NULL;
 
@@ -337,8 +330,6 @@ int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid)
 		}
 
 		if (dev->kcd->shared_resources.enable_mes) {
-			gsgpu_lgkcd_free_gtt_mem(dev->adev,
-						   pqn->q->gang_ctx_bo);
 			if (pqn->q->wptr_bo)
 				gsgpu_lgkcd_free_gtt_mem(dev->adev, pqn->q->wptr_bo);
 

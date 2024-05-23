@@ -125,15 +125,6 @@ static void init_sdma_bitmaps(struct device_queue_manager *dqm)
 		      KCD_MAX_SDMA_QUEUES);
 }
 
-void program_sh_mem_settings(struct device_queue_manager *dqm,
-					struct qcm_process_device *qpd)
-{
-	dqm->dev->kcd2kgd->program_sh_mem_settings(
-		dqm->dev->adev, qpd->vmid, qpd->sh_mem_config,
-		qpd->sh_mem_ape1_base, qpd->sh_mem_ape1_limit,
-		qpd->sh_mem_bases);
-}
-
 static void kcd_hws_hang(struct device_queue_manager *dqm)
 {
 	/*
@@ -194,8 +185,6 @@ static int allocate_vmid(struct device_queue_manager *dqm,
 
 	qpd->vmid = allocated_vmid;
 	q->properties.vmid = allocated_vmid;
-
-	program_sh_mem_settings(dqm, qpd);
 
 	/* qpd->page_table_base is set earlier when register_process()
 	 * is called, i.e. when the first queue is created.

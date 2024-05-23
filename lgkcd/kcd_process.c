@@ -1243,7 +1243,6 @@ static struct kcd_process *create_process(const struct task_struct *thread)
 	process->mm = thread->mm;
 	process->lead_thread = thread->group_leader;
 	process->n_pdds = 0;
-	process->queues_paused = false;
 	INIT_DELAYED_WORK(&process->eviction_work, evict_process_worker);
 	INIT_DELAYED_WORK(&process->restore_work, restore_process_worker);
 	process->last_restore_timestamp = get_jiffies_64();
@@ -1251,7 +1250,6 @@ static struct kcd_process *create_process(const struct task_struct *thread)
 	if (err)
 		goto err_event_init;
 	process->is_32bit_user_mode = in_compat_syscall();
-	process->exception_enable_mask = 0;
 
 	process->pasid = kcd_pasid_alloc();
 	if (process->pasid == 0) {
@@ -1402,7 +1400,6 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 		return ret;
 	}
 	pdd->drm_priv = drm_file->private_data;
-	atomic64_set(&pdd->tlb_seq, 0);
 
 	ret = kcd_process_device_reserve_ib_mem(pdd);
 	if (ret)
@@ -1780,9 +1777,6 @@ int kcd_process_drain_interrupts(struct kcd_process_device *pdd)
 {
 	uint32_t irq_drain_fence[8];
 	int r = 0;
-
-	if (!KCD_IS_SOC15(pdd->dev))
-		return 0;
 
 	pdd->process->irq_drain_is_open = true;
 

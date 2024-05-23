@@ -67,7 +67,6 @@
  */
 #define KCD_MMAP_TYPE_SHIFT	62
 #define KCD_MMAP_TYPE_MASK	(0x3ULL << KCD_MMAP_TYPE_SHIFT)
-#define KCD_MMAP_TYPE_DOORBELL	(0x3ULL << KCD_MMAP_TYPE_SHIFT)
 #define KCD_MMAP_TYPE_EVENTS	(0x2ULL << KCD_MMAP_TYPE_SHIFT)
 
 #define KCD_MMAP_GPU_ID_SHIFT 46
@@ -133,9 +132,6 @@ extern int send_sigterm;
  */
 extern int debug_largebar;
 
-/* Set sh_mem_config.retry_disable on GFX v9 */
-extern int gsgpu_noretry;
-
 /* Halt if HWS hang is detected */
 extern int halt_if_hws_hang;
 
@@ -151,10 +147,6 @@ extern int gsgpu_no_queue_eviction_on_vm_fault;
 extern bool debug_evictions;
 
 extern struct mutex kcd_processes_mutex;
-
-#define KCD_GC_VERSION(dev) (0)
-#define KCD_IS_SOC15(dev)   (0)
-#define KCD_SUPPORT_XNACK_PER_PROCESS(dev) (0)
 
 struct kcd_node;
 
@@ -276,12 +268,6 @@ struct kcd_dev {
 	struct kcd_node *nodes[MAX_KCD_NODES];
 	unsigned int num_nodes;
 
-};
-
-enum kcd_mempool {
-	KCD_MEMPOOL_SYSTEM_CACHEABLE = 1,
-	KCD_MEMPOOL_SYSTEM_WRITECOMBINE = 2,
-	KCD_MEMPOOL_FRAMEBUFFER = 3,
 };
 
 /* Character device interface */
@@ -454,10 +440,6 @@ struct queue {
 	/* procfs */
 	struct kobject kobj;
 
-	void *gang_ctx_bo;
-	uint64_t gang_ctx_gpu_addr;
-	void *gang_ctx_cpu_ptr;
-
 	struct gsgpu_bo *wptr_bo;
 };
 
@@ -507,11 +489,6 @@ struct qcm_process_device {
 
 	/* Contains page table flags such as GSGPU_PTE_VALID since gfx9 */
 	uint64_t page_table_base;
-	uint32_t sh_mem_config;
-	uint32_t sh_mem_bases;
-	uint32_t sh_mem_ape1_base;
-	uint32_t sh_mem_ape1_limit;
-	uint32_t num_oac;
 
 	/* IB memory */
 	struct kgd_mem *ib_mem;
@@ -574,7 +551,6 @@ struct kcd_process_device {
 	/* VM context for GPUVM allocations */
 	struct file *drm_file;
 	void *drm_priv;
-	atomic64_t tlb_seq;
 
 	/* GPUVM allocations storage */
 	struct idr alloc_idr;
@@ -643,8 +619,6 @@ struct kcd_process_device {
 
 	/* Exception code status*/
 	uint64_t exception_status;
-	void *vm_fault_exc_data;
-	size_t vm_fault_exc_data_size;
 
 	/*
 	 * If this process has been checkpointed before, then the user
@@ -753,7 +727,6 @@ struct kcd_process {
 	struct attribute attr_pasid;
 
 	/* Exception code enable mask and status */
-	uint64_t exception_enable_mask;
 	uint64_t exception_status;
 
 	/* Used to drain stale interrupts */
@@ -762,10 +735,6 @@ struct kcd_process {
 
 	/* shared virtual memory registered by this process */
 	struct svm_range_list svms;
-
-	atomic_t poison;
-	/* Queues are in paused stated because we are in the process of doing a CRIU checkpoint */
-	bool queues_paused;
 
 	/* Use for delayed freeing of kcd_process structure */
 	struct rcu_head	rcu;
@@ -1084,9 +1053,7 @@ void kcd_flush_tlb(struct kcd_process_device *pdd, enum TLB_FLUSH_TYPE type);
 
 static inline bool kcd_flush_tlb_after_unmap(struct kcd_dev *dev)
 {
-	return KCD_GC_VERSION(dev) > IP_VERSION(9, 4, 2) ||
-	       (KCD_GC_VERSION(dev) == IP_VERSION(9, 4, 1) && dev->sdma_fw_version >= 18) ||
-	       KCD_GC_VERSION(dev) == IP_VERSION(9, 4, 0);
+	return true;
 }
 
 int kcd_send_exception_to_runtime(struct kcd_process *p,

@@ -137,11 +137,6 @@ struct kgd2kcd_shared_resources {
 /**
  * struct kcd2kgd_calls
  *
- * @program_sh_mem_settings: A function that should initiate the memory
- * properties such as main aperture memory type (cache / non cached) and
- * secondary aperture base address, size and memory type.
- * This function is used only for no cp scheduling mode.
- *
  * @set_pasid_vmid_mapping: Exposes pasid/vmid pair to the H/W for no cp
  * scheduling mode. Only used for no cp scheduling mode.
  *
@@ -191,10 +186,6 @@ struct kgd2kcd_shared_resources {
  */
 struct kcd2kgd_calls {
 	/* Register access functions */
-	void (*program_sh_mem_settings)(struct gsgpu_device *adev, uint32_t vmid,
-			uint32_t sh_mem_config,	uint32_t sh_mem_ape1_base,
-			uint32_t sh_mem_ape1_limit, uint32_t sh_mem_bases);
-
 	int (*set_pasid_vmid_mapping)(struct gsgpu_device *adev, u32 pasid,
 					unsigned int vmid);
 
