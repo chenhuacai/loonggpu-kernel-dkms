@@ -395,31 +395,6 @@ static int kcd_ioctl_update_queue(struct file *filp, struct kcd_process *p,
 	return retval;
 }
 
-static int kcd_ioctl_dbg_register(struct file *filep,
-				struct kcd_process *p, void *data)
-{
-	return -EPERM;
-}
-
-static int kcd_ioctl_dbg_unregister(struct file *filep,
-				struct kcd_process *p, void *data)
-{
-	return -EPERM;
-}
-
-static int kcd_ioctl_dbg_address_watch(struct file *filep,
-					struct kcd_process *p, void *data)
-{
-	return -EPERM;
-}
-
-/* Parse and generate fixed size data structure for wave control */
-static int kcd_ioctl_dbg_wave_control(struct file *filep,
-					struct kcd_process *p, void *data)
-{
-	return -EPERM;
-}
-
 static int kcd_ioctl_get_clock_counters(struct file *filep,
 				struct kcd_process *p, void *data)
 {

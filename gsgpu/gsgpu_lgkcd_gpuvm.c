@@ -596,38 +596,6 @@ static uint64_t get_pte_flags(struct gsgpu_device *adev, struct kgd_mem *mem)
 	return gsgpu_gmc_get_pte_flags(adev, mapping_flags);
 }
 
-/**
- * create_sg_table() - Create an sg_table for a contiguous DMA addr range
- * @addr: The starting address to point to
- * @size: Size of memory area in bytes being pointed to
- *
- * Allocates an instance of sg_table and initializes it to point to memory
- * area specified by input parameters. The address used to build is assumed
- * to be DMA mapped, if needed.
- *
- * DOORBELL or MMIO BOs use only one scatterlist node in their sg_table
- * because they are physically contiguous.
- *
- * Return: Initialized instance of SG Table or NULL
- */
-static struct sg_table *create_sg_table(uint64_t addr, uint32_t size)
-{
-	struct sg_table *sg = kmalloc(sizeof(*sg), GFP_KERNEL);
-
-	if (!sg)
-		return NULL;
-	if (sg_alloc_table(sg, 1, GFP_KERNEL)) {
-		kfree(sg);
-		return NULL;
-	}
-	sg_dma_address(sg->sgl) = addr;
-	sg->sgl->length = size;
-#ifdef CONFIG_NEED_SG_DMA_LENGTH
-	sg->sgl->dma_length = size;
-#endif
-	return sg;
-}
-
 static int
 kcd_mem_dmamap_userptr(struct kgd_mem *mem,
 		       struct kcd_mem_attachment *attachment)

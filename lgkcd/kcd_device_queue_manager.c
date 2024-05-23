@@ -2105,21 +2105,6 @@ int suspend_queues(struct kcd_process *p,
 	return total_suspended;
 }
 
-static uint32_t set_queue_type_for_user(struct queue_properties *q_props)
-{
-	switch (q_props->type) {
-	case KCD_QUEUE_TYPE_COMPUTE:
-		return q_props->format == KCD_QUEUE_FORMAT_PM4
-					? KCD_IOC_QUEUE_TYPE_COMPUTE
-					: KCD_IOC_QUEUE_TYPE_COMPUTE;
-	case KCD_QUEUE_TYPE_SDMA:
-		return KCD_IOC_QUEUE_TYPE_SDMA;
-	default:
-		WARN_ONCE(true, "queue type not recognized!");
-		return 0xffffffff;
-	};
-}
-
 #if defined(CONFIG_DEBUG_FS)
 
 static void seq_reg_dump(struct seq_file *m,

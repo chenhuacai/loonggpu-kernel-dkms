@@ -414,6 +414,12 @@ int kcd_event_create(struct file *devkcd, struct kcd_process *p,
 
 	switch (event_type) {
 	case KCD_EVENT_TYPE_SIGNAL:
+		ret = create_signal_event(devkcd, p, ev, NULL);
+		if (!ret) {
+			*event_page_offset = KCD_MMAP_TYPE_EVENTS;
+			*event_slot_index = ev->event_id;
+		}
+		break;
 	default:
 		ret = create_other_event(p, ev, NULL);
 		break;
