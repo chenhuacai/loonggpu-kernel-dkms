@@ -1798,7 +1798,7 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 	}
 
 	switch (dev->adev->family_type) {
-	case CHIP_LG200:
+	case CHIP_LG100:
 		device_queue_manager_init_lg2xx(&dqm->asic_ops);
 		break;
 
