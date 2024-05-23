@@ -16,8 +16,8 @@
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_helper.h"
 
-#define KMS_DRIVER_MAJOR	0
-#define KMS_DRIVER_MINOR	1
+#define KMS_DRIVER_MAJOR	1
+#define KMS_DRIVER_MINOR	0
 #define KMS_DRIVER_PATCHLEVEL	0
 
 int gsgpu_vram_limit;
