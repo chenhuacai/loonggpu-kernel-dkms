@@ -623,7 +623,7 @@ static bool vbios_create_gpu_resource(struct gsgpu_vbios *vbios, void *data, u32
 static bool vbios_create_ext_encoder_resource(struct gsgpu_vbios *vbios, void *data, u32 link, u32 size)
 {
 	struct ext_encoder_resources *ext_encoder_resource;
-	struct vbios_ext_encoder vb_ext_encoder;
+	struct vbios_ext_encoder *vb_ext_encoder;
 	u32 ext_encoder_size;
 
 	if (IS_ERR_OR_NULL(vbios) || IS_ERR_OR_NULL(data))
@@ -633,18 +633,26 @@ static bool vbios_create_ext_encoder_resource(struct gsgpu_vbios *vbios, void *d
 	if (IS_ERR_OR_NULL(ext_encoder_resource))
 		return false;
 
+	vb_ext_encoder = kvmalloc(sizeof(*vb_ext_encoder), GFP_KERNEL);
+	if (IS_ERR_OR_NULL(vb_ext_encoder)) {
+		kvfree(ext_encoder_resource);
+		return false;
+	}
+
 	ext_encoder_size = sizeof(struct vbios_ext_encoder);
-	memset(&vb_ext_encoder, VBIOS_DATA_INVAL, ext_encoder_size);
-	memcpy(&vb_ext_encoder, data, min(size, ext_encoder_size));
+	memset(vb_ext_encoder, VBIOS_DATA_INVAL, ext_encoder_size);
+	memcpy(vb_ext_encoder, data, min(size, ext_encoder_size));
 
 	ext_encoder_resource->base.link = link;
 	ext_encoder_resource->base.type = GSGPU_RESOURCE_EXT_ENCODER;
 
-	ext_encoder_resource->data_checksum = vb_ext_encoder.data_checksum;
-	ext_encoder_resource->data_size = vb_ext_encoder.data_size;
-	memcpy(ext_encoder_resource->data, vb_ext_encoder.data, vb_ext_encoder.data_size);
+	ext_encoder_resource->data_checksum = vb_ext_encoder->data_checksum;
+	ext_encoder_resource->data_size = vb_ext_encoder->data_size;
+	memcpy(ext_encoder_resource->data, vb_ext_encoder->data, vb_ext_encoder->data_size);
 
 	list_add_tail(&ext_encoder_resource->base.node, &vbios->resource_list);
+
+	kvfree(vb_ext_encoder);
 	return true;
 }
 

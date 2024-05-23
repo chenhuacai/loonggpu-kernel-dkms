@@ -245,7 +245,7 @@ static int gsgpu_pci_probe(struct pci_dev *pdev,
 			    const struct pci_device_id *ent)
 {
 	unsigned long flags = ent->driver_data;
-	int ret, retry = 0;
+	int ret;
 
 	if ((flags & GSGPU_EXP_HW_SUPPORT) && !gsgpu_exp_hw_support) {
 		DRM_INFO("This hardware requires experimental hardware support.\n"
@@ -443,7 +443,6 @@ retry_init:
 
 err_pci:
 	pci_disable_device(pdev);
-err_free:
 	drm_dev_put(dev);
 	return ret;
 }
@@ -637,7 +636,7 @@ static int __init gsgpu_init(void)
 		goto error_sync;
 	}
 
-	pci_register_driver(loongson_dc_pdriver);
+	r = pci_register_driver(loongson_dc_pdriver);
 	if (r) {
 		goto error_sync;
 	}
