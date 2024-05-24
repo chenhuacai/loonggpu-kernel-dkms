@@ -677,8 +677,7 @@ static int kcd_ioctl_get_available_memory(struct file *filep,
 
 	if (!pdd)
 		return -EINVAL;
-	args->available = gsgpu_lgkcd_get_available_memory(pdd->dev->adev,
-							pdd->dev->node_id);
+	args->available = gsgpu_lgkcd_get_available_memory(pdd->dev->adev);
 	kcd_unlock_pdd(pdd);
 	return 0;
 }
@@ -1064,7 +1063,6 @@ static int kcd_ioctl_get_dmabuf_info(struct file *filep,
 	struct gsgpu_device *dmabuf_adev;
 	void *metadata_buffer = NULL;
 	uint32_t flags;
-	int8_t xcp_id;
 	unsigned int i;
 	int r;
 
@@ -1085,14 +1083,11 @@ static int kcd_ioctl_get_dmabuf_info(struct file *filep,
 	r = gsgpu_lgkcd_get_dmabuf_info(dev->adev, args->dmabuf_fd,
 					  &dmabuf_adev, &args->size,
 					  metadata_buffer, args->metadata_size,
-					  &args->metadata_size, &flags, &xcp_id);
+					  &args->metadata_size, &flags);
 	if (r)
 		goto exit;
 
-	if (xcp_id >= 0)
-		args->gpu_id = dmabuf_adev->kcd.dev->nodes[xcp_id]->id;
-	else
-		args->gpu_id = dmabuf_adev->kcd.dev->nodes[0]->id;
+	args->gpu_id = dmabuf_adev->kcd.dev->nodes[0]->id;
 	args->flags = flags;
 
 	/* Copy metadata buffer to user mode */

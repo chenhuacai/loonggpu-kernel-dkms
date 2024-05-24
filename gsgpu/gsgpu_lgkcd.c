@@ -332,7 +332,7 @@ int gsgpu_lgkcd_get_dmabuf_info(struct gsgpu_device *adev, int dma_buf_fd,
 				  struct gsgpu_device **dmabuf_adev,
 				  uint64_t *bo_size, void *metadata_buffer,
 				  size_t buffer_size, uint32_t *metadata_size,
-				  uint32_t *flags, int8_t *xcp_id)
+				  uint32_t *flags)
 {
 	struct dma_buf *dma_buf;
 	struct drm_gem_object *obj;
@@ -376,8 +376,6 @@ int gsgpu_lgkcd_get_dmabuf_info(struct gsgpu_device *adev, int dma_buf_fd,
 		if (bo->flags & GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED)
 			*flags |= KCD_IOC_ALLOC_MEM_FLAGS_PUBLIC;
 	}
-	if (xcp_id)
-		*xcp_id = 0;
 
 out_put:
 	dma_buf_put(dma_buf);
@@ -446,7 +444,7 @@ int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 	return 0;
 }
 
-u64 gsgpu_lgkcd_xcp_memory_size(struct gsgpu_device *adev, int xcp_id)
+u64 gsgpu_lgkcd_real_memory_size(struct gsgpu_device *adev)
 {
 	return adev->gmc.real_vram_size;
 }

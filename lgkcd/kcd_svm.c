@@ -291,7 +291,7 @@ static void svm_range_free(struct svm_range *prange, bool do_unmap)
 	if (do_unmap && !p->xnack_enabled) {
 		pr_debug("unreserve prange 0x%p size: 0x%llx\n", prange, size);
 		gsgpu_lgkcd_unreserve_mem_limit(NULL, size,
-					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR, 0);
+					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 	}
 	mutex_destroy(&prange->lock);
 	mutex_destroy(&prange->migrate_mutex);
@@ -324,7 +324,7 @@ svm_range *svm_range_new(struct svm_range_list *svms, uint64_t start,
 	p = container_of(svms, struct kcd_process, svms);
 	if (!p->xnack_enabled && update_mem_usage &&
 	    gsgpu_lgkcd_reserve_mem_limit(NULL, size << PAGE_SHIFT,
-				    KCD_IOC_ALLOC_MEM_FLAGS_USERPTR, 0)) {
+				    KCD_IOC_ALLOC_MEM_FLAGS_USERPTR)) {
 		pr_info("SVM mapping failed, exceeds resident system memory limit\n");
 		kfree(prange);
 		return NULL;
@@ -1942,7 +1942,7 @@ void svm_range_set_max_pages(struct gsgpu_device *adev)
 			id = adev->kcd.dev->nodes[i]->xcp->id;
 		else
 			id = -1;
-		pages = KCD_XCP_MEMORY_SIZE(adev, id) >> 17;
+		pages = gsgpu_lgkcd_real_memory_size(adev, id) >> 17;
 		pages = clamp(pages, 1ULL << 9, 1ULL << 18);
 		pages = rounddown_pow_of_two(pages);
 		min_pages = min_not_zero(min_pages, pages);
@@ -2958,10 +2958,10 @@ svm_range_switch_xnack_reserve_mem(struct kcd_process *p, bool xnack_enabled)
 			size = (pchild->last - pchild->start + 1) << PAGE_SHIFT;
 			if (xnack_enabled) {
 				gsgpu_lgkcd_unreserve_mem_limit(NULL, size,
-					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR, 0);
+					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 			} else {
 				r = gsgpu_lgkcd_reserve_mem_limit(NULL, size,
-					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR, 0);
+					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 				if (r)
 					goto out_unlock;
 				reserved_size += size;
@@ -2971,10 +2971,10 @@ svm_range_switch_xnack_reserve_mem(struct kcd_process *p, bool xnack_enabled)
 		size = (prange->last - prange->start + 1) << PAGE_SHIFT;
 		if (xnack_enabled) {
 			gsgpu_lgkcd_unreserve_mem_limit(NULL, size,
-					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR, 0);
+					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 		} else {
 			r = gsgpu_lgkcd_reserve_mem_limit(NULL, size,
-					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR, 0);
+					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 			if (r)
 				goto out_unlock;
 			reserved_size += size;
@@ -2987,7 +2987,7 @@ out_unlock:
 
 	if (r)
 		gsgpu_lgkcd_unreserve_mem_limit(NULL, reserved_size,
-					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR, 0);
+					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 	else
 		/* Change xnack mode must be inside svms lock, to avoid race with
 		 * svm_range_deferred_list_work unreserve memory in parallel.

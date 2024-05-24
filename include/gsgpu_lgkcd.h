@@ -224,7 +224,7 @@ int gsgpu_lgkcd_get_dmabuf_info(struct gsgpu_device *adev, int dma_buf_fd,
 				  struct gsgpu_device **dmabuf_adev,
 				  uint64_t *bo_size, void *metadata_buffer,
 				  size_t buffer_size, uint32_t *metadata_size,
-				  uint32_t *flags, int8_t *xcp_id);
+				  uint32_t *flags);
 int gsgpu_lgkcd_get_pcie_bandwidth_mbytes(struct gsgpu_device *adev, bool is_min);
 int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 					uint32_t *payload);
@@ -267,8 +267,7 @@ int gsgpu_lgkcd_gpuvm_acquire_process_vm(struct gsgpu_device *adev,
 void gsgpu_lgkcd_gpuvm_release_process_vm(struct gsgpu_device *adev,
 					void *drm_priv);
 uint64_t gsgpu_lgkcd_gpuvm_get_process_page_dir(void *drm_priv);
-size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev,
-					uint8_t xcp_id);
+size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev);
 int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		struct gsgpu_device *adev, uint64_t va, uint64_t size,
 		void *drm_priv, struct kgd_mem **mem,
@@ -301,18 +300,11 @@ int gsgpu_lgkcd_gpuvm_export_dmabuf(struct kgd_mem *mem,
 				      struct dma_buf **dmabuf);
 void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev);
 int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
-		uint64_t size, u32 alloc_flag, int8_t xcp_id);
+		uint64_t size, u32 alloc_flag);
 void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,
-		uint64_t size, u32 alloc_flag, int8_t xcp_id);
+		uint64_t size, u32 alloc_flag);
 
-u64 gsgpu_lgkcd_xcp_memory_size(struct gsgpu_device *adev, int xcp_id);
-
-#define KCD_XCP_MEM_ID(adev, xcp_id) \
-		((adev)->xcp_mgr && (xcp_id) >= 0 ?\
-		(adev)->xcp_mgr->xcp[(xcp_id)].mem_id : -1)
-
-#define KCD_XCP_MEMORY_SIZE(adev, xcp_id) gsgpu_lgkcd_xcp_memory_size((adev), (xcp_id))
-
+u64 gsgpu_lgkcd_real_memory_size(struct gsgpu_device *adev);
 
 #if IS_ENABLED(CONFIG_VDD_LOONGSON)
 void gsgpu_lgkcd_gpuvm_init_mem_limits(void);

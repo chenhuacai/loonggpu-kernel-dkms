@@ -149,14 +149,12 @@ void gsgpu_lgkcd_reserve_system_mem(uint64_t size)
  * @size: Size of buffer, in bytes, encapsulated by B0. This should be
  * equivalent to gsgpu_bo_size(BO)
  * @alloc_flag: Flag used in allocating a BO as noted above
- * @xcp_id: xcp_id is used to get xcp from xcp manager, one xcp is
- * managed as one compute node in driver for app
  *
  * Return:
  *	returns -ENOMEM in case of error, ZERO otherwise
  */
 int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
-		uint64_t size, u32 alloc_flag, int8_t xcp_id)
+		uint64_t size, u32 alloc_flag)
 {
 	uint64_t reserved_for_pt =
 		ESTIMATE_PT_SIZE(gsgpu_lgkcd_total_mem_size);
@@ -177,13 +175,8 @@ int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 		 * 2M BO chunk.
 		 */
 		vram_needed = size;
-		/*
-		 * For GFX 9.4.3, get the VRAM size from XCP structs
-		 */
-		if (WARN_ONCE(xcp_id < 0, "invalid XCP ID %d", xcp_id))
-			return -EINVAL;
 
-		vram_size = KCD_XCP_MEMORY_SIZE(adev, xcp_id);
+		vram_size = gsgpu_lgkcd_real_memory_size(adev);
 		if (adev->gmc.is_app_apu) {
 			system_mem_needed = size;
 			ttm_mem_needed = size;
@@ -205,7 +198,7 @@ int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 	     kcd_mem_limit.max_system_mem_limit && !no_system_mem_limit) ||
 	    (kcd_mem_limit.ttm_mem_used + ttm_mem_needed >
 	     kcd_mem_limit.max_ttm_mem_limit) ||
-	    (adev && xcp_id >= 0 && adev->kcd.vram_used[xcp_id] + vram_needed >
+	    (adev && adev->kcd.vram_used[0] + vram_needed >
 	     vram_size - reserved_for_pt)) {
 		ret = -ENOMEM;
 		goto release;
@@ -216,9 +209,9 @@ int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 	 */
 	WARN_ONCE(vram_needed && !adev,
 		  "adev reference can't be null when vram is used");
-	if (adev && xcp_id >= 0) {
-		adev->kcd.vram_used[xcp_id] += vram_needed;
-		adev->kcd.vram_used_aligned[xcp_id] += adev->gmc.is_app_apu ?
+	if (adev) {
+		adev->kcd.vram_used[0] += vram_needed;
+		adev->kcd.vram_used_aligned[0] += adev->gmc.is_app_apu ?
 				vram_needed :
 				ALIGN(vram_needed, VRAM_AVAILABLITY_ALIGN);
 	}
@@ -231,7 +224,7 @@ release:
 }
 
 void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,
-		uint64_t size, u32 alloc_flag, int8_t xcp_id)
+		uint64_t size, u32 alloc_flag)
 {
 	spin_lock(&kcd_mem_limit.mem_limit_lock);
 
@@ -241,17 +234,15 @@ void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_VRAM) {
 		WARN_ONCE(!adev,
 			  "adev reference can't be null when alloc mem flags vram is set");
-		if (WARN_ONCE(xcp_id < 0, "invalid XCP ID %d", xcp_id))
-			goto release;
 
 		if (adev) {
-			adev->kcd.vram_used[xcp_id] -= size;
+			adev->kcd.vram_used[0] -= size;
 			if (adev->gmc.is_app_apu) {
-				adev->kcd.vram_used_aligned[xcp_id] -= size;
+				adev->kcd.vram_used_aligned[0] -= size;
 				kcd_mem_limit.system_mem_used -= size;
 				kcd_mem_limit.ttm_mem_used -= size;
 			} else {
-				adev->kcd.vram_used_aligned[xcp_id] -=
+				adev->kcd.vram_used_aligned[0] -=
 					ALIGN(size, VRAM_AVAILABLITY_ALIGN);
 			}
 		}
@@ -261,8 +252,8 @@ void gsgpu_lgkcd_unreserve_mem_limit(struct gsgpu_device *adev,
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		goto release;
 	}
-	WARN_ONCE(adev && xcp_id >= 0 && adev->kcd.vram_used[xcp_id] < 0,
-		  "KCD VRAM memory accounting unbalanced for xcp: %d", xcp_id);
+	WARN_ONCE(adev && adev->kcd.vram_used[0] < 0,
+		  "KCD VRAM memory accounting unbalanced");
 	WARN_ONCE(kcd_mem_limit.ttm_mem_used < 0,
 		  "KCD TTM memory accounting unbalanced");
 	WARN_ONCE(kcd_mem_limit.system_mem_used < 0,
@@ -278,8 +269,7 @@ void gsgpu_lgkcd_release_notify(struct gsgpu_bo *bo)
 	u32 alloc_flags = bo->kcd_bo->alloc_flags;
 	u64 size = gsgpu_bo_size(bo);
 
-	gsgpu_lgkcd_unreserve_mem_limit(adev, size, alloc_flags,
-					  0);
+	gsgpu_lgkcd_unreserve_mem_limit(adev, size, alloc_flags);
 	mutex_destroy(&bo->kcd_bo->lock);
 	kfree(bo->kcd_bo);
 }
@@ -1542,8 +1532,7 @@ uint64_t gsgpu_lgkcd_gpuvm_get_process_page_dir(void *drm_priv)
 	return avm->pd_phys_addr >> GSGPU_GPU_PAGE_SHIFT;
 }
 
-size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev,
-					  uint8_t xcp_id)
+size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev)
 {
 	uint64_t reserved_for_pt =
 		ESTIMATE_PT_SIZE(gsgpu_lgkcd_total_mem_size);
@@ -1551,8 +1540,8 @@ size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev,
 	uint64_t vram_available, system_mem_available, ttm_mem_available;
 
 	spin_lock(&kcd_mem_limit.mem_limit_lock);
-	vram_available = KCD_XCP_MEMORY_SIZE(adev, xcp_id)
-		- adev->kcd.vram_used_aligned[xcp_id]
+	vram_available = gsgpu_lgkcd_real_memory_size(adev)
+		- adev->kcd.vram_used_aligned[0]
 		- atomic64_read(&adev->vram_pin_size)
 		- reserved_for_pt;
 
@@ -1639,8 +1628,7 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 
 	gsgpu_sync_create(&(*mem)->sync);
 
-	ret = gsgpu_lgkcd_reserve_mem_limit(adev, aligned_size, flags,
-					      0);
+	ret = gsgpu_lgkcd_reserve_mem_limit(adev, aligned_size, flags);
 	if (ret) {
 		pr_debug("Insufficient memory\n");
 		goto err_reserve_limit;
@@ -1694,7 +1682,7 @@ allocate_init_user_pages_failed:
 	/* Don't unreserve system mem limit twice */
 	goto err_out;
 err_bo_create:
-	gsgpu_lgkcd_unreserve_mem_limit(adev, aligned_size, flags, 0);
+	gsgpu_lgkcd_unreserve_mem_limit(adev, aligned_size, flags);
 err_reserve_limit:
 	mutex_destroy(&(*mem)->lock);
 	kfree(*mem);
