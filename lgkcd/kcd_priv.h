@@ -44,6 +44,7 @@
 #include <drm/drm_ioctl.h>
 #include <kgd_kcd_interface.h>
 #include <linux/swap.h>
+#include <linux/interval_tree.h>
 
 #include "gsgpu.h"
 #include "kcd_ioctl.h"
@@ -268,6 +269,17 @@ struct kcd_dev {
 	struct kcd_node *nodes[MAX_KCD_NODES];
 	unsigned int num_nodes;
 
+};
+
+struct kcd_ipc_obj;
+
+struct kcd_bo {
+	void *mem;
+	struct interval_tree_node it;
+	struct kcd_node *dev;
+	/* page-aligned VA address */
+	uint64_t cpuva;
+	unsigned int mem_type;
 };
 
 /* Character device interface */
@@ -703,6 +715,8 @@ struct kcd_process {
 	size_t signal_event_count;
 	bool signal_event_limit_reached;
 
+	struct rb_root_cached bo_interval_tree;
+
 	/* Information used for memory eviction */
 	void *kgd_process_info;
 	/* Eviction fence that is attached to all the BOs of this process. The
@@ -809,8 +823,13 @@ bool kcd_process_xnack_mode(struct kcd_process *p, bool supported);
 
 /* KCD process API for creating and translating handles */
 int kcd_process_device_create_obj_handle(struct kcd_process_device *pdd,
-					void *mem);
+					void *mem, uint64_t start,
+					uint64_t length, uint64_t cpuva,
+					unsigned int mem_type,
+					int preferred_id);
 void *kcd_process_device_translate_handle(struct kcd_process_device *p,
+					int handle);
+struct kcd_bo *kcd_process_device_find_bo(struct kcd_process_device *pdd,
 					int handle);
 void kcd_process_device_remove_obj_handle(struct kcd_process_device *pdd,
 					int handle);
@@ -1060,6 +1079,9 @@ int kcd_send_exception_to_runtime(struct kcd_process *p,
 				unsigned int queue_id,
 				uint64_t error_reason);
 bool kcd_is_locked(void);
+
+/* IPC Support */
+int kcd_ipc_init(void);
 
 /* Compute profile */
 void kcd_inc_compute_active(struct kcd_node *dev);

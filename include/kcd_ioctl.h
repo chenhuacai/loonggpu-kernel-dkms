@@ -659,12 +659,12 @@ struct kcd_ioctl_svm_args {
 
 /* non-upstream ioctls */
 #define LGKCD_IOC_IPC_IMPORT_HANDLE                                    \
-		LSKCD_IOWR(0x80, struct kcd_ioctl_ipc_import_handle_args)
+		LGKCD_IOWR(0x80, struct kcd_ioctl_ipc_import_handle_args)
 
-#define LSKCD_IOC_IPC_EXPORT_HANDLE		\
-		LSKCD_IOWR(0x81, struct kcd_ioctl_ipc_export_handle_args)
+#define LGKCD_IOC_IPC_EXPORT_HANDLE		\
+		LGKCD_IOWR(0x81, struct kcd_ioctl_ipc_export_handle_args)
 
-#define LSKCD_COMMAND_START_2		0x80
-#define LSKCD_COMMAND_END_2		0x82
+#define LGKCD_COMMAND_START_2		0x80
+#define LGKCD_COMMAND_END_2		0x82
 
 #endif

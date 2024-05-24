@@ -941,7 +941,7 @@ struct kcd_process *kcd_lookup_process_by_pid(struct pid *pid)
 static void kcd_process_device_free_bos(struct kcd_process_device *pdd)
 {
 	struct kcd_process *p = pdd->process;
-	void *mem;
+	struct kcd_bo *buf_obj;
 	int id;
 	int i;
 
@@ -949,7 +949,7 @@ static void kcd_process_device_free_bos(struct kcd_process_device *pdd)
 	 * Remove all handles from idr and release appropriate
 	 * local memory object
 	 */
-	idr_for_each_entry(&pdd->alloc_idr, mem, id) {
+	idr_for_each_entry(&pdd->alloc_idr, buf_obj, id) {
 
 		for (i = 0; i < p->n_pdds; i++) {
 			struct kcd_process_device *peer_pdd = p->pdds[i];
@@ -957,10 +957,10 @@ static void kcd_process_device_free_bos(struct kcd_process_device *pdd)
 			if (!peer_pdd->drm_priv)
 				continue;
 			gsgpu_lgkcd_gpuvm_unmap_memory_from_gpu(
-				peer_pdd->dev->adev, mem, peer_pdd->drm_priv);
+				peer_pdd->dev->adev, buf_obj->mem, peer_pdd->drm_priv);
 		}
 
-		gsgpu_lgkcd_gpuvm_free_memory_of_gpu(pdd->dev->adev, mem,
+		gsgpu_lgkcd_gpuvm_free_memory_of_gpu(pdd->dev->adev, buf_obj->mem,
 						       pdd->drm_priv, NULL);
 		kcd_process_device_remove_obj_handle(pdd, id);
 	}
@@ -1470,9 +1470,50 @@ struct kcd_process_device *kcd_bind_process_to_device(struct kcd_node *dev,
  * Assumes that the process lock is held.
  */
 int kcd_process_device_create_obj_handle(struct kcd_process_device *pdd,
-					void *mem)
+					void *mem, uint64_t start,
+					uint64_t length, uint64_t cpuva,
+					unsigned int mem_type,
+					int preferred_id)
 {
-	return idr_alloc(&pdd->alloc_idr, mem, 0, 0, GFP_KERNEL);
+	int handle;
+	struct kcd_bo *buf_obj;
+	struct kcd_process *p;
+
+	p = pdd->process;
+
+	buf_obj = kzalloc(sizeof(*buf_obj), GFP_KERNEL);
+
+	if (!buf_obj)
+		return -ENOMEM;
+
+	buf_obj->it.start = start;
+	buf_obj->it.last = start + length - 1;
+	interval_tree_insert(&buf_obj->it, &p->bo_interval_tree);
+
+	buf_obj->mem = mem;
+	buf_obj->dev = pdd->dev;
+	buf_obj->cpuva = cpuva;
+	buf_obj->mem_type = mem_type;
+
+	if (preferred_id < 0)
+		handle = idr_alloc(&pdd->alloc_idr, buf_obj, 0, 0, GFP_KERNEL);
+	else
+		handle = idr_alloc(&pdd->alloc_idr, buf_obj, preferred_id,
+						preferred_id + 1, GFP_KERNEL);
+
+	if (handle < 0)
+		kfree(buf_obj);
+
+	return handle;
+}
+
+struct kcd_bo *kcd_process_device_find_bo(struct kcd_process_device *pdd,
+					int handle)
+{
+	if (handle < 0)
+		return NULL;
+
+	return (struct kcd_bo *)idr_find(&pdd->alloc_idr, handle);
 }
 
 /* Translate specific handle from process local memory idr
@@ -1481,10 +1522,11 @@ int kcd_process_device_create_obj_handle(struct kcd_process_device *pdd,
 void *kcd_process_device_translate_handle(struct kcd_process_device *pdd,
 					int handle)
 {
-	if (handle < 0)
-		return NULL;
+	struct kcd_bo *buf_obj;
 
-	return idr_find(&pdd->alloc_idr, handle);
+	buf_obj = kcd_process_device_find_bo(pdd, handle);
+
+	return buf_obj->mem;
 }
 
 /* Remove specific handle from process local memory idr
@@ -1493,8 +1535,21 @@ void *kcd_process_device_translate_handle(struct kcd_process_device *pdd,
 void kcd_process_device_remove_obj_handle(struct kcd_process_device *pdd,
 					int handle)
 {
-	if (handle >= 0)
-		idr_remove(&pdd->alloc_idr, handle);
+	struct kcd_bo *buf_obj;
+	struct kcd_process *p;
+
+	p = pdd->process;
+
+	if (handle < 0)
+		return;
+
+	buf_obj = kcd_process_device_find_bo(pdd, handle);
+
+	idr_remove(&pdd->alloc_idr, handle);
+
+	interval_tree_remove(&buf_obj->it, &p->bo_interval_tree);
+
+	kfree(buf_obj);
 }
 
 /* This increments the process->ref counter. */

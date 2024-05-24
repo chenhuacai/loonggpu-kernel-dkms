@@ -1,5 +1,6 @@
 LGKCD_SOURCES ?=
 
+LGKCD_SOURCES += lgkcd/kcd_ipc.c
 LGKCD_SOURCES += lgkcd/kcd_chardev.c
 LGKCD_SOURCES += lgkcd/kcd_crat.c
 LGKCD_SOURCES += lgkcd/kcd_debug.c

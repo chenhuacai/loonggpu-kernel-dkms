@@ -69,6 +69,7 @@ struct kcd_mem_attachment {
 struct kgd_mem {
 	struct mutex lock;
 	struct gsgpu_bo *bo;
+	struct kcd_ipc_obj *ipc_obj;
 	struct dma_buf *dmabuf;
 	struct hmm_range *range;
 	struct list_head attachments;
@@ -293,11 +294,17 @@ int gsgpu_lgkcd_gpuvm_get_vm_fault_info(struct gsgpu_device *adev,
 					      struct kcd_vm_fault_info *info);
 int gsgpu_lgkcd_gpuvm_import_dmabuf(struct gsgpu_device *adev,
 				      struct dma_buf *dmabuf,
+				      struct kcd_ipc_obj *ipc_obj,
 				      uint64_t va, void *drm_priv,
 				      struct kgd_mem **mem, uint64_t *size,
 				      uint64_t *mmap_offset);
 int gsgpu_lgkcd_gpuvm_export_dmabuf(struct kgd_mem *mem,
 				      struct dma_buf **dmabuf);
+int gsgpu_lgkcd_gpuvm_export_ipc_obj(struct gsgpu_device *adev, void *vm,
+				       struct kgd_mem *mem,
+				       struct kcd_ipc_obj **ipc_obj,
+				       uint32_t flags,
+				       uint32_t *restore_handle);
 void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev);
 int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 		uint64_t size, u32 alloc_flag);

@@ -32,6 +32,7 @@
 #include "gsgpu_lgkcd.h"
 #include "gsgpu_shared.h"
 #include "kcd_ioctl.h"
+#include "../lgkcd/kcd_ipc.h"
 #include "../lgkcd/kcd_smi_events.h"
 #include "gsgpu_helper.h"
 
@@ -1774,6 +1775,8 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 			*size = 0;
 	}
 
+	/* Unreference the ipc_obj if applicable */
+	kcd_ipc_obj_put(&mem->ipc_obj);
 
 	if (mem->dmabuf)
 		dma_buf_put(mem->dmabuf);
@@ -2133,6 +2136,7 @@ int gsgpu_lgkcd_gpuvm_get_vm_fault_info(struct gsgpu_device *adev,
 
 int gsgpu_lgkcd_gpuvm_import_dmabuf(struct gsgpu_device *adev,
 				      struct dma_buf *dma_buf,
+				      struct kcd_ipc_obj *ipc_obj,
 				      uint64_t va, void *drm_priv,
 				      struct kgd_mem **mem, uint64_t *size,
 				      uint64_t *mmap_offset)
@@ -2173,15 +2177,19 @@ int gsgpu_lgkcd_gpuvm_import_dmabuf(struct gsgpu_device *adev,
 	INIT_LIST_HEAD(&(*mem)->attachments);
 	mutex_init(&(*mem)->lock);
 
-	(*mem)->alloc_flags =
-		((bo->preferred_domains & GSGPU_GEM_DOMAIN_VRAM) ?
-		KCD_IOC_ALLOC_MEM_FLAGS_VRAM : KCD_IOC_ALLOC_MEM_FLAGS_GTT)
-		| KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE
-		| KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE;
+	if (bo->kcd_bo)
+		(*mem)->alloc_flags = bo->kcd_bo->alloc_flags;
+	else
+		(*mem)->alloc_flags =
+			((bo->preferred_domains & GSGPU_GEM_DOMAIN_VRAM) ?
+			KCD_IOC_ALLOC_MEM_FLAGS_VRAM : KCD_IOC_ALLOC_MEM_FLAGS_GTT)
+			| KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE
+			| KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE;
 
 	get_dma_buf(dma_buf);
 	(*mem)->dmabuf = dma_buf;
 	(*mem)->bo = bo;
+	(*mem)->ipc_obj = ipc_obj;
 	(*mem)->va = va;
 	(*mem)->domain = (bo->preferred_domains & GSGPU_GEM_DOMAIN_VRAM) && !adev->gmc.is_app_apu ?
 		GSGPU_GEM_DOMAIN_VRAM : GSGPU_GEM_DOMAIN_GTT;
@@ -2216,6 +2224,43 @@ int gsgpu_lgkcd_gpuvm_export_dmabuf(struct kgd_mem *mem,
 out:
 	mutex_unlock(&mem->lock);
 	return ret;
+}
+
+int gsgpu_lgkcd_gpuvm_export_ipc_obj(struct gsgpu_device *adev, void *vm,
+				       struct kgd_mem *mem,
+				       struct kcd_ipc_obj **ipc_obj,
+				       uint32_t flags,
+				       uint32_t *restore_handle)
+{
+	struct dma_buf *dmabuf;
+	int r = 0;
+
+	if (!adev || !vm || !mem)
+		return -EINVAL;
+
+	mutex_lock(&mem->lock);
+
+	if (mem->ipc_obj) {
+		*ipc_obj = mem->ipc_obj;
+		goto unlock_out;
+	}
+
+	r = kcd_mem_export_dmabuf(mem);
+	if (r)
+		goto unlock_out;
+
+	get_dma_buf(mem->dmabuf);
+	dmabuf = mem->dmabuf;
+
+	r = kcd_ipc_store_insert(dmabuf, &mem->ipc_obj, flags, restore_handle);
+	if (r)
+		dma_buf_put(dmabuf);
+	else
+		*ipc_obj = mem->ipc_obj;
+
+unlock_out:
+	mutex_unlock(&mem->lock);
+	return r;
 }
 
 /* Evict a userptr BO by stopping the queues if necessary

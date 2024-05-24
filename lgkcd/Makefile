@@ -41,7 +41,8 @@ LGKCD_FILES	:= $(LGKCD_PATH)/kcd_module.o \
 		$(LGKCD_PATH)/lg2xx_event_interrupt.o \
 		$(LGKCD_PATH)/kcd_smi_events.o \
 		$(LGKCD_PATH)/kcd_crat.o \
-		$(LGKCD_PATH)/kcd_debug.o
+		$(LGKCD_PATH)/kcd_debug.o \
+		$(LGKCD_PATH)/kcd_ipc.o
 
 ifneq ($(CONFIG_DEBUG_FS),)
 LGKCD_FILES += $(LGKCD_PATH)/kcd_debugfs.o
