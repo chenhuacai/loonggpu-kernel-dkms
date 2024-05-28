@@ -1189,56 +1189,6 @@ static int stop_cpsch(struct device_queue_manager *dqm)
 	return 0;
 }
 
-static int create_kernel_queue_cpsch(struct device_queue_manager *dqm,
-					struct kernel_queue *kq,
-					struct qcm_process_device *qpd)
-{
-	dqm_lock(dqm);
-	if (dqm->total_queue_count >= max_num_of_queues_per_device) {
-		pr_warn("Can't create new kernel queue because %d queues were already created\n",
-				dqm->total_queue_count);
-		dqm_unlock(dqm);
-		return -EPERM;
-	}
-
-	/*
-	 * Unconditionally increment this counter, regardless of the queue's
-	 * type or whether the queue is active.
-	 */
-	dqm->total_queue_count++;
-	pr_debug("Total of %d queues are accountable so far\n",
-			dqm->total_queue_count);
-
-	list_add(&kq->list, &qpd->priv_queue_list);
-	increment_queue_count(dqm, qpd, kq->queue);
-	qpd->is_debug = true;
-	execute_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0,
-			USE_DEFAULT_GRACE_PERIOD);
-	dqm_unlock(dqm);
-
-	return 0;
-}
-
-static void destroy_kernel_queue_cpsch(struct device_queue_manager *dqm,
-					struct kernel_queue *kq,
-					struct qcm_process_device *qpd)
-{
-	dqm_lock(dqm);
-	list_del(&kq->list);
-	decrement_queue_count(dqm, qpd, kq->queue);
-	qpd->is_debug = false;
-	execute_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES, 0,
-			USE_DEFAULT_GRACE_PERIOD);
-	/*
-	 * Unconditionally decrement this counter, regardless of the queue's
-	 * type.
-	 */
-	dqm->total_queue_count--;
-	pr_debug("Total of %d queues are accountable so far\n",
-			dqm->total_queue_count);
-	dqm_unlock(dqm);
-}
-
 static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 			struct qcm_process_device *qpd,
 			const void *restore_mqd)
@@ -1767,8 +1717,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.register_process = register_process;
 		dqm->ops.unregister_process = unregister_process;
 		dqm->ops.uninitialize = uninitialize;
-		dqm->ops.create_kernel_queue = create_kernel_queue_cpsch;
-		dqm->ops.destroy_kernel_queue = destroy_kernel_queue_cpsch;
 		dqm->ops.process_termination = process_termination_cpsch;
 		dqm->ops.evict_process_queues = evict_process_queues_cpsch;
 		dqm->ops.restore_process_queues = restore_process_queues_cpsch;
