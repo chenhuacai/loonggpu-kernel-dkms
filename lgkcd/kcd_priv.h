@@ -451,8 +451,6 @@ struct queue {
 
 	/* procfs */
 	struct kobject kobj;
-
-	struct gsgpu_bo *wptr_bo;
 };
 
 enum KCD_MQD_TYPE {
@@ -466,12 +464,6 @@ enum KCD_PIPE_PRIORITY {
 	KCD_PIPE_PRIORITY_CS_LOW = 0,
 	KCD_PIPE_PRIORITY_CS_MEDIUM,
 	KCD_PIPE_PRIORITY_CS_HIGH
-};
-
-struct scheduling_resources {
-	unsigned int vmid_mask;
-	enum kcd_queue_type type;
-	uint64_t queue_mask;
 };
 
 struct process_queue_manager {
@@ -944,7 +936,6 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    struct file *f,
 			    struct queue_properties *properties,
 			    unsigned int *qid,
-			    struct gsgpu_bo *wptr_bo,
 			    const void *restore_mqd);
 int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid);
 int pqm_update_queue_properties(struct process_queue_manager *pqm, unsigned int qid,
@@ -979,32 +970,21 @@ struct packet_manager_funcs {
 	/* Support ASIC-specific packet formats for PM4 packets */
 	int (*map_process)(struct packet_manager *pm, uint32_t *buffer,
 			struct qcm_process_device *qpd);
-	int (*runlist)(struct packet_manager *pm, uint32_t *buffer,
-			uint64_t ib, size_t ib_size_in_dwords, bool chain);
-	int (*set_resources)(struct packet_manager *pm, uint32_t *buffer,
-			struct scheduling_resources *res);
 	int (*map_queues)(struct packet_manager *pm, uint32_t *buffer,
 			struct queue *q, bool is_static);
 	int (*unmap_queues)(struct packet_manager *pm, uint32_t *buffer,
 			enum kcd_unmap_queues_filter mode,
 			uint32_t filter_param, bool reset);
-	int (*set_grace_period)(struct packet_manager *pm, uint32_t *buffer,
-			uint32_t grace_period);
 	int (*query_status)(struct packet_manager *pm, uint32_t *buffer,
 			uint64_t fence_address,	uint64_t fence_value);
-	int (*release_mem)(uint64_t gpu_addr, uint32_t *buffer);
 	int (*submit_queue)(struct packet_manager *pm, uint32_t *buffer,
 			uint32_t pasid, uint32_t queue_id);
 
 	/* Packet sizes */
 	int map_process_size;
-	int runlist_size;
-	int set_resources_size;
 	int map_queues_size;
 	int unmap_queues_size;
-	int set_grace_period_size;
 	int query_status_size;
-	int release_mem_size;
 	int submit_queue_size;
 };
 
@@ -1012,9 +992,6 @@ extern const struct packet_manager_funcs kcd_lg2xx_pm_funcs;
 
 int pm_init(struct packet_manager *pm, struct device_queue_manager *dqm);
 void pm_uninit(struct packet_manager *pm, bool hanging);
-int pm_send_set_resources(struct packet_manager *pm,
-				struct scheduling_resources *res);
-int pm_send_runlist(struct packet_manager *pm, struct list_head *dqm_queues);
 int pm_send_direct(struct packet_manager *pm, struct list_head *dqm_queues);
 int pm_send_query_status(struct packet_manager *pm, uint64_t fence_address,
 				uint64_t fence_value);
@@ -1024,8 +1001,6 @@ int pm_send_unmap_queue(struct packet_manager *pm,
 			uint32_t filter_param, bool reset);
 
 void pm_release_ib(struct packet_manager *pm);
-
-int pm_update_grace_period(struct packet_manager *pm, uint32_t grace_period);
 
 int pm_submit_queue(struct packet_manager *pm, uint32_t pasid, uint32_t queue_id);
 

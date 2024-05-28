@@ -271,14 +271,6 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 #if defined(CONFIG_DEBUG_FS)
 		mqd->debugfs_show_mqd = debugfs_show_mqd_sdma;
 #endif
-		/*
-		 * To allocate SDMA MQDs by generic functions
-		 * when MES is enabled.
-		 */
-		if (dev->kcd->shared_resources.enable_mes) {
-			mqd->allocate_mqd = allocate_mqd;
-			mqd->free_mqd = kcd_free_mqd_cp;
-		}
 		pr_debug("%s@%i\n", __func__, __LINE__);
 		break;
 	default:

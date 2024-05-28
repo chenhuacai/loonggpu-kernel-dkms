@@ -676,12 +676,11 @@ static int evict_process_queues_cpsch(struct device_queue_manager *dqm,
 		decrement_queue_count(dqm, qpd, q);
 	}
 	pdd->last_evict_timestamp = get_jiffies_64();
-	if (!dqm->dev->kcd->shared_resources.enable_mes)
-		retval = execute_queues_cpsch(dqm,
-					      qpd->is_debug ?
-					      KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES :
-					      KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0,
-					      USE_DEFAULT_GRACE_PERIOD);
+	retval = execute_queues_cpsch(dqm,
+					qpd->is_debug ?
+					KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES :
+					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0,
+					USE_DEFAULT_GRACE_PERIOD);
 
 out:
 	dqm_unlock(dqm);
@@ -810,9 +809,9 @@ static int restore_process_queues_cpsch(struct device_queue_manager *dqm,
 		q->properties.is_active = true;
 		increment_queue_count(dqm, &pdd->qpd, q);
 	}
-	if (!dqm->dev->kcd->shared_resources.enable_mes)
-		retval = execute_queues_cpsch(dqm,
-					      KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
+
+	retval = execute_queues_cpsch(dqm,
+					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
 	eviction_duration = get_jiffies_64() - pdd->last_evict_timestamp;
 	atomic64_add(eviction_duration, &pdd->evict_duration_counter);
 vm_not_acquired:
@@ -1048,49 +1047,6 @@ static void deallocate_sdma_queue(struct device_queue_manager *dqm,
 	}
 }
 
-/*
- * Device Queue Manager implementation for cp scheduler
- */
-
-static int set_sched_resources(struct device_queue_manager *dqm)
-{
-	int i, mec;
-	struct scheduling_resources res;
-
-	res.vmid_mask = dqm->dev->compute_vmid_bitmap;
-
-	res.queue_mask = 0;
-	for (i = 0; i < KGD_MAX_QUEUES; ++i) {
-		mec = (i / dqm->dev->kcd->shared_resources.num_queue_per_pipe)
-			/ dqm->dev->kcd->shared_resources.num_pipe_per_mec;
-
-		if (!test_bit(i, dqm->dev->kcd->shared_resources.cp_queue_bitmap))
-			continue;
-
-		/* only acquire queues from the first MEC */
-		if (mec > 0)
-			continue;
-
-		/* This situation may be hit in the future if a new HW
-		 * generation exposes more than 64 queues. If so, the
-		 * definition of res.queue_mask needs updating
-		 */
-		if (WARN_ON(i >= (sizeof(res.queue_mask)*8))) {
-			pr_err("Invalid queue enabled by gsgpu: %d\n", i);
-			break;
-		}
-
-		res.queue_mask |= 1ull << i;
-	}
-
-	pr_debug("Scheduling resources:\n"
-			"vmid mask: 0x%8X\n"
-			"queue mask: 0x%8llX\n",
-			res.vmid_mask, res.queue_mask);
-
-	return pm_send_set_resources(&dqm->packet_mgr, &res);
-}
-
 static int initialize_cpsch(struct device_queue_manager *dqm)
 {
 	pr_debug("num of pipes: %d\n", get_pipes_per_mec(dqm));
@@ -1118,15 +1074,10 @@ static int start_cpsch(struct device_queue_manager *dqm)
 
 	dqm_lock(dqm);
 
-	if (!dqm->dev->kcd->shared_resources.enable_mes) {
-		retval = pm_init(&dqm->packet_mgr, dqm);
-		if (retval)
-			goto fail_packet_manager_init;
+	retval = pm_init(&dqm->packet_mgr, dqm);
+	if (retval)
+		goto fail_packet_manager_init;
 
-		retval = set_sched_resources(dqm);
-		if (retval)
-			goto fail_set_sched_resources;
-	}
 	pr_debug("Allocating fence memory\n");
 
 	/* allocate fence memory on the gart */
@@ -1146,16 +1097,13 @@ static int start_cpsch(struct device_queue_manager *dqm)
 	dqm->is_resetting = false;
 	dqm->sched_running = true;
 
-	if (!dqm->dev->kcd->shared_resources.enable_mes)
-		execute_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
+	execute_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
 
 	dqm_unlock(dqm);
 
 	return 0;
 fail_allocate_vidmem:
-fail_set_sched_resources:
-	if (!dqm->dev->kcd->shared_resources.enable_mes)
-		pm_uninit(&dqm->packet_mgr, false);
+	pm_uninit(&dqm->packet_mgr, false);
 fail_packet_manager_init:
 	dqm_unlock(dqm);
 	return retval;
@@ -1178,12 +1126,10 @@ static int stop_cpsch(struct device_queue_manager *dqm)
 	hanging = dqm->is_hws_hang || dqm->is_resetting;
 	dqm->sched_running = false;
 
-	if (!dqm->dev->kcd->shared_resources.enable_mes)
-		pm_release_ib(&dqm->packet_mgr);
+	pm_release_ib(&dqm->packet_mgr);
 
 	kcd_gtt_sa_free(dqm->dev, dqm->fence_mem);
-	if (!dqm->dev->kcd->shared_resources.enable_mes)
-		pm_uninit(&dqm->packet_mgr, hanging);
+	pm_uninit(&dqm->packet_mgr, hanging);
 	dqm_unlock(dqm);
 
 	return 0;
@@ -1239,9 +1185,8 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 	if (q->properties.is_active) {
 		increment_queue_count(dqm, qpd, q);
 
-		if (!dqm->dev->kcd->shared_resources.enable_mes)
-			retval = execute_queues_cpsch(dqm,
-					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
+		retval = execute_queues_cpsch(dqm,
+				KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
 		if (retval)
 			goto cleanup_queue;
 	}
@@ -1338,12 +1283,6 @@ static int unmap_queues_cpsch(struct device_queue_manager *dqm,
 	if (!dqm->active_runlist)
 		return retval;
 
-	if (grace_period != USE_DEFAULT_GRACE_PERIOD) {
-		retval = pm_update_grace_period(&dqm->packet_mgr, grace_period);
-		if (retval)
-			return retval;
-	}
-
 	retval = pm_send_unmap_queue(&dqm->packet_mgr, filter, filter_param, reset);
 	if (retval)
 		return retval;
@@ -1358,13 +1297,6 @@ static int unmap_queues_cpsch(struct device_queue_manager *dqm,
 		pr_err("The cp might be in an unrecoverable state due to an unsuccessful queues preemption\n");
 		kcd_hws_hang(dqm);
 		return retval;
-	}
-
-	/* We need to reset the grace period value for this device */
-	if (grace_period != USE_DEFAULT_GRACE_PERIOD) {
-		if (pm_update_grace_period(&dqm->packet_mgr,
-					USE_DEFAULT_GRACE_PERIOD))
-			pr_err("Failed to reset grace period\n");
 	}
 
 	pm_release_ib(&dqm->packet_mgr);
@@ -1608,8 +1540,7 @@ static int process_termination_cpsch(struct device_queue_manager *dqm,
 		}
 	}
 
-	if (!dqm->dev->kcd->shared_resources.enable_mes)
-		retval = execute_queues_cpsch(dqm, filter, 0, USE_DEFAULT_GRACE_PERIOD);
+	retval = execute_queues_cpsch(dqm, filter, 0, USE_DEFAULT_GRACE_PERIOD);
 
 	if ((!dqm->is_hws_hang) && (retval || qpd->reset_wavefronts)) {
 		pr_warn("Resetting wave fronts (cpsch) on dev %p\n", dqm->dev);
@@ -1759,7 +1690,7 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 	if (init_mqd_managers(dqm))
 		goto out_free;
 
-	if (!dev->kcd->shared_resources.enable_mes && allocate_hiq_sdma_mqd(dqm)) {
+	if (allocate_hiq_sdma_mqd(dqm)) {
 		pr_err("Failed to allocate hiq sdma mqd trunk buffer\n");
 		goto out_free;
 	}
@@ -1786,8 +1717,7 @@ void device_queue_manager_uninit(struct device_queue_manager *dqm)
 {
 	dqm->ops.stop(dqm);
 	dqm->ops.uninitialize(dqm);
-	if (!dqm->dev->kcd->shared_resources.enable_mes)
-		deallocate_hiq_sdma_mqd(dqm->dev, &dqm->hiq_sdma_mqd);
+	deallocate_hiq_sdma_mqd(dqm->dev, &dqm->hiq_sdma_mqd);
 	kfree(dqm);
 }
 
@@ -1900,13 +1830,7 @@ int resume_queues(struct kcd_process *p,
 					}
 				}
 
-				if (dqm->dev->kcd->shared_resources.enable_mes) {
-					wake_up_all(&dqm->destroy_wait);
-					if (!err)
-						total_resumed++;
-				} else {
-					per_device_resumed++;
-				}
+				per_device_resumed++;
 			}
 		}
 
@@ -1987,18 +1911,10 @@ int suspend_queues(struct kcd_process *p,
 
 			if (q_idx != QUEUE_NOT_FOUND) {
 				int err = suspend_single_queue(dqm, pdd, q);
-				bool is_mes = dqm->dev->kcd->shared_resources.enable_mes;
 
 				if (!err) {
 					queue_ids[q_idx] &= ~KCD_DBG_QUEUE_INVALID_MASK;
-					if (exception_clear_mask && is_mes)
-						q->properties.exception_status &=
-							~exception_clear_mask;
-
-					if (is_mes)
-						total_suspended++;
-					else
-						per_device_suspended++;
+					per_device_suspended++;
 				} else if (err != -EBUSY) {
 					r = err;
 					queue_ids[q_idx] |= KCD_DBG_QUEUE_ERROR_MASK;

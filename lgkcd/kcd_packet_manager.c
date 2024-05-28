@@ -55,84 +55,6 @@ static void pm_calc_map_queues_size(struct packet_manager *pm,
 	pr_info("Map queues buf size %d\n", *buf_size);
 }
 
-static void pm_calc_rlib_size(struct packet_manager *pm,
-				unsigned int *rlib_size,
-				bool *over_subscription)
-{
-	unsigned int process_count, queue_count, compute_queue_count;
-	unsigned int map_queue_size;
-	unsigned int max_proc_per_quantum = 1;
-	struct kcd_node *dev = pm->dqm->dev;
-
-	process_count = pm->dqm->processes_count;
-	queue_count = pm->dqm->active_queue_count;
-	compute_queue_count = pm->dqm->active_cp_queue_count;
-
-	/* check if there is over subscription
-	 * Note: the arbitration between the number of VMIDs and
-	 * hws_max_conc_proc has been done in
-	 * kgd2kcd_device_init().
-	 */
-	*over_subscription = false;
-
-	if (dev->max_proc_per_quantum > 1)
-		max_proc_per_quantum = dev->max_proc_per_quantum;
-
-	if ((process_count > max_proc_per_quantum) ||
-	    compute_queue_count > get_cp_queues_num(pm->dqm)) {
-		*over_subscription = true;
-		pr_debug("Over subscribed runlist\n");
-	}
-
-	map_queue_size = pm->pmf->map_queues_size;
-	/* calculate run list ib allocation size */
-	*rlib_size = process_count * pm->pmf->map_process_size +
-		     queue_count * map_queue_size;
-
-	/*
-	 * Increase the allocation size in case we need a chained run list
-	 * when over subscription
-	 */
-	if (*over_subscription)
-		*rlib_size += pm->pmf->runlist_size;
-
-	pr_debug("runlist ib size %d\n", *rlib_size);
-}
-
-static int pm_allocate_runlist_ib(struct packet_manager *pm,
-				unsigned int **rl_buffer,
-				uint64_t *rl_gpu_buffer,
-				unsigned int *rl_buffer_size,
-				bool *is_over_subscription)
-{
-	int retval;
-
-	if (WARN_ON(pm->allocated))
-		return -EINVAL;
-
-	pm_calc_rlib_size(pm, rl_buffer_size, is_over_subscription);
-
-	mutex_lock(&pm->lock);
-
-	retval = kcd_gtt_sa_allocate(pm->dqm->dev, *rl_buffer_size,
-					&pm->ib_buffer_obj);
-
-	if (retval) {
-		pr_err("Failed to allocate runlist IB\n");
-		goto out;
-	}
-
-	*(void **)rl_buffer = pm->ib_buffer_obj->cpu_ptr;
-	*rl_gpu_buffer = pm->ib_buffer_obj->gpu_addr;
-
-	memset(*rl_buffer, 0, *rl_buffer_size);
-	pm->allocated = true;
-
-out:
-	mutex_unlock(&pm->lock);
-	return retval;
-}
-
 static int pm_fill_map_queues_buffer(struct packet_manager *pm,
 				struct list_head *queues,
 				uint32_t *rl_buffer,
@@ -219,49 +141,6 @@ static int pm_fill_map_queues_buffer(struct packet_manager *pm,
 	return retval;
 }
 
-static int pm_create_runlist_ib(struct packet_manager *pm,
-				struct list_head *queues,
-				uint64_t *rl_gpu_addr,
-				size_t *rl_size_bytes)
-{
-	unsigned int alloc_size_bytes;
-	unsigned int *rl_buffer, rl_wptr, i;
-	int retval;
-	bool is_over_subscription;
-
-	rl_wptr = retval = 0;
-
-	retval = pm_allocate_runlist_ib(pm, &rl_buffer, rl_gpu_addr,
-				&alloc_size_bytes, &is_over_subscription);
-	if (retval)
-		return retval;
-
-	*rl_size_bytes = alloc_size_bytes;
-	pm->ib_size_bytes = alloc_size_bytes;
-
-	retval = pm_fill_map_queues_buffer(pm, queues, rl_buffer,
-						alloc_size_bytes,
-						&rl_wptr);
-	if (retval)
-		return retval;
-
-	if (is_over_subscription) {
-		if (!pm->is_over_subscription)
-			pr_warn("Runlist is getting oversubscribed. Expect reduced ROCm performance.\n");
-		retval = pm->pmf->runlist(pm, &rl_buffer[rl_wptr],
-					*rl_gpu_addr,
-					alloc_size_bytes / sizeof(uint32_t),
-					true);
-	}
-	pm->is_over_subscription = is_over_subscription;
-
-	for (i = 0; i < alloc_size_bytes / sizeof(uint32_t); i++)
-		pr_debug("0x%2X ", rl_buffer[i]);
-	pr_debug("\n");
-
-	return retval;
-}
-
 int pm_init(struct packet_manager *pm, struct device_queue_manager *dqm)
 {
 	switch (dqm->dev->adev->family_type) {
@@ -291,35 +170,6 @@ void pm_uninit(struct packet_manager *pm, bool hanging)
 	mutex_destroy(&pm->lock);
 	kernel_queue_uninit(pm->priv_queue, hanging);
 	pm->priv_queue = NULL;
-}
-
-int pm_send_set_resources(struct packet_manager *pm,
-				struct scheduling_resources *res)
-{
-	uint32_t *buffer, size;
-	int retval = 0;
-
-	size = pm->pmf->set_resources_size;
-	mutex_lock(&pm->lock);
-	kq_acquire_packet_buffer(pm->priv_queue,
-					size / sizeof(uint32_t),
-					(unsigned int **)&buffer);
-	if (!buffer) {
-		pr_err("Failed to allocate buffer on kernel queue\n");
-		retval = -ENOMEM;
-		goto out;
-	}
-
-	retval = pm->pmf->set_resources(pm, buffer, res);
-	if (!retval)
-		kq_submit_packet(pm->priv_queue);
-	else
-		kq_rollback_packet(pm->priv_queue);
-
-out:
-	mutex_unlock(&pm->lock);
-
-	return retval;
 }
 
 int pm_send_direct(struct packet_manager *pm, struct list_head *dqm_queues)
@@ -352,48 +202,6 @@ int pm_send_direct(struct packet_manager *pm, struct list_head *dqm_queues)
 	return retval;
 }
 
-int pm_send_runlist(struct packet_manager *pm, struct list_head *dqm_queues)
-{
-	uint64_t rl_gpu_ib_addr;
-	uint32_t *rl_buffer;
-	size_t rl_ib_size, packet_size_dwords;
-	int retval;
-
-	retval = pm_create_runlist_ib(pm, dqm_queues, &rl_gpu_ib_addr,
-					&rl_ib_size);
-	if (retval)
-		goto fail_create_runlist_ib;
-
-	pr_debug("runlist IB address: 0x%llX\n", rl_gpu_ib_addr);
-
-	packet_size_dwords = pm->pmf->runlist_size / sizeof(uint32_t);
-	mutex_lock(&pm->lock);
-
-	retval = kq_acquire_packet_buffer(pm->priv_queue,
-					packet_size_dwords, &rl_buffer);
-	if (retval)
-		goto fail_acquire_packet_buffer;
-
-	retval = pm->pmf->runlist(pm, rl_buffer, rl_gpu_ib_addr,
-					rl_ib_size / sizeof(uint32_t), false);
-	if (retval)
-		goto fail_create_runlist;
-
-	kq_submit_packet(pm->priv_queue);
-
-	mutex_unlock(&pm->lock);
-
-	return retval;
-
-fail_create_runlist:
-	kq_rollback_packet(pm->priv_queue);
-fail_acquire_packet_buffer:
-	mutex_unlock(&pm->lock);
-fail_create_runlist_ib:
-	pm_release_ib(pm);
-	return retval;
-}
-
 int pm_send_query_status(struct packet_manager *pm, uint64_t fence_address,
 			uint64_t fence_value)
 {
@@ -418,38 +226,6 @@ int pm_send_query_status(struct packet_manager *pm, uint64_t fence_address,
 		kq_submit_packet(pm->priv_queue);
 	else
 		kq_rollback_packet(pm->priv_queue);
-
-out:
-	mutex_unlock(&pm->lock);
-	return retval;
-}
-
-int pm_update_grace_period(struct packet_manager *pm, uint32_t grace_period)
-{
-	int retval = 0;
-	uint32_t *buffer, size;
-
-	size = pm->pmf->set_grace_period_size;
-
-	mutex_lock(&pm->lock);
-
-	if (size) {
-		kq_acquire_packet_buffer(pm->priv_queue,
-			size / sizeof(uint32_t),
-			(unsigned int **)&buffer);
-
-		if (!buffer) {
-			pr_err("Failed to allocate buffer on kernel queue\n");
-			retval = -ENOMEM;
-			goto out;
-		}
-
-		retval = pm->pmf->set_grace_period(pm, buffer, grace_period);
-		if (!retval)
-			kq_submit_packet(pm->priv_queue);
-		else
-			kq_rollback_packet(pm->priv_queue);
-	}
 
 out:
 	mutex_unlock(&pm->lock);

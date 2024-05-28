@@ -265,7 +265,6 @@ static int kcd_ioctl_create_queue(struct file *filep, struct kcd_process *p,
 	unsigned int queue_id;
 	struct kcd_process_device *pdd;
 	struct queue_properties q_properties;
-	struct gsgpu_bo *wptr_bo = NULL;
 
 	memset(&q_properties, 0, sizeof(struct queue_properties));
 
@@ -297,7 +296,7 @@ static int kcd_ioctl_create_queue(struct file *filep, struct kcd_process *p,
 			p->pasid,
 			dev->id);
 
-	err = pqm_create_queue(&p->pqm, dev, filep, &q_properties, &queue_id, wptr_bo,
+	err = pqm_create_queue(&p->pqm, dev, filep, &q_properties, &queue_id,
 			NULL);
 	if (err != 0)
 		goto err_create_queue;
@@ -319,8 +318,6 @@ static int kcd_ioctl_create_queue(struct file *filep, struct kcd_process *p,
 	return 0;
 
 err_create_queue:
-	if (wptr_bo)
-		gsgpu_lgkcd_free_gtt_mem(dev->adev, wptr_bo);
 err_bind_process:
 err_pdd:
 	mutex_unlock(&p->mutex);

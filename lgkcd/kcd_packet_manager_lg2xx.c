@@ -48,25 +48,6 @@ static int pm_map_process(struct packet_manager *pm,
 	return 0;
 }
 
-static int pm_runlist(struct packet_manager *pm, uint32_t *buffer,
-			uint64_t ib, size_t ib_size_in_dwords, bool chain)
-{
-
-	return 0;
-}
-
-static int pm_set_resources(struct packet_manager *pm, uint32_t *buffer,
-				struct scheduling_resources *res)
-{
-
-	return 0;
-}
-
-static inline bool pm_use_ext_eng(struct kcd_dev *dev)
-{
-	return 0;
-}
-
 static int pm_map_queues(struct packet_manager *pm, uint32_t *buffer,
 		struct queue *q, bool is_static)
 {
@@ -76,14 +57,6 @@ static int pm_map_queues(struct packet_manager *pm, uint32_t *buffer,
 
 	packet->cmd32 = LG2XX_SCMD32(LG2XX_SCMD32_OP_MAP_QUEUE, 0);
 	packet->mqd = *((struct lg2xx_mqd *)q->mqd);
-
-	return 0;
-}
-
-static int pm_set_grace_period(struct packet_manager *pm,
-		uint32_t *buffer,
-		uint32_t grace_period)
-{
 
 	return 0;
 }
@@ -151,21 +124,13 @@ static int pm_submit_one_queue(struct packet_manager *pm, uint32_t *buffer,
 
 const struct packet_manager_funcs kcd_lg2xx_pm_funcs = {
 	.map_process		= pm_map_process,
-	.runlist		= pm_runlist,
-	.set_resources		= pm_set_resources,
 	.map_queues		= pm_map_queues,
 	.unmap_queues		= pm_unmap_queues,
-	.set_grace_period       = pm_set_grace_period,
 	.query_status		= pm_query_status,
-	.release_mem		= NULL,
 	.submit_queue		= pm_submit_one_queue,
 	.map_process_size	= sizeof(struct pm_map_process),
-	.runlist_size		= 0,
-	.set_resources_size	= 0,
 	.map_queues_size	= sizeof(struct pm_map_queues),
 	.unmap_queues_size	= sizeof(struct pm_unmap_queues),
-	.set_grace_period_size  = 0,
 	.query_status_size	= sizeof(struct pm_query_status),
-	.release_mem_size	= 0,
 	.submit_queue_size	= sizeof(struct pm_submit_queue)
 };

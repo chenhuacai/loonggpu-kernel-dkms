@@ -114,7 +114,7 @@ void pqm_uninit(struct process_queue_manager *pqm)
 static int init_user_queue(struct process_queue_manager *pqm,
 				struct kcd_node *dev, struct queue **q,
 				struct queue_properties *q_properties,
-				struct file *f, struct gsgpu_bo *wptr_bo,
+				struct file *f,
 				unsigned int qid)
 {
 	int retval;
@@ -142,7 +142,6 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    struct file *f,
 			    struct queue_properties *properties,
 			    unsigned int *qid,
-			    struct gsgpu_bo *wptr_bo,
 			    const void *restore_mqd)
 {
 	int retval;
@@ -197,7 +196,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 		 * allocate_sdma_queue() in create_queue() has the
 		 * corresponding check logic.
 		 */
-		retval = init_user_queue(pqm, dev, &q, properties, f, wptr_bo, *qid);
+		retval = init_user_queue(pqm, dev, &q, properties, f, *qid);
 		if (retval != 0)
 			goto err_create_queue;
 		pqn->q = q;
@@ -218,7 +217,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			goto err_create_queue;
 		}
 
-		retval = init_user_queue(pqm, dev, &q, properties, f, wptr_bo, *qid);
+		retval = init_user_queue(pqm, dev, &q, properties, f, *qid);
 		if (retval != 0)
 			goto err_create_queue;
 		pqn->q = q;
@@ -315,11 +314,6 @@ int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid)
 				goto err_destroy_queue;
 		}
 
-		if (dev->kcd->shared_resources.enable_mes) {
-			if (pqn->q->wptr_bo)
-				gsgpu_lgkcd_free_gtt_mem(dev->adev, pqn->q->wptr_bo);
-
-		}
 		uninit_queue(pqn->q);
 	}
 

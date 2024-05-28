@@ -95,7 +95,6 @@ void gsgpu_lgkcd_device_init(struct gsgpu_device *adev)
 					  << GSGPU_GPU_PAGE_SHIFT,
 					  GSGPU_VA_HOLE_START),
 			.drm_render_minor = adev->ddev->render->index,
-			.enable_mes = true,
 		};
 
 		/* this is going to have a few of the MSBs set that we need to

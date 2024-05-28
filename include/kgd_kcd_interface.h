@@ -128,8 +128,6 @@ struct kgd2kcd_shared_resources {
 
 	/* Minor device number of the render node */
 	int drm_render_minor;
-
-	bool enable_mes;
 };
 
 #define KCD_MAX_NUM_OF_QUEUES_PER_DEVICE_DEFAULT 4096
