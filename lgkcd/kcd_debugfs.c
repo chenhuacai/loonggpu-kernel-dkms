@@ -95,10 +95,6 @@ void kcd_debugfs_init(void)
 
 	debugfs_create_file("mqds", S_IFREG | 0444, debugfs_root,
 			    kcd_debugfs_mqds_by_process, &kcd_debugfs_fops);
-	debugfs_create_file("hqds", S_IFREG | 0444, debugfs_root,
-			    kcd_debugfs_hqds_by_device, &kcd_debugfs_fops);
-	debugfs_create_file("rls", S_IFREG | 0444, debugfs_root,
-			    kcd_debugfs_rls_by_device, &kcd_debugfs_fops);
 	debugfs_create_file("hang_hws", S_IFREG | 0200, debugfs_root,
 			    kcd_debugfs_hang_hws_read, &kcd_debugfs_hang_hws_fops);
 	debugfs_create_file("mem_limit", S_IFREG | 0200, debugfs_root,

@@ -35,10 +35,6 @@
 
 #define VMID_NUM 16
 
-#define KCD_MES_PROCESS_QUANTUM		100000
-#define KCD_MES_GANG_QUANTUM		10000
-#define USE_DEFAULT_GRACE_PERIOD 0xffffffff
-
 struct device_process_node {
 	struct qcm_process_device *qpd;
 	struct list_head list;
@@ -217,7 +213,6 @@ unsigned int get_pipes_per_mec(struct device_queue_manager *dqm);
 unsigned int get_num_sdma_queues(struct device_queue_manager *dqm);
 int suspend_queues(struct kcd_process *p,
 			uint32_t num_queues,
-			uint32_t grace_period,
 			uint64_t exception_clear_mask,
 			uint32_t *usr_queue_id_array);
 int resume_queues(struct kcd_process *p,

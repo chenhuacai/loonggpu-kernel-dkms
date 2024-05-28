@@ -45,8 +45,6 @@
  *
  * @free_mqd: Releases the mqd buffer from local gpu memory.
  *
- * @is_occupied: Checks if the relevant HQD slot is occupied.
- *
  * @mqd_mutex: Mqd manager mutex.
  *
  * @dev: The kcd device structure coupled with this module.
@@ -89,10 +87,6 @@ struct mqd_manager {
 	void	(*free_mqd)(struct mqd_manager *mm, void *mqd,
 				struct kcd_mem_obj *mqd_mem_obj);
 
-	bool	(*is_occupied)(struct mqd_manager *mm, void *mqd,
-				uint64_t queue_address,	uint32_t pipe_id,
-				uint32_t queue_id);
-
 	void	(*restore_mqd)(struct mqd_manager *mm, void **mqd,
 				struct kcd_mem_obj *mqd_mem_obj, uint64_t *gart_addr,
 				struct queue_properties *p,
@@ -121,16 +115,8 @@ int kcd_hiq_load_mqd_kiq(struct mqd_manager *mm, void *mqd,
 		uint32_t pipe_id, uint32_t queue_id,
 		struct queue_properties *p, struct mm_struct *mms);
 
-int kcd_destroy_mqd_cp(struct mqd_manager *mm, void *mqd,
-		enum kcd_preempt_type type, unsigned int timeout,
-		uint32_t pipe_id, uint32_t queue_id);
-
 void kcd_free_mqd_cp(struct mqd_manager *mm, void *mqd,
 		struct kcd_mem_obj *mqd_mem_obj);
-
-bool kcd_is_occupied_cp(struct mqd_manager *mm, void *mqd,
-		 uint64_t queue_address, uint32_t pipe_id,
-		 uint32_t queue_id);
 
 int kcd_load_mqd_sdma(struct mqd_manager *mm, void *mqd,
 		uint32_t pipe_id, uint32_t queue_id,
@@ -139,10 +125,6 @@ int kcd_load_mqd_sdma(struct mqd_manager *mm, void *mqd,
 int kcd_destroy_mqd_sdma(struct mqd_manager *mm, void *mqd,
 		enum kcd_preempt_type type, unsigned int timeout,
 		uint32_t pipe_id, uint32_t queue_id);
-
-bool kcd_is_occupied_sdma(struct mqd_manager *mm, void *mqd,
-		uint64_t queue_address, uint32_t pipe_id,
-		uint32_t queue_id);
 
 void kcd_get_hiq_xcc_mqd(struct kcd_node *dev,
 		struct kcd_mem_obj *mqd_mem_obj, uint32_t virtual_xcc_id);

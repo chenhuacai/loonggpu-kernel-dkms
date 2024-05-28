@@ -918,7 +918,6 @@ void device_queue_manager_uninit(struct device_queue_manager *dqm);
 struct kernel_queue *kernel_queue_init(struct kcd_node *dev,
 					enum kcd_queue_type type);
 void kernel_queue_uninit(struct kernel_queue *kq, bool hanging);
-int kcd_dqm_evict_pasid(struct device_queue_manager *dqm, u32 pasid);
 
 /* Process Queue Manager */
 struct process_queue_node {
@@ -1078,10 +1077,6 @@ void kcd_debugfs_init(void);
 void kcd_debugfs_fini(void);
 int kcd_debugfs_mqds_by_process(struct seq_file *m, void *data);
 int pqm_debugfs_mqds(struct seq_file *m, void *data);
-int kcd_debugfs_hqds_by_device(struct seq_file *m, void *data);
-int dqm_debugfs_hqds(struct seq_file *m, void *data);
-int kcd_debugfs_rls_by_device(struct seq_file *m, void *data);
-int pm_debugfs_runlist(struct seq_file *m, void *data);
 
 int kcd_debugfs_hang_hws(struct kcd_node *dev);
 int pm_debugfs_hang_hws(struct packet_manager *pm);

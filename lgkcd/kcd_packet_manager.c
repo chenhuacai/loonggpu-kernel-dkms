@@ -300,25 +300,6 @@ void pm_release_ib(struct packet_manager *pm)
 
 #if defined(CONFIG_DEBUG_FS)
 
-int pm_debugfs_runlist(struct seq_file *m, void *data)
-{
-	struct packet_manager *pm = data;
-
-	mutex_lock(&pm->lock);
-
-	if (!pm->allocated) {
-		seq_puts(m, "  No active runlist\n");
-		goto out;
-	}
-
-	seq_hex_dump(m, "  ", DUMP_PREFIX_OFFSET, 32, 4,
-		     pm->ib_buffer_obj->cpu_ptr, pm->ib_size_bytes, false);
-
-out:
-	mutex_unlock(&pm->lock);
-	return 0;
-}
-
 int pm_debugfs_hang_hws(struct packet_manager *pm)
 {
 	uint32_t *buffer, size;

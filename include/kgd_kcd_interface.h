@@ -98,15 +98,10 @@ enum kgd_memory_pool {
  * @KCD_SCHED_POLICY_HWS_NO_OVERSUBSCRIPTION: The same as above but the over
  * subscription feature disabled.
  *
- * @KCD_SCHED_POLICY_NO_HWS: no H/W scheduling policy is a mode which directly
- * set the command processor registers and sets the queues "manually". This
- * mode is used *ONLY* for debugging proposes.
- *
  */
 enum kcd_sched_policy {
 	KCD_SCHED_POLICY_HWS = 0,
-	KCD_SCHED_POLICY_HWS_NO_OVERSUBSCRIPTION,
-	KCD_SCHED_POLICY_NO_HWS
+	KCD_SCHED_POLICY_HWS_NO_OVERSUBSCRIPTION
 };
 
 #define KGD_MAX_QUEUES 128
@@ -134,114 +129,12 @@ struct kgd2kcd_shared_resources {
 
 /**
  * struct kcd2kgd_calls
- *
- * @set_pasid_vmid_mapping: Exposes pasid/vmid pair to the H/W for no cp
- * scheduling mode. Only used for no cp scheduling mode.
- *
- * @hqd_load: Loads the mqd structure to a H/W hqd slot. used only for no cp
- * sceduling mode.
- *
- * @hqd_sdma_load: Loads the SDMA mqd structure to a H/W SDMA hqd slot.
- * used only for no HWS mode.
- *
- * @hqd_dump: Dumps CPC HQD registers to an array of address-value pairs.
- * Array is allocated with kmalloc, needs to be freed with kfree by caller.
- *
- * @hqd_sdma_dump: Dumps SDMA HQD registers to an array of address-value pairs.
- * Array is allocated with kmalloc, needs to be freed with kfree by caller.
- *
- * @hqd_is_occupies: Checks if a hqd slot is occupied.
- *
- * @hqd_destroy: Destructs and preempts the queue assigned to that hqd slot.
- *
- * @hqd_sdma_is_occupied: Checks if an SDMA hqd slot is occupied.
- *
- * @hqd_sdma_destroy: Destructs and preempts the SDMA queue assigned to that
- * SDMA hqd slot.
- *
- * @set_vm_context_page_table_base: Program page table base for a VMID
- *
- * @invalidate_tlbs: Invalidate TLBs for a specific PASID
- *
- * @invalidate_tlbs_vmid: Invalidate TLBs for a specific VMID
- *
- * @read_vmid_from_vmfault_reg: On Hawaii the VMID is not set in the
- * IH ring entry. This function allows the KCD ISR to get the VMID
- * from the fault status register as early as possible.
- *
- * @get_cu_occupancy: Function pointer that returns to caller the number
- * of wave fronts that are in flight for all of the queues of a process
- * as identified by its pasid. It is important to note that the value
- * returned by this function is a snapshot of current moment and cannot
- * guarantee any minimum for the number of waves in-flight. This function
- * is defined for devices that belong to GFX9 and later GFX families. Care
- * must be taken in calling this function as it is not defined for devices
- * that belong to GFX8 and below GFX families.
- *
- * This structure contains function pointers to services that the kgd driver
- * provides to lgkcd driver.
- *
  */
 struct kcd2kgd_calls {
 	/* Register access functions */
-	int (*set_pasid_vmid_mapping)(struct gsgpu_device *adev, u32 pasid,
-					unsigned int vmid);
-
-	int (*init_interrupts)(struct gsgpu_device *adev, uint32_t pipe_id);
-
-	int (*hqd_load)(struct gsgpu_device *adev, void *mqd, uint32_t pipe_id,
-			uint32_t queue_id, uint32_t __user *wptr,
-			uint32_t wptr_shift, uint32_t wptr_mask,
-			struct mm_struct *mm);
 
 	int (*hiq_mqd_load)(struct gsgpu_device *adev, void *mqd,
 			    uint32_t pipe_id, uint32_t queue_id);
-
-	int (*hqd_sdma_load)(struct gsgpu_device *adev, void *mqd,
-			     uint32_t __user *wptr, struct mm_struct *mm);
-
-	int (*hqd_dump)(struct gsgpu_device *adev,
-			uint32_t pipe_id, uint32_t queue_id,
-			uint32_t (**dump)[2], uint32_t *n_regs);
-
-	int (*hqd_sdma_dump)(struct gsgpu_device *adev,
-			     uint32_t engine_id, uint32_t queue_id,
-			     uint32_t (**dump)[2], uint32_t *n_regs);
-
-	bool (*hqd_is_occupied)(struct gsgpu_device *adev,
-				uint64_t queue_address, uint32_t pipe_id,
-				uint32_t queue_id);
-
-	int (*hqd_destroy)(struct gsgpu_device *adev, void *mqd,
-				enum kcd_preempt_type reset_type,
-				unsigned int timeout, uint32_t pipe_id,
-				uint32_t queue_id);
-
-	bool (*hqd_sdma_is_occupied)(struct gsgpu_device *adev, void *mqd);
-
-	int (*hqd_sdma_destroy)(struct gsgpu_device *adev, void *mqd,
-				unsigned int timeout);
-
-	int (*wave_control_execute)(struct gsgpu_device *adev,
-					uint32_t gfx_index_val,
-					uint32_t sq_cmd);
-	bool (*get_atc_vmid_pasid_mapping_info)(struct gsgpu_device *adev,
-					uint8_t vmid,
-					uint16_t *p_pasid);
-
-	void (*set_vm_context_page_table_base)(struct gsgpu_device *adev,
-			uint32_t vmid, uint64_t page_table_base);
-	uint32_t (*read_vmid_from_vmfault_reg)(struct gsgpu_device *adev);
-
-	void (*get_iq_wait_times)(struct gsgpu_device *adev,
-			uint32_t *wait_times);
-	void (*build_grace_period_packet_info)(struct gsgpu_device *adev,
-			uint32_t wait_times,
-			uint32_t grace_period,
-			uint32_t *reg_offset,
-			uint32_t *reg_data);
-	void (*get_cu_occupancy)(struct gsgpu_device *adev, int pasid,
-			int *wave_cnt, int *max_waves_per_cu);
 };
 
 #endif	/* KGD_KCD_INTERFACE_H_INCLUDED */

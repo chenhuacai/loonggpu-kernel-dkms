@@ -106,7 +106,7 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 		goto err_init_queue;
 
 	kq->queue->device = dev;
-	kq->queue->process = kcd_get_process(current);
+	kq->queue->process = NULL;
 
 	kq->queue->mqd_mem_obj = kq->mqd_mgr->allocate_mqd(kq->mqd_mgr->dev,
 					&kq->queue->properties);
@@ -116,7 +116,7 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 					kq->queue->mqd_mem_obj,
 					&kq->queue->gart_mqd_addr,
 					&kq->queue->properties,
-					kq->queue->process->pasid);
+					0);
 	/* assign HIQ to HQD */
 	if (type == KCD_QUEUE_TYPE_HIQ) {
 		pr_debug("Assigning hiq to hqd\n");

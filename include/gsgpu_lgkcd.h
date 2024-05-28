@@ -153,8 +153,6 @@ void gsgpu_lgkcd_device_init(struct gsgpu_device *adev);
 void gsgpu_lgkcd_device_fini_sw(struct gsgpu_device *adev);
 void gsgpu_lgkcd_set_compute_idle(struct gsgpu_device *adev, bool idle);
 bool gsgpu_lgkcd_have_atomics_support(struct gsgpu_device *adev);
-int gsgpu_lgkcd_flush_gpu_tlb_vmid(struct gsgpu_device *adev,
-				uint16_t vmid);
 int gsgpu_lgkcd_flush_gpu_tlb_pasid(struct gsgpu_device *adev,
 				uint16_t pasid, enum TLB_FLUSH_TYPE flush_type);
 

@@ -36,21 +36,12 @@
 #include "kcd_kernel_queue.h"
 #include "gsgpu_lgkcd.h"
 
-/* Size of the per-pipe EOP queue */
-#define CIK_HPD_EOP_BYTES_LOG2 11
-#define CIK_HPD_EOP_BYTES (1U << CIK_HPD_EOP_BYTES_LOG2)
-
-static int set_pasid_vmid_mapping(struct device_queue_manager *dqm,
-				  u32 pasid, unsigned int vmid);
-
 static int execute_queues_cpsch(struct device_queue_manager *dqm,
 				enum kcd_unmap_queues_filter filter,
-				uint32_t filter_param,
-				uint32_t grace_period);
+				uint32_t filter_param);
 static int unmap_queues_cpsch(struct device_queue_manager *dqm,
 				enum kcd_unmap_queues_filter filter,
 				uint32_t filter_param,
-				uint32_t grace_period,
 				bool reset);
 
 static int map_queues_cpsch(struct device_queue_manager *dqm);
@@ -58,9 +49,6 @@ static int map_queues_cpsch(struct device_queue_manager *dqm);
 static void deallocate_sdma_queue(struct device_queue_manager *dqm,
 				struct queue *q);
 
-static inline void deallocate_hqd(struct device_queue_manager *dqm,
-				struct queue *q);
-static int allocate_hqd(struct device_queue_manager *dqm, struct queue *q);
 static int allocate_sdma_queue(struct device_queue_manager *dqm,
 				struct queue *q, const uint32_t *restore_sdma_id);
 static void kcd_process_hw_exception(struct work_struct *work);
@@ -71,20 +59,6 @@ enum KCD_MQD_TYPE get_mqd_type_from_queue_type(enum kcd_queue_type type)
 	if (type == KCD_QUEUE_TYPE_SDMA)
 		return KCD_MQD_TYPE_SDMA;
 	return KCD_MQD_TYPE_CP;
-}
-
-static bool is_pipe_enabled(struct device_queue_manager *dqm, int mec, int pipe)
-{
-	int i;
-	int pipe_offset = (mec * dqm->dev->kcd->shared_resources.num_pipe_per_mec
-		+ pipe) * dqm->dev->kcd->shared_resources.num_queue_per_pipe;
-
-	/* queue is available for KCD usage if bit is 1 */
-	for (i = 0; i <  dqm->dev->kcd->shared_resources.num_queue_per_pipe; ++i)
-		if (test_bit(pipe_offset + i,
-			      dqm->dev->kcd->shared_resources.cp_queue_bitmap))
-			return true;
-	return false;
 }
 
 unsigned int get_cp_queues_num(struct device_queue_manager *dqm)
@@ -158,290 +132,6 @@ static void decrement_queue_count(struct device_queue_manager *dqm,
 		dqm->active_cp_queue_count--;
 }
 
-static int allocate_vmid(struct device_queue_manager *dqm,
-			struct qcm_process_device *qpd,
-			struct queue *q)
-{
-	int allocated_vmid = -1, i;
-
-	for (i = dqm->dev->vm_info.first_vmid_kcd;
-			i <= dqm->dev->vm_info.last_vmid_kcd; i++) {
-		if (!dqm->vmid_pasid[i]) {
-			allocated_vmid = i;
-			break;
-		}
-	}
-
-	if (allocated_vmid < 0) {
-		pr_err("no more vmid to allocate\n");
-		return -ENOSPC;
-	}
-
-	pr_debug("vmid allocated: %d\n", allocated_vmid);
-
-	dqm->vmid_pasid[allocated_vmid] = q->process->pasid;
-
-	set_pasid_vmid_mapping(dqm, q->process->pasid, allocated_vmid);
-
-	qpd->vmid = allocated_vmid;
-	q->properties.vmid = allocated_vmid;
-
-	/* qpd->page_table_base is set earlier when register_process()
-	 * is called, i.e. when the first queue is created.
-	 */
-	dqm->dev->kcd2kgd->set_vm_context_page_table_base(dqm->dev->adev,
-			qpd->vmid,
-			qpd->page_table_base);
-	/* invalidate the VM context after pasid and vmid mapping is set up */
-	kcd_flush_tlb(qpd_to_pdd(qpd), TLB_FLUSH_LEGACY);
-
-	return 0;
-}
-
-static void deallocate_vmid(struct device_queue_manager *dqm,
-				struct qcm_process_device *qpd,
-				struct queue *q)
-{
-	kcd_flush_tlb(qpd_to_pdd(qpd), TLB_FLUSH_LEGACY);
-
-	/* Release the vmid mapping */
-	set_pasid_vmid_mapping(dqm, 0, qpd->vmid);
-	dqm->vmid_pasid[qpd->vmid] = 0;
-
-	qpd->vmid = 0;
-	q->properties.vmid = 0;
-}
-
-static int create_queue_nocpsch(struct device_queue_manager *dqm,
-				struct queue *q,
-				struct qcm_process_device *qpd,
-				const void *restore_mqd)
-{
-	struct mqd_manager *mqd_mgr;
-	int retval;
-
-	dqm_lock(dqm);
-
-	if (dqm->total_queue_count >= max_num_of_queues_per_device) {
-		pr_warn("Can't create new usermode queue because %d queues were already created\n",
-				dqm->total_queue_count);
-		retval = -EPERM;
-		goto out_unlock;
-	}
-
-	if (list_empty(&qpd->queues_list)) {
-		retval = allocate_vmid(dqm, qpd, q);
-		if (retval)
-			goto out_unlock;
-	}
-	q->properties.vmid = qpd->vmid;
-	/*
-	 * Eviction state logic: mark all queues as evicted, even ones
-	 * not currently active. Restoring inactive queues later only
-	 * updates the is_evicted flag but is a no-op otherwise.
-	 */
-	q->properties.is_evicted = !!qpd->evicted;
-
-	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
-			q->properties.type)];
-	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE) {
-		retval = allocate_hqd(dqm, q);
-		if (retval)
-			goto deallocate_vmid;
-		pr_debug("Loading mqd to hqd on pipe %d, queue %d\n",
-			q->pipe, q->queue);
-	} else if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
-		retval = allocate_sdma_queue(dqm, q, NULL);
-		if (retval)
-			goto deallocate_vmid;
-		dqm->asic_ops.init_sdma_vm(dqm, q, qpd);
-	}
-
-	/* Temporarily release dqm lock to avoid a circular lock dependency */
-	dqm_unlock(dqm);
-	q->mqd_mem_obj = mqd_mgr->allocate_mqd(mqd_mgr->dev, &q->properties);
-	dqm_lock(dqm);
-
-	if (!q->mqd_mem_obj) {
-		retval = -ENOMEM;
-		goto out_deallocate_hqd;
-	}
-
-	mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
-				&q->gart_mqd_addr, &q->properties, q->process->pasid);
-
-	if (q->properties.is_active) {
-		if (!dqm->sched_running) {
-			WARN_ONCE(1, "Load non-HWS mqd while stopped\n");
-			goto add_queue_to_list;
-		}
-
-		if (WARN(q->process->mm != current->mm,
-					"should only run in user thread"))
-			retval = -EFAULT;
-		else
-			retval = mqd_mgr->load_mqd(mqd_mgr, q->mqd, q->pipe,
-					q->queue, &q->properties, current->mm);
-		if (retval)
-			goto out_free_mqd;
-	}
-
-add_queue_to_list:
-	list_add(&q->list, &qpd->queues_list);
-	qpd->queue_count++;
-	if (q->properties.is_active)
-		increment_queue_count(dqm, qpd, q);
-
-	/*
-	 * Unconditionally increment this counter, regardless of the queue's
-	 * type or whether the queue is active.
-	 */
-	dqm->total_queue_count++;
-	pr_debug("Total of %d queues are accountable so far\n",
-			dqm->total_queue_count);
-	goto out_unlock;
-
-out_free_mqd:
-	mqd_mgr->free_mqd(mqd_mgr, q->mqd, q->mqd_mem_obj);
-out_deallocate_hqd:
-	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE)
-		deallocate_hqd(dqm, q);
-	else if (q->properties.type == KCD_QUEUE_TYPE_SDMA)
-		deallocate_sdma_queue(dqm, q);
-deallocate_vmid:
-	if (list_empty(&qpd->queues_list))
-		deallocate_vmid(dqm, qpd, q);
-out_unlock:
-	dqm_unlock(dqm);
-	return retval;
-}
-
-static int allocate_hqd(struct device_queue_manager *dqm, struct queue *q)
-{
-	bool set;
-	int pipe, bit, i;
-
-	set = false;
-
-	for (pipe = dqm->next_pipe_to_allocate, i = 0;
-			i < get_pipes_per_mec(dqm);
-			pipe = ((pipe + 1) % get_pipes_per_mec(dqm)), ++i) {
-
-		if (!is_pipe_enabled(dqm, 0, pipe))
-			continue;
-
-		if (dqm->allocated_queues[pipe] != 0) {
-			bit = ffs(dqm->allocated_queues[pipe]) - 1;
-			dqm->allocated_queues[pipe] &= ~(1 << bit);
-			q->pipe = pipe;
-			q->queue = bit;
-			set = true;
-			break;
-		}
-	}
-
-	if (!set)
-		return -EBUSY;
-
-	pr_debug("hqd slot - pipe %d, queue %d\n", q->pipe, q->queue);
-	/* horizontal hqd allocation */
-	dqm->next_pipe_to_allocate = (pipe + 1) % get_pipes_per_mec(dqm);
-
-	return 0;
-}
-
-static inline void deallocate_hqd(struct device_queue_manager *dqm,
-				struct queue *q)
-{
-	dqm->allocated_queues[q->pipe] |= (1 << q->queue);
-}
-
-#define SQ_IND_CMD_CMD_KILL		0x00000003
-#define SQ_IND_CMD_MODE_BROADCAST	0x00000001
-
-/* Access to DQM has to be locked before calling destroy_queue_nocpsch_locked
- * to avoid asynchronized access
- */
-static int destroy_queue_nocpsch_locked(struct device_queue_manager *dqm,
-				struct qcm_process_device *qpd,
-				struct queue *q)
-{
-	int retval;
-	struct mqd_manager *mqd_mgr;
-
-	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
-			q->properties.type)];
-
-	if (q->properties.type == KCD_QUEUE_TYPE_COMPUTE)
-		deallocate_hqd(dqm, q);
-	else if (q->properties.type == KCD_QUEUE_TYPE_SDMA)
-		deallocate_sdma_queue(dqm, q);
-	else {
-		pr_debug("q->properties.type %d is invalid\n",
-				q->properties.type);
-		return -EINVAL;
-	}
-	dqm->total_queue_count--;
-
-	if (!dqm->sched_running) {
-		WARN_ONCE(1, "Destroy non-HWS queue while stopped\n");
-		return 0;
-	}
-
-	retval = mqd_mgr->destroy_mqd(mqd_mgr, q->mqd,
-				KCD_PREEMPT_TYPE_WAVEFRONT_RESET,
-				KCD_UNMAP_LATENCY_MS,
-				q->pipe, q->queue);
-	if (retval == -ETIME)
-		qpd->reset_wavefronts = true;
-
-	list_del(&q->list);
-	if (list_empty(&qpd->queues_list)) {
-		if (qpd->reset_wavefronts) {
-			pr_warn("Resetting wave fronts (nocpsch) on dev %p\n",
-					dqm->dev);
-			qpd->reset_wavefronts = false;
-		}
-
-		deallocate_vmid(dqm, qpd, q);
-	}
-	qpd->queue_count--;
-	if (q->properties.is_active)
-		decrement_queue_count(dqm, qpd, q);
-
-	return retval;
-}
-
-static int destroy_queue_nocpsch(struct device_queue_manager *dqm,
-				struct qcm_process_device *qpd,
-				struct queue *q)
-{
-	int retval;
-	uint64_t sdma_val = 0;
-	struct kcd_process_device *pdd = qpd_to_pdd(qpd);
-	struct mqd_manager *mqd_mgr =
-		dqm->mqd_mgrs[get_mqd_type_from_queue_type(q->properties.type)];
-
-	/* Get the SDMA queue stats */
-	if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
-		retval = read_sdma_queue_counter((uint64_t __user *)q->properties.read_ptr,
-							&sdma_val);
-		if (retval)
-			pr_err("Failed to read SDMA queue counter for queue: %d\n",
-				q->properties.queue_id);
-	}
-
-	dqm_lock(dqm);
-	retval = destroy_queue_nocpsch_locked(dqm, qpd, q);
-	if (!retval)
-		pdd->sdma_past_activity_counter += sdma_val;
-	dqm_unlock(dqm);
-
-	mqd_mgr->free_mqd(mqd_mgr, q->mqd, q->mqd_mem_obj);
-
-	return retval;
-}
-
 static int update_queue(struct device_queue_manager *dqm, struct queue *q)
 {
 	int retval = 0;
@@ -462,30 +152,12 @@ static int update_queue(struct device_queue_manager *dqm, struct queue *q)
 	prev_active = q->properties.is_active;
 
 	/* Make sure the queue is unmapped before updating the MQD */
-	if (dqm->sched_policy != KCD_SCHED_POLICY_NO_HWS) {
-		retval = unmap_queues_cpsch(dqm,
-					 KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD, false);
+	retval = unmap_queues_cpsch(dqm,
+					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, false);
 
-		if (retval) {
-			pr_err("unmap queue failed\n");
-			goto out_unlock;
-		}
-	} else if (prev_active &&
-		   (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
-		    q->properties.type == KCD_QUEUE_TYPE_SDMA)) {
-
-		if (!dqm->sched_running) {
-			WARN_ONCE(1, "Update non-HWS queue while stopped\n");
-			goto out_unlock;
-		}
-
-		retval = mqd_mgr->destroy_mqd(mqd_mgr, q->mqd,
-				 KCD_PREEMPT_TYPE_WAVEFRONT_DRAIN,
-				KCD_UNMAP_LATENCY_MS, q->pipe, q->queue);
-		if (retval) {
-			pr_err("destroy mqd failed\n");
-			goto out_unlock;
-		}
+	if (retval) {
+		pr_err("unmap queue failed\n");
+		goto out_unlock;
 	}
 
 	mqd_mgr->update_mqd(mqd_mgr, q->mqd, &q->properties);
@@ -502,19 +174,7 @@ static int update_queue(struct device_queue_manager *dqm, struct queue *q)
 		decrement_queue_count(dqm, &pdd->qpd, q);
 	} 
 
-	if (dqm->sched_policy != KCD_SCHED_POLICY_NO_HWS) {
-			retval = map_queues_cpsch(dqm);
-	} else if (q->properties.is_active &&
-		 (q->properties.type == KCD_QUEUE_TYPE_COMPUTE ||
-		  q->properties.type == KCD_QUEUE_TYPE_SDMA)) {
-		if (WARN(q->process->mm != current->mm,
-			 "should only run in user thread"))
-			retval = -EFAULT;
-		else
-			retval = mqd_mgr->load_mqd(mqd_mgr, q->mqd,
-						   q->pipe, q->queue,
-						   &q->properties, current->mm);
-	}
+	retval = map_queues_cpsch(dqm);
 
 out_unlock:
 	dqm_unlock(dqm);
@@ -522,7 +182,7 @@ out_unlock:
 }
 
 /* suspend_single_queue does not lock the dqm like the
- * evict_process_queues_cpsch or evict_process_queues_nocpsch. You should
+ * evict_process_queues_cpsch. You should
  * lock the dqm before calling, and unlock after calling.
  *
  * The reason we don't lock the dqm is because this function may be
@@ -561,7 +221,7 @@ static int suspend_single_queue(struct device_queue_manager *dqm,
 }
 
 /* resume_single_queue does not lock the dqm like the functions
- * restore_process_queues_cpsch or restore_process_queues_nocpsch. You should
+ * restore_process_queues_cpsch. You should
  * lock the dqm before calling, and unlock after calling.
  *
  * The reason we don't lock the dqm is because this function may be
@@ -591,54 +251,6 @@ static int resume_single_queue(struct device_queue_manager *dqm,
 	}
 
 	return 0;
-}
-
-static int evict_process_queues_nocpsch(struct device_queue_manager *dqm,
-					struct qcm_process_device *qpd)
-{
-	struct queue *q;
-	struct mqd_manager *mqd_mgr;
-	struct kcd_process_device *pdd;
-	int retval, ret = 0;
-
-	dqm_lock(dqm);
-	if (qpd->evicted++ > 0) /* already evicted, do nothing */
-		goto out;
-
-	pdd = qpd_to_pdd(qpd);
-	pr_debug_ratelimited("Evicting PASID 0x%x queues\n",
-			    pdd->process->pasid);
-
-	pdd->last_evict_timestamp = get_jiffies_64();
-	/* Mark all queues as evicted. Deactivate all active queues on
-	 * the qpd.
-	 */
-	list_for_each_entry(q, &qpd->queues_list, list) {
-		q->properties.is_evicted = true;
-		if (!q->properties.is_active)
-			continue;
-
-		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
-				q->properties.type)];
-		q->properties.is_active = false;
-		decrement_queue_count(dqm, qpd, q);
-
-		if (WARN_ONCE(!dqm->sched_running, "Evict when stopped\n"))
-			continue;
-
-		retval = mqd_mgr->destroy_mqd(mqd_mgr, q->mqd,
-				 KCD_PREEMPT_TYPE_WAVEFRONT_DRAIN,
-				KCD_UNMAP_LATENCY_MS, q->pipe, q->queue);
-		if (retval && !ret)
-			/* Return the first error, but keep going to
-			 * maintain a consistent eviction state
-			 */
-			ret = retval;
-	}
-
-out:
-	dqm_unlock(dqm);
-	return ret;
 }
 
 static int evict_process_queues_cpsch(struct device_queue_manager *dqm,
@@ -679,93 +291,11 @@ static int evict_process_queues_cpsch(struct device_queue_manager *dqm,
 	retval = execute_queues_cpsch(dqm,
 					qpd->is_debug ?
 					KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES :
-					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0,
-					USE_DEFAULT_GRACE_PERIOD);
+					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0);
 
 out:
 	dqm_unlock(dqm);
 	return retval;
-}
-
-static int restore_process_queues_nocpsch(struct device_queue_manager *dqm,
-					  struct qcm_process_device *qpd)
-{
-	struct mm_struct *mm = NULL;
-	struct queue *q;
-	struct mqd_manager *mqd_mgr;
-	struct kcd_process_device *pdd;
-	uint64_t pd_base;
-	uint64_t eviction_duration;
-	int retval, ret = 0;
-
-	pdd = qpd_to_pdd(qpd);
-	/* Retrieve PD base */
-	pd_base = gsgpu_lgkcd_gpuvm_get_process_page_dir(pdd->drm_priv);
-
-	dqm_lock(dqm);
-	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
-		goto out;
-	if (qpd->evicted > 1) { /* ref count still > 0, decrement & quit */
-		qpd->evicted--;
-		goto out;
-	}
-
-	pr_debug_ratelimited("Restoring PASID 0x%x queues\n",
-			    pdd->process->pasid);
-
-	/* Update PD Base in QPD */
-	qpd->page_table_base = pd_base;
-	pr_debug("Updated PD address to 0x%llx\n", pd_base);
-
-	if (!list_empty(&qpd->queues_list)) {
-		dqm->dev->kcd2kgd->set_vm_context_page_table_base(
-				dqm->dev->adev,
-				qpd->vmid,
-				qpd->page_table_base);
-		kcd_flush_tlb(pdd, TLB_FLUSH_LEGACY);
-	}
-
-	/* Take a safe reference to the mm_struct, which may otherwise
-	 * disappear even while the kcd_process is still referenced.
-	 */
-	mm = get_task_mm(pdd->process->lead_thread);
-	if (!mm) {
-		ret = -EFAULT;
-		goto out;
-	}
-
-	/* Remove the eviction flags. Activate queues that are not
-	 * inactive for other reasons.
-	 */
-	list_for_each_entry(q, &qpd->queues_list, list) {
-		q->properties.is_evicted = false;
-		if (!QUEUE_IS_ACTIVE(q->properties))
-			continue;
-
-		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
-				q->properties.type)];
-		q->properties.is_active = true;
-		increment_queue_count(dqm, qpd, q);
-
-		if (WARN_ONCE(!dqm->sched_running, "Restore when stopped\n"))
-			continue;
-
-		retval = mqd_mgr->load_mqd(mqd_mgr, q->mqd, q->pipe,
-				       q->queue, &q->properties, mm);
-		if (retval && !ret)
-			/* Return the first error, but keep going to
-			 * maintain a consistent eviction state
-			 */
-			ret = retval;
-	}
-	qpd->evicted = 0;
-	eviction_duration = get_jiffies_64() - pdd->last_evict_timestamp;
-	atomic64_add(eviction_duration, &pdd->evict_duration_counter);
-out:
-	if (mm)
-		mmput(mm);
-	dqm_unlock(dqm);
-	return ret;
 }
 
 static int restore_process_queues_cpsch(struct device_queue_manager *dqm,
@@ -811,7 +341,7 @@ static int restore_process_queues_cpsch(struct device_queue_manager *dqm,
 	}
 
 	retval = execute_queues_cpsch(dqm,
-					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
+					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0);
 	eviction_duration = get_jiffies_64() - pdd->last_evict_timestamp;
 	atomic64_add(eviction_duration, &pdd->evict_duration_counter);
 vm_not_acquired:
@@ -894,62 +424,6 @@ out:
 	return retval;
 }
 
-static int
-set_pasid_vmid_mapping(struct device_queue_manager *dqm, u32 pasid,
-			unsigned int vmid)
-{
-	int ret;
-
-	ret = dqm->dev->kcd2kgd->set_pasid_vmid_mapping(
-		dqm->dev->adev, pasid, vmid);
-
-	return ret;
-}
-
-static void init_interrupts(struct device_queue_manager *dqm)
-{
-	unsigned int i;
-
-	for (i = 0 ; i < get_pipes_per_mec(dqm) ; i++) {
-		if (is_pipe_enabled(dqm, 0, i)) {
-			dqm->dev->kcd2kgd->init_interrupts(
-				dqm->dev->adev, i);
-		}
-	}
-}
-
-static int initialize_nocpsch(struct device_queue_manager *dqm)
-{
-	int pipe, queue;
-
-	pr_debug("num of pipes: %d\n", get_pipes_per_mec(dqm));
-
-	dqm->allocated_queues = kcalloc(get_pipes_per_mec(dqm),
-					sizeof(unsigned int), GFP_KERNEL);
-	if (!dqm->allocated_queues)
-		return -ENOMEM;
-
-	mutex_init(&dqm->lock_hidden);
-	INIT_LIST_HEAD(&dqm->queues);
-	dqm->active_queue_count = dqm->next_pipe_to_allocate = 0;
-	dqm->active_cp_queue_count = 0;
-
-	for (pipe = 0; pipe < get_pipes_per_mec(dqm); pipe++) {
-		int pipe_offset = pipe * get_queues_per_pipe(dqm);
-
-		for (queue = 0; queue < get_queues_per_pipe(dqm); queue++)
-			if (test_bit(pipe_offset + queue,
-				     dqm->dev->kcd->shared_resources.cp_queue_bitmap))
-				dqm->allocated_queues[pipe] |= 1 << queue;
-	}
-
-	memset(dqm->vmid_pasid, 0, sizeof(dqm->vmid_pasid));
-
-	init_sdma_bitmaps(dqm);
-
-	return 0;
-}
-
 static void uninitialize(struct device_queue_manager *dqm)
 {
 	int i;
@@ -960,35 +434,6 @@ static void uninitialize(struct device_queue_manager *dqm)
 	for (i = 0 ; i < KCD_MQD_TYPE_MAX ; i++)
 		kfree(dqm->mqd_mgrs[i]);
 	mutex_destroy(&dqm->lock_hidden);
-}
-
-static int start_nocpsch(struct device_queue_manager *dqm)
-{
-	int r = 0;
-
-	pr_info("SW scheduler is used");
-	init_interrupts(dqm);
-
-	r = pm_init(&dqm->packet_mgr, dqm);
-	if (!r)
-		dqm->sched_running = true;
-
-	return r;
-}
-
-static int stop_nocpsch(struct device_queue_manager *dqm)
-{
-	dqm_lock(dqm);
-	if (!dqm->sched_running) {
-		dqm_unlock(dqm);
-		return 0;
-	}
-
-	pm_uninit(&dqm->packet_mgr, false);
-	dqm->sched_running = false;
-	dqm_unlock(dqm);
-
-	return 0;
 }
 
 static void pre_reset(struct device_queue_manager *dqm)
@@ -1049,7 +494,8 @@ static void deallocate_sdma_queue(struct device_queue_manager *dqm,
 
 static int initialize_cpsch(struct device_queue_manager *dqm)
 {
-	pr_debug("num of pipes: %d\n", get_pipes_per_mec(dqm));
+	dev_info(kcd_device, "num of queues: %d\n", get_pipes_per_mec(dqm) * 
+						get_queues_per_pipe(dqm));
 
 	mutex_init(&dqm->lock_hidden);
 	INIT_LIST_HEAD(&dqm->queues);
@@ -1060,9 +506,6 @@ static int initialize_cpsch(struct device_queue_manager *dqm)
 
 	init_sdma_bitmaps(dqm);
 
-	if (dqm->dev->kcd2kgd->get_iq_wait_times)
-		dqm->dev->kcd2kgd->get_iq_wait_times(dqm->dev->adev,
-					&dqm->wait_times);
 	return 0;
 }
 
@@ -1090,14 +533,12 @@ static int start_cpsch(struct device_queue_manager *dqm)
 	dqm->fence_addr = (uint64_t *)dqm->fence_mem->cpu_ptr;
 	dqm->fence_gpu_addr = dqm->fence_mem->gpu_addr;
 
-	init_interrupts(dqm);
-
 	/* clear hang status when driver try to start the hw scheduler */
 	dqm->is_hws_hang = false;
 	dqm->is_resetting = false;
 	dqm->sched_running = true;
 
-	execute_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
+	execute_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0);
 
 	dqm_unlock(dqm);
 
@@ -1120,7 +561,7 @@ static int stop_cpsch(struct device_queue_manager *dqm)
 	}
 
 	if (!dqm->is_hws_hang) {
-		unmap_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD, false);
+		unmap_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES, 0, false);
 	}
 
 	hanging = dqm->is_hws_hang || dqm->is_resetting;
@@ -1186,7 +627,7 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 		increment_queue_count(dqm, qpd, q);
 
 		retval = execute_queues_cpsch(dqm,
-				KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
+				KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0);
 		if (retval)
 			goto cleanup_queue;
 	}
@@ -1271,7 +712,6 @@ static int map_queues_cpsch(struct device_queue_manager *dqm)
 static int unmap_queues_cpsch(struct device_queue_manager *dqm,
 				enum kcd_unmap_queues_filter filter,
 				uint32_t filter_param,
-				uint32_t grace_period,
 				bool reset)
 {
 	int retval = 0;
@@ -1314,7 +754,7 @@ static int reset_queues_cpsch(struct device_queue_manager *dqm,
 	dqm_lock(dqm);
 
 	retval = unmap_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_BY_PASID,
-			pasid, USE_DEFAULT_GRACE_PERIOD, true);
+			pasid, true);
 
 	dqm_unlock(dqm);
 	return retval;
@@ -1323,14 +763,13 @@ static int reset_queues_cpsch(struct device_queue_manager *dqm,
 /* dqm->lock mutex has to be locked before calling this function */
 static int execute_queues_cpsch(struct device_queue_manager *dqm,
 				enum kcd_unmap_queues_filter filter,
-				uint32_t filter_param,
-				uint32_t grace_period)
+				uint32_t filter_param)
 {
 	int retval;
 
 	if (dqm->is_hws_hang)
 		return -EIO;
-	retval = unmap_queues_cpsch(dqm, filter, filter_param, grace_period, false);
+	retval = unmap_queues_cpsch(dqm, filter, filter_param, false);
 	if (retval)
 		return retval;
 
@@ -1403,8 +842,7 @@ static int destroy_queue_cpsch(struct device_queue_manager *dqm,
 	if (q->properties.is_active) {
 		decrement_queue_count(dqm, qpd, q);
 		retval = execute_queues_cpsch(dqm,
-					      KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0,
-					      USE_DEFAULT_GRACE_PERIOD);
+					      KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0);
 		if (retval == -ETIME)
 			qpd->reset_wavefronts = true;
 	}
@@ -1443,54 +881,6 @@ static int submit_queue_cpsch(struct device_queue_manager *dqm,
 #define APE1_FIXED_BITS_MASK 0xFFFF80000000FFFFULL
 /* APE1 limit is inclusive and 64K aligned. */
 #define APE1_LIMIT_ALIGNMENT 0xFFFF
-
-static int process_termination_nocpsch(struct device_queue_manager *dqm,
-		struct qcm_process_device *qpd)
-{
-	struct queue *q;
-	struct device_process_node *cur, *next_dpn;
-	int retval = 0;
-	bool found = false;
-
-	dqm_lock(dqm);
-
-	/* Clear all user mode queues */
-	while (!list_empty(&qpd->queues_list)) {
-		struct mqd_manager *mqd_mgr;
-		int ret;
-
-		q = list_first_entry(&qpd->queues_list, struct queue, list);
-		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
-				q->properties.type)];
-		ret = destroy_queue_nocpsch_locked(dqm, qpd, q);
-		if (ret)
-			retval = ret;
-		dqm_unlock(dqm);
-		mqd_mgr->free_mqd(mqd_mgr, q->mqd, q->mqd_mem_obj);
-		dqm_lock(dqm);
-	}
-
-	/* Unregister process */
-	list_for_each_entry_safe(cur, next_dpn, &dqm->queues, list) {
-		if (qpd == cur->qpd) {
-			list_del(&cur->list);
-			kfree(cur);
-			dqm->processes_count--;
-			found = true;
-			break;
-		}
-	}
-
-	dqm_unlock(dqm);
-
-	/* Outside the DQM lock because under the DQM lock we can't do
-	 * reclaim or take other locks that others hold while reclaiming.
-	 */
-	if (found)
-		kcd_dec_compute_active(dqm->dev);
-
-	return retval;
-}
 
 static int process_termination_cpsch(struct device_queue_manager *dqm,
 		struct qcm_process_device *qpd)
@@ -1540,7 +930,7 @@ static int process_termination_cpsch(struct device_queue_manager *dqm,
 		}
 	}
 
-	retval = execute_queues_cpsch(dqm, filter, 0, USE_DEFAULT_GRACE_PERIOD);
+	retval = execute_queues_cpsch(dqm, filter, 0);
 
 	if ((!dqm->is_hws_hang) && (retval || qpd->reset_wavefronts)) {
 		pr_warn("Resetting wave fronts (cpsch) on dev %p\n", dqm->dev);
@@ -1654,23 +1044,6 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		dqm->ops.reset_queues = reset_queues_cpsch;
 		dqm->ops.submit_queue = submit_queue_cpsch;
 		break;
-	case KCD_SCHED_POLICY_NO_HWS:
-		/* initialize dqm for no cp scheduling */
-		dqm->ops.start = start_nocpsch;
-		dqm->ops.stop = stop_nocpsch;
-		dqm->ops.pre_reset = pre_reset;
-		dqm->ops.create_queue = create_queue_nocpsch;
-		dqm->ops.destroy_queue = destroy_queue_nocpsch;
-		dqm->ops.update_queue = update_queue;
-		dqm->ops.register_process = register_process;
-		dqm->ops.unregister_process = unregister_process;
-		dqm->ops.initialize = initialize_nocpsch;
-		dqm->ops.uninitialize = uninitialize;
-		dqm->ops.process_termination = process_termination_nocpsch;
-		dqm->ops.evict_process_queues = evict_process_queues_nocpsch;
-		dqm->ops.restore_process_queues =
-			restore_process_queues_nocpsch;
-		break;
 	default:
 		pr_err("Invalid scheduling policy %d\n", dqm->sched_policy);
 		goto out_free;
@@ -1719,23 +1092,6 @@ void device_queue_manager_uninit(struct device_queue_manager *dqm)
 	dqm->ops.uninitialize(dqm);
 	deallocate_hiq_sdma_mqd(dqm->dev, &dqm->hiq_sdma_mqd);
 	kfree(dqm);
-}
-
-int kcd_dqm_evict_pasid(struct device_queue_manager *dqm, u32 pasid)
-{
-	struct kcd_process_device *pdd;
-	struct kcd_process *p = kcd_lookup_process_by_pasid(pasid);
-	int ret = 0;
-
-	if (!p)
-		return -EINVAL;
-	WARN(debug_evictions, "Evicting pid %d", p->lead_thread->pid);
-	pdd = kcd_get_process_device_data(dqm->dev, p);
-	if (pdd)
-		ret = dqm->ops.evict_process_queues(dqm, &pdd->qpd);
-	kcd_unref_process(p);
-
-	return ret;
 }
 
 static void kcd_process_hw_exception(struct work_struct *work)
@@ -1841,8 +1197,7 @@ int resume_queues(struct kcd_process *p,
 
 		r = execute_queues_cpsch(dqm,
 					KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES,
-					0,
-					USE_DEFAULT_GRACE_PERIOD);
+					0);
 		if (r) {
 			pr_err("Failed to resume process queues\n");
 			if (queue_ids) {
@@ -1879,7 +1234,6 @@ int resume_queues(struct kcd_process *p,
 
 int suspend_queues(struct kcd_process *p,
 			uint32_t num_queues,
-			uint32_t grace_period,
 			uint64_t exception_clear_mask,
 			uint32_t *usr_queue_id_array)
 {
@@ -1932,8 +1286,7 @@ int suspend_queues(struct kcd_process *p,
 		}
 
 		r = execute_queues_cpsch(dqm,
-			KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0,
-			grace_period);
+			KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0);
 
 		if (r)
 			pr_err("Failed to suspend process queues.\n");
@@ -1971,102 +1324,6 @@ int suspend_queues(struct kcd_process *p,
 
 #if defined(CONFIG_DEBUG_FS)
 
-static void seq_reg_dump(struct seq_file *m,
-			 uint32_t (*dump)[2], uint32_t n_regs)
-{
-	uint32_t i, count;
-
-	for (i = 0, count = 0; i < n_regs; i++) {
-		if (count == 0 ||
-		    dump[i-1][0] + sizeof(uint32_t) != dump[i][0]) {
-			seq_printf(m, "%s    %08x: %08x",
-				   i ? "\n" : "",
-				   dump[i][0], dump[i][1]);
-			count = 7;
-		} else {
-			seq_printf(m, " %08x", dump[i][1]);
-			count--;
-		}
-	}
-
-	seq_puts(m, "\n");
-}
-
-int dqm_debugfs_hqds(struct seq_file *m, void *data)
-{
-	struct device_queue_manager *dqm = data;
-	uint32_t (*dump)[2], n_regs;
-	int pipe, queue;
-	int r = 0;
-	uint32_t sdma_engine_start;
-
-	if (!dqm->sched_running) {
-		seq_puts(m, " Device is stopped\n");
-		return 0;
-	}
-
-	r = dqm->dev->kcd2kgd->hqd_dump(dqm->dev->adev,
-					KCD_CIK_HIQ_PIPE,
-					KCD_CIK_HIQ_QUEUE, &dump,
-					&n_regs);
-	if (!r) {
-		seq_printf(
-			m,
-			"   HIQ on MEC %d Pipe %d Queue %d\n",
-			KCD_CIK_HIQ_PIPE / get_pipes_per_mec(dqm) + 1,
-			KCD_CIK_HIQ_PIPE % get_pipes_per_mec(dqm),
-			KCD_CIK_HIQ_QUEUE);
-		seq_reg_dump(m, dump, n_regs);
-
-		kfree(dump);
-	}
-
-	for (pipe = 0; pipe < get_pipes_per_mec(dqm); pipe++) {
-		int pipe_offset = pipe * get_queues_per_pipe(dqm);
-
-		for (queue = 0; queue < get_queues_per_pipe(dqm); queue++) {
-			if (!test_bit(pipe_offset + queue,
-			      dqm->dev->kcd->shared_resources.cp_queue_bitmap))
-				continue;
-
-			r = dqm->dev->kcd2kgd->hqd_dump(dqm->dev->adev,
-							pipe, queue,
-							&dump, &n_regs);
-			if (r)
-				break;
-
-			seq_printf(m,
-				   " CP Pipe %d, Queue %d\n",
-				   pipe, queue);
-			seq_reg_dump(m, dump, n_regs);
-
-			kfree(dump);
-		}
-	}
-
-	sdma_engine_start = dqm->dev->node_id * get_num_all_sdma_engines(dqm);
-	for (pipe = sdma_engine_start;
-	     pipe < (sdma_engine_start + get_num_all_sdma_engines(dqm));
-	     pipe++) {
-		for (queue = 0;
-		     queue < dqm->dev->kcd->device_info.num_sdma_queues_per_engine;
-		     queue++) {
-			r = dqm->dev->kcd2kgd->hqd_sdma_dump(
-				dqm->dev->adev, pipe, queue, &dump, &n_regs);
-			if (r)
-				break;
-
-			seq_printf(m, "  SDMA Engine %d, RLC %d\n",
-				  pipe, queue);
-			seq_reg_dump(m, dump, n_regs);
-
-			kfree(dump);
-		}
-	}
-
-	return r;
-}
-
 int dqm_debugfs_hang_hws(struct device_queue_manager *dqm)
 {
 	int r = 0;
@@ -2079,7 +1336,7 @@ int dqm_debugfs_hang_hws(struct device_queue_manager *dqm)
 	}
 	dqm->active_runlist = true;
 	r = execute_queues_cpsch(dqm, KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES,
-				0, USE_DEFAULT_GRACE_PERIOD);
+				0);
 	dqm_unlock(dqm);
 
 	return r;

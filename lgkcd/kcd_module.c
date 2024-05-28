@@ -32,7 +32,7 @@ static int kcd_init(void)
 
 	/* Verify module parameters */
 	if ((sched_policy < KCD_SCHED_POLICY_HWS) ||
-		(sched_policy > KCD_SCHED_POLICY_NO_HWS)) {
+		(sched_policy > KCD_SCHED_POLICY_HWS_NO_OVERSUBSCRIPTION)) {
 		pr_err("sched_policy has invalid value\n");
 		return -EINVAL;
 	}

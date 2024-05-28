@@ -404,14 +404,6 @@ bool gsgpu_lgkcd_is_kcd_vmid(struct gsgpu_device *adev, u32 vmid)
 	return false;
 }
 
-int gsgpu_lgkcd_flush_gpu_tlb_vmid(struct gsgpu_device *adev,
-				     uint16_t vmid)
-{
-	mb();
-	gsgpu_gmc_flush_gpu_tlb(adev, vmid);
-	return 0;
-}
-
 int gsgpu_lgkcd_flush_gpu_tlb_pasid(struct gsgpu_device *adev,
 				      uint16_t pasid,
 				      enum TLB_FLUSH_TYPE flush_type)

@@ -102,14 +102,6 @@ int kcd_hiq_load_mqd_kiq(struct mqd_manager *mm, void *mqd,
 					      queue_id);
 }
 
-int kcd_destroy_mqd_cp(struct mqd_manager *mm, void *mqd,
-		enum kcd_preempt_type type, unsigned int timeout,
-		uint32_t pipe_id, uint32_t queue_id)
-{
-	return mm->dev->kcd2kgd->hqd_destroy(mm->dev->adev, mqd, type, timeout,
-						pipe_id, queue_id);
-}
-
 void kcd_free_mqd_cp(struct mqd_manager *mm, void *mqd,
 	      struct kcd_mem_obj *mqd_mem_obj)
 {
@@ -119,42 +111,6 @@ void kcd_free_mqd_cp(struct mqd_manager *mm, void *mqd,
 	} else {
 		kcd_gtt_sa_free(mm->dev, mqd_mem_obj);
 	}
-}
-
-bool kcd_is_occupied_cp(struct mqd_manager *mm, void *mqd,
-		 uint64_t queue_address, uint32_t pipe_id,
-		 uint32_t queue_id)
-{
-	return mm->dev->kcd2kgd->hqd_is_occupied(mm->dev->adev, queue_address,
-						pipe_id, queue_id);
-}
-
-int kcd_load_mqd_sdma(struct mqd_manager *mm, void *mqd,
-		  uint32_t pipe_id, uint32_t queue_id,
-		  struct queue_properties *p, struct mm_struct *mms)
-{
-	return mm->dev->kcd2kgd->hqd_sdma_load(mm->dev->adev, mqd,
-						(uint32_t __user *)p->write_ptr,
-						mms);
-}
-
-/*
- * preempt type here is ignored because there is only one way
- * to preempt sdma queue
- */
-int kcd_destroy_mqd_sdma(struct mqd_manager *mm, void *mqd,
-		     enum kcd_preempt_type type,
-		     unsigned int timeout, uint32_t pipe_id,
-		     uint32_t queue_id)
-{
-	return mm->dev->kcd2kgd->hqd_sdma_destroy(mm->dev->adev, mqd, timeout);
-}
-
-bool kcd_is_occupied_sdma(struct mqd_manager *mm, void *mqd,
-		      uint64_t queue_address, uint32_t pipe_id,
-		      uint32_t queue_id)
-{
-	return mm->dev->kcd2kgd->hqd_sdma_is_occupied(mm->dev->adev, mqd);
 }
 
 uint64_t kcd_hiq_mqd_stride(struct kcd_node *dev)

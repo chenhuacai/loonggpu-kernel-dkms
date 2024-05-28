@@ -246,51 +246,6 @@ cleanup:
 	}
 }
 
-/**
- * kcd_get_cu_occupancy - Collect number of waves in-flight on this device
- * by current process. Translates acquired wave count into number of compute units
- * that are occupied.
- *
- * @attr: Handle of attribute that allows reporting of wave count. The attribute
- * handle encapsulates GPU device it is associated with, thereby allowing collection
- * of waves in flight, etc
- * @buffer: Handle of user provided buffer updated with wave count
- *
- * Return: Number of bytes written to user buffer or an error value
- */
-static int kcd_get_cu_occupancy(struct attribute *attr, char *buffer)
-{
-	int cu_cnt;
-	int wave_cnt;
-	int max_waves_per_cu;
-	struct kcd_node *dev = NULL;
-	struct kcd_process *proc = NULL;
-	struct kcd_process_device *pdd = NULL;
-
-	pdd = container_of(attr, struct kcd_process_device, attr_cu_occupancy);
-	dev = pdd->dev;
-	if (dev->kcd2kgd->get_cu_occupancy == NULL)
-		return -EINVAL;
-
-	cu_cnt = 0;
-	proc = pdd->process;
-	if (pdd->qpd.queue_count == 0) {
-		pr_debug("Gpu-Id: %d has no active queues for process %d\n",
-			 dev->id, proc->pasid);
-		return snprintf(buffer, PAGE_SIZE, "%d\n", cu_cnt);
-	}
-
-	/* Collect wave count from device if it supports */
-	wave_cnt = 0;
-	max_waves_per_cu = 0;
-	dev->kcd2kgd->get_cu_occupancy(dev->adev, proc->pasid, &wave_cnt,
-			&max_waves_per_cu);
-
-	/* Translate wave count to number of compute units */
-	cu_cnt = (wave_cnt + (max_waves_per_cu - 1)) / max_waves_per_cu;
-	return snprintf(buffer, PAGE_SIZE, "%d\n", cu_cnt);
-}
-
 static ssize_t kcd_procfs_show(struct kobject *kobj, struct attribute *attr,
 			       char *buffer)
 {
@@ -403,9 +358,6 @@ static ssize_t kcd_procfs_stats_show(struct kobject *kobj,
 				"%llu\n",
 				jiffies64_to_nsecs(evict_jiffies)/1000);
 
-	/* Sysfs handle that gets CU occupancy is per device */
-	} else if (strcmp(attr->name, "cu_occupancy") == 0) {
-		return kcd_get_cu_occupancy(attr, buffer);
 	} else {
 		pr_err("Invalid attribute");
 	}
@@ -565,11 +517,6 @@ static void kcd_procfs_add_sysfs_stats(struct kcd_process *p)
 
 		kcd_sysfs_create_file(pdd->kobj_stats, &pdd->attr_evict,
 				      "evicted_ms");
-		/* Add sysfs file to report compute unit occupancy */
-		if (pdd->dev->kcd2kgd->get_cu_occupancy)
-			kcd_sysfs_create_file(pdd->kobj_stats,
-					      &pdd->attr_cu_occupancy,
-					      "cu_occupancy");
 	}
 }
 
@@ -1061,9 +1008,6 @@ static void kcd_process_remove_sysfs(struct kcd_process *p)
 		sysfs_remove_file(p->kobj, &pdd->attr_sdma);
 
 		sysfs_remove_file(pdd->kobj_stats, &pdd->attr_evict);
-		if (pdd->dev->kcd2kgd->get_cu_occupancy)
-			sysfs_remove_file(pdd->kobj_stats,
-					  &pdd->attr_cu_occupancy);
 		kobject_del(pdd->kobj_stats);
 		kobject_put(pdd->kobj_stats);
 		pdd->kobj_stats = NULL;
@@ -1814,17 +1758,8 @@ void kcd_flush_tlb(struct kcd_process_device *pdd, enum TLB_FLUSH_TYPE type)
 {
 	struct kcd_node *dev = pdd->dev;
 
-	if (dev->dqm->sched_policy == KCD_SCHED_POLICY_NO_HWS) {
-		/* Nothing to flush until a VMID is assigned, which
-		 * only happens when the first queue is created.
-		 */
-		if (pdd->qpd.vmid)
-			gsgpu_lgkcd_flush_gpu_tlb_vmid(dev->adev,
-							pdd->qpd.vmid);
-	} else {
-		gsgpu_lgkcd_flush_gpu_tlb_pasid(
-				dev->adev, pdd->process->pasid, type);
-	}
+	gsgpu_lgkcd_flush_gpu_tlb_pasid(
+			dev->adev, pdd->process->pasid, type);
 }
 
 /* assumes caller holds process lock. */

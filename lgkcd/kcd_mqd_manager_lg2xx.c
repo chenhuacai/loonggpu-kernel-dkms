@@ -71,20 +71,6 @@ static void init_mqd(struct mqd_manager *mm, void **mqd,
 	mm->update_mqd(mm, m, q);
 }
 
-static int load_mqd(struct mqd_manager *mm, void *mqd,
-			uint32_t pipe_id, uint32_t queue_id,
-			struct queue_properties *p, struct mm_struct *mms)
-{
-	int r = 0;
-
-	uint32_t wptr_shift = 0;
-
-	r = mm->dev->kcd2kgd->hqd_load(mm->dev->adev, mqd, pipe_id, queue_id,
-					  (uint32_t __user *)p->write_ptr,
-					  wptr_shift, 0, mms);
-	return r;
-}
-
 static void update_mqd(struct mqd_manager *mm, void *mqd,
 		       struct queue_properties *q)
 {
@@ -228,10 +214,7 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->allocate_mqd = allocate_mqd;
 		mqd->init_mqd = init_mqd;
 		mqd->free_mqd = kcd_free_mqd_cp;
-		mqd->load_mqd = load_mqd;
 		mqd->update_mqd = update_mqd;
-		mqd->destroy_mqd = kcd_destroy_mqd_cp;
-		mqd->is_occupied = kcd_is_occupied_cp;
 		mqd->mqd_size = sizeof(struct lg2xx_mqd);
 		mqd->mqd_stride = kcd_mqd_stride;
 		mqd->restore_mqd = restore_mqd;
@@ -248,7 +231,6 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->load_mqd = kcd_hiq_load_mqd_kiq;
 		mqd->update_mqd = update_mqd;
 		mqd->destroy_mqd = destroy_hiq_mqd;
-		mqd->is_occupied = kcd_is_occupied_cp;
 		mqd->mqd_size = sizeof(struct lg2xx_mqd);
 		mqd->mqd_stride = kcd_mqd_stride;
 #if defined(CONFIG_DEBUG_FS)
@@ -261,10 +243,7 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->allocate_mqd = allocate_sdma_mqd;
 		mqd->init_mqd = init_mqd_sdma;
 		mqd->free_mqd = free_mqd_hiq_sdma;
-		mqd->load_mqd = kcd_load_mqd_sdma;
 		mqd->update_mqd = update_mqd_sdma;
-		mqd->destroy_mqd = kcd_destroy_mqd_sdma;
-		mqd->is_occupied = kcd_is_occupied_sdma;
 		mqd->restore_mqd = restore_mqd;
 		mqd->mqd_size = sizeof(struct lg2xx_mqd);
 		mqd->mqd_stride = kcd_mqd_stride;
