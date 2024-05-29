@@ -45,8 +45,8 @@ static int kgd_hiq_mqd_load(struct gsgpu_device *adev, void *mqd,
 	gsgpu_cmd_exec(adev, GSCMD(GSCMD_CPIPE, CPIPE_CQSZ), 
 				m->length, 0);
 
-	WREG32(GSGPU_CPIPE_CB_WPTR_OFFSET, lower_32_bits(m->rd_ptr_lo));
-	WREG32(GSGPU_CPIPE_CB_RPTR_OFFSET, lower_32_bits(m->wr_ptr_lo));
+	WREG32(GSGPU_CPIPE_CB_WPTR_OFFSET, 0);
+	WREG32(GSGPU_CPIPE_CB_RPTR_OFFSET, 0);
 	
 	return 0;
 }
@@ -65,7 +65,25 @@ static int kgd_hiq_mqd_destroy(struct gsgpu_device *adev, void *mqd,
 	return 0;
 }
 
+static uint32_t kgd_hiq_get_wptr(struct gsgpu_device *adev)
+{
+	return RREG32(GSGPU_CPIPE_CB_WPTR_OFFSET);
+}
+
+static uint32_t kgd_hiq_get_rptr(struct gsgpu_device *adev)
+{
+	return RREG32(GSGPU_CPIPE_CB_RPTR_OFFSET);
+}
+
+static void kgd_hiq_set_wptr(struct gsgpu_device *adev, uint32_t wptr_offset)
+{
+	WREG32(GSGPU_CPIPE_CB_WPTR_OFFSET, wptr_offset);
+}
+
 const struct kcd2kgd_calls gfx_lg2xx_kcd2kgd = {
 	.hiq_mqd_load = kgd_hiq_mqd_load,
 	.hiq_mqd_destroy = kgd_hiq_mqd_destroy,
+	.hiq_mqd_get_wptr = kgd_hiq_get_wptr,
+	.hiq_mqd_get_rptr = kgd_hiq_get_rptr,
+	.hiq_mqd_set_wptr = kgd_hiq_set_wptr,
 };

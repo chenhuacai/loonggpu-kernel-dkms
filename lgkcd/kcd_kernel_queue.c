@@ -31,6 +31,22 @@
 #include "kcd_priv.h"
 #include "kcd_device_queue_manager.h"
 
+static uint32_t kcd_kq_get_wptr(struct kernel_queue *kq)
+{
+	return kq->mqd_mgr->dev->kcd2kgd->hiq_mqd_get_wptr(kq->dev->adev);
+}
+
+static void kcd_kq_set_wptr(struct kernel_queue *kq, uint32_t wptr_offset)
+{
+	kq->mqd_mgr->dev->kcd2kgd->hiq_mqd_set_wptr(kq->dev->adev, wptr_offset);
+}
+
+static uint32_t kcd_kq_get_rptr(struct kernel_queue *kq)
+{
+	return kq->mqd_mgr->dev->kcd2kgd->hiq_mqd_get_rptr(kq->dev->adev);
+}
+
+
 /* Initialize a kernel queue, including allocations of GART memory
  * needed for the queue.
  */
@@ -71,26 +87,7 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 	kq->pq_kernel_addr = kq->pq->cpu_ptr;
 	kq->pq_gpu_addr = kq->pq->gpu_addr;
 
-	retval = kcd_gtt_sa_allocate(dev, sizeof(*kq->rptr_kernel),
-					&kq->rptr_mem);
-
-	if (retval != 0)
-		goto err_rptr_allocate_vidmem;
-
-	kq->rptr_kernel = kq->rptr_mem->cpu_ptr;
-	kq->rptr_gpu_addr = kq->rptr_mem->gpu_addr;
-
-	retval = kcd_gtt_sa_allocate(dev, 8, &kq->wptr_mem);
-
-	if (retval != 0)
-		goto err_wptr_allocate_vidmem;
-
-	kq->wptr_kernel = kq->wptr_mem->cpu_ptr;
-	kq->wptr_gpu_addr = kq->wptr_mem->gpu_addr;
-
 	memset(kq->pq_kernel_addr, 0, queue_size);
-	memset(kq->rptr_kernel, 0, sizeof(*kq->rptr_kernel));
-	memset(kq->wptr_kernel, 0, sizeof(*kq->wptr_kernel));
 
 	prop.queue_size = queue_size;
 	prop.is_interop = false;
@@ -99,8 +96,6 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 	prop.type = type;
 	prop.vmid = 0;
 	prop.queue_address = kq->pq_gpu_addr;
-	prop.read_ptr = (uint32_t *) kq->rptr_gpu_addr;
-	prop.write_ptr = (uint32_t *) kq->wptr_gpu_addr;
 
 	if (init_queue(&kq->queue, &prop) != 0)
 		goto err_init_queue;
@@ -133,10 +128,6 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 err_allocate_mqd:
 	uninit_queue(kq->queue);
 err_init_queue:
-	kcd_gtt_sa_free(dev, kq->wptr_mem);
-err_wptr_allocate_vidmem:
-	kcd_gtt_sa_free(dev, kq->rptr_mem);
-err_rptr_allocate_vidmem:
 	kcd_gtt_sa_free(dev, kq->pq);
 err_pq_allocate_vidmem:
 	return false;
@@ -157,14 +148,6 @@ static void kq_uninitialize(struct kernel_queue *kq, bool hanging)
 	kq->mqd_mgr->free_mqd(kq->mqd_mgr, kq->queue->mqd,
 				kq->queue->mqd_mem_obj);
 
-	kcd_gtt_sa_free(kq->dev, kq->rptr_mem);
-	kcd_gtt_sa_free(kq->dev, kq->wptr_mem);
-
-	/* For CIK family asics, kq->eop_mem is Null, kcd_gtt_sa_free()
-	 * is able to handle NULL properly.
-	 */
-	kcd_gtt_sa_free(kq->dev, kq->eop_mem);
-
 	kcd_gtt_sa_free(kq->dev, kq->pq);
 	uninit_queue(kq->queue);
 }
@@ -175,7 +158,6 @@ int kq_acquire_packet_buffer(struct kernel_queue *kq,
 	size_t available_size;
 	size_t queue_size_dwords;
 	uint32_t wptr, rptr;
-	uint64_t wptr64;
 	unsigned int *queue_address;
 
 	/* When rptr == wptr, the buffer is empty.
@@ -183,9 +165,8 @@ int kq_acquire_packet_buffer(struct kernel_queue *kq,
 	 * It is always rptr that advances to the position of wptr, rather than
 	 * the opposite. So we can only use up to queue_size_dwords - 1 dwords.
 	 */
-	rptr = *kq->rptr_kernel;
+	rptr = kcd_kq_get_rptr(kq);
 	wptr = kq->pending_wptr;
-	wptr64 = kq->pending_wptr64;
 	queue_address = (unsigned int *)kq->pq_kernel_addr;
 	queue_size_dwords = kq->queue->properties.queue_size / 4;
 
@@ -215,13 +196,11 @@ int kq_acquire_packet_buffer(struct kernel_queue *kq,
 		while (wptr > 0) {
 			queue_address[wptr] = kq->nop_packet;
 			wptr = (wptr + 1) % queue_size_dwords;
-			wptr64++;
 		}
 	}
 
 	*buffer_ptr = &queue_address[wptr];
 	kq->pending_wptr = wptr + packet_size_in_dwords;
-	kq->pending_wptr64 = wptr64 + packet_size_in_dwords;
 
 	return 0;
 
@@ -242,12 +221,12 @@ void kq_submit_packet(struct kernel_queue *kq)
 	}
 	pr_debug("\n");
 #endif
-	*kq->wptr64_kernel = kq->pending_wptr64;
+	kcd_kq_set_wptr(kq, kq->pending_wptr);
 }
 
 void kq_rollback_packet(struct kernel_queue *kq)
 {
-	kq->pending_wptr64 = *kq->wptr64_kernel;
+	kq->pending_wptr = kcd_kq_get_wptr(kq);
 }
 
 struct kernel_queue *kernel_queue_init(struct kcd_node *dev,

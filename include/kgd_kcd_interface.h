@@ -137,6 +137,10 @@ struct kcd2kgd_calls {
 			    uint32_t pipe_id, uint32_t queue_id);
 	int (*hiq_mqd_destroy)(struct gsgpu_device *adev, void *mqd,
 				uint32_t pipe_id, uint32_t queue_id);
+	uint32_t (*hiq_mqd_get_wptr)(struct gsgpu_device *adev);
+	uint32_t (*hiq_mqd_get_rptr)(struct gsgpu_device *adev);
+	void (*hiq_mqd_set_wptr)(struct gsgpu_device *adev, uint32_t wptr_offset);
+	
 };
 
 #endif	/* KGD_KCD_INTERFACE_H_INCLUDED */
