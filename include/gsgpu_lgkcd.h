@@ -227,7 +227,6 @@ int gsgpu_lgkcd_get_dmabuf_info(struct gsgpu_device *adev, int dma_buf_fd,
 int gsgpu_lgkcd_get_pcie_bandwidth_mbytes(struct gsgpu_device *adev, bool is_min);
 int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 					uint32_t *payload);
-int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev);
 
 /* Read user wptr from a specified user address space with page fault
  * disabled. The memory must be pinned and mapped to the hardware when

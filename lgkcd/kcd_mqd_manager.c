@@ -102,6 +102,14 @@ int kcd_hiq_load_mqd_kiq(struct mqd_manager *mm, void *mqd,
 					      queue_id);
 }
 
+int kcd_hiq_destroy_mqd_kiq(struct mqd_manager *mm, void *mqd,
+			enum kcd_preempt_type type, unsigned int timeout,
+			uint32_t pipe_id, uint32_t queue_id)
+{
+	return mm->dev->kcd2kgd->hiq_mqd_destroy(mm->dev->adev, mqd, pipe_id,
+					      queue_id);
+}
+
 void kcd_free_mqd_cp(struct mqd_manager *mm, void *mqd,
 	      struct kcd_mem_obj *mqd_mem_obj)
 {

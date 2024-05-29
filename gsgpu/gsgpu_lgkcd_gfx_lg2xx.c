@@ -22,13 +22,50 @@
 
 #include "gsgpu.h"
 #include "gsgpu_lgkcd.h"
+#include "../lgkcd/kcd_mqd_manager_lg2xx.h"
 
-int kgd_hiq_mqd_load(struct gsgpu_device *adev, void *mqd,
+#define GSCMD_CPIPE		0x00003
+
+#define CPIPE_BCQ		0x00001		// bind compute
+#define CPIPE_CQSZ		0x00002		// compute queue size
+#define CPIPE_UBCQ		0x00003		// unbind compute queue
+
+#define CPIPE_KERNEL		(0x0 << 15)
+
+#define GSGPU_CPIPE_CB_WPTR_OFFSET  0x6c
+#define GSGPU_CPIPE_CB_RPTR_OFFSET  0x70
+
+static int kgd_hiq_mqd_load(struct gsgpu_device *adev, void *mqd,
 			uint32_t pipe_id, uint32_t queue_id)
 {
+	struct lg2xx_mqd *m = mqd;
+
+	gsgpu_cmd_exec(adev, GSCMD(GSCMD_CPIPE, CPIPE_BCQ) | CPIPE_KERNEL, 
+				m->base_addr_lo, m->base_addr_hi);
+	gsgpu_cmd_exec(adev, GSCMD(GSCMD_CPIPE, CPIPE_CQSZ), 
+				m->length, 0);
+
+	WREG32(GSGPU_CPIPE_CB_WPTR_OFFSET, lower_32_bits(m->rd_ptr_lo));
+	WREG32(GSGPU_CPIPE_CB_RPTR_OFFSET, lower_32_bits(m->wr_ptr_lo));
+	
+	return 0;
+}
+
+static int kgd_hiq_mqd_destroy(struct gsgpu_device *adev, void *mqd,
+			uint32_t pipe_id, uint32_t queue_id)
+{
+	struct lg2xx_mqd *m = mqd;
+
+	gsgpu_cmd_exec(adev, GSCMD(GSCMD_CPIPE, CPIPE_UBCQ) | CPIPE_KERNEL,
+				m->base_addr_lo, m->base_addr_hi);
+
+	WREG32(GSGPU_CPIPE_CB_WPTR_OFFSET, 0);
+	WREG32(GSGPU_CPIPE_CB_RPTR_OFFSET, 0);
+
 	return 0;
 }
 
 const struct kcd2kgd_calls gfx_lg2xx_kcd2kgd = {
 	.hiq_mqd_load = kgd_hiq_mqd_load,
+	.hiq_mqd_destroy = kgd_hiq_mqd_destroy,
 };

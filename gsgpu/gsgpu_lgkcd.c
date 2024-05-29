@@ -439,8 +439,3 @@ u64 gsgpu_lgkcd_real_memory_size(struct gsgpu_device *adev)
 {
 	return adev->gmc.real_vram_size;
 }
-
-int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev)
-{
-	return 0;
-}

@@ -126,22 +126,6 @@ static void init_mqd_hiq(struct mqd_manager *mm, void **mqd,
 
 }
 
-static int destroy_hiq_mqd(struct mqd_manager *mm, void *mqd,
-			enum kcd_preempt_type type, unsigned int timeout,
-			uint32_t pipe_id, uint32_t queue_id)
-{
-	int err;
-	struct lg2xx_mqd *m;
-
-	m = get_mqd(mqd);
-
-	err = gsgpu_lgkcd_unmap_hiq(mm->dev->adev);
-	if (err)
-		pr_debug("Destroy HIQ MQD failed: %d\n", err);
-
-	return err;
-}
-
 static void init_mqd_sdma(struct mqd_manager *mm, void **mqd,
 		struct kcd_mem_obj *mqd_mem_obj, uint64_t *gart_addr,
 		struct queue_properties *q,
@@ -230,7 +214,7 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->free_mqd = free_mqd_hiq_sdma;
 		mqd->load_mqd = kcd_hiq_load_mqd_kiq;
 		mqd->update_mqd = update_mqd;
-		mqd->destroy_mqd = destroy_hiq_mqd;
+		mqd->destroy_mqd = kcd_hiq_destroy_mqd_kiq;
 		mqd->mqd_size = sizeof(struct lg2xx_mqd);
 		mqd->mqd_stride = kcd_mqd_stride;
 #if defined(CONFIG_DEBUG_FS)
