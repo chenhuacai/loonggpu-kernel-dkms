@@ -52,7 +52,7 @@ static void pm_calc_map_queues_size(struct packet_manager *pm,
 	*buf_size = (process_count * pm->pmf->map_process_size +
 		     queue_count * map_queue_size) / 4;
 
-	pr_info("Map queues buf size %d\n", *buf_size);
+	pr_debug("Map queues buf size %d\n", *buf_size);
 }
 
 static int pm_fill_map_queues_buffer(struct packet_manager *pm,

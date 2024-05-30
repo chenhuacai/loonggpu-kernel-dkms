@@ -357,7 +357,6 @@ static int register_process(struct device_queue_manager *dqm,
 	struct device_process_node *n;
 	struct kcd_process_device *pdd;
 	uint64_t pd_base;
-	int retval;
 
 	n = kzalloc(sizeof(*n), GFP_KERNEL);
 	if (!n)
@@ -376,8 +375,6 @@ static int register_process(struct device_queue_manager *dqm,
 	qpd->page_table_base = pd_base;
 	pr_debug("Updated PD address to 0x%llx\n", pd_base);
 
-	retval = dqm->asic_ops.update_qpd(dqm, qpd);
-
 	dqm->processes_count++;
 
 	dqm_unlock(dqm);
@@ -387,7 +384,7 @@ static int register_process(struct device_queue_manager *dqm,
 	 */
 	kcd_inc_compute_active(dqm->dev);
 
-	return retval;
+	return 0;
 }
 
 static int unregister_process(struct device_queue_manager *dqm,

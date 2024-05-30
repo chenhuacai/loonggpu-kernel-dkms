@@ -1530,7 +1530,7 @@ uint64_t gsgpu_lgkcd_gpuvm_get_process_page_dir(void *drm_priv)
 {
 	struct gsgpu_vm *avm = drm_priv_to_vm(drm_priv);
 
-	return avm->pd_phys_addr >> GSGPU_GPU_PAGE_SHIFT;
+	return avm->pd_phys_addr;
 }
 
 size_t gsgpu_lgkcd_get_available_memory(struct gsgpu_device *adev)

@@ -80,13 +80,12 @@ static void update_mqd(struct mqd_manager *mm, void *mqd,
 
 	/* update mqd ... */
 	m->length = q->queue_size / 4;
-	m->base_addr_lo	= lower_32_bits((uint64_t)q->queue_address >> 8);
-	m->base_addr_hi	= upper_32_bits((uint64_t)q->queue_address >> 8);
+	m->base_addr_lo	= lower_32_bits((uint64_t)q->queue_address);
+	m->base_addr_hi	= upper_32_bits((uint64_t)q->queue_address);
 	m->rd_ptr_lo = lower_32_bits((uint64_t)q->read_ptr);
 	m->rd_ptr_hi = upper_32_bits((uint64_t)q->read_ptr);
 	m->wr_ptr_lo = lower_32_bits((uint64_t)q->write_ptr);
 	m->wr_ptr_hi = upper_32_bits((uint64_t)q->write_ptr);
-	m->pasid = q->vmid;
 	m->status = q->is_active = QUEUE_IS_ACTIVE(*q);
 	m->queue_id = q->queue_id;
 	m->queue_type = q->type;
