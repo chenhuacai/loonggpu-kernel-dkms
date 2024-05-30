@@ -1,3 +1,4 @@
+#include <linux/delay.h>
 #include "gsgpu.h"
 #include "gsgpu_xdma.h"
 #include "gsgpu_trace.h"

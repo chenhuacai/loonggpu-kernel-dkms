@@ -1,3 +1,4 @@
+#include <linux/delay.h>
 #include <linux/slab.h>
 #include "gsgpu.h"
 #include "gsgpu_ih.h"

@@ -3,6 +3,7 @@
 #include <drm/drm_gem.h>
 #include "gsgpu_drv.h"
 
+#include <linux/delay.h>
 #include <linux/pci.h>
 #include <drm/drm_file.h>
 #include <drm/drm_drv.h>

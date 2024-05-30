@@ -1,4 +1,5 @@
 #include <linux/seq_file.h>
+#include <linux/delay.h>
 #include <linux/atomic.h>
 #include <linux/wait.h>
 #include <linux/kref.h>

@@ -1,5 +1,6 @@
 #include <linux/i2c.h>
 #include <linux/i2c-algo-bit.h>
+#include <linux/delay.h>
 
 #include "gsgpu.h"
 #include "gsgpu_dc.h"
