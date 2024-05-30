@@ -255,4 +255,13 @@ static inline void lg_loongson_screen_state(int state)
 	loongson_screen_state(state);
 #endif
 }
+
+#if defined(LG_DRM_CONNECTOR_FOR_EACH_POSSIBLE_ENCODER_HAS_I)
+#define lg_drm_connector_for_each_possible_encoder(connector, encoder, __i)\
+	drm_connector_for_each_possible_encoder(connector, encoder, __i)
+#else
+#define lg_drm_connector_for_each_possible_encoder(connector, encoder, __i)\
+	drm_connector_for_each_possible_encoder(connector, encoder)
+#endif
+
 #endif /* __GSGPU_HELPER_H__ */

@@ -7,6 +7,7 @@
 #include "gsgpu_dc_vbios.h"
 #include "bridge_phy.h"
 #include "gsgpu_backlight.h"
+#include "gsgpu_helper.h"
 
 /**
  * @section Bridge-phy connector functions
@@ -64,14 +65,13 @@ bridge_phy_connector_mode_valid(struct drm_connector *connector,
 static struct drm_encoder *
 bridge_phy_connector_best_encoder(struct drm_connector *connector)
 {
-	int enc_id;
+	struct drm_encoder *encoder;
+	int i;
 
-	enc_id = connector->encoder_ids[0];
-	/* pick the encoder ids */
-	if (enc_id)
-		return drm_encoder_find(connector->dev, NULL, enc_id);
+	/* pick the first one */
+	lg_drm_connector_for_each_possible_encoder(connector, encoder, i)
+		return encoder;
 
-	DRM_ERROR("Failed to get encoder %d\n", enc_id);
 	return NULL;
 }
 
