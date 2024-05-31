@@ -147,18 +147,6 @@ static void init_mqd_sdma(struct mqd_manager *mm, void **mqd,
 	mm->update_mqd(mm, m, q);
 }
 
-#define SDMA_RLC_DUMMY_DEFAULT 0xf
-
-static void update_mqd_sdma(struct mqd_manager *mm, void *mqd,
-		struct queue_properties *q)
-{
-	struct lg2xx_mqd *m;
-
-	m = get_mqd(mqd);
-
-	q->is_active = QUEUE_IS_ACTIVE(*q);
-}
-
 #if defined(CONFIG_DEBUG_FS)
 
 static int debugfs_show_mqd(struct seq_file *m, void *data)
@@ -226,7 +214,7 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		mqd->allocate_mqd = allocate_sdma_mqd;
 		mqd->init_mqd = init_mqd_sdma;
 		mqd->free_mqd = free_mqd_hiq_sdma;
-		mqd->update_mqd = update_mqd_sdma;
+		mqd->update_mqd = update_mqd;
 		mqd->restore_mqd = restore_mqd;
 		mqd->mqd_size = sizeof(struct lg2xx_mqd);
 		mqd->mqd_stride = kcd_mqd_stride;

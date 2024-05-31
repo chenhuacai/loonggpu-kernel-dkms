@@ -213,13 +213,16 @@ void kq_submit_packet(struct kernel_queue *kq)
 {
 #ifdef DEBUG
 	int i;
-
-	for (i = *kq->wptr_kernel; i < kq->pending_wptr; i++) {
-		pr_debug("0x%2X ", kq->pq_kernel_addr[i]);
-		if (i % 15 == 0)
-			pr_debug("\n");
+	int ks = kq->queue->properties.queue_size / 4;
+	pr_info("pkg_start %d %d\n", kcd_kq_get_wptr(kq), kq->pending_wptr);
+	for (i = kcd_kq_get_wptr(kq);
+	     ((i < kq->pending_wptr) || (i > kq->pending_wptr && i <= ks));
+	     i++) {
+		if (i >= ks)
+			i = 0;
+		pr_info("0x%08X %d", kq->pq_kernel_addr[i], i);
 	}
-	pr_debug("\n");
+	pr_info("pkg_end\n");
 #endif
 	kcd_kq_set_wptr(kq, kq->pending_wptr);
 }

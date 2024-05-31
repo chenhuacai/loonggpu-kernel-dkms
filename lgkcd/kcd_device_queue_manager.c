@@ -598,8 +598,6 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
 			q->properties.type)];
 
-	if (q->properties.type == KCD_QUEUE_TYPE_SDMA)
-		dqm->asic_ops.init_sdma_vm(dqm, q, qpd);
 	q->mqd_mem_obj = mqd_mgr->allocate_mqd(mqd_mgr->dev, &q->properties);
 	if (!q->mqd_mem_obj) {
 		retval = -ENOMEM;
