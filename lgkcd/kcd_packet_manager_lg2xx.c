@@ -39,7 +39,7 @@ static int pm_map_process(struct packet_manager *pm,
 
 	/* TODO : Build packet */
 	packet->cmd32 = LG2XX_SCMD32(LG2XX_SCMD32_OP_MAP_PROCESS, 0);
-	packet->pid = pdd->process->pasid;
+	packet->pasid = pdd->process->pasid;
 	packet->pgd_base_addr_lo =
 			lower_32_bits(vm_page_table_base_addr);
 	packet->pgd_base_addr_hi =

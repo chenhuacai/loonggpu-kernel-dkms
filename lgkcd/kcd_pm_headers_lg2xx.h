@@ -28,7 +28,7 @@
 
 struct pm_map_process {
 	uint32_t	cmd32;
-	uint32_t	pid;
+	uint32_t	pasid;
 	uint32_t pgd_base_addr_lo;
 	uint32_t pgd_base_addr_hi;
 };

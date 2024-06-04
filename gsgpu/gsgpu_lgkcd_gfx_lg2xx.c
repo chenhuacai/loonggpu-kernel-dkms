@@ -47,6 +47,8 @@ static int kgd_hiq_mqd_load(struct gsgpu_device *adev, void *mqd,
 
 	WREG32(GSGPU_CPIPE_CB_WPTR_OFFSET, 0);
 	WREG32(GSGPU_CPIPE_CB_RPTR_OFFSET, 0);
+	DRM_INFO("load kq base 0x%x%08x size = 0x%x\r\n", m->base_addr_hi,
+			m->base_addr_lo, m->length);
 	
 	return 0;
 }
