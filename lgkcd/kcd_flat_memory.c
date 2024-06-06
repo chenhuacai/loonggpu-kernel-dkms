@@ -276,19 +276,19 @@
  */
 
 #define MAKE_GPUVM_APP_BASE_VI(gpu_num) \
-	(((uint64_t)(gpu_num) << 61) + 0x1000000000000L)
+	(((uint64_t)(gpu_num) << 32) + 0x200000000L)
 
 #define MAKE_GPUVM_APP_LIMIT(base, size) \
-	(((uint64_t)(base) & 0xFFFFFF0000000000UL) + (size) - 1)
+	(((uint64_t)(base) & 0xFFFF000000000000UL) + (size) - 1)
 
 #define MAKE_SCRATCH_APP_BASE_VI() \
-	(((uint64_t)(0x1UL) << 61) + 0x100000000L)
+	(((uint64_t)(0x1UL) << 32) + 0x100000000L)
 
 #define MAKE_SCRATCH_APP_LIMIT(base) \
 	(((uint64_t)base & 0xFFFFFFFF00000000UL) | 0xFFFFFFFF)
 
 #define MAKE_LDS_APP_BASE_VI() \
-	(((uint64_t)(0x1UL) << 61) + 0x0)
+	(((uint64_t)(0x1UL) << 32) + 0x0)
 #define MAKE_LDS_APP_LIMIT(base) \
 	(((uint64_t)(base) & 0xFFFFFFFF00000000UL) | 0xFFFFFFFF)
 
@@ -320,13 +320,9 @@ static void kcd_init_apertures_vi(struct kcd_process_device *pdd, uint8_t id)
 	pdd->lds_base = MAKE_LDS_APP_BASE_VI();
 	pdd->lds_limit = MAKE_LDS_APP_LIMIT(pdd->lds_base);
 
-	/* dGPUs: SVM aperture starting at 0
-	 * with small reserved space for kernel.
-	 * Set them to CANONICAL addresses.
-	 */
-	pdd->gpuvm_base = SVM_USER_BASE;
-	pdd->gpuvm_limit =
-		pdd->dev->kcd->shared_resources.gpuvm_size - 1;
+	pdd->gpuvm_base = MAKE_GPUVM_APP_BASE_VI(id + 1);
+	pdd->gpuvm_limit = MAKE_GPUVM_APP_LIMIT(pdd->gpuvm_base,
+			pdd->dev->kcd->shared_resources.gpuvm_size);
 
 	/* dGPUs: the reserved space for kernel
 	 * before SVM
