@@ -493,12 +493,6 @@ struct qcm_process_device {
 
 	/* Contains page table flags such as GSGPU_PTE_VALID since gfx9 */
 	uint64_t page_table_base;
-
-	/* IB memory */
-	struct kgd_mem *ib_mem;
-	uint64_t ib_base;
-	void *ib_kaddr;
-
 };
 
 /* KCD Memory Eviction */

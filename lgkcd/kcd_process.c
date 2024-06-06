@@ -628,116 +628,6 @@ void kcd_process_destroy_wq(void)
 	}
 }
 
-static void kcd_process_free_gpuvm(struct kgd_mem *mem,
-			struct kcd_process_device *pdd, void **kptr)
-{
-	struct kcd_node *dev = pdd->dev;
-
-	if (kptr && *kptr) {
-		gsgpu_lgkcd_gpuvm_unmap_gtt_bo_from_kernel(mem);
-		*kptr = NULL;
-	}
-
-	gsgpu_lgkcd_gpuvm_unmap_memory_from_gpu(dev->adev, mem, pdd->drm_priv);
-	gsgpu_lgkcd_gpuvm_free_memory_of_gpu(dev->adev, mem, pdd->drm_priv,
-					       NULL);
-}
-
-/* kcd_process_alloc_gpuvm - Allocate GPU VM for the KCD process
- *	This function should be only called right after the process
- *	is created and when kcd_processes_mutex is still being held
- *	to avoid concurrency. Because of that exclusiveness, we do
- *	not need to take p->mutex.
- */
-static int kcd_process_alloc_gpuvm(struct kcd_process_device *pdd,
-				   uint64_t gpu_va, uint32_t size,
-				   uint32_t flags, struct kgd_mem **mem, void **kptr)
-{
-	struct kcd_node *kdev = pdd->dev;
-	int err;
-
-	err = gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(kdev->adev, gpu_va, size,
-						 pdd->drm_priv, mem, NULL,
-						 flags);
-	if (err)
-		goto err_alloc_mem;
-
-	err = gsgpu_lgkcd_gpuvm_map_memory_to_gpu(kdev->adev, *mem,
-			pdd->drm_priv);
-	if (err)
-		goto err_map_mem;
-
-	err = gsgpu_lgkcd_gpuvm_sync_memory(kdev->adev, *mem, true);
-	if (err) {
-		pr_debug("Sync memory failed, wait interrupted by user signal\n");
-		goto sync_memory_failed;
-	}
-
-	if (kptr) {
-		err = gsgpu_lgkcd_gpuvm_map_gtt_bo_to_kernel(
-				(struct kgd_mem *)*mem, kptr, NULL);
-		if (err) {
-			pr_debug("Map GTT BO to kernel failed\n");
-			goto sync_memory_failed;
-		}
-	}
-
-	return err;
-
-sync_memory_failed:
-	gsgpu_lgkcd_gpuvm_unmap_memory_from_gpu(kdev->adev, *mem, pdd->drm_priv);
-
-err_map_mem:
-	gsgpu_lgkcd_gpuvm_free_memory_of_gpu(kdev->adev, *mem, pdd->drm_priv,
-					       NULL);
-err_alloc_mem:
-	*mem = NULL;
-	*kptr = NULL;
-	return err;
-}
-
-/* kcd_process_device_reserve_ib_mem - Reserve memory inside the
- *	process for IB usage The memory reserved is for KCD to submit
- *	IB to GSGPU from kernel.  If the memory is reserved
- *	successfully, ib_kaddr will have the CPU/kernel
- *	address. Check ib_kaddr before accessing the memory.
- */
-static int kcd_process_device_reserve_ib_mem(struct kcd_process_device *pdd)
-{
-	struct qcm_process_device *qpd = &pdd->qpd;
-	uint32_t flags = KCD_IOC_ALLOC_MEM_FLAGS_GTT |
-			KCD_IOC_ALLOC_MEM_FLAGS_NO_SUBSTITUTE |
-			KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE |
-			KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE;
-	struct kgd_mem *mem;
-	void *kaddr;
-	int ret;
-
-	if (qpd->ib_kaddr || !qpd->ib_base)
-		return 0;
-
-	/* ib_base is only set for dGPU */
-	ret = kcd_process_alloc_gpuvm(pdd, qpd->ib_base, PAGE_SIZE, flags,
-				      &mem, &kaddr);
-	if (ret)
-		return ret;
-
-	qpd->ib_mem = mem;
-	qpd->ib_kaddr = kaddr;
-
-	return 0;
-}
-
-static void kcd_process_device_destroy_ib_mem(struct kcd_process_device *pdd)
-{
-	struct qcm_process_device *qpd = &pdd->qpd;
-
-	if (!qpd->ib_kaddr || !qpd->ib_base)
-		return;
-
-	kcd_process_free_gpuvm(qpd->ib_mem, pdd, &qpd->ib_kaddr);
-}
-
 struct kcd_process *kcd_create_process(struct task_struct *thread)
 {
 	struct kcd_process *process;
@@ -961,8 +851,6 @@ static void kcd_process_destroy_pdds(struct kcd_process *p)
 
 		pr_debug("Releasing pdd (topology id %d) for process (pasid 0x%x)\n",
 				pdd->dev->id, p->pasid);
-
-		kcd_process_device_destroy_ib_mem(pdd);
 
 		if (pdd->drm_file) {
 			gsgpu_lgkcd_gpuvm_release_process_vm(
@@ -1345,10 +1233,6 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 	}
 	pdd->drm_priv = drm_file->private_data;
 
-	ret = kcd_process_device_reserve_ib_mem(pdd);
-	if (ret)
-		goto err_reserve_ib_mem;
-
 	ret = gsgpu_lgkcd_gpuvm_set_vm_pasid(dev->adev, avm, p->pasid);
 	if (ret)
 		goto err_set_pasid;
@@ -1358,8 +1242,6 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 	return 0;
 
 err_set_pasid:
-	kcd_process_device_destroy_ib_mem(pdd);
-err_reserve_ib_mem:
 	pdd->drm_priv = NULL;
 	gsgpu_lgkcd_gpuvm_destroy_cb(dev->adev, avm);
 
