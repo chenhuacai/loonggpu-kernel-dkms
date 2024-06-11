@@ -264,9 +264,6 @@ struct kcd_ioctl_acquire_vm_args {
 #define KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE	(1 << 31)
 #define KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE	(1 << 30)
 #define KCD_IOC_ALLOC_MEM_FLAGS_PUBLIC		(1 << 29)
-#define KCD_IOC_ALLOC_MEM_FLAGS_NO_SUBSTITUTE	(1 << 28)
-#define KCD_IOC_ALLOC_MEM_FLAGS_COHERENT	(1 << 26)
-#define KCD_IOC_ALLOC_MEM_FLAGS_UNCACHED	(1 << 25)
 
 /* Allocate memory for later SVM (shared virtual memory) mapping.
  *
