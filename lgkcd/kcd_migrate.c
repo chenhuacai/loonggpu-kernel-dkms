@@ -689,10 +689,8 @@ svm_migrate_vma_to_ram(struct kcd_node *node, struct svm_range *prange,
 	migrate.start = start;
 	migrate.end = end;
 	migrate.pgmap_owner = SVM_ADEV_PGMAP_OWNER(adev);
-	if (adev->gmc.xgmi.connected_to_cpu)
-		migrate.flags = MIGRATE_VMA_SELECT_DEVICE_COHERENT;
-	else
-		migrate.flags = MIGRATE_VMA_SELECT_DEVICE_PRIVATE;
+
+	migrate.flags = MIGRATE_VMA_SELECT_DEVICE_COHERENT;
 
 	buf = kvcalloc(npages,
 		       2 * sizeof(*migrate.src) + sizeof(uint64_t) + sizeof(dma_addr_t),
@@ -1010,18 +1008,10 @@ int kgd2kcd_init_zone_device(struct gsgpu_device *adev)
 	 * should remove reserved size
 	 */
 	size = ALIGN(adev->gmc.real_vram_size, 2ULL << 20);
-	if (adev->gmc.xgmi.connected_to_cpu) {
-		pgmap->range.start = adev->gmc.aper_base;
-		pgmap->range.end = adev->gmc.aper_base + adev->gmc.aper_size - 1;
-		pgmap->type = MEMORY_DEVICE_COHERENT;
-	} else {
-		res = devm_request_free_mem_region(adev->dev, &iomem_resource, size);
-		if (IS_ERR(res))
-			return -ENOMEM;
-		pgmap->range.start = res->start;
-		pgmap->range.end = res->end;
-		pgmap->type = MEMORY_DEVICE_PRIVATE;
-	}
+
+	pgmap->range.start = adev->gmc.aper_base;
+	pgmap->range.end = adev->gmc.aper_base + adev->gmc.aper_size - 1;
+	pgmap->type = MEMORY_DEVICE_COHERENT;
 
 	pgmap->nr_range = 1;
 	pgmap->ops = &svm_migrate_pgmap_ops;

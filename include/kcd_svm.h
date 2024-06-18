@@ -38,7 +38,7 @@
 
 #define SVM_RANGE_VRAM_DOMAIN (1UL << 0)
 #define SVM_ADEV_PGMAP_OWNER(adev)\
-			((adev)->hive ? (void *)(adev)->hive : (void *)(adev))
+			((void *)(adev))
 
 struct svm_range_bo {
 	struct gsgpu_bo		*bo;
@@ -187,14 +187,6 @@ void svm_range_dma_unmap(struct device *dev, dma_addr_t *dma_addr,
 void svm_range_free_dma_mappings(struct svm_range *prange, bool unmap_dma);
 int svm_range_get_info(struct kcd_process *p, uint32_t *num_svm_ranges,
 		       uint64_t *svm_priv_data_size);
-int kcd_criu_checkpoint_svm(struct kcd_process *p,
-			    uint8_t __user *user_priv_data,
-			    uint64_t *priv_offset);
-int kcd_criu_restore_svm(struct kcd_process *p,
-			 uint8_t __user *user_priv_ptr,
-			 uint64_t *priv_data_offset,
-			 uint64_t max_priv_data_size);
-int kcd_criu_resume_svm(struct kcd_process *p);
 struct kcd_process_device *
 svm_range_get_pdd_by_node(struct svm_range *prange, struct kcd_node *node);
 void svm_range_list_lock_and_flush_work(struct svm_range_list *svms, struct mm_struct *mm);
@@ -244,26 +236,6 @@ static inline int svm_range_get_info(struct kcd_process *p,
 {
 	*num_svm_ranges = 0;
 	*svm_priv_data_size = 0;
-	return 0;
-}
-
-static inline int kcd_criu_checkpoint_svm(struct kcd_process *p,
-					  uint8_t __user *user_priv_data,
-					  uint64_t *priv_offset)
-{
-	return 0;
-}
-
-static inline int kcd_criu_restore_svm(struct kcd_process *p,
-				       uint8_t __user *user_priv_ptr,
-				       uint64_t *priv_data_offset,
-				       uint64_t max_priv_data_size)
-{
-	return -EINVAL;
-}
-
-static inline int kcd_criu_resume_svm(struct kcd_process *p)
-{
 	return 0;
 }
 
