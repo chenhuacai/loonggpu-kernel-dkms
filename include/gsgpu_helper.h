@@ -170,7 +170,8 @@ static inline int lg_drm_hdmi_avi_infoframe_from_display_mode(
 						struct drm_connector *connector,
 						const struct drm_display_mode *mode)
 {
-#if defined(LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONNECTOR_ARG)
+#if defined(LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONNECTOR_ARG) || \
+    defined(LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONST_CONNECTOR_ARG)
 	return drm_hdmi_avi_infoframe_from_display_mode(frame, connector, mode);
 #else
 	bool is_hdmi2_sink;

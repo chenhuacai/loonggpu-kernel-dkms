@@ -719,6 +719,30 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONNECTOR_ARG" "" "types"
         ;;
 
+        drm_hdmi_avi_infoframe_from_display_mode_const_conn)
+            #
+            # Determine if the function drm_hdmi_avi_infoframe_from_display_mode()
+            # has 'const struct connector' parameter.
+            #
+            # drm_hdmi_avi_infoframe_from_display_mode() added 'connector' parameter
+            # by commit 192a3aa0e4e20e1087baa29183c5d64d48716fa9 ("drm/edid: Constify
+            # connector argument to infoframe functions") in v5.8-rc3.
+            #
+            CODE="
+            #include <drm/drm_edid.h>
+
+            typeof(drm_hdmi_avi_infoframe_from_display_mode) conftest_drm_hdmi_avi_infoframe_from_display_mode_has_connector_arg;
+            int conftest_drm_hdmi_avi_infoframe_from_display_mode_has_connector_arg(
+                    struct hdmi_avi_infoframe *frame,
+                    const struct drm_connector *connector,
+                    const struct drm_display_mode *mode) {
+                return 0;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONST_CONNECTOR_ARG" "" "types"
+        ;;
+
+
         ttm_buffer_object_has_base)
             #
             # Determine if the ttm_buffer_object has an base member.
