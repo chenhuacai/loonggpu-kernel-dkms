@@ -5,6 +5,7 @@
 
 #include <linux/delay.h>
 #include <linux/pci.h>
+#include <linux/delay.h>
 #include <drm/drm_file.h>
 #include <drm/drm_drv.h>
 #include <drm/drm_device.h>
