@@ -244,6 +244,7 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	if (crtc_id >= DC_DVO_MAXLINK)
 		return false;
 
+	msleep(2);
 	crtc_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id));
 	hdmi_phy = dc_readl(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, crtc_id));
 	crtc_pan = dc_readl(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id));
