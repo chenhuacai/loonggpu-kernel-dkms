@@ -661,7 +661,7 @@ static bool gsgpu_switcheroo_can_switch(struct pci_dev *pdev)
 	* locking inversion with the driver load path. And the access here is
 	* completely racy anyway. So don't bother with locking for now.
 	*/
-	return dev->open_count == 0;
+	return lg_atomic_read_drm_open_count(dev) == 0;
 }
 
 static const struct vga_switcheroo_client_ops gsgpu_switcheroo_ops = {

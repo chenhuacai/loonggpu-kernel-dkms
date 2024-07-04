@@ -1355,6 +1355,20 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_DEVICE_INIT_HAS_MAN" "" "types"
         ;;
 
+        drm_device_open_count)
+            #
+            # Determine if drm_device structure has atomic open_count member.
+            #
+            # Changed by commit 7e13ad896484a0165a68197a2e64091ea28c9602 ("drm:
+            # Avoid drm_global_mutex for simple inc/dec of dev->open_count") in v5.6-rc2
+            #
+            CODE="
+            #include <drm/drm_device.h>
+           int conftest_drm_device_open_count(struct drm_device *dev) {
+                return atomic_read(&dev->open_count);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_DEVICE_HAS_ATOMIC_OPEN_COUNT" "" "types"
+        ;;
 
         uts_release)
             #

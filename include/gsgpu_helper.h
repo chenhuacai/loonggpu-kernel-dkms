@@ -371,4 +371,13 @@ static inline int lg_ttm_fbdev_mmap(struct vm_area_struct *vma, struct ttm_buffe
 #endif
 }
 
+static inline int lg_atomic_read_drm_open_count(struct drm_device *dev)
+{
+#if defined(LG_DRM_DEVICE_HAS_ATOMIC_OPEN_COUNT)
+	return atomic_read(&dev->open_count);
+#else
+	return dev->open_count;
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */
