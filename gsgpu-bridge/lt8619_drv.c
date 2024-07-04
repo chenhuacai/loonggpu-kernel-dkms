@@ -3,11 +3,15 @@
 #include <linux/i2c.h>
 #include <linux/regmap.h>
 
-#include <loongson-pch.h>
 #include "gsgpu.h"
 #include "gsgpu_dc.h"
 #include "gsgpu_dc_vbios.h"
 #include "bridge_phy.h"
+#if defined(LG_ASM_LOONGSON_H_PRESENT)
+#include <asm/loongson.h>
+#else
+#include <loongson-pch.h>
+#endif
 
 #define LT8619_REG_START                        0x0000
 #define LT8619_REG_END                          0x80FE

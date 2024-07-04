@@ -9,7 +9,11 @@
 #include <linux/vgaarb.h>
 #include <linux/vga_switcheroo.h>
 #include <linux/efi.h>
+#if defined (LG_ASM_LOONGSON_H_PRESENT)
+#include <asm/loongson.h>
+#else
 #include <loongson-pch.h>
+#endif
 #include "gsgpu_trace.h"
 #include "gsgpu_cp.h"
 #include "gsgpu_common.h"

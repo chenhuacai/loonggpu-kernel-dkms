@@ -282,6 +282,7 @@ LG_HEADER_PRESENCE_TESTS = \
  asm/set_memory.h \
  asm/prom.h \
  asm/powernv.h \
+ asm/loongson.h \
  linux/atomic.h \
  asm/barrier.h \
  asm/opal-api.h \

@@ -1,6 +1,9 @@
 #include "gsgpu.h"
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_dc_resource.h"
+#if defined(LG_ASM_LOONGSON_H_PRESENT)
+#include <asm/loongson.h>
+#endif
 
 #define VBIOS_START 0x1000
 #define VBIOS_SIZE 0x40000
