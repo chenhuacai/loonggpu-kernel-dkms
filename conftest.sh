@@ -1370,6 +1370,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_DEVICE_HAS_ATOMIC_OPEN_COUNT" "" "types"
         ;;
 
+        loongson_system_configuration_has_vgabios_addr)
+            #
+            # Determine if loongson_system_configuration structure has vgabios_addr member.
+            #
+            # Changed by commit e866b23acf640624e7f55e8b3eb1a2b8d7ae67f6 ("LoongArch:
+            # Add boot and setup routines") in v5.19-rc1
+            #
+            CODE="
+            #include <asm/mach-la64/boot_param.h>
+            int conftest_loongson_system_configuration_has_vgabios_addr(void) {
+		return offsetof(struct loongson_system_configuration, vgabios_addr);
+            }"
+            compile_check_conftest "$CODE" "LG_LOONGSON_SYS_CONF_HAS_VGABIOS_ADDR" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

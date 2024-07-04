@@ -56,14 +56,20 @@ static bool read_bios_from_vram(struct gsgpu_dc *dc)
 
 static bool read_bios_from_sysconf(struct gsgpu_dc *dc)
 {
+#if defined(LG_LOONGSON_SYS_CONF_HAS_VGABIOS_ADDR)
 	if (!loongson_sysconf.vgabios_addr)
 		return false;
+#else
+	return false;
+#endif
 
 	dc->vbios->vbios_ptr = kmalloc(VBIOS_SIZE, GFP_KERNEL);
 	if (!dc->vbios->vbios_ptr)
 		return false;
 
+#if defined(LG_LOONGSON_SYS_CONF_HAS_VGABIOS_ADDR)
 	memcpy(dc->vbios->vbios_ptr, (void *)loongson_sysconf.vgabios_addr, VBIOS_SIZE);
+#endif
 	DRM_INFO("GSGPU get vbios from sysconf Success \n");
 
 	return true;
@@ -1185,15 +1191,21 @@ acpi:
 
 sysconf:
 	if (!get_vbios) {
+	#if defined(LG_LOONGSON_SYS_CONF_HAS_VGABIOS_ADDR)
 		if (!loongson_sysconf.vgabios_addr)
 			return false;
+	#else
+		return false;
+	#endif
 
 		vbios_ptr = kmalloc(VBIOS_SIZE, GFP_KERNEL);
 		if (!vbios_ptr)
 			return false;
 
+	#if defined(LG_LOONGSON_SYS_CONF_HAS_VGABIOS_ADDR)
 		memcpy(vbios_ptr, (void *)loongson_sysconf.vgabios_addr,
 		       VBIOS_SIZE);
+	#endif
 	}
 
 	desc = (struct vbios_desc *)(vbios_ptr + 0x6000);
