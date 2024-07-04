@@ -104,7 +104,12 @@ static void gsgpu_evict_flags(struct ttm_buffer_object *bo,
 	static const struct ttm_place placements = {
 		.fpfn = 0,
 		.lpfn = 0,
+	#if defined(TTM_PL_FLAG_SYSTEM)
 		.flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_SYSTEM
+	#else
+		.mem_type = TTM_PL_SYSTEM,
+		.flags = TTM_PL_MASK_CACHING
+	#endif
 	};
 
 	/* Don't handle scatter gather BOs */
@@ -432,7 +437,12 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 	placement.busy_placement = &placements;
 	placements.fpfn = 0;
 	placements.lpfn = 0;
+#if defined(TTM_PL_FLAG_TT)
 	placements.flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_TT;
+#else
+	placements.flags = TTM_PL_MASK_CACHING;
+	placements.mem_type = TTM_PL_TT;
+#endif
 	r = ttm_bo_mem_space(bo, &placement, &tmp_mem, ctx);
 	if (unlikely(r)) {
 		return r;
@@ -490,7 +500,13 @@ static int gsgpu_move_ram_vram(struct ttm_buffer_object *bo, bool evict,
 	placement.busy_placement = &placements;
 	placements.fpfn = 0;
 	placements.lpfn = 0;
+#if defined(TTM_PL_FLAG_TT)
 	placements.flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_TT;
+#else
+	placements.mem_type = TTM_PL_TT;
+	placements.flags = TTM_PL_MASK_CACHING;
+#endif
+
 	r = ttm_bo_mem_space(bo, &placement, &tmp_mem, ctx);
 	if (unlikely(r)) {
 		return r;
@@ -598,8 +614,10 @@ static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, lg_ttm_mem_t *me
 	lg_set_bus_placement_base(mem, 0);
 	lg_set_bus_placement_size(mem, mem->num_pages << PAGE_SHIFT);
 	mem->bus.is_iomem = false;
+#if defined(TTM_MEMTYPE_FLAG_MAPPABLE)
 	if (!(man->flags & TTM_MEMTYPE_FLAG_MAPPABLE))
 		return -EINVAL;
+#endif
 	switch (mem->mem_type) {
 	case TTM_PL_SYSTEM:
 		/* system memory */
@@ -944,8 +962,13 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	placement.busy_placement = &placements;
 	placements.fpfn = 0;
 	placements.lpfn = adev->gmc.gart_size >> PAGE_SHIFT;
+#if defined(TTM_PL_MASK_MEM)
 	placements.flags = (bo->mem.placement & ~TTM_PL_MASK_MEM) |
 		TTM_PL_FLAG_TT;
+#else
+	placements.flags = bo->mem.placement;
+	placements.mem_type = TTM_PL_TT;
+#endif
 
 	r = ttm_bo_mem_space(bo, &placement, &tmp, &ctx);
 	if (unlikely(r))

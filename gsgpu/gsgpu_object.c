@@ -115,7 +115,13 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 
 		places[c].fpfn = 0;
 		places[c].lpfn = 0;
+	#if defined(TTM_PL_FLAG_VRAM)
 		places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_VRAM | TTM_PL_FLAG_WC;
+	#else
+		places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
+		places[c].mem_type = TTM_PL_VRAM;
+	#endif
+
 
 		if (flags & GSGPU_GEM_CREATE_COMPRESSED_MASK)
 			places[c].flags |= TTM_PL_FLAG_NO_EVICT;
@@ -139,38 +145,47 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 			places[c].lpfn = adev->gmc.gart_size >> PAGE_SHIFT;
 		else
 			places[c].lpfn = 0;
+	#if defined(TTM_PL_FLAG_TT)
 		places[c].flags = TTM_PL_FLAG_TT;
+	#else
+		places[c].flags = 0;
+		places[c].mem_type = TTM_PL_TT;
+	#endif
+
 		if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
 			places[c].flags |= TTM_PL_FLAG_WC |
 				TTM_PL_FLAG_UNCACHED;
-		else if (dev_is_coherent(NULL))
-			places[c].flags |= TTM_PL_FLAG_CACHED;
 		else
-			places[c].flags |= TTM_PL_FLAG_UNCACHED;
+			places[c].flags |= TTM_PL_FLAG_CACHED;
 		c++;
 	}
 
 	if (domain & GSGPU_GEM_DOMAIN_CPU) {
 		places[c].fpfn = 0;
 		places[c].lpfn = 0;
+	#if defined(TTM_PL_FLAG_SYSTEM)
 		places[c].flags = TTM_PL_FLAG_SYSTEM;
+	#else
+		places[c].mem_type = TTM_PL_SYSTEM;
+		places[c].flags = 0;
+	#endif
 		if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
 			places[c].flags |= TTM_PL_FLAG_WC |
 				TTM_PL_FLAG_UNCACHED;
-		else if (dev_is_coherent(NULL))
-			places[c].flags |= TTM_PL_FLAG_CACHED;
 		else
-			places[c].flags |= TTM_PL_FLAG_UNCACHED;
+			places[c].flags |= TTM_PL_FLAG_CACHED;
 		c++;
 	}
 
 	if (!c) {
 		places[c].fpfn = 0;
 		places[c].lpfn = 0;
-		if (dev_is_coherent(NULL))
-			places[c].flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_SYSTEM;
-		else
-			places[c].flags = TTM_PL_FLAG_WC | TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_SYSTEM;
+	#if defined(TTM_PL_FLAG_SYSTEM)
+		places[c].flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_SYSTEM;
+	#else
+		places[c].flags = TTM_PL_MASK_CACHING;
+		places[c].mem_type = TTM_PL_SYSTEM;
+	#endif
 		c++;
 	}
 
@@ -442,7 +457,13 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 		gsgpu_cs_report_moved_bytes(adev, ctx.bytes_moved, 0);
 
 	if (bp->flags & GSGPU_GEM_CREATE_VRAM_CLEARED &&
-	    bo->tbo.mem.placement & TTM_PL_FLAG_VRAM) {
+	#if defined(TTM_PL_FLAG_VRAM)
+		bo->tbo.mem.placement & TTM_PL_FLAG_VRAM
+	#else
+		bo->tbo.mem.mem_type == TTM_PL_VRAM
+	#endif
+	) {
+
 		struct dma_fence *fence;
 
 		resv = to_dma_resv(bo);
