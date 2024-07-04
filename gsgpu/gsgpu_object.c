@@ -1318,6 +1318,7 @@ void gsgpu_bo_fence(struct gsgpu_bo *bo, struct dma_fence *fence,
 u64 gsgpu_bo_gpu_offset(struct gsgpu_bo *bo)
 {
 	lg_dma_resv_t *resv = to_dma_resv(bo);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
 
 	WARN_ON_ONCE(bo->tbo.mem.mem_type == TTM_PL_SYSTEM);
 	WARN_ON_ONCE(bo->tbo.mem.mem_type == TTM_PL_TT &&
@@ -1327,7 +1328,7 @@ u64 gsgpu_bo_gpu_offset(struct gsgpu_bo *bo)
 	WARN_ON_ONCE(bo->tbo.mem.mem_type == TTM_PL_VRAM &&
 		     !(bo->flags & GSGPU_GEM_CREATE_VRAM_CONTIGUOUS));
 
-	return bo->tbo.offset;
+	return lg_gsgpu_ttm_alloc_gart_get_bo_offset(adev, &bo->tbo);
 }
 
 /**

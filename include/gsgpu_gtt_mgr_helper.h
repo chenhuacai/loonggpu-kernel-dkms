@@ -160,4 +160,15 @@ static inline void lg_gsgpu_ttm_alloc_gart_set_bo_offset(struct ttm_buffer_objec
 #endif
 }
 
+static inline uint64_t lg_gsgpu_ttm_alloc_gart_get_bo_offset(struct gsgpu_device *adev,
+                                                            struct ttm_buffer_object *bo)
+{
+#if defined(LG_TTM_BUFFER_OBJ_HAS_OFFSET)
+	return bo->offset;
+#else
+	return (bo->mem.start << PAGE_SHIFT) +
+		gsgpu_ttm_domain_start(adev, bo->mem.mem_type);
+#endif
+}
+
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */
