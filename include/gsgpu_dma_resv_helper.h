@@ -87,7 +87,11 @@ lg_dma_resv_wait_timeout_rcu(lg_dma_resv_t *obj, bool wait_all,
 			     bool intr, unsigned long timeout)
 {
 #if defined(LG_LINUX_DMA_RESV_H_PRESENT)
+#if defined(LG_DMA_RESV_WAIT_TIMEOUT)
+	return dma_resv_wait_timeout(obj, wait_all, intr, timeout);
+#else
 	return dma_resv_wait_timeout_rcu(obj, wait_all, intr, timeout);
+#endif
 #else
 	return reservation_object_wait_timeout_rcu(obj, wait_all, intr, timeout);
 #endif
@@ -95,10 +99,16 @@ lg_dma_resv_wait_timeout_rcu(lg_dma_resv_t *obj, bool wait_all,
 
 static inline int
 lg_dma_resv_get_fences_rcu(lg_dma_resv_t *obj, struct dma_fence **pfence_excl,
-			   unsigned *pshared_count, struct dma_fence ***pshared)
+			   unsigned *pshared_count, struct dma_fence ***pshared,
+			   int usage)
 {
 #if defined(LG_LINUX_DMA_RESV_H_PRESENT)
+#if defined(LG_DMA_RESV_WAIT_TIMEOUT)
+	return dma_resv_get_fences(obj, (enum dma_resv_usage)usage,
+				pfence_excl, pshared_count, pshared);
+#else
 	return dma_resv_get_fences_rcu(obj, pfence_excl, pshared_count, pshared);
+#endif
 #else
 	return reservation_object_get_fences_rcu(obj, pfence_excl,
 						 pshared_count, pshared);

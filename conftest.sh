@@ -1453,6 +1453,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_ENTITY_PUSH_JOB_REMOVES_ENTITY" "" "types"
         ;;
 
+        dma_resv_wait_timeout)
+            #
+            # Determine if the dma_resv_wait_timeout function exists.
+            #
+            # Changed by commit d3fae3b3daac09961ab871a25093b0ae404282d5 ("dma-buf:
+            # drop the _rcu postfix on function names v3") in v5.13-rc5
+            #
+            CODE="
+            #include <linux/dma-resv.h>
+            long conftest_dma_resv_wait_timeout(void) {
+                return dma_resv_wait_timeout();
+            }"
+            compile_check_conftest "$CODE" "LG_DMA_RESV_WAIT_TIMEOUT" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

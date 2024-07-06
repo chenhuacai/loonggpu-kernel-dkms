@@ -178,7 +178,7 @@ int gsgpu_display_crtc_page_flip_target(struct drm_crtc *crtc,
 
 	resv = to_dma_resv(new_abo);
 	r = lg_dma_resv_get_fences_rcu(resv, &work->excl, &work->shared_count,
-				       &work->shared);
+				       &work->shared, 0);
 	if (unlikely(r != 0)) {
 		DRM_ERROR("failed to get fences for buffer\n");
 		goto unpin;

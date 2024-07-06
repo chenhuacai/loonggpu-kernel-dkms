@@ -78,6 +78,7 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_tt_bind
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_mem_put
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_tt_set_populated
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_resource_manager_evict_all
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += dma_resv_wait_timeout
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers

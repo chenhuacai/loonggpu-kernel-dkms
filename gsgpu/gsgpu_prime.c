@@ -165,7 +165,7 @@ __lg_dma_resv_make_exclusive(lg_dma_resv_t *obj)
 	if (!lg_dma_resv_get_list(obj)) /* no shared fences to convert */
 		return 0;
 
-	r = lg_dma_resv_get_fences_rcu(obj, NULL, &count, &fences);
+	r = lg_dma_resv_get_fences_rcu(obj, NULL, &count, &fences, 0);
 	if (r)
 		return r;
 

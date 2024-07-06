@@ -88,7 +88,7 @@ void gsgpu_pasid_free_delayed(lg_dma_resv_t *resv, unsigned int pasid)
 	unsigned count;
 	int r;
 
-	r = lg_dma_resv_get_fences_rcu(resv, NULL, &count, &fences);
+	r = lg_dma_resv_get_fences_rcu(resv, NULL, &count, &fences, 0);
 	if (r)
 		goto fallback;
 
