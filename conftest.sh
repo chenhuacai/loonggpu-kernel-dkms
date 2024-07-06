@@ -1385,6 +1385,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_LOONGSON_SYS_CONF_HAS_VGABIOS_ADDR" "" "types"
         ;;
 
+        ttm_resource_manager_init_has_bdev)
+            #
+            # Determine if ttm_resource_manager_init function has bdev argument.
+            #
+            # Changed by commit 3f268ef06f8cf3c481dbd5843d564f5170c6df54 ("drm/ttm:
+            # add back a reference to the bdev to the res manager") in v5.15-rc1
+            #
+            CODE="
+            #include <drm/ttm/ttm_resource.h>
+            void conftest_ttm_resource_manager_init_has_bdev(void) {
+                ttm_resource_manager_init(NULL, NULL, 0);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_RESOURCE_MANAGER_INIT_HAS_BDEV" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

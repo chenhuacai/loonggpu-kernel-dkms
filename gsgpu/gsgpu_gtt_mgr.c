@@ -24,7 +24,7 @@ int gsgpu_gtt_mgr_init(lg_ttm_manager_t *man,
 	lg_gtt_mgr_init_mgr(man, mgr);
 
         adev = lg_gtt_mgr_man_to_adev(man, mgr);
-	lg_gtt_mgr_func_setting(man, &gsgpu_gtt_mgr_func, p_size);
+	lg_gtt_mgr_func_setting(man, adev, &gsgpu_gtt_mgr_func, p_size);
 	start = GSGPU_GTT_MAX_TRANSFER_SIZE * GSGPU_GTT_NUM_TRANSFER_WINDOWS;
 	size = (adev->gmc.gart_size >> PAGE_SHIFT) - start;
 	drm_mm_init(&mgr->mm, start, size);
