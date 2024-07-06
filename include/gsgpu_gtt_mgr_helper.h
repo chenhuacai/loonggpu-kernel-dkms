@@ -112,7 +112,11 @@ static inline int lg_gtt_mgr_fini_set_used_clean_list(lg_ttm_manager_t *man,
 {
 #if !defined(LG_TTM_BO_CLEAN_MM)
 	ttm_resource_manager_set_used(man, false);
+#if defined(LG_TTM_RESOURCE_MANAGER_EVICT_ALL)
+	return ttm_resource_manager_evict_all(bdev, man);
+#else
 	return ttm_resource_manager_force_list_clean(bdev, man);
+#endif
 #endif
 	return 0;
 }

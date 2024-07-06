@@ -340,6 +340,16 @@ static inline int lg_drm_fb_helper_init(struct drm_device *dev,
 #endif
 }
 
+static inline int lg_ttm_resource_manager_evict_all(struct gsgpu_device *adev, int type)
+{
+#if defined(LG_TTM_RESOURCE_MANAGER_EVICT_ALL) && defined(LG_TTM_RESOURCE_MANAGER)
+	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(&adev->mman.bdev, type);
+	return ttm_resource_manager_evict_all(&adev->mman.bdev, man);
+#else
+	return ttm_bo_evict_mm(&adev->mman.bdev, type);
+#endif
+}
+
 static inline struct rw_semaphore *lg_mm_struct_get_sem(struct mm_struct *mm)
 {
 #if defined(LG_MM_STRUCT_HAS_MMAP_LOCK)

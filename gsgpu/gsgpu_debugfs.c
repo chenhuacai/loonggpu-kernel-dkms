@@ -6,6 +6,7 @@
 #include <linux/poll.h>
 #include <drm/drm_debugfs.h>
 #include "gsgpu.h"
+#include "gsgpu_helper.h"
 
 /**
  * gsgpu_debugfs_add_files - Add simple debugfs entries
@@ -560,7 +561,7 @@ static int gsgpu_debugfs_evict_gtt(struct seq_file *m, void *data)
 	struct drm_device *dev = node->minor->dev;
 	struct gsgpu_device *adev = dev->dev_private;
 
-	seq_printf(m, "(%d)\n", ttm_bo_evict_mm(&adev->mman.bdev, TTM_PL_TT));
+	seq_printf(m, "(%d)\n", lg_ttm_resource_manager_evict_all(adev, TTM_PL_TT));
 	return 0;
 }
 

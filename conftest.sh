@@ -1400,6 +1400,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_RESOURCE_MANAGER_INIT_HAS_BDEV" "" "types"
         ;;
 
+        ttm_resource_manager_evict_all)
+            #
+            # Determine if the ttm_resource_manager_evict_all function exists.
+            #
+            # Changed by commit 4ce032d64c2a30cf5b23c57b3328d5d2dab99a1f ("drm/ttm:
+            # nuke ttm_bo_evict_mm and rename mgr function v3") in v5.9
+            #
+            CODE="
+            #include <drm/ttm/ttm_resource.h>
+            int conftest_ttm_resource_manager_evict_all(void) {
+                return ttm_resource_manager_evict_all();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_RESOURCE_MANAGER_EVICT_ALL" "" "functions"
+        ;;
+
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
