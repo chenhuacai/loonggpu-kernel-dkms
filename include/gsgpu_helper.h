@@ -414,4 +414,10 @@ static inline void lg_drm_sched_job_arm(struct drm_sched_job *job)
 	drm_sched_job_arm(job);
 #endif
 }
+
+#if defined(LG_DRM_SCHED_BACKEDN_OPS_HAS_PREPARE)
+#define lg_sched_ops_set_prepare .prepare_job = gsgpu_job_dependency,
+#else
+#define lg_sched_ops_set_prepare .dependency = gsgpu_job_dependency,
+#endif
 #endif /* __GSGPU_HELPER_H__ */

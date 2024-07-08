@@ -1483,6 +1483,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_ARM" "" "functions"
         ;;
 
+        drm_sched_backend_ops_has_prepare)
+            #
+            # Determine if drm_sched_backend_ops structure has prepare member.
+            #
+            # Changed by commit a82f30b04c6aaefe62cbbfd297e1bb23435b6b3a ("drm/scheduler:
+            # rename dependency callback into prepare_job") in v6.1-rc1
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            int conftest_drm_sched_backend_ops_has_prepare(void) {
+                return offsetof(struct drm_sched_backend_ops, prepare_job);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_BACKEDN_OPS_HAS_PREPARE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

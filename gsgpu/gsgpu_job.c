@@ -216,7 +216,7 @@ static struct dma_fence *gsgpu_job_run(struct drm_sched_job *sched_job)
 }
 
 const struct drm_sched_backend_ops gsgpu_sched_ops = {
-	.dependency = gsgpu_job_dependency,
+	lg_sched_ops_set_prepare
 	.run_job = gsgpu_job_run,
 	.timedout_job = gsgpu_job_timedout,
 	.free_job = gsgpu_job_free_cb

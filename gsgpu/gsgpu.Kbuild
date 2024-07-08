@@ -118,3 +118,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += loongson_system_configuration_has_vgabios_addr
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_resource_manager_init_has_bdev
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_backend_ops_timedout_job_ret_sched_stat
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_entity_push_job
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_backend_ops_has_prepare
