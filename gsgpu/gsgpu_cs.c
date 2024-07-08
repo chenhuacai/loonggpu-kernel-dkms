@@ -1079,6 +1079,8 @@ static int gsgpu_cs_submit(struct gsgpu_cs_parser *p,
 	if (r)
 		goto error_unlock;
 
+	lg_drm_sched_job_arm(&job->base);
+
 	/* No memory allocation is allowed while holding the mn lock */
 	gsgpu_mn_lock(p->mn);
 	gsgpu_bo_list_for_each_userptr_entry(e, p->bo_list) {

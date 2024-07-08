@@ -407,4 +407,11 @@ static inline void lg_drm_sched_entity_push_job(struct drm_sched_job *sched_job,
 	drm_sched_entity_push_job(sched_job, entity);
 #endif
 }
+
+static inline void lg_drm_sched_job_arm(struct drm_sched_job *job)
+{
+#if defined(LG_DRM_SCHED_JOB_ARM)
+	drm_sched_job_arm(job);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

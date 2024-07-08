@@ -1468,6 +1468,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DMA_RESV_WAIT_TIMEOUT" "" "functions"
         ;;
 
+        drm_sched_job_arm)
+            #
+            # Determine if the drm_sched_job_arm function exists.
+            #
+            # Changed by commit dbe48d030b285a1305a874bee523681709fba162 ("drm/sched:
+            # Split drm_sched_job_init") in v5.15-rc1
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            void conftest_drm_sched_job_arm(void) {
+                drm_sched_job_arm();
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_ARM" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
