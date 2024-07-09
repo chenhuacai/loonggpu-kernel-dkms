@@ -420,4 +420,11 @@ static inline void lg_drm_sched_job_arm(struct drm_sched_job *job)
 #else
 #define lg_sched_ops_set_prepare .dependency = gsgpu_job_dependency,
 #endif
+
+#if defined(LG_DMA_RESV_USAGE_BOOKKEEP)
+#define LG_RESV_USAGE_BOOKKEEP	DMA_RESV_USAGE_BOOKKEEP
+#else
+#define LG_RESV_USAGE_BOOKKEEP	0
+#endif
+
 #endif /* __GSGPU_HELPER_H__ */

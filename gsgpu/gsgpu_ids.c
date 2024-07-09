@@ -4,6 +4,7 @@
 #include <linux/dma-fence-array.h>
 
 #include "gsgpu.h"
+#include "gsgpu_helper.h"
 #include "gsgpu_trace.h"
 
 /*
@@ -88,7 +89,7 @@ void gsgpu_pasid_free_delayed(lg_dma_resv_t *resv, unsigned int pasid)
 	unsigned count;
 	int r;
 
-	r = lg_dma_resv_get_fences_rcu(resv, NULL, &count, &fences, 0);
+	r = lg_dma_resv_get_fences_rcu(resv, NULL, &count, &fences, LG_RESV_USAGE_BOOKKEEP);
 	if (r)
 		goto fallback;
 

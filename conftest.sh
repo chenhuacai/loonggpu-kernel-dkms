@@ -1498,6 +1498,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_BACKEDN_OPS_HAS_PREPARE" "" "types"
         ;;
 
+        dma_resv_usage_bookkeep)
+            #
+            # Determine if enum dma_resv_usage has bookkeep member.
+            #
+            # Changed by commit 0cc848a75b742c3f9800e643cd2c03b9cfdc3d69 ("dma-buf:
+            # add DMA_RESV_USAGE_BOOKKEEP v3") in v5.15-rc1
+            #
+            CODE="
+            #include <linux/dma-resv.h>
+            enum dma_resv_usage conftest_dma_resv_usage_bookkeep(void) {
+                return DMA_RESV_USAGE_BOOKKEEP;
+            }"
+            compile_check_conftest "$CODE" "LG_DMA_RESV_USAGE_BOOKKEEP" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
