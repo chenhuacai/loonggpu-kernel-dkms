@@ -32,13 +32,13 @@ static int kgd_hiq_mqd_load(struct gsgpu_device *adev, void *mqd,
 	struct lg2xx_mqd *m = mqd;
 
 	gsgpu_cmd_exec(adev,
-		       GSCMD(LG2XX_ICMD32_MOP_CPIPE,
-			     LG2XX_ICMD32_SOP_CPIPE_BCQ) |
+		       LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
+			     LG2XX_ICMD32_SOP_CPIPE_BCQ, 0) |
 			       CPIPE_KERNEL,
 		       m->base_addr_lo, m->base_addr_hi);
 	gsgpu_cmd_exec(adev,
-		       GSCMD(LG2XX_ICMD32_MOP_CPIPE,
-			     LG2XX_ICMD32_SOP_CPIPE_CQSZ),
+		       LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
+			     LG2XX_ICMD32_SOP_CPIPE_CQSZ, 0),
 		       m->length, 0);
 
 	WREG32(GSGPU_LG2XX_CPIPE_CB_WPTR_OFFSET, 0);
@@ -55,8 +55,8 @@ static int kgd_hiq_mqd_destroy(struct gsgpu_device *adev, void *mqd,
 	struct lg2xx_mqd *m = mqd;
 
 	gsgpu_cmd_exec(adev,
-		       GSCMD(LG2XX_ICMD32_MOP_CPIPE,
-			     LG2XX_ICMD32_SOP_CPIPE_UBCQ) |
+		       LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
+			     LG2XX_ICMD32_SOP_CPIPE_UBCQ, 0) |
 			       CPIPE_KERNEL,
 		       m->base_addr_lo, m->base_addr_hi);
 

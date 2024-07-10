@@ -81,12 +81,12 @@ static int gsgpu_ih_irq_init(struct gsgpu_device *adev)
 		WREG32(GSGPU_INT_CB_BASE_HI_OFFSET, upper_32_bits(wptr_off));
 	} else if (adev->family_type == CHIP_LG200) {
 		gsgpu_cmd_exec(adev,
-			GSCMD(LG2XX_ICMD32_MOP_EXC,
-				LG2XX_ICMD32_SOP_EXC_BEQ),
+			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_EXC,
+				LG2XX_ICMD32_SOP_EXC_BEQ, 0),
 			lower_32_bits(wptr_off), upper_32_bits(wptr_off));
 		gsgpu_cmd_exec(adev,
-			GSCMD(LG2XX_ICMD32_MOP_EXC,
-				LG2XX_ICMD32_SOP_EXC_EQSZ),
+			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_EXC,
+				LG2XX_ICMD32_SOP_EXC_EQSZ, 0),
 			rb_bufsz, 0);
 	}
 

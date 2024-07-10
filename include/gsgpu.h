@@ -495,7 +495,8 @@ void gsgpu_fence_slab_fini(void);
 
 /* lg2xx compatible firmware command definitions */
 /* Immediate command mode */
-#define LG2XX_ICMD32(mop, sop, cfg)			(((mop) & 0xFF)  | ((sop) & 0xFF) << 8 | (cfg & 0xFFFF) << 16)
+#define LG2XX_ICMD32(mop, sop)				(((mop) & 0xFF)  | ((sop) & 0xFF) << 8)
+#define LG2XX_ICMD32i(mop, sop, cfg)			(((mop) & 0xFF)  | ((sop) & 0xFF) << 8 | (cfg & 0xFFFF) << 16)
 
 #define GSGPU_LG2XX_COMMAND				0x0
 #define GSGPU_LG2XX_STATUS				0x4
@@ -558,8 +559,17 @@ void gsgpu_fence_slab_fini(void);
 
 /* Stream command mode */
 #define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)
+
 #define LG2XX_SCMD32_OP_NOP				0x00 /* no operation */
+#define LG2XX_SCMD32_OP_STSCFG				0x01
+#define LG2XX_SCMD32_OP_SBMT				0x03
+#define LG2XX_SCMD32_OP_WB32				0x10
 #define LG2XX_SCMD32_OP_WB64				0x11 /* writeback operation */
+#define LG2XX_SCMD32_OP_INTR				0x14
+#define LG2XX_SCMD32_OP_IB				0x80
+#define LG2XX_SCMD32_OP_WREG				0x81
+#define LG2XX_SCMD32_OP_POLL				0x83
+#define LG2XX_SCMD32_OP_VM_BIND				0x84
 #define LG2XX_SCMD32_OP_MAP_PROCESS			0x90 /* map process */
 #define LG2XX_SCMD32_OP_MAP_QUEUE			0x92 /* map user queue, pass mqd (memory queue descriptor) to firmware */
 #define LG2XX_SCMD32_OP_UNMAP_QUEUE			0x93 /* unmap specified (by queue id) user queue */

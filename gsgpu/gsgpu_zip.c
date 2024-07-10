@@ -3,8 +3,6 @@
 #include "gsgpu.h"
 #include "gsgpu_zip.h"
 
-static uint32_t zip_mop = 0;
-
 /**
  * zip_meta_enable - gart enable
  *
@@ -30,15 +28,28 @@ static int zip_meta_enable(struct gsgpu_device *adev, bool clear)
 
 	if (clear)
 		memset(adev->zip_meta.ptr, 0x00, adev->zip_meta.table_size);
+	
+	if (adev->family_type == CHIP_LG100) {
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_ZIP, ZIP_DISABLE), 0, 0);
+		gsgpu_cmd_exec(adev, GSCMDi(GSCMD_ZIP, ZIP_SET_BASE, 0), \
+				lower_32_bits(adev->zip_meta.table_addr), upper_32_bits(adev->zip_meta.table_addr));
 
-	gsgpu_cmd_exec(adev, GSCMD(zip_mop, ZIP_DISABLE), 0, 0);
-	gsgpu_cmd_exec(adev, GSCMDi(zip_mop, ZIP_SET_BASE, 0), \
-			lower_32_bits(adev->zip_meta.table_addr), upper_32_bits(adev->zip_meta.table_addr));
+		gsgpu_cmd_exec(adev, GSCMDi(GSCMD_ZIP, ZIP_SET_MASK, 0), \
+				lower_32_bits(adev->zip_meta.mask), upper_32_bits(adev->zip_meta.mask));
 
-	gsgpu_cmd_exec(adev, GSCMDi(zip_mop, ZIP_SET_MASK, 0), \
-			lower_32_bits(adev->zip_meta.mask), upper_32_bits(adev->zip_meta.mask));
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_ZIP, ZIP_ENABLE), 0, 0);
+	} else if (adev->family_type == CHIP_LG200) {
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_ZIP, LG2XX_ICMD32_SOP_ZIP_ZDIS), 0, 0);
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_ZIP, LG2XX_ICMD32_SOP_ZIP_UTAGADDR, 0), \
+				lower_32_bits(adev->zip_meta.table_addr), upper_32_bits(adev->zip_meta.table_addr));
 
-	gsgpu_cmd_exec(adev, GSCMD(zip_mop, ZIP_ENABLE), 0, 0);
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_ZIP, LG2XX_ICMD32_SOP_ZIP_UTAGMASK, 0), \
+				lower_32_bits(adev->zip_meta.mask), upper_32_bits(adev->zip_meta.mask));
+
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_ZIP, LG2XX_ICMD32_SOP_ZIP_ZEN), 0, 0);
+	} else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+
 
 	DRM_INFO("PCIE ZIP META of %uM enabled (table at 0x%016llX).\n",
 		 (unsigned)(adev->zip_meta.table_size >> 20),
@@ -80,7 +91,12 @@ static int zip_meta_disable(struct gsgpu_device *adev)
 		return -EINVAL;
 	}
 
-	gsgpu_cmd_exec(adev, GSCMD(zip_mop, ZIP_DISABLE), 0, 0);
+	if (adev->family_type == CHIP_LG100)
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_ZIP, ZIP_DISABLE), 0, 0);
+	else if (adev->family_type == CHIP_LG200)
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_ZIP, LG2XX_ICMD32_SOP_ZIP_ZDIS), 0, 0);
+	else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 
 	adev->zip_meta.ready = false;
 
@@ -106,19 +122,6 @@ static int zip_sw_init(void *handle)
 	r = zip_meta_init(adev);
 	if (r)
 		return r;
-
-	switch (adev->family_type)
-	{
-	case CHIP_LG100:
-		zip_mop = GSCMD_ZIP;
-		break;
-	case CHIP_LG200:
-		zip_mop = LG2XX_ICMD32_MOP_ZIP;
-		break;
-	default:
-		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
-		break;
-	}
 
 	return 0;
 }

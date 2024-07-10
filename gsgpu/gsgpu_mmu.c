@@ -10,8 +10,6 @@
 static void mmu_set_gmc_funcs(struct gsgpu_device *adev);
 static void mmu_set_irq_funcs(struct gsgpu_device *adev);
 
-static uint32_t mmu_mop = 0;
-
 /**
  * mmu_vram_gtt_location  gmc locations ram info set
  *
@@ -106,7 +104,13 @@ static int mmu_mc_init(struct gsgpu_device *adev)
 static void mmu_flush_gpu_tlb(struct gsgpu_device *adev,
 					uint32_t vmid)
 {
-	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_FLUSH), GSGPU_MMU_FLUSH_PKT(vmid, GSGPU_MMU_FLUSH_VMID), 0);
+	if (adev->family_type == CHIP_LG100) 
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_FLUSH), GSGPU_MMU_FLUSH_PKT(vmid, GSGPU_MMU_FLUSH_VMID), 0);
+	else if (adev->family_type == CHIP_LG200)
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_FTLB), 
+			GSGPU_MMU_FLUSH_PKT(vmid, GSGPU_MMU_FLUSH_VMID), 0);
+	else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 }
 
 static uint64_t mmu_emit_flush_gpu_tlb(struct gsgpu_ring *ring,
@@ -201,24 +205,43 @@ static int mmu_gart_enable(struct gsgpu_device *adev)
 	if (r)
 		return r;
 
-	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_SET_EXC), 3, 0);
-	gsgpu_cmd_exec(adev, GSCMDi(mmu_mop, MMU_SET_PGD, 0), \
-			lower_32_bits(adev->gart.table_addr), upper_32_bits(adev->gart.table_addr));
+	if (adev->family_type == CHIP_LG100) {
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_SET_EXC), 3, 0);
+		gsgpu_cmd_exec(adev, GSCMDi(GSCMD_MMU, MMU_SET_PGD, 0), \
+				lower_32_bits(adev->gart.table_addr), upper_32_bits(adev->gart.table_addr));
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_SET_SAFE), \
+				lower_32_bits(adev->dummy_page_addr), upper_32_bits(adev->dummy_page_addr));
+		gsgpu_cmd_exec(adev, GSCMDi(GSCMD_MMU, MMU_SET_DIR, 0),
+				GSGPU_MMU_DIR_CTRL_256M_1LVL, 0);
 
-	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_SET_SAFE), \
-			lower_32_bits(adev->dummy_page_addr), upper_32_bits(adev->dummy_page_addr));
+		for (i = 1; i < GSGPU_NUM_OF_VMIDS; i++) {
+			gsgpu_cmd_exec(adev, GSCMDi(GSCMD_MMU, MMU_SET_DIR, i),
+					GSGPU_MMU_DIR_CTRL_1T_3LVL, 0);
+		}
 
-	gsgpu_cmd_exec(adev, GSCMDi(mmu_mop, MMU_SET_DIR, 0),
-			GSGPU_MMU_DIR_CTRL_256M_1LVL, 0);
-
-	for (i = 1; i < GSGPU_NUM_OF_VMIDS; i++) {
-		gsgpu_cmd_exec(adev, GSCMDi(mmu_mop, MMU_SET_DIR, i),
-				GSGPU_MMU_DIR_CTRL_1T_3LVL, 0);
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_ENABLE), MMU_ENABLE, ~1);
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_FLUSH), GSGPU_MMU_FLUSH_PKT(0, GSGPU_MMU_FLUSH_ALL), 0);
 	}
+	else if (adev->family_type == CHIP_LG200) {
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UEXP), 3, 0);
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UDIR, 0), \
+				lower_32_bits(adev->gart.table_addr), upper_32_bits(adev->gart.table_addr));
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_USAFE), \
+				lower_32_bits(adev->dummy_page_addr), upper_32_bits(adev->dummy_page_addr));
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UPG, 0),
+				GSGPU_MMU_DIR_CTRL_256M_1LVL, 0);
 
-	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_ENABLE), MMU_ENABLE, ~1);
+		for (i = 1; i < GSGPU_NUM_OF_VMIDS; i++) {
+			gsgpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UPG, i),
+					GSGPU_MMU_DIR_CTRL_1T_3LVL, 0);
+		}
 
-	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_FLUSH), GSGPU_MMU_FLUSH_PKT(0, GSGPU_MMU_FLUSH_ALL), 0);
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_MMUEN), MMU_ENABLE, ~1);
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_FTLB), 
+				GSGPU_MMU_FLUSH_PKT(0, GSGPU_MMU_FLUSH_ALL), 0);
+	}
+	else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 
 	DRM_INFO("PCIE GART of %uM enabled (table at 0x%016llX).\n",
 		 (unsigned)(adev->gmc.gart_size >> 20),
@@ -300,11 +323,11 @@ static inline int mmu_irq_set(struct gsgpu_device *adev)
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 		break;
 	}
-	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, GSGPU_SRCID_GFX_PAGE_INV_FAULT, &adev->gmc.vm_fault);
+	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, src_id_mmu_page_fault, &adev->gmc.vm_fault);
 	if (r)
 		return r;
 
-	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, GSGPU_SRCID_GFX_MEM_PROT_FAULT, &adev->gmc.vm_fault);
+	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, src_id_mmu_port_fault, &adev->gmc.vm_fault);
 	if (r)
 		return r;
 
@@ -368,19 +391,6 @@ static int mmu_sw_init(void *handle)
 {
 	int r;
 	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
-
-	switch (adev->family_type)
-	{
-	case CHIP_LG100:
-		mmu_mop = GSCMD_MMU;
-		break;
-	case CHIP_LG200:
-		mmu_mop = LG2XX_ICMD32_MOP_MMU;
-		break;
-	default:
-		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
-		break;
-	}
 
 	r = mmu_irq_set(adev);
 	if (r)
@@ -503,12 +513,25 @@ static int mmu_vm_fault_interrupt_state(struct gsgpu_device *adev,
 					     unsigned type,
 					     enum gsgpu_interrupt_state state)
 {
+	uint32_t cmd = 0;
+	switch (adev->family_type) {
+	case CHIP_LG100:
+		cmd = GSCMD(GSCMD_MMU, MMU_SET_EXC);
+		break;
+	case CHIP_LG200:
+		cmd = LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UEXP);
+		break;
+	default:
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+		break;
+	}
+
 	switch (state) {
 	case GSGPU_IRQ_STATE_DISABLE:
-		gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_SET_EXC), 0, ~1);
+		gsgpu_cmd_exec(adev, cmd, 0, ~1);
 		break;
 	case GSGPU_IRQ_STATE_ENABLE:
-		gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_SET_EXC), 1, ~1);
+		gsgpu_cmd_exec(adev, cmd, 1, ~1);
 		break;
 	default:
 		break;
@@ -563,8 +586,13 @@ static void mmu_emit_pasid_mapping(struct gsgpu_ring *ring, unsigned vmid,
 	 * By simulating a command stream.
 	 * The true ways is Set regs instead of this way
 	**/
+	if (ring->adev->family_type == CHIP_LG100) 
+		gsgpu_ring_write(ring, GSPKT(GSPKT_VM_BIND, 3));
+	else if (ring->adev->family_type == CHIP_LG200)
+		gsgpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VM_BIND, 0));
+	else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, ring->adev->family_type);
 
-	gsgpu_ring_write(ring, GSPKT(GSPKT_VM_BIND, 3));
 	gsgpu_ring_write(ring, ring->funcs->type);
 	gsgpu_ring_write(ring, vmid);
 	gsgpu_ring_write(ring, pasid);
