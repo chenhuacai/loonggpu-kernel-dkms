@@ -491,4 +491,12 @@ static inline void lg_drm_fb_helper_unregister_info(struct drm_fb_helper *helper
 #endif
 }
 
+static inline void lg_set_info_apertures(struct fb_info *info, struct gsgpu_device *adev)
+{
+#if defined(LG_FB_INFO_HAS_APERTURES)
+	/* setup aperture base/size for vesafb takeover */
+	info->apertures->ranges[0].base = adev->ddev->mode_config.fb_base;
+	info->apertures->ranges[0].size = adev->gmc.aper_size;
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

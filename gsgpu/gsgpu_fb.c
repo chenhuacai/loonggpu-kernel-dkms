@@ -233,8 +233,7 @@ static int gsgpufb_create(struct drm_fb_helper *helper,
 	lg_drm_fb_helper_fill_info(info, &rfbdev->helper, sizes);
 
 	/* setup aperture base/size for vesafb takeover */
-	info->apertures->ranges[0].base = adev->ddev->mode_config.fb_base;
-	info->apertures->ranges[0].size = adev->gmc.aper_size;
+	lg_set_info_apertures(info, adev);
 
 	/* Use default scratch pixmap (info->pixmap.flags = FB_PIXMAP_SYSTEM) */
 

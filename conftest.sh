@@ -1581,6 +1581,20 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_ALLOC_INFO" "" "functions"
         ;;
 
+        fb_info_has_apertures)
+            #
+            # Determine if the fb_info has apertures member.
+            #
+            # Added by commit 5b6373de4351debd9fa87f1c46442b2c28d8b18e ("drm/fbdev:
+            # Remove aperture handling and FBINFO_MISC_FIRMWARE") in v6.2-rc4.
+            CODE="
+            #include <linux/fb.h>
+            int conftest_fb_info_has_apertures(void) {
+                return offsetof(struct fb_info, apertures);
+            }"
+            compile_check_conftest "$CODE" "LG_FB_INFO_HAS_APERTURES" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
