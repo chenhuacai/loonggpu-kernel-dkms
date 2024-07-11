@@ -529,4 +529,12 @@ static inline void lg_pwm_free(struct pwm_device *pwm)
 	pwm_put(pwm);
 #endif
 }
+
+static inline void lg_dc_mode_config_init_fb_base(struct gsgpu_device *adev)
+{
+#if defined(LG_DRM_MODE_CONFIG_HAS_FB_BASE)
+	adev->ddev->mode_config.fb_base = adev->gmc.aper_base;
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

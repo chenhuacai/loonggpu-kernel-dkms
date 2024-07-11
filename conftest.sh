@@ -1624,6 +1624,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_PWM_FREE" "" "functions"
         ;;
 
+        drm_mode_config_has_fb_base)
+            #
+            # Determine if the drm_mode_config has fb_base member.
+            #
+            # Added by commit 7c99616e3fe7f35fe25bf6f5797267da29b4751e ("drm:
+            # Remove drm_mode_config::fb_base") in v6.1-rc2.
+            CODE="
+            #include <drm/drm_mode_config.h>
+            int conftest_drm_mode_config_has_fb_base(void) {
+                return offsetof(struct drm_mode_config, fb_base);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_MODE_CONFIG_HAS_FB_BASE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
