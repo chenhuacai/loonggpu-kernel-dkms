@@ -53,9 +53,13 @@ static struct fb_ops gsgpufb_ops = {
 	DRM_FB_HELPER_DEFAULT_OPS,
 	.fb_open = gsgpufb_open,
 	.fb_release = gsgpufb_release,
+#if defined(__FB_DEFAULT_IOMEM_OPS_DRAW)
+	__FB_DEFAULT_IOMEM_OPS_DRAW
+#else
 	.fb_fillrect = drm_fb_helper_cfb_fillrect,
 	.fb_copyarea = drm_fb_helper_cfb_copyarea,
 	.fb_imageblit = drm_fb_helper_cfb_imageblit,
+#endif
 };
 
 
