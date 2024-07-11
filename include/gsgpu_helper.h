@@ -13,6 +13,7 @@
 #include <drm/drm_fb_helper.h>
 #include <drm/ttm/ttm_bo_api.h>
 #include "gsgpu.h"
+#include <linux/vgaarb.h>
 
 /*
  * drm_sched_hw_job_reset() was replaced with drm_seched_stop.
@@ -438,4 +439,22 @@ static inline void lg_drm_sched_job_arm(struct drm_sched_job *job)
 #else
 #define lg_dc_plane_atomic_check_args	struct drm_plane *plane, struct drm_plane_state *state
 #endif
+
+#if defined(LG_VGA_CLIENT_REGISTER_HAS_COOKIE)
+#define lg_vga_set_decode_args void *cookie, bool state
+#define lg_vga_set_decode_get_adev cookie
+#else
+#define lg_vga_set_decode_args struct pci_dev *pdev, bool state
+#define lg_vga_set_decode_get_adev pci_get_drvdata(pdev)->dev_private
+#endif
+static inline void lg_vga_client_register(struct pci_dev *pdev, void *cookie,
+					  void (*irq_set_state)(void *cookie, bool state),
+					  unsigned int (*set_vga_decode)(lg_vga_set_decode_args))
+{
+#if defined(LG_VGA_CLIENT_REGISTER_HAS_COOKIE)
+	vga_client_register(pdev, cookie, irq_set_state, set_vga_decode);
+#else
+	vga_client_register(pdev, set_vga_decode);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

@@ -1535,6 +1535,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_ATOMIC_CHECK_HAS_DRM_ATOMIC_STATE" "" "types"
         ;;
 
+        vga_client_register)
+            #
+            # Determine if the function vga_client_register() has
+            # 'cookie' parameter.
+            #
+            # Changed by commit bf44e8cecc03c9c6197c0b65d54703746a62fb35 ("vgaarb:
+            # don't pass a cookie to vga_client_register") in v5.14-rc3
+            #
+            CODE="
+            #include <linux/vgaarb.h>
+            void conftest_vga_client_register(void) {
+                vga_client_register(NULL, NULL, NULL, NULL);
+            }"
+            compile_check_conftest "$CODE" "LG_VGA_CLIENT_REGISTER_HAS_COOKIE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

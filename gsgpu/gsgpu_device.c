@@ -501,9 +501,9 @@ bool gsgpu_device_need_post(struct gsgpu_device *adev)
  * Enable/disable vga decode (all asics).
  * Returns VGA resource flags.
  */
-static unsigned int gsgpu_device_vga_set_decode(void *cookie, bool state)
+static unsigned int gsgpu_device_vga_set_decode(lg_vga_set_decode_args)
 {
-	struct gsgpu_device *adev = cookie;
+	struct gsgpu_device *adev = lg_vga_set_decode_get_adev;
 	gsgpu_asic_set_vga_state(adev, state);
 	if (state)
 		return VGA_RSRC_LEGACY_IO | VGA_RSRC_LEGACY_MEM |
@@ -1357,7 +1357,7 @@ int gsgpu_device_init(struct gsgpu_device *adev,
 	/* if we have > 1 VGA cards, then disable the gsgpu VGA resources */
 	/* this will fail for cards that aren't VGA class devices, just
 	 * ignore it */
-	vga_client_register(adev->loongson_dc, adev, NULL, gsgpu_device_vga_set_decode);
+	lg_vga_client_register(adev->loongson_dc, adev, NULL, gsgpu_device_vga_set_decode);
 	vga_switcheroo_register_client(adev->pdev,
 				       &gsgpu_switcheroo_ops, runtime);
 
@@ -1498,7 +1498,7 @@ void gsgpu_device_fini(struct gsgpu_device *adev)
 
 	if (adev->flags & GSGPU_IS_PX)
 		vga_switcheroo_fini_domain_pm_ops(adev->dev);
-	vga_client_register(adev->loongson_dc, NULL, NULL, NULL);
+	lg_vga_client_register(adev->loongson_dc, NULL, NULL, NULL);
 
 	iounmap(adev->rmmio);
 	adev->rmmio = NULL;
