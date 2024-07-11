@@ -433,4 +433,9 @@ static inline void lg_drm_sched_job_arm(struct drm_sched_job *job)
 #define LG_DMA_RESV_USAGE_READ		0
 #endif
 
+#if defined(LG_ATOMIC_CHECK_HAS_DRM_ATOMIC_STATE)
+#define lg_dc_plane_atomic_check_args	struct drm_plane *plane, struct drm_atomic_state *state
+#else
+#define lg_dc_plane_atomic_check_args	struct drm_plane *plane, struct drm_plane_state *state
+#endif
 #endif /* __GSGPU_HELPER_H__ */

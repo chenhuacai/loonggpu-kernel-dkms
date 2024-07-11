@@ -2,6 +2,7 @@
 #include "gsgpu.h"
 #include "gsgpu_display.h"
 #include "gsgpu_dc_plane.h"
+#include "gsgpu_helper.h"
 
 static const uint32_t rgb_formats[] = {
 	DRM_FORMAT_RGB565,
@@ -104,8 +105,7 @@ static void dc_plane_helper_cleanup_fb(struct drm_plane *plane,
 	gsgpu_bo_unref(&rbo);
 }
 
-static int dc_plane_atomic_check(struct drm_plane *plane,
-				 struct drm_plane_state *state)
+static int dc_plane_atomic_check(lg_dc_plane_atomic_check_args)
 {
 	return 0;
 }
