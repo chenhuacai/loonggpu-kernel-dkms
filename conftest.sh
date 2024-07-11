@@ -1566,6 +1566,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_DELAYED_WORKQUEUE" "" "functions"
         ;;
 
+        drm_fb_helper_alloc_info)
+            #
+            # Determine if the drm_fb_helper_alloc_info function exists.
+            #
+            # Changed by commit 7fd50bc39d126d172b4db1f024d7b12484aed0fb ("drm/fb-helper:
+            # Rename drm_fb_helper_alloc_fbi() to use _info postfix") in v6.1-rc4
+            #
+            CODE="
+            #include <drm/drm_fb_helper.h>
+            struct fb_info *conftest_drm_fb_helper_alloc_info(void) {
+                return drm_fb_helper_alloc_info();
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_ALLOC_INFO" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

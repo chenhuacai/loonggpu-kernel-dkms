@@ -200,7 +200,7 @@ static int gsgpufb_create(struct drm_fb_helper *helper,
 	abo = gem_to_gsgpu_bo(gobj);
 
 	/* okay we have an object now allocate the framebuffer */
-	info = drm_fb_helper_alloc_fbi(helper);
+	info = lg_drm_fb_helper_alloc_info(helper);
 	if (IS_ERR(info)) {
 		ret = PTR_ERR(info);
 		goto out;
@@ -271,7 +271,7 @@ static int gsgpu_fbdev_destroy(struct drm_device *dev, struct gsgpu_fbdev *rfbde
 {
 	struct gsgpu_framebuffer *rfb = &rfbdev->rfb;
 
-	drm_fb_helper_unregister_fbi(&rfbdev->helper);
+	lg_drm_fb_helper_unregister_info(&rfbdev->helper);
 
 	if (rfb->base.obj[0]) {
 		gsgpufb_destroy_pinned_object(rfb->base.obj[0]);

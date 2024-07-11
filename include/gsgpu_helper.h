@@ -473,4 +473,22 @@ static inline void lg_ttm_bo_unlock_delayed_workqueue(struct gsgpu_device *adev,
 #endif
 }
 
+static inline struct fb_info *lg_drm_fb_helper_alloc_info(struct drm_fb_helper *helper)
+{
+#if defined(LG_DRM_FB_HELPER_ALLOC_INFO)
+	return drm_fb_helper_alloc_info(helper);
+#else
+	return drm_fb_helper_alloc_fbi(helper);
+#endif
+}
+
+static inline void lg_drm_fb_helper_unregister_info(struct drm_fb_helper *helper)
+{
+#if defined(LG_DRM_FB_HELPER_ALLOC_INFO)
+	drm_fb_helper_unregister_info(helper);
+#else
+	drm_fb_helper_unregister_fbi(helper);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */
