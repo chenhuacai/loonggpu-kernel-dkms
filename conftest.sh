@@ -1609,6 +1609,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_PREPARE_HAS_BPP" "" "types"
         ;;
 
+        pwm_free)
+            #
+            # Determine if pwm_free exist.
+            #
+            # Changed by commit 0af4d704ba8e5ee632b6e65015ffe4d229c1a9a9 ("pwm:
+            # Delete deprecated functions pwm_request() and pwm_free()") in v6.3-rc7
+            #
+            CODE="
+            #include <linux/pwm.h>
+            void conftest_pwm_free(void) {
+               pwm_free();
+            }"
+            compile_check_conftest "$CODE" "LG_PWM_FREE" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

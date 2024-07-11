@@ -6,6 +6,7 @@
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_backlight.h"
 #include "bridge_phy.h"
+#include "gsgpu_helper.h"
 
 static bool gsgpu_backlight_get_hw_status(struct gsgpu_backlight *ls_bl)
 {
@@ -189,7 +190,7 @@ static int gsgpu_backlight_hw_request_init(struct gsgpu_backlight *ls_bl)
 ERROR_EN:
 	gpio_free(GPIO_LCD_VDD);
 ERROR_VDD:
-	pwm_free(ls_bl->pwm);
+	lg_pwm_free(ls_bl->pwm);
 ERROR_PWM:
 	return -ENODEV;
 }

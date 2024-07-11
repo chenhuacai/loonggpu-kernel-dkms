@@ -12,6 +12,7 @@
 #include <drm/drm_vblank.h>
 #include <drm/drm_fb_helper.h>
 #include <drm/ttm/ttm_bo_api.h>
+#include <linux/pwm.h>
 #include "gsgpu.h"
 #include <linux/vgaarb.h>
 
@@ -520,4 +521,12 @@ static inline void lg_drm_fb_helper_initial_config(struct drm_fb_helper *helper,
 #endif
 }
 
+static inline void lg_pwm_free(struct pwm_device *pwm)
+{
+#if defined(LG_PWM_FREE)
+	pwm_free(pwm);
+#else
+	pwm_put(pwm);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */
