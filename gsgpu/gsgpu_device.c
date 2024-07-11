@@ -1541,7 +1541,9 @@ static int gsgpu_zip_gem_bo_validate(int id, void *ptr, void *data)
 			if (!bo->placements[i].lpfn ||
 				(lpfn && lpfn < bo->placements[i].lpfn))
 				bo->placements[i].lpfn = lpfn;
+		#if defined(TTM_PL_FLAG_NO_EVICT)
 			bo->placements[i].flags |= TTM_PL_FLAG_NO_EVICT;
+		#endif
 		}
 
 		r = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
@@ -1577,7 +1579,9 @@ static int gsgpu_zip_gem_bo_evict(int id, void *ptr, void *data)
 
 		for (i = 0; i < bo->placement.num_placement; i++) {
 			bo->placements[i].lpfn = 0;
+		#if defined(TTM_PL_FLAG_NO_EVICT)
 			bo->placements[i].flags &= ~TTM_PL_FLAG_NO_EVICT;
+		#endif
 		}
 
 		r = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);

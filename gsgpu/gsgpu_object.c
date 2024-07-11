@@ -122,9 +122,10 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 		places[c].mem_type = TTM_PL_VRAM;
 	#endif
 
-
+	#if defined(TTM_PL_FLAG_NO_EVICT)
 		if (flags & GSGPU_GEM_CREATE_COMPRESSED_MASK)
 			places[c].flags |= TTM_PL_FLAG_NO_EVICT;
+	#endif
 
 		if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
 			places[c].flags |= TTM_PL_FLAG_WC;
@@ -885,7 +886,9 @@ int gsgpu_bo_pin_restricted(struct gsgpu_bo *bo, u32 domain,
 		if (!bo->placements[i].lpfn ||
 		    (lpfn && lpfn < bo->placements[i].lpfn))
 			bo->placements[i].lpfn = lpfn;
+	#if defined(TTM_PL_FLAG_NO_EVICT)
 		bo->placements[i].flags |= TTM_PL_FLAG_NO_EVICT;
+	#endif
 	}
 
 	r = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
@@ -954,7 +957,9 @@ int gsgpu_bo_unpin(struct gsgpu_bo *bo)
 
 	for (i = 0; i < bo->placement.num_placement; i++) {
 		bo->placements[i].lpfn = 0;
+	#if defined(TTM_PL_FLAG_NO_EVICT)
 		bo->placements[i].flags &= ~TTM_PL_FLAG_NO_EVICT;
+	#endif
 	}
 	r = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 	if (unlikely(r))
