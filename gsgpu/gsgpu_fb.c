@@ -312,8 +312,8 @@ int gsgpu_fbdev_init(struct gsgpu_device *adev)
 	rfbdev->adev = adev;
 	adev->mode_info.rfbdev = rfbdev;
 
-	drm_fb_helper_prepare(adev->ddev, &rfbdev->helper,
-			&gsgpu_fb_helper_funcs);
+	lg_drm_fb_helper_prepare(adev->ddev, &rfbdev->helper,
+				bpp_sel, &gsgpu_fb_helper_funcs);
 
 	ret = lg_drm_fb_helper_init(adev->ddev, &rfbdev->helper,
 				 GSGPUFB_CONN_LIMIT);
@@ -322,7 +322,7 @@ int gsgpu_fbdev_init(struct gsgpu_device *adev)
 		return ret;
 	}
 
-	drm_fb_helper_initial_config(&rfbdev->helper, bpp_sel);
+	lg_drm_fb_helper_initial_config(&rfbdev->helper, bpp_sel);
 
 	return 0;
 }

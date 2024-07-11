@@ -499,4 +499,25 @@ static inline void lg_set_info_apertures(struct fb_info *info, struct gsgpu_devi
 	info->apertures->ranges[0].size = adev->gmc.aper_size;
 #endif
 }
+
+static inline void lg_drm_fb_helper_prepare(struct drm_device *dev, struct drm_fb_helper *helper,
+						unsigned int bpp,
+						const struct drm_fb_helper_funcs *funcs)
+{
+#if defined(LG_DRM_FB_HELPER_PREPARE_HAS_BPP)
+	drm_fb_helper_prepare(dev, helper, bpp, funcs);
+#else
+	drm_fb_helper_prepare(dev, helper, funcs);
+#endif
+}
+
+static inline void lg_drm_fb_helper_initial_config(struct drm_fb_helper *helper, unsigned int bpp)
+{
+#if defined(LG_DRM_FB_HELPER_PREPARE_HAS_BPP)
+	drm_fb_helper_initial_config(helper);
+#else
+	drm_fb_helper_initial_config(helper, bpp);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */
