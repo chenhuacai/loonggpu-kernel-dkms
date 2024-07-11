@@ -457,4 +457,20 @@ static inline void lg_vga_client_register(struct pci_dev *pdev, void *cookie,
 	vga_client_register(pdev, set_vga_decode);
 #endif
 }
+
+static inline int lg_ttm_bo_lock_delayed_workqueue(struct gsgpu_device *adev)
+{
+#if defined(LG_TTM_BO_DELAYED_WORKQUEUE)
+	return ttm_bo_lock_delayed_workqueue(&adev->mman.bdev);
+#endif
+	return 0;
+}
+
+static inline void lg_ttm_bo_unlock_delayed_workqueue(struct gsgpu_device *adev, int sched)
+{
+#if defined(LG_TTM_BO_DELAYED_WORKQUEUE)
+	return ttm_bo_unlock_delayed_workqueue(&adev->mman.bdev, sched);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

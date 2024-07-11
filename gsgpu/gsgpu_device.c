@@ -2156,7 +2156,7 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 	adev->in_gpu_reset = 1;
 
 	/* block TTM */
-	resched = ttm_bo_lock_delayed_workqueue(&adev->mman.bdev);
+	resched = lg_ttm_bo_lock_delayed_workqueue(adev);
 
 	/* block all schedulers and reset given job's ring */
 	for (i = 0; i < GSGPU_MAX_RINGS; ++i) {
@@ -2199,7 +2199,7 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 		kthread_unpark(ring->sched.thread);
 	}
 
-	ttm_bo_unlock_delayed_workqueue(&adev->mman.bdev, resched);
+	lg_ttm_bo_unlock_delayed_workqueue(adev, resched);
 
 	if (r) {
 		/* bad news, how to tell it to userspace ? */

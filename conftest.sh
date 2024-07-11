@@ -1551,6 +1551,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_VGA_CLIENT_REGISTER_HAS_COOKIE" "" "types"
         ;;
 
+        ttm_bo_lock_delayed_workqueue)
+            #
+            # Determine if the ttm_bo_lock_delayed_workqueue function exists.
+            #
+            # Changed by commit cd3a8a596214e6a338a22104936c40e62bdea2b6 ("drm/ttm:
+            # remove ttm_bo_(un)lock_delayed_workqueue") in v6.1-rc8
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            int conftest_ttm_bo_lock_delayed_workqueue(void) {
+                return ttm_bo_lock_delayed_workqueue();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_DELAYED_WORKQUEUE" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
