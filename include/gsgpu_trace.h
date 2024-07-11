@@ -6,6 +6,7 @@
 #include <linux/tracepoint.h>
 
 #include "gsgpu_vm_it.h"
+#include "gsgpu_helper.h"
 
 #undef TRACE_SYSTEM
 #define TRACE_SYSTEM gsgpu
@@ -104,7 +105,7 @@ TRACE_EVENT(gsgpu_bo_create,
 	    TP_fast_assign(
 			   __entry->bo = bo;
 			   __entry->pages = bo->tbo.num_pages;
-			   __entry->type = bo->tbo.mem.mem_type;
+			   __entry->type = lg_get_bo_mem_type(bo);
 			   __entry->prefer = bo->preferred_domains;
 			   __entry->allow = bo->allowed_domains;
 			   __entry->visible = bo->flags;

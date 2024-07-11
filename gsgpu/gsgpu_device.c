@@ -1515,7 +1515,7 @@ static int gsgpu_zip_gem_bo_validate(int id, void *ptr, void *data)
 	struct drm_mm_node *node = NULL;
 	unsigned domain;
 
-	domain = gsgpu_mem_type_to_domain(bo->tbo.mem.mem_type);
+	domain = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
 
 	if (bo->flags & GSGPU_GEM_CREATE_COMPRESSED_MASK) {
 
@@ -1534,7 +1534,7 @@ static int gsgpu_zip_gem_bo_validate(int id, void *ptr, void *data)
 			unsigned fpfn, lpfn;
 
 			fpfn = bo->node_offset;
-			lpfn = bo->node_offset + bo->tbo.num_pages;
+			lpfn = bo->node_offset + lg_get_bo_num_pages(bo);
 
 			if (fpfn > bo->placements[i].fpfn)
 				bo->placements[i].fpfn = fpfn;
@@ -1567,15 +1567,13 @@ static int gsgpu_zip_gem_bo_evict(int id, void *ptr, void *data)
 	struct drm_mm_node *node = NULL;
 	unsigned domain;
 
-	domain = gsgpu_mem_type_to_domain(bo->tbo.mem.mem_type);
+	domain = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
 
 	if (bo->flags & GSGPU_GEM_CREATE_COMPRESSED_MASK && domain == GSGPU_GEM_DOMAIN_VRAM) {
 
 		gsgpu_bo_reserve(bo, false);
 
-		node = bo->tbo.mem.mm_node;
-
-		bo->node_offset = node->start;
+		bo->node_offset = lg_get_bo_node_start(bo);
 
 		for (i = 0; i < bo->placement.num_placement; i++) {
 			bo->placements[i].lpfn = 0;
@@ -1966,7 +1964,7 @@ static int gsgpu_device_recover_vram_from_shadow(struct gsgpu_device *adev,
 	r = gsgpu_bo_reserve(bo, true);
 	if (r)
 		return r;
-	domain = gsgpu_mem_type_to_domain(bo->tbo.mem.mem_type);
+	domain = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
 	/* if bo has been evicted, then no need to recover */
 	if (domain == GSGPU_GEM_DOMAIN_VRAM) {
 		r = gsgpu_bo_validate(bo->shadow);

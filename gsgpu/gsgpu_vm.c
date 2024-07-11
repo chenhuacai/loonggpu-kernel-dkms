@@ -132,7 +132,7 @@ static void gsgpu_vm_bo_base_init(struct gsgpu_vm_bo_base *base,
 		return;
 
 	if (bo->preferred_domains &
-	    gsgpu_mem_type_to_domain(bo->tbo.mem.mem_type))
+	    gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo)))
 		return;
 
 	/*
@@ -1443,7 +1443,7 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 	 * next command submission.
 	 */
 	if (bo && bo_resv == root_resv) {
-		u32 mem_type = bo->tbo.mem.mem_type;
+		u32 mem_type = lg_get_bo_mem_type(bo);
 
 		if (!(bo->preferred_domains & gsgpu_mem_type_to_domain(mem_type)))
 			list_add_tail(&bo_va->base.vm_status, &vm->evicted);

@@ -164,7 +164,7 @@ static inline u64 gsgpu_bo_mmap_offset(struct gsgpu_bo *bo)
  */
 static inline bool gsgpu_bo_gpu_accessible(struct gsgpu_bo *bo)
 {
-	switch (bo->tbo.mem.mem_type) {
+	switch (lg_get_bo_mem_type(bo)) {
 	case TTM_PL_TT: return gsgpu_gtt_mgr_has_gart_addr(&bo->tbo.mem);
 	case TTM_PL_VRAM: return true;
 	default: return false;
@@ -181,7 +181,7 @@ static inline bool gsgpu_bo_in_cpu_visible_vram(struct gsgpu_bo *bo)
 	struct drm_mm_node *node = bo->tbo.mem.mm_node;
 	unsigned long pages_left;
 
-	if (bo->tbo.mem.mem_type != TTM_PL_VRAM)
+	if (lg_get_bo_mem_type(bo) != TTM_PL_VRAM)
 		return false;
 
 	for (pages_left = bo->tbo.mem.num_pages; pages_left;

@@ -447,7 +447,7 @@ static bool gsgpu_cs_try_evict(struct gsgpu_cs_parser *p,
 		if (bo->pin_count)
 			continue;
 
-		other = gsgpu_mem_type_to_domain(bo->tbo.mem.mem_type);
+		other = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
 
 		/* Check if this BO is in one of the domains we need space for */
 		if (!(other & domain))

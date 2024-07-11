@@ -770,7 +770,7 @@ static int gsgpu_debugfs_gem_bo_info(int id, void *ptr, void *data)
 	const char *placement;
 	unsigned pin_count;
 
-	domain = gsgpu_mem_type_to_domain(bo->tbo.mem.mem_type);
+	domain = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
 	switch (domain) {
 	case GSGPU_GEM_DOMAIN_VRAM:
 		placement = "VRAM";

@@ -1924,7 +1924,7 @@ int gsgpu_fill_buffer(struct gsgpu_bo *bo,
 		return -EINVAL;
 	}
 
-	if (bo->tbo.mem.mem_type == TTM_PL_TT) {
+	if (lg_get_bo_mem_type(bo) == TTM_PL_TT) {
 		r = gsgpu_ttm_alloc_gart(&bo->tbo);
 		if (r)
 			return r;

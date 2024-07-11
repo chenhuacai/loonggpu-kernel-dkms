@@ -537,4 +537,14 @@ static inline void lg_dc_mode_config_init_fb_base(struct gsgpu_device *adev)
 #endif
 }
 
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+#define lg_get_bo_mem_type(bo)		bo->tbo.resource->mem_type
+#define lg_get_bo_node_start(bo)	to_ttm_range_mgr_node(bo->tbo.resource)->mm_nodes->start
+#define lg_get_bo_num_pages(bo)		bo->tbo.num_pages
+#else
+#define lg_get_bo_mem_type(bo)		bo->tbo.mem.mem_type
+#define lg_get_bo_node_start(bo)	((struct drm_mm_node *)(bo->tbo.mem.mm_node))->start
+#define lg_get_bo_num_pages(bo)		bo->tbo.ttm->num_pages
+#endif
+
 #endif /* __GSGPU_HELPER_H__ */
