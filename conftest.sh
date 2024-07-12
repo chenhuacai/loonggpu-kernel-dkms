@@ -1670,6 +1670,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_DEVICE_HAS_LRU_LOCK" "" "types"
         ;;
 
+	dma_resv_get_excl)
+            #
+            # Determine if dma_resv_get_excl() is present.
+            #
+            # dma_resv_get_excl is removed
+            # by commit 2254e49cef7015d7697bd1617d19e620e2788ec5 ("dma-resv: Fix kerneldoc") in v5.13-rc5
+            #
+            CODE="
+            #include <linux/dma-resv.h>
+            static inline struct dma_fence *conftest_dma_resv_get_excl(void) {
+                return dma_resv_get_excl();
+            }"
+            compile_check_conftest "$CODE" "LG_DMA_RESV_GET_EXCL_PRESENT" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

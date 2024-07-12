@@ -36,10 +36,12 @@ lg_dma_resv_get_list(lg_dma_resv_t *resv)
 static inline struct dma_fence *
 lg_dma_resv_get_excl(lg_dma_resv_t *obj)
 {
-#if defined(LG_LINUX_DMA_RESV_H_PRESENT)
+#if defined(LG_LINUX_DMA_RESV_H_PRESENT) && defined(LG_DMA_RESV_GET_EXCL_PRESENT)
 	return dma_resv_get_excl(obj);
-#else
+#elif defined(LG_LINUX_RESERVATION_H_PRESENT)
 	return reservation_object_get_excl(obj);
+#else
+	return NULL;
 #endif
 }
 
