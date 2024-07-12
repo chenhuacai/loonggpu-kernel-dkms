@@ -127,7 +127,7 @@ static void dc_plane_destroy(struct drm_plane *plane)
 static const struct drm_plane_funcs dc_plane_funcs = {
 	.update_plane = drm_atomic_helper_update_plane,
 	.disable_plane = drm_atomic_helper_disable_plane,
-	.destroy = dc_plane_destroy,
+	lg_setting_dc_destroy,
 	.reset = drm_atomic_helper_plane_reset,
 	.atomic_duplicate_state = drm_atomic_helper_plane_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_plane_destroy_state,

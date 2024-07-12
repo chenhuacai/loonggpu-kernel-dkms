@@ -574,4 +574,11 @@ static inline void lg_spin_lock_glob_lock(struct ttm_bo_global *glob,
 	spin_lock(&glob->lru_lock);
 #endif
 }
+
+#if defined(LG_DRM_PLANE_HELPER_DESTROY)
+#define lg_setting_dc_destroy  .destroy = drm_plane_helper_destroy
+#else
+#define lg_setting_dc_destroy  .destroy = dc_plane_destroy
+#endif
+
 #endif /* __GSGPU_HELPER_H__ */

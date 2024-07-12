@@ -1685,6 +1685,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DMA_RESV_GET_EXCL_PRESENT" "" "functions"
         ;;
 
+        drm_plane_helper_destroy)
+            #
+            # Determine if drm_plane_helper_destroy exists.
+            #
+            # Changed by commit 30c637151cfac8da3588f3773462e705a4ff2f59 ("drm/plane-helper:
+            # Export individual helpers") in v5.19
+            #
+            CODE="
+            #include <drm/drm_plane_helper.h>
+            #include <drm/drm_plane.h>
+            typeof(drm_plane_helper_destroy) conftest_drm_plane_helper_destroy;
+            void conftest_drm_plane_helper_destroy(struct drm_plane *plane) {
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_PLANE_HELPER_DESTROY" "" "type"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
