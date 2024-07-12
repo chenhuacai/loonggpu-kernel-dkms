@@ -250,6 +250,7 @@ LG_HEADER_PRESENCE_TESTS = \
  drm/drm_mode_config.h \
  drm/drm_modeset_lock.h \
  drm/drm_atomic_uapi.h \
+ drm/display/drm_dp_mst_helper.h \
  dt-bindings/interconnect/tegra_icc_id.h \
  generated/autoconf.h \
  generated/compile.h \
