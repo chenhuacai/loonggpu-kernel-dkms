@@ -3,6 +3,7 @@
 
 #include "gsgpu_drm.h"
 #include "gsgpu.h"
+#include "gsgpu_helper.h"
 
 #define GSGPU_BO_INVALID_OFFSET	LONG_MAX
 #define GSGPU_BO_MAX_PLACEMENTS	3

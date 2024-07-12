@@ -277,11 +277,11 @@ int gsgpu_vm_validate_pt_bos(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 			if (r)
 				break;
 
-			spin_lock(&glob->lru_lock);
+			lg_spin_lock_glob_lock(glob, ldev);
 			lg_ttm_bo_move_to_lru_tail(&bo->tbo, NULL);
 			if (bo->shadow)
 				lg_ttm_bo_move_to_lru_tail(&bo->shadow->tbo, NULL);
-			spin_unlock(&glob->lru_lock);
+			lg_spin_lock_glob_lock(glob, ldev);
 		}
 
 		if (bo->tbo.type != ttm_bo_type_kernel) {
@@ -293,7 +293,7 @@ int gsgpu_vm_validate_pt_bos(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 		}
 	}
 
-	spin_lock(&glob->lru_lock);
+	lg_spin_lock_glob_lock(glob, ldev);
 	list_for_each_entry(bo_base, &vm->idle, vm_status) {
 		struct gsgpu_bo *bo = bo_base->bo;
 
@@ -304,7 +304,7 @@ int gsgpu_vm_validate_pt_bos(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 		if (bo->shadow)
 			lg_ttm_bo_move_to_lru_tail(&bo->shadow->tbo, NULL);
 	}
-	spin_unlock(&glob->lru_lock);
+	lg_spin_lock_glob_lock(glob, ldev);
 
 	return r;
 }

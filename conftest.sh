@@ -1654,6 +1654,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_PCI_SET_DMA_MASK" "" "functions"
         ;;
 
+        ttm_device_has_lru_lock)
+            #
+            # Determine if the ttm_device->lru_lock exists
+            #
+            # by commit a1f091f8ef2b680a5184db065527612247cb4cae  ("drm/ttm:
+            # switch to per device LRU lock")
+            # in v5.12-rc5
+            CODE="
+            #include <drm/ttm/ttm_device.h>
+            #include <linux/spinlock_types.h>
+            int conftest_ttm_device_has_lru_lock(void) {
+                return offsetof(struct ttm_device, lru_lock);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_DEVICE_HAS_LRU_LOCK" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

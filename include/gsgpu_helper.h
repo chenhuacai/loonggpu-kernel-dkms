@@ -565,4 +565,13 @@ static inline int lg_pci_set_consistent_dma_mask(struct pci_dev *pci_dev, struct
 #endif
 }
 
+static inline void lg_spin_lock_glob_lock(struct ttm_bo_global *glob,
+					  struct gsgpu_device *adev)
+{
+#if defined(LG_TTM_DEVICE_HAS_LRU_LOCK)
+	spin_lock(&adev->mman.bdev.lru_lock);
+#else
+	spin_lock(&glob->lru_lock);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */
