@@ -547,4 +547,22 @@ static inline void lg_dc_mode_config_init_fb_base(struct gsgpu_device *adev)
 #define lg_get_bo_num_pages(bo)		bo->tbo.ttm->num_pages
 #endif
 
+static inline int lg_pci_set_dma_mask(struct pci_dev *pci_dev, struct device *dev, u64 mask)
+{
+#if defined(LG_PCI_SET_DMA_MASK)
+	return pci_set_dma_mask(pci_dev, mask);
+#else
+	return dma_set_mask(dev, mask);
+#endif
+}
+
+static inline int lg_pci_set_consistent_dma_mask(struct pci_dev *pci_dev, struct device *dev, u64 mask)
+{
+#if defined(LG_PCI_SET_DMA_MASK)
+	return pci_set_consistent_dma_mask(pci_dev, mask);
+#else
+	return dma_set_coherent_mask(dev, mask);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

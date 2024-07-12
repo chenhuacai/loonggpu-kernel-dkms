@@ -128,3 +128,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += vga_client_register
 LG_CONFTEST_TYPE_COMPILE_TESTS += fb_info_has_apertures
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_fb_helper_prepare
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_mode_config_has_fb_base
+LG_CONFTEST_TYPE_COMPILE_TESTS += pci_set_dma_mask

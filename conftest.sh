@@ -1639,6 +1639,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_MODE_CONFIG_HAS_FB_BASE" "" "types"
         ;;
 
+        pci_set_dma_mask)
+            #
+            # Determine if the pci_set_dma_mask() function is present.
+            #
+            # by commit 7968778914e53788a01c2dee2692cab157de9ac0 ("PCI: Remove
+            #  the deprecated "pci-dma-compat.h" API") in v5.18-rc1
+            #
+            CODE="
+            #include <linux/pci-dma-compat.h>
+            static inline int conftest_pci_set_dma_mask(struct pci_dev *dev, u64 mask) {
+		return pci_set_dma_mask(dev, mask);
+            }"
+            compile_check_conftest "$CODE" "LG_PCI_SET_DMA_MASK" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
