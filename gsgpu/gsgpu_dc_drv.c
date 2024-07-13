@@ -605,8 +605,6 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 		dc_crtc_enable(acrtc, false);
 		msleep(20);
 		dc_submit_timing_update(adev->dc, acrtc->crtc_id, &timing);
-		msleep(50);
-		dc_crtc_enable(acrtc, true);
 
 		bridge = adev->mode_info.encoders[acrtc->crtc_id]->bridge;
 		if (bridge)
