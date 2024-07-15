@@ -1701,6 +1701,41 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_PLANE_HELPER_DESTROY" "" "type"
         ;;
 
+        ttm_range_mgr_node)
+            #
+            # Determine if ttm_range_mgr_node structure exists.
+            #
+            # Changed by commit 3eb7d96e94150304011d214750b45766cf62d9c9 ("drm/ttm:
+            # flip over the range manager to self allocated nodes") in v5.13-rc1
+            #
+            CODE="
+            #include <drm/ttm/ttm_range_manager.h>
+            struct ttm_range_mgr_node node;
+            "
+            compile_check_conftest "$CODE" "LG_TTM_RANGE_MGR_NODE" "" "types"
+        ;;
+
+        ttm_resource_manager_func_alloc_has_res_arg)
+            #
+            # Determine if ttm_resource_manager_func->alloc() has res member.
+            #
+            # Changed by commit cb1c81467af355829a4a9d8fa3f92ffab355d93c ("drm/ttm:
+            # flip the switch for driver allocated resources v2") in v5.13-rc5
+            #
+            CODE="
+            #include <drm/ttm/ttm_resource.h>
+            struct ttm_resource_manager_func *func;
+            typeof(*func->alloc) conftest_ttm_resource_manager_func_alloc_has_res_arg;
+            int conftest_ttm_resource_manager_func_alloc_has_res_arg(
+                                      struct ttm_resource_manager *man,
+                                      struct ttm_buffer_object *bo,
+                                      const struct ttm_place *place,
+                                      struct ttm_resource **res) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_MAN_FUNC_ALLOC_HAS_RES" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

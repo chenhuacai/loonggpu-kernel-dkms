@@ -1,11 +1,6 @@
 #include "gsgpu.h"
 #include "gsgpu_gtt_mgr_helper.h"
 
-struct gsgpu_gtt_node {
-	struct drm_mm_node node;
-	struct ttm_buffer_object *tbo;
-};
-
 /**
  * gsgpu_gtt_mgr_init - init GTT manager and DRM MM
  *
@@ -71,9 +66,9 @@ int gsgpu_gtt_mgr_fini(lg_ttm_manager_t *man)
  */
 bool gsgpu_gtt_mgr_has_gart_addr(lg_ttm_mem_t *mem)
 {
-	struct gsgpu_gtt_node *node = mem->mm_node;
+	struct drm_mm_node *node = lg_res_to_drm_node(mem);
 
-	return (node->node.start != GSGPU_BO_INVALID_OFFSET);
+	return (node->start != GSGPU_BO_INVALID_OFFSET);
 }
 
 /**
@@ -140,48 +135,53 @@ static int gsgpu_gtt_mgr_alloc(lg_ttm_manager_t *man,
 static int gsgpu_gtt_mgr_new(lg_ttm_manager_t *man,
 			      struct ttm_buffer_object *tbo,
 			      const struct ttm_place *place,
-			      lg_ttm_mem_t *mem)
+			      lg_gtt_mgr_new_mem_reg)
 {
 	struct gsgpu_gtt_mgr *mgr = lg_man_to_gtt_mgr(man);
-	struct gsgpu_gtt_node *node;
+	lg_gsgpu_gtt_node *gtt_node;
+	struct drm_mm_node *mm_node;
 	int r;
+	uint32_t num_pages = lg_gtt_get_pages(tbo, mem);
 
 	spin_lock(&mgr->lock);
-	if ((&tbo->mem == mem || tbo->mem.mem_type != TTM_PL_TT) &&
-	    atomic64_read(&mgr->available) < mem->num_pages) {
+	if ((lg_gtt_mgr_new_check_mem || tbo->mem.mem_type != TTM_PL_TT) &&
+	    atomic64_read(&mgr->available) < num_pages) {
 		spin_unlock(&mgr->lock);
 		return LG_GTT_MGR_NEW_RET_VAL;
 	}
-	atomic64_sub(mem->num_pages, &mgr->available);
+	atomic64_sub(num_pages, &mgr->available);
 	spin_unlock(&mgr->lock);
 
-	node = kzalloc(sizeof(*node), GFP_KERNEL);
-	if (!node) {
+	r = lg_alloc_gtt_node(gtt_node);
+	if (r) {
 		r = -ENOMEM;
 		goto err_out;
 	}
 
-	node->node.start = GSGPU_BO_INVALID_OFFSET;
-	node->node.size = mem->num_pages;
-	node->tbo = tbo;
-	mem->mm_node = node;
+	lg_ttm_resource_init(tbo, place, gtt_node);
+	mm_node = lg_gtt_node_to_drm_node(gtt_node);
+	mm_node->start = GSGPU_BO_INVALID_OFFSET;
+	mm_node->size = num_pages;
+	lg_gtt_node_set_tbo(tbo)
+	lg_gtt_node_set_mm_node(gtt_node)
 
 	if (place->fpfn || place->lpfn || place->flags & TTM_PL_FLAG_TOPDOWN) {
-		r = gsgpu_gtt_mgr_alloc(man, tbo, place, mem);
+		r = gsgpu_gtt_mgr_alloc(man, tbo, place, lg_gtt_mgr_alloc_arg);
 		if (unlikely(r)) {
-			kfree(node);
-			mem->mm_node = NULL;
+			kfree(gtt_node);
+			lg_gtt_node_set_mm_node(NULL)
 			r = 0;
 			goto err_out;
 		}
 	} else {
-		mem->start = node->node.start;
+		lg_gtt_node_set_mm_start(mm_node->start)
 	}
 
+	lg_gtt_mgr_set_res_ptr
 	return 0;
 err_out:
-	atomic64_add(mem->num_pages, &mgr->available);
-
+	atomic64_add(num_pages, &mgr->available);
+	lg_ttm_resource_fini(man, gtt_node);
 	return r;
 }
 
@@ -199,19 +199,21 @@ static void gsgpu_gtt_mgr_del(lg_ttm_manager_t *man,
 			       lg_ttm_mem_t *mem)
 {
 	struct gsgpu_gtt_mgr *mgr = lg_man_to_gtt_mgr(man);
-	struct gsgpu_gtt_node *node = mem->mm_node;
+	lg_gsgpu_gtt_node *node = lg_res_to_gtt_node(mem);
+	struct drm_mm_node *mm_node;
 
 	if (!node)
 		return;
 
+	mm_node = lg_gtt_node_to_drm_node(node);
 	spin_lock(&mgr->lock);
-	if (node->node.start != GSGPU_BO_INVALID_OFFSET)
-		drm_mm_remove_node(&node->node);
+	if (mm_node->start != GSGPU_BO_INVALID_OFFSET)
+		drm_mm_remove_node(mm_node);
 	spin_unlock(&mgr->lock);
-	atomic64_add(mem->num_pages, &mgr->available);
-
+	atomic64_add(lg_gtt_del_mgr_num_pages, &mgr->available);
+	lg_ttm_resource_fini(man, node);
 	kfree(node);
-	mem->mm_node = NULL;
+	lg_gtt_node_set_mm_node(NULL)
 }
 
 /**
@@ -232,14 +234,14 @@ uint64_t gsgpu_gtt_mgr_usage(lg_ttm_manager_t *man)
 int gsgpu_gtt_mgr_recover(lg_ttm_manager_t *man)
 {
 	struct gsgpu_gtt_mgr *mgr = lg_man_to_gtt_mgr(man);
-	struct gsgpu_gtt_node *node;
+	lg_gsgpu_gtt_node *node;
 	struct drm_mm_node *mm_node;
 	int r = 0;
 
 	spin_lock(&mgr->lock);
 	drm_mm_for_each_node(mm_node, &mgr->mm) {
-		node = container_of(mm_node, struct gsgpu_gtt_node, node);
-		r = gsgpu_ttm_recover_gart(node->tbo);
+		node = lg_drm_node_to_gtt_node(mm_node);
+		r = gsgpu_ttm_recover_gart(lg_gtt_node_to_tbo(node));
 		if (r)
 			break;
 	}
