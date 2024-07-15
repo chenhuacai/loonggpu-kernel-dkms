@@ -33,7 +33,6 @@ struct lg2xx_mqd {
 	uint32_t wr_ptr_lo;
 	uint32_t wr_ptr_hi;
 	uint32_t length;
-	uint32_t status;
 	uint32_t pasid;
 	uint32_t queue_id;
 	uint32_t queue_type;

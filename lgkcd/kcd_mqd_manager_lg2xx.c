@@ -86,9 +86,9 @@ static void update_mqd(struct mqd_manager *mm, void *mqd,
 	m->rd_ptr_hi = upper_32_bits((uint64_t)q->read_ptr);
 	m->wr_ptr_lo = lower_32_bits((uint64_t)q->write_ptr);
 	m->wr_ptr_hi = upper_32_bits((uint64_t)q->write_ptr);
-	m->status = q->is_active = QUEUE_IS_ACTIVE(*q);
+	q->is_active = QUEUE_IS_ACTIVE(*q);
 	m->queue_id = q->queue_id;
-	m->queue_type = q->type;
+	m->queue_type = q->type | (q->is_active ? 0x10 : 0x00);
 }
 
 static void restore_mqd(struct mqd_manager *mm, void **mqd,
