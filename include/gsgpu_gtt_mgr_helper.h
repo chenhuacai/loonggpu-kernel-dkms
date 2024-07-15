@@ -94,6 +94,19 @@ static inline void lg_gtt_mgr_func_setting(lg_ttm_manager_t *man,
 #endif
 }
 
+static inline void lg_ttm_resource_manager_init(lg_ttm_manager_t *man,
+                                                struct gsgpu_device *adev,
+                                                unsigned long size)
+{
+#if !defined(LG_TTM_BO_INIT_MM)
+#if defined(LG_TTM_RESOURCE_MANAGER_INIT_HAS_BDEV)
+	ttm_resource_manager_init(man, &adev->mman.bdev, size);
+#else
+	ttm_resource_manager_init(man, size);
+#endif
+#endif
+}
+
 static inline void lg_gtt_mgr_init_set_man_and_used(lg_ttm_manager_t *man,
 					struct ttm_bo_device *bdev)
 {

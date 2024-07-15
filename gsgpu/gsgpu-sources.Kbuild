@@ -52,6 +52,7 @@ GSGPU_SOURCES += gsgpu/gsgpu_ttm.c
 GSGPU_SOURCES += gsgpu/gsgpu_vm.c
 GSGPU_SOURCES += gsgpu/gsgpu_vm_it.c
 GSGPU_SOURCES += gsgpu/gsgpu_vram_mgr.c
+GSGPU_SOURCES += gsgpu/gsgpu_vram_mgr_buddy.c
 GSGPU_SOURCES += gsgpu/gsgpu_xdma.c
 GSGPU_SOURCES += gsgpu/gsgpu_zip.c
 GSGPU_SOURCES += gsgpu/gsgpu_zip_meta.c

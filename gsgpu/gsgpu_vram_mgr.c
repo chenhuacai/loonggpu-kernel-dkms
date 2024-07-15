@@ -12,13 +12,17 @@
 int gsgpu_vram_mgr_init(lg_ttm_manager_t *man,
 				unsigned long p_size)
 {
+	int r;
 	struct gsgpu_vram_mgr *mgr;
+	struct gsgpu_device *adev;
 
 	lg_vram_mgr_init_mgr(man, mgr);
+	adev = lg_vram_mgr_man_to_gsgpu(man, mgr);
 
-	lg_vram_mgr_init_man_func(man, p_size, &gsgpu_vram_mgr_func);
-	drm_mm_init(&mgr->mm, 0, p_size);
-	spin_lock_init(&mgr->lock);
+	lg_vram_mgr_init_man_func(man, adev, p_size, &gsgpu_vram_mgr_func);
+	lg_vram_init_mgr(mgr);
+	r = lg_vram_init_mgr_mm(mgr, 0, p_size);
+		return r;
 	lg_vram_mgr_init_drv_ptr_used(man, mgr);
 	return 0;
 }
@@ -40,9 +44,7 @@ int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man)
 	if (ret)
 		return ret;
 
-	spin_lock(&mgr->lock);
-	drm_mm_takedown(&mgr->mm);
-	spin_unlock(&mgr->lock);
+	lg_vram_mm_fini(mgr);
 	lg_vram_mgr_fini_free(man, mgr);
 	return 0;
 }
@@ -56,10 +58,10 @@ int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man)
  * Calculate how many bytes of the MM node are inside visible VRAM
  */
 static u64 gsgpu_vram_mgr_vis_size(struct gsgpu_device *adev,
-				    struct drm_mm_node *node)
+				   lg_vram_mgr_vis_size_arg)
 {
-	uint64_t start = node->start << PAGE_SHIFT;
-	uint64_t end = (node->size + node->start) << PAGE_SHIFT;
+	uint64_t start = lg_vram_mgr_vis_size_start;
+	uint64_t end = lg_vram_mgr_vis_size_end;
 
 	if (start >= adev->gmc.visible_vram_size)
 		return 0;
@@ -79,9 +81,7 @@ static u64 gsgpu_vram_mgr_vis_size(struct gsgpu_device *adev,
 u64 gsgpu_vram_mgr_bo_visible_size(struct gsgpu_bo *bo)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
-	lg_ttm_mem_t *mem = &bo->tbo.mem;
-	struct drm_mm_node *nodes = mem->mm_node;
-	unsigned pages = mem->num_pages;
+	lg_ttm_mem_t *mem = lg_bo_to_mem;
 	u64 usage;
 
 	if (gsgpu_gmc_vram_full_visible(&adev->gmc))
@@ -90,9 +90,7 @@ u64 gsgpu_vram_mgr_bo_visible_size(struct gsgpu_bo *bo)
 	if (mem->start >= adev->gmc.visible_vram_size >> PAGE_SHIFT)
 		return 0;
 
-	for (usage = 0; nodes && pages; pages -= nodes->size, nodes++)
-		usage += gsgpu_vram_mgr_vis_size(adev, nodes);
-
+	lg_vram_mgr_get_usage_size
 	return usage;
 }
 
