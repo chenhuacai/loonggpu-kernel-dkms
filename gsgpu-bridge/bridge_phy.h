@@ -33,6 +33,8 @@
 #define ENCODER_OBJECT_ID_EDP_TRANSPARENT 0x4F
 /* HDMI to LVDS */
 #define ENCODER_OBJECT_ID_LVDS_LT8619 0x50
+/* DVO to DP */
+#define ENCODER_OBJECT_ID_DP_LT8718 0x60
 #define ENCODER_OBJECT_ID_MAX 0xFF
 
 #define NAME_SIZE_MAX 50U
@@ -287,6 +289,7 @@ int bridge_phy_lt6711_init(struct gsgpu_dc_bridge *dc_bridge);
 int bridge_phy_lt9721_init(struct gsgpu_dc_bridge *res);
 int bridge_phy_lt8619_init(struct gsgpu_dc_bridge *dc_bridge);
 int bridge_phy_ncs8805_init(struct gsgpu_dc_bridge *dc_bridge);
+int bridge_phy_lt8718_init(struct gsgpu_dc_bridge *dc_bridge);
 void bridge_phy_mode_set(struct gsgpu_bridge_phy *phy,
 				struct drm_display_mode *mode,
 				struct drm_display_mode *adj_mode);

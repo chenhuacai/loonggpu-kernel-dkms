@@ -154,7 +154,8 @@ enum vbios_encoder_object {
 	EDP_NCS8805 = 0X40,
 	EDP_LT9721 = 0X42,
 	EDP_LT6711 = 0X43,
-	LVDS_LT8619 = 0x50
+	LVDS_LT8619 = 0x50,
+	DP_LT8718 = 0x60
 };
 
 enum vbios_hotplug {

@@ -84,7 +84,22 @@ static struct drm_connector_helper_funcs bridge_phy_connector_helper_funcs = {
 static enum drm_connector_status
 bridge_phy_connector_detect(struct drm_connector *connector, bool force)
 {
-	return connector_status_connected;
+	struct gsgpu_device *adev = connector->dev->dev_private;
+	struct gsgpu_bridge_phy *phy = NULL;
+	enum drm_connector_status status = connector_status_connected;
+	int link = connector->index;
+
+	phy = adev->mode_info.encoders[link]->bridge;
+	if (phy && phy->res && phy->res->encoder_obj == ENCODER_OBJECT_ID_DP_LT8718) {
+		if (phy->hpd_funcs && phy->hpd_funcs->get_hpd_status) {
+			status = phy->hpd_funcs->get_hpd_status(phy)
+				? connector_status_connected
+				: connector_status_disconnected;
+		} else
+			status = connector_status_connected;
+	}
+
+	return status;
 }
 
 static const struct drm_connector_funcs bridge_phy_connector_funcs = {
@@ -305,6 +320,8 @@ static char *get_encoder_chip_name(int encoder_obj)
 		return "lt6711";
 	case ENCODER_OBJECT_ID_LVDS_LT8619:
 		return "lt8619";
+	case ENCODER_OBJECT_ID_DP_LT8718:
+		return "lt8718";
 	case ENCODER_OBJECT_ID_VGA_TRANSPARENT:
 		return "vga";
 	case ENCODER_OBJECT_ID_DVI_TRANSPARENT:
@@ -579,6 +596,9 @@ static int bridge_phy_encoder_obj_select(struct gsgpu_dc_bridge *dc_bridge)
 	case ENCODER_OBJECT_ID_EDP_NCS8805:
 		ret = bridge_phy_ncs8805_init(dc_bridge);
 		break;
+	case ENCODER_OBJECT_ID_DP_LT8718:
+		ret = bridge_phy_lt8718_init(dc_bridge);
+		break;
 	case ENCODER_OBJECT_ID_NONE:
 	case ENCODER_OBJECT_ID_VGA_TRANSPARENT:
 	case ENCODER_OBJECT_ID_HDMI_TRANSPARENT:
@@ -693,6 +713,7 @@ struct gsgpu_dc_bridge
 	case ENCODER_OBJECT_ID_EDP_LT6711:
 	case ENCODER_OBJECT_ID_EDP_LT9721:
 	case ENCODER_OBJECT_ID_EDP_NCS8805:
+	case ENCODER_OBJECT_ID_DP_LT8718:
 		dc->link_info[link].encoder->has_ext_encoder = true;
 		break;
 	default:

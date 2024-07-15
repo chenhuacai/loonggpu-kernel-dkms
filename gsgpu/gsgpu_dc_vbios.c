@@ -1148,6 +1148,7 @@ sysconf:
 		case EDP_LT6711:
 		case LVDS_LT8619:
 		case EDP_NCS8805:
+		case DP_LT8718:
 			support = true;
 			break;
 		default:
