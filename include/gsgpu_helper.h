@@ -730,4 +730,14 @@ static void lg_unmap_page(struct gsgpu_device *adev)
 						acc_size, NULL, bp->resv, &gsgpu_bo_destroy)
 #endif
 
+static inline size_t lg_ttm_bo_dma_acc_size(struct gsgpu_device *adev, unsigned long bo_size,
+				unsigned struct_size)
+{
+#if defined(LG_HAS_TTM_BO_DMA_ACC_SIZE) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
+	return ttm_bo_dma_acc_size(&adev->mman.bdev, bo_size, struct_size);
+#else
+	return 0;
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

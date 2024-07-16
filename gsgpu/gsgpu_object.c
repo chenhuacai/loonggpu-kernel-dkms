@@ -418,7 +418,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 
 	*bo_ptr = NULL;
 
-	acc_size = ttm_bo_dma_acc_size(&adev->mman.bdev, size,
+	acc_size = lg_ttm_bo_dma_acc_size(adev, size,
 				       sizeof(struct gsgpu_bo));
 
 	bo = kzalloc(sizeof(struct gsgpu_bo), GFP_KERNEL);

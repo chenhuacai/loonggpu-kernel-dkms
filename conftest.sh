@@ -1884,6 +1884,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_INIT_RESERVED_HAS_SIZE" "" "types"
         ;;
 
+        ttm_bo_dma_acc_size)
+            #
+            # Determine if ttm_bo_dma_acc_size exists.
+            #
+            # Changed by commit f07069da6b4c5f937d6df2de6504394845513964 ("drm/
+            # ttm: move memory accounting into vmwgfx v4") in 5.11
+            # remove in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            size_t conftest_ttm_bo_dma_acc_size(void) {
+                return ttm_bo_dma_acc_size();
+            }"
+            compile_check_conftest "$CODE" "LG_HAS_TTM_BO_DMA_ACC_SIZE" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
