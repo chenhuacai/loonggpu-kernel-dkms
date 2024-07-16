@@ -87,6 +87,7 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_mmap
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_prime_sg_to_dma_addr_array
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += pci_map_page
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_dma_acc_size
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += dma_resv_reserve_fences
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers

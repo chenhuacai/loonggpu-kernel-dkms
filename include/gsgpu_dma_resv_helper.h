@@ -49,7 +49,11 @@ static inline int
 lg_dma_resv_reserve_shared(lg_dma_resv_t *obj, unsigned int num_fences)
 {
 #if defined(LG_LINUX_DMA_RESV_H_PRESENT)
+#if defined(LG_HAS_DMA_RESV_RESERVE_FENCES)
+	return dma_resv_reserve_fences(obj, num_fences);
+#else
 	return dma_resv_reserve_shared(obj, num_fences);
+#endif
 #else
 	return reservation_object_reserve_shared(obj);
 #endif

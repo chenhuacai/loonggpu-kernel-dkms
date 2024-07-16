@@ -1900,6 +1900,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_HAS_TTM_BO_DMA_ACC_SIZE" "" "functions"
         ;;
 
+        dma_resv_reserve_fences)
+            #
+            # Determine if dma_resv_reserve_fences exists.
+            #
+            # Changed by commit c8d4c18bfbc4ab467188dbe45cc8155759f49d9e ("dma-buf/
+            # drivers: make reserving a shared slot mandatory v4") in 5.18-rc2
+            # proting in 6.6
+            #
+            CODE="
+            #include <linux/dma-resv.h>
+            int conftest_dma_resv_reserve_fences(void) {
+                return dma_resv_reserve_fences();
+            }"
+            compile_check_conftest "$CODE" "LG_HAS_DMA_RESV_RESERVE_FENCES" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
