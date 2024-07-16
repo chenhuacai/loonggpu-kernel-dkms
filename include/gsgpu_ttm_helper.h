@@ -158,8 +158,10 @@ static inline long lg_get_user_pages_remote(struct task_struct *tsk, struct mm_s
 {
 #if defined(LG_GET_USER_PAGES_REMOTE_HAS_TSK)
 	return get_user_pages_remote(tsk, mm, start, nr_pages, gup_flags, pages, vmas, locked);
-#else
+#elif defined(LG_GET_USER_PAGES_REMOTE_HAS_VMAS)
 	return get_user_pages_remote(mm, start, nr_pages, gup_flags, pages, vmas, locked);
+#else
+	return get_user_pages_remote(mm, start, nr_pages, gup_flags, pages, locked);
 #endif
 }
 

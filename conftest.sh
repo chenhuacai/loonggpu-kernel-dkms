@@ -1768,6 +1768,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_MMAP" "" "functions"
         ;;
 
+        get_user_pages_remote_has_vmas)
+            #
+            # Determine if get_user_pages_remote function has task argument.
+            #
+            # Changed by commit ca5e863233e8f6acd1792fd85d6bc2729a1b2c10 ("mm/
+            # gup: remove vmas parameter from get_user_pages_remote()") in 6.4-rc6
+            # porting in 6.6
+            #
+            CODE="
+            #include <linux/mm.h>
+            void conftest_get_user_pages_remote_has_vmas(void) {
+                return get_user_pages_remote(NULL, 0, 0, 0, NULL, NULL, NULL);
+            }"
+            compile_check_conftest "$CODE" "LG_GET_USER_PAGES_REMOTE_HAS_VMAS" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
