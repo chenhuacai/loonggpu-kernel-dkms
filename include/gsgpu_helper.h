@@ -716,4 +716,18 @@ static void lg_unmap_page(struct gsgpu_device *adev)
 #endif
 }
 
+#if defined(LG_TTM_BO_INIT_RESERVED_HAS_SIZE)
+#define lg_ttm_bo_init_reserved ttm_bo_init_reserved(&adev->mman.bdev, \
+						&bo->tbo, size, bp->type, \
+						&bo->placement, \
+						page_align, \
+						&ctx, acc_size, \
+						NULL, bp->resv, &gsgpu_bo_destroy)
+#else
+#define lg_ttm_bo_init_reserved ttm_bo_init_reserved(&adev->mman.bdev, \
+						&bo->tbo, size, bp->type, \
+						&bo->placement, page_align, &ctx, \
+						acc_size, NULL, bp->resv, &gsgpu_bo_destroy)
+#endif
+
 #endif /* __GSGPU_HELPER_H__ */

@@ -1868,6 +1868,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_PCI_MAP_PAGE" "" "functions"
         ;;
 
+        ttm_bo_init_reserved_has_size)
+            #
+            # Determine if ttm_bo_init_reserved has size.
+            #
+            # Changed by commit 347987a2cf0d146484d1c586951ef10028bb1674 ("drm/
+            # ttm: rename and cleanup ttm_bo_init") in 5.19-rc6
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo.h>
+            void conftest_ttm_bo_init_reserved_has_size(void) {
+                int ttm_bo_init_reserved(NULL, NULL, 0, 0, NULL, 0, NULL, NULL, NULL, NULL);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_INIT_RESERVED_HAS_SIZE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
