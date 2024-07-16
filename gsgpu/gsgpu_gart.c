@@ -47,14 +47,7 @@ static int gsgpu_gart_dummy_page_init(struct gsgpu_device *adev)
 	dummy_addr = page_address(dummy_page);
 	memset(dummy_addr, 0xdd, PAGE_SIZE);
 
-	adev->dummy_page_addr = pci_map_page(adev->pdev, dummy_page, 0,
-					     PAGE_SIZE, PCI_DMA_BIDIRECTIONAL);
-	if (pci_dma_mapping_error(adev->pdev, adev->dummy_page_addr)) {
-		dev_err(&adev->pdev->dev, "Failed to DMA MAP the dummy page\n");
-		adev->dummy_page_addr = 0;
-		return -ENOMEM;
-	}
-	return 0;
+	return lg_map_page(adev, dummy_page);
 }
 
 /**
@@ -68,8 +61,9 @@ static void gsgpu_gart_dummy_page_fini(struct gsgpu_device *adev)
 {
 	if (!adev->dummy_page_addr)
 		return;
-	pci_unmap_page(adev->pdev, adev->dummy_page_addr,
-		       PAGE_SIZE, PCI_DMA_BIDIRECTIONAL);
+
+	lg_unmap_page(adev);
+
 	adev->dummy_page_addr = 0;
 }
 

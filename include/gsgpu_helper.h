@@ -682,4 +682,38 @@ static inline int lg_drm_sched_init(struct gsgpu_ring *ring,
 #endif
 }
 
+static int lg_map_page(struct gsgpu_device *adev, struct page *dummy_page)
+{
+#if defined(LG_PCI_MAP_PAGE)
+	adev->dummy_page_addr = pci_map_page(adev->pdev, dummy_page, 0,
+					     PAGE_SIZE, PCI_DMA_BIDIRECTIONAL);
+	if (pci_dma_mapping_error(adev->pdev, adev->dummy_page_addr)) {
+		dev_err(&adev->pdev->dev, "Failed to DMA MAP the dummy page\n");
+		adev->dummy_page_addr = 0;
+		return -ENOMEM;
+	}
+#else
+	adev->dummy_page_addr = dma_map_page(adev->dev, dummy_page, 0,
+					     PAGE_SIZE, DMA_BIDIRECTIONAL);
+	if (dma_mapping_error(pdev->dev, adev->dummy_page_addr)) {
+		dev_err(adev->dev, "Failed to DMA MAP the dummy page\n");
+		adev->dummy_page_addr = 0;
+		return -ENOMEM;
+	}
+#endif
+
+	return 0;
+}
+
+static void lg_unmap_page(struct gsgpu_device *adev)
+{
+#if defined(LG_PCI_MAP_PAGE)
+	pci_unmap_page(adev->pdev, adev->dummy_page_addr,
+		       PAGE_SIZE, PCI_DMA_BIDIRECTIONAL);
+#else
+	dma_unmap_page(adev->dev, adev->dummy_page_addr,
+		       PAGE_SIZE, DMA_BIDIRECTIONAL);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

@@ -1852,6 +1852,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_INIT_HAS_DEVICE" "" "types"
         ;;
 
+        pci_map_page)
+            #
+            # Determine if pci_map_page() exists.
+            #
+            # Changed by commit 7968778914e53788a01c2dee2692cab157de9ac0 ("PCI:
+            # Remove the deprecated "pci-dma-compat.h" API") in 5.18-rc1
+            # proting in 6.6
+            #
+            CODE="
+            #include <linux/pci-dma-compat.h>
+            dma_addr_t conftest_pci_map_page(void) {
+                return pci_map_page();
+            }"
+            compile_check_conftest "$CODE" "LG_PCI_MAP_PAGE" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
