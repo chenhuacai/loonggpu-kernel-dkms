@@ -1,7 +1,9 @@
 #ifndef __GSGPU_TTM_RESUORCE_HELPER_H__
 #define __GSGPU_TTM_RESOURCE_HELPER_H__
 
+#if !defined (LG_DRM_TTM_TTM_BO_H_PRESENT)
 #include <drm/ttm/ttm_bo_driver.h>
+#endif
 
 #if defined(LG_TTM_RESOURCE_MANAGER)
 typedef struct ttm_resource_manager lg_ttm_manager_t;

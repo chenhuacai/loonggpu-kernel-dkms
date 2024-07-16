@@ -12,10 +12,14 @@
 #include <linux/sizes.h>
 #include <linux/debugfs.h>
 
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+#include <drm/ttm/ttm_bo.h>
+#else
 #include <drm/ttm/ttm_bo_api.h>
 #include <drm/ttm/ttm_bo_driver.h>
-#include <drm/ttm/ttm_placement.h>
 #include <drm/ttm/ttm_module.h>
+#endif
+#include <drm/ttm/ttm_placement.h>
 #include <drm/ttm/ttm_page_alloc.h>
 #include <drm/drm_cache.h>
 #include <drm/drm_debugfs.h>

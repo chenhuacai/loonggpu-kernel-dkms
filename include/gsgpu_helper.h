@@ -11,7 +11,11 @@
 #include <drm/drm_bridge.h>
 #include <drm/drm_vblank.h>
 #include <drm/drm_fb_helper.h>
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+#include <drm/ttm/ttm_bo.h>
+#else
 #include <drm/ttm/ttm_bo_api.h>
+#endif
 #include <linux/pwm.h>
 #include "gsgpu.h"
 #include <linux/vgaarb.h>
