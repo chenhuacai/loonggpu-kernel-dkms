@@ -652,4 +652,15 @@ static inline void lg_mem_bus_caching(lg_ttm_mem_t *mem)
 #endif
 }
 
+static inline long lg_get_user_pages(uint64_t userptr, unsigned num_pages,
+				     unsigned int flags, struct page **pages,
+				     struct vm_area_struct **vmas)
+{
+#if defined(LG_GET_USER_PAGES_HAS_VMAS)
+	return get_user_pages(userptr, num_pages, flags, pages, vmas);
+#else
+	return get_user_pages(userptr, num_pages, flags, pages);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

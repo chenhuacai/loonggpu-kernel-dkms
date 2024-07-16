@@ -744,7 +744,7 @@ int gsgpu_ttm_tt_get_user_pages(struct ttm_tt *ttm, struct page **pages)
 		spin_unlock(&gtt->guptasklock);
 
 		if (mm == current->mm)
-			r = get_user_pages(userptr, num_pages, flags, p, NULL);
+			r = lg_get_user_pages(userptr, num_pages, flags, p, NULL);
 		else
 			r = lg_get_user_pages_remote(gtt->usertask,
 					mm, userptr, num_pages,

@@ -1784,6 +1784,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_GET_USER_PAGES_REMOTE_HAS_VMAS" "" "types"
         ;;
 
+        get_user_pages_has_vmas)
+            #
+            # Determine if get_user_pages function has vmas argument.
+            #
+            # Changed by commit 54d020692b342f7bd02d7f5795fb5c401caecfcc ("mm/
+            # gup: remove unused vmas parameter from get_user_pages()") in 6.4-rc6
+            # porting in 6.6
+            #
+            CODE="
+            #include <linux/mm.h>
+            void conftest_get_user_pages_has_vmas(void) {
+                return get_user_pages(0, 0, 0, NULL, NULL);
+            }"
+            compile_check_conftest "$CODE" "LG_GET_USER_PAGES_HAS_VMAS" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
