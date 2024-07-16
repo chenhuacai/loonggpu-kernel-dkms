@@ -844,8 +844,7 @@ static int gsgpu_ttm_tt_pin_userptr(lg_ttm_bo_device_arg, struct ttm_tt *ttm)
 		goto release_sg;
 
 	/* convert SG to linear array of pages and dma addresses */
-	drm_prime_sg_to_page_addr_arrays(ttm->sg, ttm->pages,
-					 gtt->ttm.dma_address, ttm->num_pages);
+	lg_drm_prime_sg_to_addr_array;
 
 	return 0;
 

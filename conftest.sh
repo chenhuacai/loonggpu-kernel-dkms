@@ -1820,6 +1820,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_SG_TT_INIT_HAS_CACHING" "" "types"
         ;;
 
+        drm_prime_sg_to_dma_addr_array)
+            #
+            # Determine if function drm_prime_sg_to_dma_addr_array exists.
+            #
+            # Changed by commit c67e62790f5c156705fb162da840c6d89d0af6e0 ("drm/
+            # prime: split array import functions v4") in 5.10-rc6
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/drm_prime.h>
+            int conftest_drm_prime_sg_to_dma_addr_array(void) {
+                return drm_prime_sg_to_dma_addr_array();
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_PRIME_SG_TO_DMA_ADDR_ARRAY" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
