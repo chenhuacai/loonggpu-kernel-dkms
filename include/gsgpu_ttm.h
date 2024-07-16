@@ -10,6 +10,15 @@
 #define GSGPU_GTT_MAX_TRANSFER_SIZE	512
 #define GSGPU_GTT_NUM_TRANSFER_WINDOWS	2
 uint64_t gsgpu_ttm_domain_start(struct gsgpu_device *adev, uint32_t type);
+
+struct gsgpu_res_cursor {
+	uint64_t	start;
+	uint64_t	size;
+	uint64_t	remaining;
+	void		*node;
+	uint32_t	mem_type;
+};
+
 struct gsgpu_vram_mgr {
         lg_gsgpu_vram_mgr_man
         struct drm_mm mm;
@@ -115,4 +124,11 @@ int gsgpu_vram_mgr_init(lg_ttm_manager_t *man, unsigned long p_size);
 int gsgpu_gtt_mgr_init(lg_ttm_manager_t *man, unsigned long p_size);
 int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man);
 int gsgpu_gtt_mgr_fini(lg_ttm_manager_t *man);
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+int gsgpu_fill_buffer_buddy(struct gsgpu_bo *bo,
+			    uint32_t src_data,
+			    struct dma_resv *resv,
+			    struct dma_fence **f,
+			    bool delayed);
+#endif
 #endif /* __GSGPU_TTM_H__ */

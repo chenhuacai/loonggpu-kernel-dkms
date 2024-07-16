@@ -210,4 +210,36 @@ static inline struct ttm_bo_global *lg_get_ttm_bo_glob(struct ttm_bo_device *bde
 #endif
 }
 
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+
+#define lg_set_io_mem_pfn .io_mem_pfn = gsgpu_ttm_io_mem_pfn_buddy,
+#define lg_fill_buffer(bo, src_data, resv, f, delayed) gsgpu_fill_buffer_buddy(bo, src_data, resv, f, delayed);
+
+void gsgpu_res_first(struct ttm_resource *res,
+		     uint64_t start, uint64_t size,
+		     struct gsgpu_res_cursor *cur);
+void gsgpu_res_next(struct gsgpu_res_cursor *cur, uint64_t size);
+
+static inline u64
+gsgpu_vram_mgr_block_start(struct drm_buddy_block *block)
+{
+	return drm_buddy_block_offset(block);
+}
+
+static inline u64
+gsgpu_vram_mgr_block_size(struct drm_buddy_block *block)
+{
+	return (u64)PAGE_SIZE << drm_buddy_block_order(block);
+}
+
+static inline struct gsgpu_vram_mgr_resource *
+to_gsgpu_vram_mgr_resource(struct ttm_resource *res)
+{
+	return container_of(res, struct gsgpu_vram_mgr_resource, base);
+}
+#else
+#define lg_set_io_mem_pfn .io_mem_pfn = gsgpu_ttm_io_mem_pfn,
+#define lg_fill_buffer(bo, src_data, resv, f, delayed) gsgpu_fill_buffer(bo, src_data, resv, f);
+#endif
+
 #endif /* __GSGPU_TTM_HELPER_H__ */

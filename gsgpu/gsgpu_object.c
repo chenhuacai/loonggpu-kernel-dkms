@@ -469,7 +469,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 		struct dma_fence *fence;
 
 		resv = to_dma_resv(bo);
-		r = gsgpu_fill_buffer(bo, 0, resv, &fence);
+		r = lg_fill_buffer(bo, 0, resv, &fence, true);
 		if (unlikely(r))
 			goto fail_unreserve;
 
