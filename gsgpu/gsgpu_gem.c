@@ -8,6 +8,7 @@
 #include "gsgpu_drm.h"
 #include "gsgpu_display.h"
 #include "gsgpu_helper.h"
+#include "gsgpu_bo_pin_helper.h"
 
 void gsgpu_gem_object_free(struct drm_gem_object *gobj)
 {
@@ -786,7 +787,7 @@ static int gsgpu_debugfs_gem_bo_info(int id, void *ptr, void *data)
 	seq_printf(m, "\t0x%08x: %12ld byte %s",
 		   id, gsgpu_bo_size(bo), placement);
 
-	pin_count = READ_ONCE(bo->pin_count);
+	pin_count = READ_ONCE(lg_bo_pin_count_ptr);
 	if (pin_count)
 		seq_printf(m, " pin count %d", pin_count);
 

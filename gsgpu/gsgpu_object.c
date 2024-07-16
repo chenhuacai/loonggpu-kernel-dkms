@@ -8,6 +8,7 @@
 #include "gsgpu_trace.h"
 #include "gsgpu_helper.h"
 #include "gsgpu_gtt_mgr_helper.h"
+#include "gsgpu_bo_pin_helper.h"
 
 /**
  * DOC: gsgpu_object
@@ -59,7 +60,7 @@ static void gsgpu_bo_destroy(struct ttm_buffer_object *tbo)
 	struct gsgpu_device *adev = gsgpu_ttm_adev(tbo->bdev);
 	struct gsgpu_bo *bo = ttm_to_gsgpu_bo(tbo);
 
-	if (bo->pin_count > 0)
+	if (lg_bo_pin_count(bo) > 0)
 		gsgpu_bo_subtract_pin_size(bo);
 
 	gsgpu_bo_kunmap(bo);
@@ -636,7 +637,7 @@ int gsgpu_bo_validate(struct gsgpu_bo *bo)
 	uint32_t domain;
 	int r;
 
-	if (bo->pin_count)
+	if (lg_bo_pin_count(bo))
 		return 0;
 
 	domain = bo->preferred_domains;
@@ -853,13 +854,13 @@ int gsgpu_bo_pin_restricted(struct gsgpu_bo *bo, u32 domain,
 	 */
 	domain = gsgpu_bo_get_preferred_pin_domain(adev, domain);
 
-	if (bo->pin_count) {
+	if (lg_bo_pin_count(bo)) {
 		uint32_t mem_type = lg_get_bo_mem_type(bo);
 
 		if (!(domain & gsgpu_mem_type_to_domain(mem_type)))
 			return -EINVAL;
 
-		bo->pin_count++;
+		lg_ttm_bo_pin(bo);
 
 		if (max_offset != 0) {
 			u64 domain_start = lg_bdev_to_gpu_offset(bo->tbo.bdev, mem_type);
@@ -897,7 +898,7 @@ int gsgpu_bo_pin_restricted(struct gsgpu_bo *bo, u32 domain,
 		goto error;
 	}
 
-	bo->pin_count = 1;
+	lg_bo_pin(bo);
 
 	domain = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
 	if (domain == GSGPU_GEM_DOMAIN_VRAM) {
@@ -945,12 +946,13 @@ int gsgpu_bo_unpin(struct gsgpu_bo *bo)
 	struct ttm_operation_ctx ctx = { false, false };
 	int r, i;
 
-	if (!bo->pin_count) {
+	if (!lg_bo_pin_count(bo)) {
 		dev_warn(adev->dev, "%p unpin not necessary\n", bo);
 		return 0;
 	}
-	bo->pin_count--;
-	if (bo->pin_count)
+
+	lg_ttm_bo_unpin(bo);
+	if (lg_bo_pin_count(bo))
 		return 0;
 
 	gsgpu_bo_subtract_pin_size(bo);
@@ -1328,7 +1330,7 @@ u64 gsgpu_bo_gpu_offset(struct gsgpu_bo *bo)
 	WARN_ON_ONCE(lg_get_bo_mem_type(bo) == TTM_PL_SYSTEM);
 	WARN_ON_ONCE(lg_get_bo_mem_type(bo) == TTM_PL_TT &&
 		     !gsgpu_gtt_mgr_has_gart_addr(&bo->tbo.mem));
-	WARN_ON_ONCE(!ww_mutex_is_locked(&resv->lock) && !bo->pin_count);
+	WARN_ON_ONCE(!ww_mutex_is_locked(&resv->lock) && !lg_bo_pin_count(bo));
 	WARN_ON_ONCE(bo->tbo.mem.start == GSGPU_BO_INVALID_OFFSET);
 	WARN_ON_ONCE(lg_get_bo_mem_type(bo) == TTM_PL_VRAM &&
 		     !(bo->flags & GSGPU_GEM_CREATE_VRAM_CONTIGUOUS));

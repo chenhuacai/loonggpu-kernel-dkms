@@ -9,6 +9,7 @@
 #include "gsgpu_gmc.h"
 #include "gsgpu_helper.h"
 #include "gsgpu_gtt_mgr_helper.h"
+#include "gsgpu_bo_pin_helper.h"
 
 static int gsgpu_cs_user_fence_chunk(struct gsgpu_cs_parser *p,
 				      struct drm_gsgpu_cs_chunk_fence *data,
@@ -378,7 +379,7 @@ static int gsgpu_cs_bo_validate(struct gsgpu_cs_parser *p,
 	uint32_t domain;
 	int r;
 
-	if (bo->pin_count)
+	if (lg_bo_pin_count(bo))
 		return 0;
 
 	/* Don't move this buffer if we have depleted our allowance
@@ -444,7 +445,7 @@ static bool gsgpu_cs_try_evict(struct gsgpu_cs_parser *p,
 			break;
 
 		/* We can't move pinned BOs here */
-		if (bo->pin_count)
+		if (lg_bo_pin_count(bo))
 			continue;
 
 		other = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));

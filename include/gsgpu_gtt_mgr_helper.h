@@ -310,5 +310,4 @@ static inline struct ttm_buffer_object *lg_gtt_node_to_tbo(lg_gsgpu_gtt_node *no
 	return node->tbo;
 #endif
 }
-
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */

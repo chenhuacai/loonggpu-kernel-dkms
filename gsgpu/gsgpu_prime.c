@@ -4,6 +4,7 @@
 #include <linux/dma-buf.h>
 #include <linux/dma-fence-array.h>
 #include "gsgpu_helper.h"
+#include "gsgpu_bo_pin_helper.h"
 
 static const struct dma_buf_ops gsgpu_dmabuf_ops;
 
@@ -318,7 +319,7 @@ static int gsgpu_gem_begin_cpu_access(struct dma_buf *dma_buf,
 	if (unlikely(ret != 0))
 		return ret;
 
-	if (!bo->pin_count && (bo->allowed_domains & GSGPU_GEM_DOMAIN_GTT)) {
+	if (!lg_bo_pin_count(bo) && (bo->allowed_domains & GSGPU_GEM_DOMAIN_GTT)) {
 		gsgpu_bo_placement_from_domain(bo, GSGPU_GEM_DOMAIN_GTT);
 		ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 	}

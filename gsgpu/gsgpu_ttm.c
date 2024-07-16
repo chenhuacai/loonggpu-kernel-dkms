@@ -32,6 +32,7 @@
 #include "gsgpu_ttm_helper.h"
 #include "gsgpu_gtt_mgr_helper.h"
 #include "gsgpu_vram_mgr_helper.h"
+#include "gsgpu_bo_pin_helper.h"
 
 /**TODO
  *Need fixed this, mmap ops had access handler.
@@ -548,7 +549,7 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 
 	/* Can't move a pinned BO */
 	abo = ttm_to_gsgpu_bo(bo);
-	if (WARN_ON_ONCE(abo->pin_count > 0))
+	if (WARN_ON_ONCE(lg_bo_pin_count(abo) > 0))
 		return -EINVAL;
 
 	adev = gsgpu_ttm_adev(bo->bdev);

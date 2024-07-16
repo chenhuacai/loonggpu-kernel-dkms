@@ -1736,6 +1736,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_MAN_FUNC_ALLOC_HAS_RES" "" "types"
         ;;
 
+    bo_pin_count)
+            #
+            # Determine if ttm_buffer_object->pin_count exists.
+            #
+            # Changed by commit dbe48d030b285a1305a874bee523681709fba162 ("drm/
+            # sched: Split drm_sched_job_init") in 5.15-rc1
+            # porintg in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo.h>
+            int conftest_drm_ttm_bo_pin_count(struct ttm_buffer_object tbo) {
+                return tbo->pin_count;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_TBO_PIN_COUNT" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
