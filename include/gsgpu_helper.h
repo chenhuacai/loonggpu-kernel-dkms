@@ -663,4 +663,23 @@ static inline long lg_get_user_pages(uint64_t userptr, unsigned num_pages,
 #endif
 }
 
+static inline int lg_drm_sched_init(struct gsgpu_ring *ring,
+				const struct drm_sched_backend_ops *ops,
+				unsigned num_hw_submission,
+				unsigned hang_limit,
+				long timeout, struct gsgpu_device *adev)
+{
+#if defined(LG_DRM_SCHED_INIT_HAS_DEVICE)
+	return drm_sched_init(&ring->sched, ops,
+			   num_hw_submission, hang_limit,
+			   timeout, NULL,
+			   NULL, ring->name,
+			   adev->dev);
+#else
+	return drm_sched_init(&ring->sched, ops,
+			   num_hw_submission, hang_limit,
+			   timeout, ring->name);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

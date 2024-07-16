@@ -140,3 +140,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += bo_pin_count
 LG_CONFTEST_TYPE_COMPILE_TESTS += get_user_pages_remote_has_vmas
 LG_CONFTEST_TYPE_COMPILE_TESTS += get_user_pages_has_vmas
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_sg_tt_init_has_caching
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_init_has_device

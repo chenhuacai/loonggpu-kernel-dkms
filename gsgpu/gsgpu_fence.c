@@ -385,6 +385,7 @@ int gsgpu_fence_driver_start_ring(struct gsgpu_ring *ring,
 int gsgpu_fence_driver_init_ring(struct gsgpu_ring *ring,
 				  unsigned num_hw_submission)
 {
+	struct gsgpu_device *adev = ring->adev;
 	long timeout;
 	int r;
 
@@ -409,9 +410,10 @@ int gsgpu_fence_driver_init_ring(struct gsgpu_ring *ring,
 
 	timeout = msecs_to_jiffies(gsgpu_lockup_timeout);
 
-	r = drm_sched_init(&ring->sched, &gsgpu_sched_ops,
+	r = lg_drm_sched_init(ring, &gsgpu_sched_ops,
 			   num_hw_submission, gsgpu_job_hang_limit,
-			   timeout, ring->name);
+			   timeout,
+			   adev);
 	if (r) {
 		DRM_ERROR("Failed to create scheduler on ring %s.\n",
 			  ring->name);

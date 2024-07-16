@@ -1836,6 +1836,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_PRIME_SG_TO_DMA_ADDR_ARRAY" "" "functions"
         ;;
 
+        drm_sched_init_has_device)
+            #
+            # Determine if drm_sched_init has device arg.
+            #
+            # Changed by commit 8ab62eda177bc350f34fea4fcea23603b8184bfd ("drm/
+            # sched: Add device pointer to drm_gpu_scheduler") in 5.17-rc6
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            void conftest_drm_sched_init_has_device(void) {
+                drm_sched_init(NULL, NULL, 0, 0, 0, NULL, NULL, NULL, NULL);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_INIT_HAS_DEVICE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
