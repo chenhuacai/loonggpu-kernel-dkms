@@ -647,6 +647,7 @@ static int gsgpu_ttm_io_mem_reserve(lg_ttm_bo_device_arg, lg_ttm_mem_t *mem)
 		lg_add_bus_placement_offset(mem, adev->gmc.aper_base);
 
 		mem->bus.is_iomem = true;
+		lg_mem_bus_caching(mem);
 		break;
 	default:
 		return -EINVAL;

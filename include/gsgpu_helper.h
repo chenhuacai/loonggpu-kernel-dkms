@@ -644,4 +644,12 @@ static void lg_gsgpu_ttm_bo_device_fini(struct gsgpu_device *adev)
 #else
 #define lg_set_file_mmap_ops .mmap = drm_gem_mmap,
 #endif
+
+static inline void lg_mem_bus_caching(lg_ttm_mem_t *mem)
+{
+#if defined(LG_DRM_TTM_TTM_CACHING_H_PRESENT)
+	mem->bus.caching = ttm_write_combined;
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */
