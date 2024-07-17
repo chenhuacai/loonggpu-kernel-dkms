@@ -8,6 +8,7 @@
 #include <drm/drm_fixed.h>
 #include <drm/drm_fb_helper.h>
 #include <drm/drm_plane_helper.h>
+#include <drm/drm_framebuffer.h>
 
 #include "gsgpu_irq.h"
 #include "gsgpu_dc_irq.h"

@@ -1,7 +1,7 @@
 #ifndef __GSGPU_TTM_HELPER_H__
 #define __GSGPU_TTM_HELPER_H__
 #include "gsgpu_ttm_resource_helper.h"
-
+#include <drm/ttm/ttm_tt.h>
 #include "conftest.h"
 
 struct ttm_bo_global_ref;
@@ -93,7 +93,7 @@ static inline int lg_ttm_bo_pipeline_move(struct ttm_buffer_object *bo,
 {
 	int r;
 
-#if defined(LG_TTM_BO_PIPELINE_MOVE)
+#if defined(LG_TTM_BO_PIPELINE_MOVE) && defined(LG_DRM_TTM_TTM_BO_DRIVER_H_PRESENT)
 	r = ttm_bo_pipeline_move(bo, fence, evict, new_mem);
 #else
 	if (bo->type == ttm_bo_type_kernel)
