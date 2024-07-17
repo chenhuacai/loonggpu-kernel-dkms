@@ -463,7 +463,6 @@ static enum hpd_status lt8718_get_hpd_status(struct gsgpu_bridge_phy *phy)
             if ((val & LINK_STATUS_STABLE) == LINK_STATUS_STABLE) {
                 if (lt8718_dev->status) {
                     lt8718_dev->status = 0;
-                    lt8718_bl_ctrl(phy, DRM_MODE_DPMS_ON);
                     lt8718_aux_traing(phy);
                 }
                 return hpd_status_plug_on;
@@ -471,7 +470,6 @@ static enum hpd_status lt8718_get_hpd_status(struct gsgpu_bridge_phy *phy)
         }
 
         lt8718_dev->status = 1;
-        lt8718_bl_ctrl(phy, DRM_MODE_DPMS_OFF);
 
         return hpd_status_plug_off;
 }
@@ -487,18 +485,15 @@ static int lt8718_get_modes(struct gsgpu_bridge_phy *phy,
         int size = sizeof(unsigned char) * EDID_LENGTH * 2;
         unsigned int count = 0;
 
-        if (lt8718_get_hpd_status(phy)) {
-            edid = kmalloc(size, GFP_KERNEL);
-            if (edid) {
-                lt8718_edid_read(phy);
-                memcpy(edid, lt8718_edid, size);
-                drm_connector_update_edid_property(connector, edid);
-                count = drm_add_edid_modes(connector, edid);
-                kfree(edid);
-                dp_out_video_open(phy);
-            } else {
-                DRM_ERROR("[LT8718] resources is invalid.\n");
-            }
+        edid = kmalloc(size, GFP_KERNEL);
+        if (edid) {
+            lt8718_edid_read(phy);
+            memcpy(edid, lt8718_edid, size);
+            drm_connector_update_edid_property(connector, edid);
+            count = drm_add_edid_modes(connector, edid);
+            kfree(edid);
+        } else {
+            DRM_ERROR("[LT8718] resources is invalid.\n");
         }
 
         return count;
@@ -529,6 +524,19 @@ static bool lt8718_chip_id_verify(struct gsgpu_bridge_phy *phy, char *str)
         DRM_INFO("Get chip version: LT8718_VER_U%d\n", lt8718_dev->ver);
 
         return true;
+}
+
+static int lt8718_mode_set(struct gsgpu_bridge_phy *phy,
+		const struct drm_display_mode *mode,
+		const struct drm_display_mode *adj_mode)
+{
+        if (!phy)
+            return 1;
+
+        lt8718_aux_traing(phy);
+        dp_out_video_open(phy);
+
+	return 0;
 }
 
 static struct bridge_phy_misc_funcs lt8718_misc_funcs = {
@@ -617,13 +625,22 @@ static int lt8718_video_output(struct gsgpu_bridge_phy *phy)
 static enum drm_mode_status lt8718_mode_valid(struct drm_connector *connector,
 					      struct drm_display_mode *mode)
 {
-	if (mode->hdisplay == 1680 && mode->vdisplay == 1050)
-		return MODE_BAD;
+        if (mode->hdisplay == 1680 && mode->vdisplay == 1050)
+            return MODE_BAD;
+        if (mode->hdisplay == 1680 && mode->vdisplay == 945)
+            return MODE_BAD;
+        if (mode->hdisplay == 1440 && mode->vdisplay == 1050)
+            return MODE_BAD;
+        if (mode->hdisplay == 1400 && mode->vdisplay == 1050)
+            return MODE_BAD;
+        if (mode->hdisplay == 1360 && mode->vdisplay == 768)
+            return MODE_BAD;
 
 	return MODE_OK;
 }
 
 static const struct bridge_phy_cfg_funcs lt8718_cfg_funcs = {
+        .mode_set = lt8718_mode_set,
         .mode_valid = lt8718_mode_valid,
         .backlight_ctrl = lt8718_bl_ctrl,
         .video_input_cfg = lt8718_video_input,
