@@ -680,7 +680,11 @@ struct gsgpu_ttm_gup_task_list {
 };
 
 struct gsgpu_ttm_tt {
+#if defined(LG_TTM_DMA_TT)
 	struct ttm_dma_tt	ttm;
+#else
+	struct ttm_tt		ttm;
+#endif
 	u64			offset;
 	uint64_t		userptr;
 	struct task_struct	*usertask;

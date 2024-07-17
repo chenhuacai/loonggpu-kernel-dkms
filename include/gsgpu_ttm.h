@@ -11,14 +11,6 @@
 #define GSGPU_GTT_NUM_TRANSFER_WINDOWS	2
 uint64_t gsgpu_ttm_domain_start(struct gsgpu_device *adev, uint32_t type);
 
-struct gsgpu_res_cursor {
-	uint64_t	start;
-	uint64_t	size;
-	uint64_t	remaining;
-	void		*node;
-	uint32_t	mem_type;
-};
-
 struct gsgpu_vram_mgr {
         lg_gsgpu_vram_mgr_man
         struct drm_mm mm;

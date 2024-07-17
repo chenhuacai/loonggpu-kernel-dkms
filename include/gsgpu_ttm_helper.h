@@ -7,6 +7,20 @@
 #endif
 #include "conftest.h"
 
+struct gsgpu_vram_mgr_resource {
+	struct ttm_resource base;
+	struct list_head blocks;
+	unsigned long flags;
+};
+
+struct gsgpu_res_cursor {
+	uint64_t	start;
+	uint64_t	size;
+	uint64_t	remaining;
+	void		*node;
+	uint32_t	mem_type;
+};
+
 struct ttm_bo_global_ref;
 struct drm_global_reference;
 struct gsgpu_device;
@@ -244,7 +258,13 @@ to_gsgpu_vram_mgr_resource(struct ttm_resource *res)
 #define lg_fill_buffer(bo, src_data, resv, f, delayed) gsgpu_fill_buffer(bo, src_data, resv, f);
 #endif
 
-static inline int lg_ttm_sg_tt_init(struct ttm_dma_tt *ttm, struct ttm_buffer_object *bo,
+static inline int lg_ttm_sg_tt_init(
+			#if defined(LG_TTM_DMA_TT)
+				    struct ttm_dma_tt *ttm,
+			#else
+				    struct ttm_tt *ttm,
+			#endif
+				    struct ttm_buffer_object *bo,
 				    uint32_t page_flags)
 {
 #if defined(LG_TTM_SG_TT_INIT_HAS_CACHING)
