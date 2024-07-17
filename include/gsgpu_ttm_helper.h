@@ -2,6 +2,9 @@
 #define __GSGPU_TTM_HELPER_H__
 #include "gsgpu_ttm_resource_helper.h"
 #include <drm/ttm/ttm_tt.h>
+#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+#include <drm/ttm/ttm_device.h>
+#endif
 #include "conftest.h"
 
 struct ttm_bo_global_ref;
@@ -131,8 +134,10 @@ static inline void lg_ttm_bo_mem_put(struct ttm_buffer_object *bo, lg_ttm_mem_t 
 {
 #if defined(LG_TTM_BO_MEM_PUT) && defined(LG_DRM_TTM_TTM_BO_DRIVER_H_PRESENT)
 	ttm_bo_mem_put(bo, mem);
-#else
+#elif defined(LG_TTM_RESOURCE_FREE_DOUBLE_PTR)
 	ttm_resource_free(bo, &mem);
+#else
+	ttm_resource_free(bo, mem);
 #endif
 }
 
@@ -206,15 +211,6 @@ static inline void lg_ttm_set_state_unbound(struct ttm_tt *ttm)
 #else
 #define lg_ttm_bo_driver_set_bind_unbind_destroy
 #endif
-
-static inline struct ttm_bo_global *lg_get_ttm_bo_glob(lg_ttm_device_t *bdev)
-{
-#if !defined(LG_TTM_BO_DEVICE_HAS_GLOB)
-	return &ttm_bo_glob;
-#else
-	return bdev->glob;
-#endif
-}
 
 #if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 

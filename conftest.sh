@@ -1948,6 +1948,39 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DMA_RESV_ADD_FENCE" "" "functions"
         ;;
 
+        ttm_global)
+            #
+            # Determine if ttm_global structure exists.
+            #
+            # Changed by commit 8af8a109b34fa88b8b91f25d11485b37d37549c3 ("drm/ttm:
+            # device naming cleanup") in v5.11-rc5
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_device.h>
+            void conftest_ttm_global(struct ttm_global *glob) {
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_GLOBAL" "" "types"
+        ;;
+
+        ttm_resource_free_double_ptr)
+            #
+            # Determine if ttm_resource_free->res is double ptr.
+            #
+            # Changed by commit bfa3357ef9abc9d56a2910222d2deeb9f15c91ff ("drm/ttm:
+            # allocate resource object instead of embedding it v2") in v5.13-rc5
+            # porting in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_resource.h>
+            typeof(ttm_resource_free) conftest_ttm_resource_free_double_ptr;
+            void conftest_ttm_resource_free_double_ptr(struct ttm_buffer_object *bo,
+                                                       struct ttm_resource **res) {
+                return;
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_RESOURCE_FREE_DOUBLE_PTR" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

@@ -581,7 +581,26 @@ static inline int lg_pci_set_consistent_dma_mask(struct pci_dev *pci_dev, struct
 #endif
 }
 
-static inline void lg_spin_lock_glob_lock(struct ttm_bo_global *glob,
+#if defined(LG_TTM_GLOBAL)
+typedef struct ttm_global lg_ttm_global_t;
+#else
+typedef struct ttm_bo_global lg_ttm_global_t;
+#endif
+
+static inline lg_ttm_global_t *lg_get_ttm_bo_glob(lg_ttm_device_t *bdev)
+{
+#if !defined(LG_TTM_BO_DEVICE_HAS_GLOB)
+#if defined(LG_TTM_GLOBAL)
+	return &ttm_glob;
+#else
+	return &ttm_bo_glob;
+#endif
+#else
+	return bdev->glob;
+#endif
+}
+
+static inline void lg_spin_lock_glob_lock(lg_ttm_global_t *glob,
 					  struct gsgpu_device *adev)
 {
 #if defined(LG_TTM_DEVICE_HAS_LRU_LOCK)

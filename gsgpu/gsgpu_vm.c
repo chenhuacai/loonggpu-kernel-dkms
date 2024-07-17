@@ -265,7 +265,7 @@ int gsgpu_vm_validate_pt_bos(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 			      int (*validate)(void *p, struct gsgpu_bo *bo),
 			      void *param)
 {
-	struct ttm_bo_global *glob = lg_get_ttm_bo_glob(&ldev->mman.bdev);
+	lg_ttm_global_t *glob = lg_get_ttm_bo_glob(&ldev->mman.bdev);
 	struct gsgpu_vm_bo_base *bo_base, *tmp;
 	int r = 0;
 
