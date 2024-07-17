@@ -127,7 +127,11 @@ static inline void
 lg_dma_resv_add_shared_fence(lg_dma_resv_t *obj, struct dma_fence *fence)
 {
 #if defined(LG_LINUX_DMA_RESV_H_PRESENT)
+#if defined(LG_DMA_RESV_ADD_FENCE)
+	dma_resv_add_fence(obj, fence, DMA_RESV_USAGE_READ);
+#else
 	dma_resv_add_shared_fence(obj, fence);
+#endif
 #else
 	reservation_object_add_shared_fence(obj, fence);
 #endif
@@ -137,7 +141,11 @@ static inline void
 lg_dma_resv_add_excl_fence(lg_dma_resv_t *obj, struct dma_fence *fence)
 {
 #if defined(LG_LINUX_DMA_RESV_H_PRESENT)
+#if defined(LG_DMA_RESV_ADD_FENCE)
+	dma_resv_add_fence(obj, fence, DMA_RESV_USAGE_WRITE);
+#else
 	dma_resv_add_excl_fence(obj, fence);
+#endif
 #else
 	reservation_object_add_excl_fence(obj, fence);
 #endif

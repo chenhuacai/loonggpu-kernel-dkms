@@ -1932,6 +1932,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DMA_RESV_GET_LIST" "" "functions"
         ;;
 
+        dma_resv_add_fence)
+            #
+            # Determine if dma_resv_add_fence function exists.
+            #
+            # Changed by commit 047a1b877ed48098bed71fcfb1d4891e1b54441d ("dma-buf:
+            # remove dma_resv workaround") in v5.18-rc2
+            # proting in 6.6
+            #
+            CODE="
+            #include <linux/dma-resv.h>
+            void conftest_dma_resv_add_fence(void) {
+                return dma_resv_add_fence();
+            }"
+            compile_check_conftest "$CODE" "LG_DMA_RESV_ADD_FENCE" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
