@@ -26,10 +26,12 @@ typedef struct reservation_object_list lg_dma_resv_list_t;
 static inline lg_dma_resv_list_t *
 lg_dma_resv_get_list(lg_dma_resv_t *resv)
 {
-#if defined(LG_LINUX_DMA_RESV_H_PRESENT)
+#if defined(LG_LINUX_DMA_RESV_H_PRESENT) && defined(LG_DMA_RESV_GET_LIST)
 	return dma_resv_get_list(resv);
-#else
+#elif defined(LG_LINUX_RESERVATION_H_PRESENT)
 	return reservation_object_get_list(resv);
+#else
+	return NULL;
 #endif
 }
 
@@ -111,7 +113,7 @@ lg_dma_resv_get_fences_rcu(lg_dma_resv_t *obj, struct dma_fence **pfence_excl,
 #if defined(LG_LINUX_DMA_RESV_H_PRESENT)
 #if defined(LG_DMA_RESV_WAIT_TIMEOUT)
 	return dma_resv_get_fences(obj, (enum dma_resv_usage)usage,
-				pfence_excl, pshared_count, pshared);
+					pshared_count, pshared);
 #else
 	return dma_resv_get_fences_rcu(obj, pfence_excl, pshared_count, pshared);
 #endif

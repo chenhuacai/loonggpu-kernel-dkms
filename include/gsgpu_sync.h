@@ -8,6 +8,15 @@
 struct dma_fence;
 struct gsgpu_device;
 struct gsgpu_ring;
+struct dma_resv;
+struct gsgpu_job;
+
+enum gsgpu_sync_mode {
+	GSGPU_SYNC_ALWAYS,
+	GSGPU_SYNC_NE_OWNER,
+	GSGPU_SYNC_EQ_OWNER,
+	GSGPU_SYNC_EXPLICIT
+};
 
 /*
  * Container for fences used to sync command submissions.
@@ -23,6 +32,7 @@ int gsgpu_sync_fence(struct gsgpu_device *adev, struct gsgpu_sync *sync,
 int gsgpu_sync_resv(struct gsgpu_device *adev,
 		     struct gsgpu_sync *sync,
 		     lg_dma_resv_t *resv,
+		     enum gsgpu_sync_mode mode,
 		     void *owner,
 		     bool explicit_sync);
 struct dma_fence *gsgpu_sync_peek_fence(struct gsgpu_sync *sync,

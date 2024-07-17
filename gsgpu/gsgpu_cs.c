@@ -721,7 +721,7 @@ static int gsgpu_cs_sync_rings(struct gsgpu_cs_parser *p)
 
 	list_for_each_entry(e, &p->validated, tv.head) {
 		lg_dma_resv_t *resv = to_dma_resv(e->robj);
-		r = gsgpu_sync_resv(p->adev, &p->job->sync, resv, p->filp,
+		r = gsgpu_sync_resv(p->adev, &p->job->sync, resv, GSGPU_SYNC_ALWAYS, p->filp,
 				     gsgpu_bo_explicit_sync(e->robj));
 
 		if (r)

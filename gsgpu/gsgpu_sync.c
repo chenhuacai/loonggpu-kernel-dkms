@@ -1,6 +1,6 @@
 #include "gsgpu.h"
 #include "gsgpu_trace.h"
-
+#include "gsgpu_sync_helper.h"
 struct gsgpu_sync_entry {
 	struct hlist_node	node;
 	struct dma_fence	*fence;
@@ -30,7 +30,7 @@ void gsgpu_sync_create(struct gsgpu_sync *sync)
  *
  * Test if the fence was issued by us.
  */
-static bool gsgpu_sync_same_dev(struct gsgpu_device *adev,
+bool gsgpu_sync_same_dev(struct gsgpu_device *adev,
 				 struct dma_fence *f)
 {
 	struct drm_sched_fence *s_fence = to_drm_sched_fence(f);
@@ -52,7 +52,7 @@ static bool gsgpu_sync_same_dev(struct gsgpu_device *adev,
  *
  * Extract who originally created the fence.
  */
-static void *gsgpu_sync_get_owner(struct dma_fence *f)
+void *gsgpu_sync_get_owner(struct dma_fence *f)
 {
 	struct drm_sched_fence *s_fence;
 
@@ -155,59 +155,13 @@ int gsgpu_sync_fence(struct gsgpu_device *adev, struct gsgpu_sync *sync,
 int gsgpu_sync_resv(struct gsgpu_device *adev,
 		     struct gsgpu_sync *sync,
 		     lg_dma_resv_t *resv,
+		     enum gsgpu_sync_mode mode,
 		     void *owner, bool explicit_sync)
 {
-	lg_dma_resv_list_t *flist;
-	struct dma_fence *f;
-	void *fence_owner;
-	unsigned i;
-	int r = 0;
-
 	if (resv == NULL)
 		return -EINVAL;
 
-	/* always sync to the exclusive fence */
-	f = lg_dma_resv_get_excl(resv);
-	r = gsgpu_sync_fence(adev, sync, f, false);
-
-	flist = lg_dma_resv_get_list(resv);
-	if (!flist || r)
-		return r;
-
-	for (i = 0; i < flist->shared_count; ++i) {
-		f = rcu_dereference_protected(flist->shared[i],
-					      lg_dma_resv_held(resv));
-		/* We only want to trigger KFD eviction fences on
-		 * evict or move jobs. Skip KFD fences otherwise.
-		 */
-		fence_owner = gsgpu_sync_get_owner(f);
-		if (fence_owner == GSGPU_FENCE_OWNER_KFD &&
-		    owner != GSGPU_FENCE_OWNER_UNDEFINED)
-			continue;
-
-		if (gsgpu_sync_same_dev(adev, f)) {
-			/* VM updates are only interesting
-			 * for other VM updates and moves.
-			 */
-			if ((owner != GSGPU_FENCE_OWNER_UNDEFINED) &&
-			    (fence_owner != GSGPU_FENCE_OWNER_UNDEFINED) &&
-			    ((owner == GSGPU_FENCE_OWNER_VM) !=
-			     (fence_owner == GSGPU_FENCE_OWNER_VM)))
-				continue;
-
-			/* Ignore fence from the same owner and explicit one as
-			 * long as it isn't undefined.
-			 */
-			if (owner != GSGPU_FENCE_OWNER_UNDEFINED &&
-			    (fence_owner == owner || explicit_sync))
-				continue;
-		}
-
-		r = gsgpu_sync_fence(adev, sync, f, false);
-		if (r)
-			break;
-	}
-	return r;
+	return lg_gsgpu_sync_resv(adev, sync, resv, mode, owner, explicit_sync);
 }
 
 /**

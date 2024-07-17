@@ -1916,6 +1916,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_HAS_DMA_RESV_RESERVE_FENCES" "" "functions"
         ;;
 
+        dma_resv_get_list)
+            #
+            # Determine if dma_resv_get_list exists.
+            #
+            # Changed by commit fb5ce730f21434d8100942cf1dbe1acda255fbeb ("dma-buf:
+            # rename and cleanup dma_resv_get_list v2") in v5.13-rc5
+            # proting in 6.6
+            #
+            CODE="
+            #include <linux/dma-resv.h>
+            struct dma_resv_list *conftest_dma_resv_get_list(void) {
+                return dma_resv_get_list();
+            }"
+            compile_check_conftest "$CODE" "LG_DMA_RESV_GET_LIST" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

@@ -375,7 +375,7 @@ static int gsgpu_vm_clear_bo(struct gsgpu_device *ldev,
 	gsgpu_ring_pad_ib(ring, &job->ibs[0]);
 
 	WARN_ON(job->ibs[0].length_dw > 64);
-	r = gsgpu_sync_resv(ldev, &job->sync, resv,
+	r = gsgpu_sync_resv(ldev, &job->sync, resv, GSGPU_SYNC_ALWAYS,
 			     GSGPU_FENCE_OWNER_UNDEFINED, false);
 	if (r)
 		goto error_free;
@@ -833,7 +833,7 @@ static int gsgpu_vm_wait_pd(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 	int r;
 
 	gsgpu_sync_create(&sync);
-	gsgpu_sync_resv(ldev, &sync, resv, owner, false);
+	gsgpu_sync_resv(ldev, &sync, resv, GSGPU_SYNC_ALWAYS, owner, false);
 	r = gsgpu_sync_wait(&sync, true);
 	gsgpu_sync_free(&sync);
 
@@ -999,7 +999,7 @@ restart:
 				    sched);
 
 		gsgpu_ring_pad_ib(ring, params.ib);
-		gsgpu_sync_resv(ldev, &job->sync, resv, GSGPU_FENCE_OWNER_VM, false);
+		gsgpu_sync_resv(ldev, &job->sync, resv, GSGPU_SYNC_ALWAYS, GSGPU_FENCE_OWNER_VM, false);
 		WARN_ON(params.ib->length_dw > ndw);
 		r = gsgpu_job_submit(job, &vm->entity, GSGPU_FENCE_OWNER_VM, &fence);
 		if (r)
@@ -1244,7 +1244,7 @@ static int gsgpu_vm_bo_update_mapping(struct gsgpu_device *ldev,
 		goto error_free;
 
 	resv = to_dma_resv(vm->root.base.bo);
-	r = gsgpu_sync_resv(ldev, &job->sync, resv, owner, false);
+	r = gsgpu_sync_resv(ldev, &job->sync, resv, GSGPU_SYNC_ALWAYS, owner, false);
 	if (r)
 		goto error_free;
 
