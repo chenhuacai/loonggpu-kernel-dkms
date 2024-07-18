@@ -151,3 +151,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_global
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_resource_free_double_ptr
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_dma_tt
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_priority_has_unset
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_gem_free

@@ -1685,6 +1685,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_DEVICE_HAS_LRU_LOCK" "" "types"
         ;;
 
+        drm_driver_has_gem_free)
+            #
+            # Determine if the drm_driver->gem_free exists
+            #
+            # by commit d693def4fd1c23f1ca5aed1afb9993b3a2069ad2 ("drm:
+            # Remove obsolete GEM and PRIME callbacks from struct drm_driver")
+            # in v5.9-rc7
+            CODE="
+            #include <drm/drm_drv.h>
+            int conftest_drm_driver_has_gem_free(void) {
+                return offsetof(struct drm_driver, gem_free_object_unlocked);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_HAS_GEM_FREE" "" "types"
+        ;;
+
 	dma_resv_get_excl)
             #
             # Determine if dma_resv_get_excl() is present.

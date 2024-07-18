@@ -321,6 +321,24 @@ static inline int lg_drm_bridge_attach(struct drm_encoder *encoder,
 #define lg_drm_driver_get_vblank_counter_setting(func)
 #endif
 
+#if defined()
+#define lg_drm_driver_gem_free_setting(func) .gem_free_object_unlocked = func,
+#define lg_drm_driver_gem_open_setting(func) .gem_open_object = func,
+#define lg_drm_driver_gem_close_setting(func) .gem_close_object = func,
+#define lg_drm_driver_gem_prime_get_sg_setting(func) .gem_prime_get_sg_table = func,
+#define lg_drm_driver_gem_prime_vmap_setting(func) .gem_prime_vmap = func,
+#define lg_drm_driver_gem_prime_vunmap_setting(func) .gem_prime_vunmap = func,
+#define lg_drm_driver_gem_prime_mmap_setting(func) .gem_prime_mmap = func,
+#else
+#define lg_drm_driver_gem_free_setting(func)
+#define lg_drm_driver_gem_open_setting(func)
+#define lg_drm_driver_gem_close_setting(func)
+#define lg_drm_driver_gem_prime_get_sg_setting(func)
+#define lg_drm_driver_gem_prime_vmap_setting(func)
+#define lg_drm_driver_gem_prime_vunmap_setting(func)
+#define lg_drm_driver_gem_prime_mmap_setting(func)
+#endif
+
 static inline int lg_drm_fb_helper_init(struct drm_device *dev,
 					struct drm_fb_helper *fb_helper,
 					int max_conn_count)

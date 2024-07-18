@@ -531,9 +531,9 @@ static struct drm_driver kms_driver = {
 	lg_drm_driver_get_scanout_position_setting(gsgpu_get_crtc_scanout_position)
 	.irq_handler = gsgpu_irq_handler,
 	.ioctls = gsgpu_ioctls_kms,
-	.gem_free_object_unlocked = gsgpu_gem_object_free,
-	.gem_open_object = gsgpu_gem_object_open,
-	.gem_close_object = gsgpu_gem_object_close,
+	lg_drm_driver_gem_free_setting(gsgpu_gem_object_free)
+	lg_drm_driver_gem_open_setting(gsgpu_gem_object_open)
+	lg_drm_driver_gem_close_setting(gsgpu_gem_object_close)
 	.dumb_create = gsgpu_mode_dumb_create,
 	.dumb_map_offset = gsgpu_mode_dumb_mmap,
 	.fops = &gsgpu_driver_kms_fops,
@@ -545,11 +545,11 @@ static struct drm_driver kms_driver = {
 
 	LG_DRM_DRIVER_GEM_PRIME_RES_OBJ_CALLBACK
 
-	.gem_prime_get_sg_table = gsgpu_gem_prime_get_sg_table,
+	lg_drm_driver_gem_prime_get_sg_setting(gsgpu_gem_prime_get_sg_table)
+	lg_drm_driver_gem_prime_vmap_setting(gsgpu_gem_prime_vmap)
+	lg_drm_driver_gem_prime_vunmap_setting(gsgpu_gem_prime_vunmap)
+	lg_drm_driver_gem_prime_mmap_setting(gsgpu_gem_prime_mmap)
 	.gem_prime_import_sg_table = gsgpu_gem_prime_import_sg_table,
-	.gem_prime_vmap = gsgpu_gem_prime_vmap,
-	.gem_prime_vunmap = gsgpu_gem_prime_vunmap,
-	.gem_prime_mmap = gsgpu_gem_prime_mmap,
 
 	.name = DRIVER_NAME,
 	.desc = DRIVER_DESC,
