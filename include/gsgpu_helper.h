@@ -19,6 +19,7 @@
 #include <linux/pwm.h>
 #include "gsgpu.h"
 #include <linux/vgaarb.h>
+#include <linux/console.h>
 
 /*
  * drm_sched_hw_job_reset() was replaced with drm_seched_stop.
@@ -321,7 +322,7 @@ static inline int lg_drm_bridge_attach(struct drm_encoder *encoder,
 #define lg_drm_driver_get_vblank_counter_setting(func)
 #endif
 
-#if defined()
+#if defined(LG_DRM_DRIVER_HAS_GEM_FREE)
 #define lg_drm_driver_gem_free_setting(func) .gem_free_object_unlocked = func,
 #define lg_drm_driver_gem_open_setting(func) .gem_open_object = func,
 #define lg_drm_driver_gem_close_setting(func) .gem_close_object = func,
@@ -762,6 +763,15 @@ static int lg_kick_out_firmware_fb(struct pci_dev *pdev, struct drm_driver *drv)
 	drm_aperture_remove_conflicting_framebuffers(pci_resource_start(pdev, 2),
 						pci_resource_len(pdev, 2), drv);
 	return 0;
+#endif
+}
+
+static inline bool lg_vgacon_text_force(void)
+{
+#if defined(LG_VGACON_TEXT_FORCE)
+	return vgacon_text_force();
+#else
+	return drm_firmware_drivers_only();
 #endif
 }
 

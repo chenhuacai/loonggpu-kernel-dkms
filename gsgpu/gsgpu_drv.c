@@ -594,7 +594,7 @@ static int __init gsgpu_init(void)
 	struct file *fw_file = NULL;
 	int r;
 
-	if (vgacon_text_force()) {
+	if (lg_vgacon_text_force()) {
 		DRM_ERROR("VGACON disables gsgpu kernel modesetting.\n");
 		return -EINVAL;
 	}

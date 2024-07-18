@@ -1930,6 +1930,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_HAS_TTM_BO_DMA_ACC_SIZE" "" "functions"
         ;;
 
+        vgacon_text_force)
+            #
+            # Determine if vgacon_text_force exists.
+            #
+            # Changed by commit 6a2d2ddf2c345e0149bfbffdddc4768a9ab0a741 ("drm:
+            # Move nomodeset kernel parameter to the DRM subsystem") in 5.16-rc3
+            # remove in 6.6
+            #
+            CODE="
+            #include <linux/console.h>
+            typeof(vgacon_text_force) conftest_vgacon_text_force;
+            bool conftest_vgacon_text_force(void) {
+                return true;
+            }"
+            compile_check_conftest "$CODE" "LG_VGACON_TEXT_FORCE" "" "types"
+        ;;
+
+
         dma_resv_reserve_fences)
             #
             # Determine if dma_resv_reserve_fences exists.
