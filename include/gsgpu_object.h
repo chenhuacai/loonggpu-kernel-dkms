@@ -1,6 +1,9 @@
 #ifndef __GSGPU_OBJECT_H__
 #define __GSGPU_OBJECT_H__
 
+#if defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
+#include <drm/ttm/ttm_range_manager.h>
+#endif
 #include "gsgpu_drm.h"
 #include "gsgpu.h"
 #include "gsgpu_helper.h"
@@ -125,20 +128,32 @@ static inline void gsgpu_bo_unreserve(struct gsgpu_bo *bo)
 
 static inline unsigned long gsgpu_bo_size(struct gsgpu_bo *bo)
 {
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	return bo->tbo.base.size;
+#else
 	return bo->tbo.num_pages << PAGE_SHIFT;
+#endif
 }
 
 static inline unsigned gsgpu_bo_ngpu_pages(struct gsgpu_bo *bo)
 {
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	return bo->tbo.base.size / GSGPU_GPU_PAGE_SIZE;
+#else
 	return (bo->tbo.num_pages << PAGE_SHIFT) / GSGPU_GPU_PAGE_SIZE;
+#endif
 }
 
 static inline unsigned gsgpu_bo_gpu_page_alignment(struct gsgpu_bo *bo)
 {
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	return (bo->tbo.page_alignment << PAGE_SHIFT) / GSGPU_GPU_PAGE_SIZE;
+#else
 	return (bo->tbo.mem.page_alignment << PAGE_SHIFT) / GSGPU_GPU_PAGE_SIZE;
+#endif
 }
 
-#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE)
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE) || defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 #define to_dma_resv(bo) ((bo)->tbo.base.resv)
 #else
 #define to_dma_resv(bo) ((bo)->tbo.resv)
@@ -152,7 +167,7 @@ static inline unsigned gsgpu_bo_gpu_page_alignment(struct gsgpu_bo *bo)
  */
 static inline u64 gsgpu_bo_mmap_offset(struct gsgpu_bo *bo)
 {
-#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE)
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE) || defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 	return drm_vma_node_offset_addr(&bo->tbo.base.vma_node);
 #else
 	return drm_vma_node_offset_addr(&bo->tbo.vma_node);
@@ -166,7 +181,12 @@ static inline u64 gsgpu_bo_mmap_offset(struct gsgpu_bo *bo)
 static inline bool gsgpu_bo_gpu_accessible(struct gsgpu_bo *bo)
 {
 	switch (lg_get_bo_mem_type(bo)) {
-	case TTM_PL_TT: return gsgpu_gtt_mgr_has_gart_addr(&bo->tbo.mem);
+	case TTM_PL_TT:
+	#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+		return gsgpu_gtt_mgr_has_gart_addr(bo->tbo.resource);
+	#else
+		return gsgpu_gtt_mgr_has_gart_addr(&bo->tbo.mem);
+	#endif
 	case TTM_PL_VRAM: return true;
 	default: return false;
 	}
@@ -179,13 +199,24 @@ static inline bool gsgpu_bo_in_cpu_visible_vram(struct gsgpu_bo *bo)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
 	unsigned fpfn = adev->gmc.visible_vram_size >> PAGE_SHIFT;
-	struct drm_mm_node *node = bo->tbo.mem.mm_node;
+	struct drm_mm_node *node =
+			#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+				&to_ttm_range_mgr_node(bo->tbo.resource)->mm_nodes[0];
+			#else
+				bo->tbo.mem.mm_node;
+			#endif
 	unsigned long pages_left;
 
 	if (lg_get_bo_mem_type(bo) != TTM_PL_VRAM)
 		return false;
 
-	for (pages_left = bo->tbo.mem.num_pages; pages_left;
+	for (pages_left =
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE) || defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	     PFN_UP(bo->tbo.base.size);
+#else
+	     bo->tbo.mem.num_pages;
+#endif
+	     pages_left;
 	     pages_left -= node->size, node++)
 		if (node->start < fpfn)
 			return true;

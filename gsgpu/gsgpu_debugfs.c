@@ -7,6 +7,7 @@
 #include <drm/drm_debugfs.h>
 #include "gsgpu.h"
 #include "gsgpu_helper.h"
+#include "gsgpu_gtt_mgr_helper.h"
 
 /**
  * gsgpu_debugfs_add_files - Add simple debugfs entries
