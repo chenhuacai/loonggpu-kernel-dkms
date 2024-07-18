@@ -846,7 +846,6 @@ static int dc_mode_config_init(struct gsgpu_device *adev)
 	adev->ddev->mode_config.async_page_flip = true;
 
 	lg_dc_mode_config_init_fb_base(adev);
-	adev->ddev->mode_config.fb_base = adev->gmc.aper_base;
 
 	r = gsgpu_display_modeset_create_props(adev);
 	if (r)

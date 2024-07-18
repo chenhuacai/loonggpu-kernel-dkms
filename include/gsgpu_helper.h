@@ -20,6 +20,14 @@
 #include "gsgpu.h"
 #include <linux/vgaarb.h>
 #include <linux/console.h>
+#if defined(LG_DRM_DRM_APERTURE_H_PRESENT)
+#include <drm/drm_aperture.h>
+#endif
+#include <drm/drm_drv.h>
+#if defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
+#include <linux/pci_dma_compat.h>
+#endif
+#include <linux/dma-mapping.h>
 
 /*
  * drm_sched_hw_job_reset() was replaced with drm_seched_stop.
@@ -772,6 +780,33 @@ static inline bool lg_vgacon_text_force(void)
 	return vgacon_text_force();
 #else
 	return drm_firmware_drivers_only();
+#endif
+}
+
+static inline void *lg_pci_alloc_consistent(struct gsgpu_device *adev)
+{
+#if defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
+	return pci_alloc_consistent(adev->pdev, adev->irq.ih.ring_size + 8,
+				    &adev->irq.ih.rb_dma_addr);
+#else
+	return dma_alloc_coherent(&adev->pdev->dev,
+				adev->irq.ih.ring_size + 8,
+				&adev->irq.ih.rb_dma_addr,
+				GFP_ATOMIC);
+#endif
+}
+
+static inline void lg_pci_free_consistent(struct gsgpu_device *adev)
+{
+#if defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
+	pci_free_consistent(adev->pdev, adev->irq.ih.ring_size + 8,
+				    (void *)adev->irq.ih.ring,
+				    adev->irq.ih.rb_dma_addr);
+#else
+	dma_free_coherent(&adev->pdev->dev,
+			adev->irq.ih.ring_size + 8,
+			(void *)adev->irq.ih.ring,
+			adev->irq.ih.rb_dma_addr);
 #endif
 }
 

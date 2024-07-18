@@ -604,7 +604,7 @@ static bool gsgpu_crtc_helper_scanout_position(struct drm_crtc *crtc,
 }
 
 static const struct drm_crtc_helper_funcs gsgpu_dc_crtc_helper_funcs = {
-	.atomic_check = crtc_helper_atomic_check,
+	//.atomic_check = crtc_helper_atomic_check,
 	.mode_valid = gsgpu_dc_mode_valid,
 	lg_get_scanout_position_setting(gsgpu_crtc_helper_scanout_position)
 };
