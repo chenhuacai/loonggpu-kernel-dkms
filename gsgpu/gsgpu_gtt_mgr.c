@@ -88,7 +88,7 @@ static int gsgpu_gtt_mgr_alloc(lg_ttm_manager_t *man,
 {
 	struct gsgpu_gtt_mgr *mgr = lg_man_to_gtt_mgr(man);
 	struct gsgpu_device *adev = lg_gtt_mgr_man_to_adev(man, mgr);
-	struct gsgpu_gtt_node *node = mem->mm_node;
+	lg_gsgpu_gtt_node *node = lg_res_to_gtt_node(mem);
 	enum drm_mm_insert_mode mode;
 	unsigned long fpfn, lpfn;
 	int r;
@@ -111,13 +111,13 @@ static int gsgpu_gtt_mgr_alloc(lg_ttm_manager_t *man,
 		mode = DRM_MM_INSERT_HIGH;
 
 	spin_lock(&mgr->lock);
-	r = drm_mm_insert_node_in_range(&mgr->mm, &node->node, mem->num_pages,
-					mem->page_alignment, 0, fpfn, lpfn,
+	r = drm_mm_insert_node_in_range(&mgr->mm, lg_gtt_node_to_drm_node(node), lg_gtt_get_pages(tbo, mem),
+					lg_tbo_get_page_alignment(tbo), 0, fpfn, lpfn,
 					mode);
 	spin_unlock(&mgr->lock);
 
 	if (!r)
-		mem->start = node->node.start;
+		mem->start = lg_gtt_node_to_drm_node(node)->start;
 
 	return r;
 }
@@ -144,7 +144,7 @@ static int gsgpu_gtt_mgr_new(lg_ttm_manager_t *man,
 	uint32_t num_pages = lg_gtt_get_pages(tbo, mem);
 
 	spin_lock(&mgr->lock);
-	if ((lg_gtt_mgr_new_check_mem || tbo->mem.mem_type != TTM_PL_TT) &&
+	if ((lg_gtt_mgr_new_check_mem || lg_tbo_to_mem(tbo)->mem_type != TTM_PL_TT) &&
 	    atomic64_read(&mgr->available) < num_pages) {
 		spin_unlock(&mgr->lock);
 		return LG_GTT_MGR_NEW_RET_VAL;

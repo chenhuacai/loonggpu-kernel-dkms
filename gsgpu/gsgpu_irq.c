@@ -3,7 +3,9 @@
 #include <linux/pci.h>
 
 #include "gsgpu.h"
+#if defined(LG_DRM_DRM_IRQ_H_PRESENT)
 #include <drm/drm_irq.h>
+#endif
 #include <drm/drm_vblank.h>
 #include <drm/drm_crtc_helper.h>
 #include "gsgpu_drm.h"

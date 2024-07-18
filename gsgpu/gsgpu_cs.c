@@ -374,7 +374,9 @@ static int gsgpu_cs_bo_validate(struct gsgpu_cs_parser *p,
 		.interruptible = true,
 		.no_wait_gpu = false,
 		.resv = to_dma_resv(bo),
+#if !defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 		.flags = 0
+#endif
 	};
 	uint32_t domain;
 	int r;
@@ -1121,7 +1123,7 @@ static int gsgpu_cs_submit(struct gsgpu_cs_parser *p,
 	trace_gsgpu_cs_ioctl(job);
 	gsgpu_vm_bo_trace_cs(&fpriv->vm, &p->ticket);
 	priority = job->base.s_priority;
-	drm_sched_entity_push_job(&job->base, entity);
+	lg_drm_sched_entity_push_job(&job->base, entity);
 
 	ring = to_gsgpu_ring(entity->rq->sched);
 	gsgpu_ring_priority_get(ring, priority);

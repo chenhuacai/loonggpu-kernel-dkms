@@ -366,9 +366,7 @@ void gsgpu_ih_ring_fini(struct gsgpu_device *adev)
 			/* add 8 bytes for the rptr/wptr shadows and
 			 * add them to the end of the ring allocation.
 			 */
-			lg_pci_free_consistent(adev->pdev, adev->irq.ih.ring_size + 8,
-					    (void *)adev->irq.ih.ring,
-					    adev->irq.ih.rb_dma_addr);
+			lg_pci_free_consistent(adev);
 			adev->irq.ih.ring = NULL;
 		}
 	} else {

@@ -453,7 +453,7 @@ static inline void lg_drm_sched_job_arm(struct drm_sched_job *job)
 #define lg_vga_set_decode_get_adev cookie
 #else
 #define lg_vga_set_decode_args struct pci_dev *pdev, bool state
-#define lg_vga_set_decode_get_adev pci_get_drvdata(pdev)->dev_private
+#define lg_vga_set_decode_get_adev ((struct drm_device *)pci_get_drvdata(pdev))->dev_private
 #endif
 static inline void lg_vga_client_register(struct pci_dev *pdev, void *cookie,
 					  void (*irq_set_state)(void *cookie, bool state),
@@ -547,7 +547,7 @@ static inline void lg_dc_mode_config_init_fb_base(struct gsgpu_device *adev)
 #if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 #define lg_get_bo_mem_type(bo)		bo->tbo.resource->mem_type
 #define lg_get_bo_node_start(bo)	to_ttm_range_mgr_node(bo->tbo.resource)->mm_nodes->start
-#define lg_get_bo_num_pages(bo)		bo->tbo.num_pages
+#define lg_get_bo_num_pages(bo)		PFN_UP(bo->tbo.base.size)
 #else
 #define lg_get_bo_mem_type(bo)		bo->tbo.mem.mem_type
 #define lg_get_bo_node_start(bo)	((struct drm_mm_node *)(bo->tbo.mem.mm_node))->start
@@ -810,4 +810,12 @@ static inline void lg_pci_free_consistent(struct gsgpu_device *adev)
 #endif
 }
 
+static inline u32 lg_tbo_get_page_alignment(struct ttm_buffer_object *tbo)
+{
+#if defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
+	return tbo->mem.page_alignment;
+#else
+	return tbo->page_alignment;
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

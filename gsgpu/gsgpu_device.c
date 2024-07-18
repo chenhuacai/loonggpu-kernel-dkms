@@ -1522,8 +1522,7 @@ static int gsgpu_zip_gem_bo_validate(int id, void *ptr, void *data)
 		gsgpu_bo_reserve(bo, false);
 
 		domain = bo->preferred_domains;
-
-		node = bo->tbo.mem.mm_node;
+		node = lg_res_to_drm_node(lg_tbo_to_mem(&bo->tbo));
 
 		bo->flags |= GSGPU_GEM_CREATE_VRAM_CONTIGUOUS;
 		/* force to pin into visible video ram */

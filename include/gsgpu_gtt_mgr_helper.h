@@ -6,6 +6,15 @@ struct gsgpu_gtt_node {
 	struct ttm_buffer_object *tbo;
 };
 
+static inline lg_ttm_mem_t *lg_tbo_to_mem(struct ttm_buffer_object *tbo)
+{
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	return tbo->resource;
+#else
+	return &tbo->mem;
+#endif
+}
+
 static inline struct gsgpu_device *lg_gtt_mgr_man_to_adev(lg_ttm_manager_t *man,
 						struct gsgpu_gtt_mgr *gtt_mgr)
 {
@@ -118,7 +127,7 @@ static inline void lg_gtt_mgr_init_set_man_and_used(lg_ttm_manager_t *man,
 
 static inline int lg_gtt_mgr_init(struct gsgpu_device *adev, uint64_t gtt_size)
 {
-#if defined(LG_TTM_BO_INIT_MM)
+#if defined(LG_TTM_BO_INIT_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	return ttm_bo_init_mm(&adev->mman.bdev, TTM_PL_TT, gtt_size);
 #else
 	return gsgpu_gtt_mgr_init(&adev->mman.gtt_mgr.manager, gtt_size);
@@ -157,7 +166,7 @@ static inline void lg_gsgpu_gtt_mgr_fini(struct gsgpu_device *adev)
 
 static inline void lg_ttm_bo_clean_mm(struct gsgpu_device *adev, int type)
 {
-#if defined(LG_TTM_BO_CLEAN_MM)
+#if defined(LG_TTM_BO_CLEAN_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	ttm_bo_clean_mm(&adev->mman.bdev, type);
 #else
 	ttm_range_man_fini(&adev->mman.bdev, type);
@@ -182,8 +191,8 @@ static inline phys_addr_t lg_get_bus_placement_base(lg_ttm_mem_t *mem, struct gs
 static inline void lg_gsgpu_ttm_alloc_gart_set_bo_offset(struct ttm_buffer_object *bo)
 {
 #if defined(LG_TTM_BUFFER_OBJ_HAS_OFFSET)
-	bo->offset = (bo->mem.start << PAGE_SHIFT) +
-		lg_bdev_to_ttm_man(bo->bdev, bo->mem.mem_type)->gpu_offset;
+	bo->offset = (lg_tbo_to_mem(bo)->start << PAGE_SHIFT) +
+		lg_bdev_to_ttm_man(bo->bdev, lg_tbo_to_mem(bo)->mem_type)->gpu_offset;
 #endif
 }
 
@@ -193,8 +202,8 @@ static inline uint64_t lg_gsgpu_ttm_alloc_gart_get_bo_offset(struct gsgpu_device
 #if defined(LG_TTM_BUFFER_OBJ_HAS_OFFSET)
 	return bo->offset;
 #else
-	return (bo->mem.start << PAGE_SHIFT) +
-		gsgpu_ttm_domain_start(adev, bo->mem.mem_type);
+	return (lg_tbo_to_mem(bo)->start << PAGE_SHIFT) +
+		gsgpu_ttm_domain_start(adev, lg_tbo_to_mem(bo)->mem_type);
 #endif
 }
 
@@ -207,21 +216,14 @@ static inline uint64_t lg_gsgpu_ttm_alloc_gart_get_bo_offset(struct gsgpu_device
 #if defined(LG_MAN_FUNC_ALLOC_HAS_RES)
 #define lg_gtt_mgr_new_mem_reg lg_ttm_mem_t **mem
 #define lg_gtt_mgr_alloc_arg &gtt_node->base
-#define lg_gtt_mgr_set_res_ptr *res = &node->base;
+#define lg_gtt_mgr_set_res_ptr *mem = &gtt_node->base;
+#define lg_gtt_get_pages(tbo, mem) PFN_UP(tbo->base.size);
 #else
 #define lg_gtt_mgr_new_mem_reg lg_ttm_mem_t *mem
 #define lg_gtt_mgr_alloc_arg mem
 #define lg_gtt_mgr_set_res_ptr
+#define lg_gtt_get_pages(tbo, mem) mem->num_pages;
 #endif
-
-static inline u32 lg_gtt_get_pages(struct ttm_buffer_object *tbo, lg_ttm_mem_t *mem)
-{
-#if defined(LG_MAN_FUNC_ALLOC_HAS_RES)
-	return PFN_UP(tbo->base.size);
-#else
-	return mem->num_pages;
-#endif
-}
 
 static inline int lg_alloc_gtt_node(lg_gsgpu_gtt_node *node)
 {
@@ -238,7 +240,7 @@ static inline int lg_alloc_gtt_node(lg_gsgpu_gtt_node *node)
 static inline lg_gsgpu_gtt_node *lg_res_to_gtt_node(lg_ttm_mem_t *mem)
 {
 #if defined(LG_TTM_RANGE_MGR_NODE) && defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
-	return to_ttm_range_mgr_node(res);
+	return to_ttm_range_mgr_node(mem);
 #else
 	return mem->mm_node;
 #endif
@@ -247,7 +249,7 @@ static inline lg_gsgpu_gtt_node *lg_res_to_gtt_node(lg_ttm_mem_t *mem)
 static inline struct drm_mm_node *lg_res_to_drm_node(lg_ttm_mem_t *mem)
 {
 #if defined(LG_TTM_RANGE_MGR_NODE) && defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
-	return &to_ttm_range_mgr_node(res)->mm_nodes[0];
+	return &to_ttm_range_mgr_node(mem)->mm_nodes[0];
 #else
 	return &((struct gsgpu_gtt_node *)(mem->mm_node))->node;
 #endif

@@ -235,9 +235,11 @@ void gsgpu_fence_process(struct gsgpu_ring *ring)
 			continue;
 
 		r = dma_fence_signal(fence);
-		if (!r)
+		if (!r) {
+		#if defined(DMA_FENCE_TRACE)
 			DMA_FENCE_TRACE(fence, "signaled from irq context\n");
-		else
+		#endif
+		} else
 			BUG();
 
 		dma_fence_put(fence);
@@ -577,8 +579,9 @@ static bool gsgpu_fence_enable_signaling(struct dma_fence *f)
 
 	if (!timer_pending(&ring->fence_drv.fallback_timer))
 		gsgpu_fence_schedule_fallback(ring);
-
+#if defined(DMA_FENCE_TRACE)
 	DMA_FENCE_TRACE(&fence->base, "armed on ring %i!\n", ring->idx);
+#endif
 
 	return true;
 }

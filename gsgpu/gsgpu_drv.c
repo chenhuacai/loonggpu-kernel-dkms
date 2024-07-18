@@ -427,7 +427,7 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	if (IS_ERR(dev))
 		return PTR_ERR(dev);
 
-	dev->pdev = pdev;
+	//dev->pdev = pdev;
 
 	pci_set_drvdata(pdev, dev);
 
@@ -529,7 +529,9 @@ static struct drm_driver kms_driver = {
 	lg_drm_driver_get_vblank_counter_setting(gsgpu_get_vblank_counter_kms)
 	lg_drm_driver_get_vblank_timestamp_setting()
 	lg_drm_driver_get_scanout_position_setting(gsgpu_get_crtc_scanout_position)
+#ifdef CONFIG_DRM_LEGACY
 	.irq_handler = gsgpu_irq_handler,
+#endif
 	.ioctls = gsgpu_ioctls_kms,
 	lg_drm_driver_gem_free_setting(gsgpu_gem_object_free)
 	lg_drm_driver_gem_open_setting(gsgpu_gem_object_open)
@@ -538,9 +540,9 @@ static struct drm_driver kms_driver = {
 	.dumb_map_offset = gsgpu_mode_dumb_mmap,
 	.fops = &gsgpu_driver_kms_fops,
 
-	.prime_handle_to_fd = drm_gem_prime_handle_to_fd,
-	.prime_fd_to_handle = drm_gem_prime_fd_to_handle,
-	.gem_prime_export = lg_gsgpu_gem_prime_export,
+	//.prime_handle_to_fd = drm_gem_prime_handle_to_fd,
+	//.prime_fd_to_handle = drm_gem_prime_fd_to_handle,
+	//.gem_prime_export = lg_gsgpu_gem_prime_export,
 	.gem_prime_import = gsgpu_gem_prime_import,
 
 	LG_DRM_DRIVER_GEM_PRIME_RES_OBJ_CALLBACK
