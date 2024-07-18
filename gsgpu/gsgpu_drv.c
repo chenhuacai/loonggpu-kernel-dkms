@@ -244,24 +244,6 @@ static unsigned long pci_gpu_flags;
 
 static struct drm_driver kms_driver;
 
-static int gsgpu_kick_out_firmware_fb(struct pci_dev *pdev)
-{
-	struct apertures_struct *ap;
-	bool primary = false;
-
-	ap = alloc_apertures(1);
-	if (!ap)
-		return -ENOMEM;
-
-	ap->ranges[0].base = 0;
-	ap->ranges[0].size = ~0;
-
-	drm_fb_helper_remove_conflicting_framebuffers(ap, "gsgpudrmfb", primary);
-	kfree(ap);
-
-	return 0;
-}
-
 static int gsgpu_pci_probe(struct pci_dev *pdev,
 			    const struct pci_device_id *ent)
 {
@@ -437,7 +419,7 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	}
 
 	/* Get rid of things like offb */
-	ret = gsgpu_kick_out_firmware_fb(loongson_gpu_pdev);
+	ret = lg_kick_out_firmware_fb(loongson_gpu_pdev, &kms_driver);
 	if (ret)
 		return ret;
 
@@ -511,7 +493,6 @@ static const struct file_operations gsgpu_driver_kms_fops = {
 	.flush = gsgpu_flush,
 	.release = drm_release,
 	.unlocked_ioctl = gsgpu_drm_ioctl,
-	.mmap = gsgpu_mmap,
 	lg_set_file_mmap_ops
 	.poll = drm_poll,
 	.read = drm_read,

@@ -723,4 +723,28 @@ static inline size_t lg_ttm_bo_dma_acc_size(struct gsgpu_device *adev, unsigned 
 #endif
 }
 
+static int lg_kick_out_firmware_fb(struct pci_dev *pdev, struct drm_driver *drv)
+{
+#if defined(LG_FB_INFO_HAS_APERTURES)
+	struct apertures_struct *ap;
+	bool primary = false;
+
+	ap = alloc_apertures(1);
+	if (!ap)
+		return -ENOMEM;
+
+	ap->ranges[0].base = 0;
+	ap->ranges[0].size = ~0;
+
+	drm_fb_helper_remove_conflicting_framebuffers(ap, "gsgpudrmfb", primary);
+	kfree(ap);
+
+	return 0;
+#else
+	drm_aperture_remove_conflicting_framebuffers(pci_resource_start(pdev, 2),
+						pci_resource_len(pdev, 2), drv);
+	return 0;
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */
