@@ -310,4 +310,15 @@ static inline struct ttm_buffer_object *lg_gtt_node_to_tbo(lg_gsgpu_gtt_node *no
 	return node->tbo;
 #endif
 }
+
+static inline int lg_ttm_resource_manager_evict_all(struct gsgpu_device *adev, int type)
+{
+#if defined(LG_TTM_RESOURCE_MANAGER_EVICT_ALL) && defined(LG_TTM_RESOURCE_MANAGER)
+	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(&adev->mman.bdev, type);
+	return ttm_resource_manager_evict_all(&adev->mman.bdev, man);
+#else
+	return ttm_bo_evict_mm(&adev->mman.bdev, type);
+#endif
+}
+
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */

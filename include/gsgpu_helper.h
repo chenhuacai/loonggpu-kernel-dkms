@@ -332,16 +332,6 @@ static inline int lg_drm_fb_helper_init(struct drm_device *dev,
 #endif
 }
 
-static inline int lg_ttm_resource_manager_evict_all(struct gsgpu_device *adev, int type)
-{
-#if defined(LG_TTM_RESOURCE_MANAGER_EVICT_ALL) && defined(LG_TTM_RESOURCE_MANAGER)
-	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(&adev->mman.bdev, type);
-	return ttm_resource_manager_evict_all(&adev->mman.bdev, man);
-#else
-	return ttm_bo_evict_mm(&adev->mman.bdev, type);
-#endif
-}
-
 static inline struct rw_semaphore *lg_mm_struct_get_sem(struct mm_struct *mm)
 {
 #if defined(LG_MM_STRUCT_HAS_MMAP_LOCK)
@@ -363,7 +353,7 @@ static inline struct sg_table *lg_drm_prime_pages_to_sg(struct drm_device *dev,
 
 static inline int lg_ttm_fbdev_mmap(struct vm_area_struct *vma, struct ttm_buffer_object *bo)
 {
-#if defined(LG_TTM_FBDEV_MMAP)
+#if defined(LG_TTM_FBDEV_MMAP) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	return ttm_fbdev_mmap(vma, bo);
 #else
 	if (vma->vm_pgoff != 0)
@@ -413,7 +403,7 @@ static inline void lg_drm_sched_job_arm(struct drm_sched_job *job)
 #define lg_sched_ops_set_prepare .dependency = gsgpu_job_dependency,
 #endif
 
-#if defined(LG_DMA_RESV_USAGE_BOOKKEEP)
+#if defined(LG_DMA_RESV_USAGE_BOOKKEEP_PRESENT)
 #define LG_DMA_RESV_USAGE_BOOKKEEP	DMA_RESV_USAGE_BOOKKEEP
 #define LG_DMA_RESV_USAGE_WRITE		DMA_RESV_USAGE_WRITE
 #define LG_DMA_RESV_USAGE_KERNEL	DMA_RESV_USAGE_KERNEL
@@ -451,7 +441,7 @@ static inline void lg_vga_client_register(struct pci_dev *pdev, void *cookie,
 
 static inline int lg_ttm_bo_lock_delayed_workqueue(struct gsgpu_device *adev)
 {
-#if defined(LG_TTM_BO_DELAYED_WORKQUEUE)
+#if defined(LG_TTM_BO_DELAYED_WORKQUEUE) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	return ttm_bo_lock_delayed_workqueue(&adev->mman.bdev);
 #endif
 	return 0;
@@ -459,7 +449,7 @@ static inline int lg_ttm_bo_lock_delayed_workqueue(struct gsgpu_device *adev)
 
 static inline void lg_ttm_bo_unlock_delayed_workqueue(struct gsgpu_device *adev, int sched)
 {
-#if defined(LG_TTM_BO_DELAYED_WORKQUEUE)
+#if defined(LG_TTM_BO_DELAYED_WORKQUEUE) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	return ttm_bo_unlock_delayed_workqueue(&adev->mman.bdev, sched);
 #endif
 }
@@ -539,7 +529,7 @@ static inline void lg_dc_mode_config_init_fb_base(struct gsgpu_device *adev)
 
 static inline int lg_pci_set_dma_mask(struct pci_dev *pci_dev, struct device *dev, u64 mask)
 {
-#if defined(LG_PCI_SET_DMA_MASK)
+#if defined(LG_PCI_SET_DMA_MASK) && defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
 	return pci_set_dma_mask(pci_dev, mask);
 #else
 	return dma_set_mask(dev, mask);
@@ -548,7 +538,7 @@ static inline int lg_pci_set_dma_mask(struct pci_dev *pci_dev, struct device *de
 
 static inline int lg_pci_set_consistent_dma_mask(struct pci_dev *pci_dev, struct device *dev, u64 mask)
 {
-#if defined(LG_PCI_SET_DMA_MASK)
+#if defined(LG_PCI_SET_DMA_MASK) && defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
 	return pci_set_consistent_dma_mask(pci_dev, mask);
 #else
 	return dma_set_coherent_mask(dev, mask);
@@ -677,7 +667,7 @@ static inline int lg_drm_sched_init(struct gsgpu_ring *ring,
 
 static int lg_map_page(struct gsgpu_device *adev, struct page *dummy_page)
 {
-#if defined(LG_PCI_MAP_PAGE)
+#if defined(LG_PCI_MAP_PAGE) && defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
 	adev->dummy_page_addr = pci_map_page(adev->pdev, dummy_page, 0,
 					     PAGE_SIZE, PCI_DMA_BIDIRECTIONAL);
 	if (pci_dma_mapping_error(adev->pdev, adev->dummy_page_addr)) {
@@ -688,7 +678,7 @@ static int lg_map_page(struct gsgpu_device *adev, struct page *dummy_page)
 #else
 	adev->dummy_page_addr = dma_map_page(adev->dev, dummy_page, 0,
 					     PAGE_SIZE, DMA_BIDIRECTIONAL);
-	if (dma_mapping_error(pdev->dev, adev->dummy_page_addr)) {
+	if (dma_mapping_error(&adev->pdev->dev, adev->dummy_page_addr)) {
 		dev_err(adev->dev, "Failed to DMA MAP the dummy page\n");
 		adev->dummy_page_addr = 0;
 		return -ENOMEM;
@@ -700,7 +690,7 @@ static int lg_map_page(struct gsgpu_device *adev, struct page *dummy_page)
 
 static void lg_unmap_page(struct gsgpu_device *adev)
 {
-#if defined(LG_PCI_MAP_PAGE)
+#if defined(LG_PCI_MAP_PAGE) && defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
 	pci_unmap_page(adev->pdev, adev->dummy_page_addr,
 		       PAGE_SIZE, PCI_DMA_BIDIRECTIONAL);
 #else

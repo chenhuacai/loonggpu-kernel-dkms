@@ -1510,7 +1510,7 @@ compile_test() {
             enum dma_resv_usage conftest_dma_resv_usage_bookkeep(void) {
                 return DMA_RESV_USAGE_BOOKKEEP;
             }"
-            compile_check_conftest "$CODE" "LG_DMA_RESV_USAGE_BOOKKEEP" "" "types"
+            compile_check_conftest "$CODE" "LG_DMA_RESV_USAGE_BOOKKEEP_PRESENT" "" "types"
         ;;
 
         drm_plane_atomic_check_has_atomic_state_arg)
