@@ -1980,6 +1980,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DMA_RESV_GET_LIST" "" "functions"
         ;;
 
+        ttm_bo_evict_mm)
+            #
+            # Determine if ttm_bo_evict_mm exists.
+            #
+            # Changed by commit 4ce032d64c2a30cf5b23c57b3328d5d2dab99a1f ("drm/ttm:
+            # nuke ttm_bo_evict_mm and rename mgr function v3") in v5.9
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            int *conftest_ttm_bo_evict_mm(void) {
+                return ttm_bo_evict_mm();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_EVICT_MM" "" "functions"
+        ;;
+
         dma_resv_add_fence)
             #
             # Determine if dma_resv_add_fence function exists.

@@ -90,6 +90,7 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_dma_acc_size
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += dma_resv_reserve_fences
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += dma_resv_get_list
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += dma_resv_add_fence
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_evict_mm
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers

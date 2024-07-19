@@ -450,7 +450,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 
 	if (!gsgpu_gmc_vram_full_visible(&adev->gmc) &&
 	    lg_get_bo_mem_type(bo) == TTM_PL_VRAM &&
-	    bo->tbo.mem.start < adev->gmc.visible_vram_size >> PAGE_SHIFT)
+	    lg_tbo_to_mem(bo->tbo)->start < adev->gmc.visible_vram_size >> PAGE_SHIFT)
 		gsgpu_cs_report_moved_bytes(adev, ctx.bytes_moved,
 					     ctx.bytes_moved);
 	else
@@ -730,7 +730,7 @@ int gsgpu_bo_kmap(struct gsgpu_bo *bo, void **ptr)
 	if (r < 0)
 		return r;
 
-	r = ttm_bo_kmap(&bo->tbo, 0, bo->tbo.num_pages, &bo->kmap);
+	r = ttm_bo_kmap(&bo->tbo, 0, lg_tbo_get_num_pages(bo->tbo), &bo->kmap);
 	if (r)
 		return r;
 
@@ -985,7 +985,7 @@ int gsgpu_bo_evict_vram(struct gsgpu_device *adev)
 		/* Useless to evict on IGP chips */
 		return 0;
 	}
-	return ttm_bo_evict_mm(&adev->mman.bdev, TTM_PL_VRAM);
+	return lg_ttm_bo_evict_mm(&adev->mman.bdev, TTM_PL_VRAM);
 }
 
 static const char *gsgpu_vram_names[] = {

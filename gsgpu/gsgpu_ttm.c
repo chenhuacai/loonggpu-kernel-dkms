@@ -12,13 +12,6 @@
 #include <linux/sizes.h>
 #include <linux/debugfs.h>
 
-#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
-#include <drm/ttm/ttm_bo.h>
-#else
-#include <drm/ttm/ttm_bo_api.h>
-#include <drm/ttm/ttm_bo_driver.h>
-#include <drm/ttm/ttm_module.h>
-#endif
 #include <drm/ttm/ttm_placement.h>
 #include <drm/ttm/ttm_page_alloc.h>
 #include <drm/drm_cache.h>
@@ -33,6 +26,13 @@
 #include "gsgpu_gtt_mgr_helper.h"
 #include "gsgpu_vram_mgr_helper.h"
 #include "gsgpu_bo_pin_helper.h"
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+#include <drm/ttm/ttm_bo.h>
+#else
+#include <drm/ttm/ttm_bo_api.h>
+#include <drm/ttm/ttm_bo_driver.h>
+#include <drm/ttm/ttm_module.h>
+#endif
 
 /**TODO
  *Need fixed this, mmap ops had access handler.

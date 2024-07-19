@@ -818,4 +818,5 @@ static inline u32 lg_tbo_get_page_alignment(struct ttm_buffer_object *tbo)
 	return tbo->page_alignment;
 #endif
 }
+
 #endif /* __GSGPU_HELPER_H__ */

@@ -135,6 +135,15 @@ static inline unsigned long gsgpu_bo_size(struct gsgpu_bo *bo)
 #endif
 }
 
+static inline unsigned long lg_tbo_get_num_pages(struct ttm_buffer_object *tbo)
+{
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	return PFN_UP(tbo->base.size);
+#else
+	return tbo->num_pages;
+#endif
+}
+
 static inline unsigned gsgpu_bo_ngpu_pages(struct gsgpu_bo *bo)
 {
 #if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
