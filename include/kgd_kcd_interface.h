@@ -68,6 +68,7 @@ struct kcd_cu_info {
 	uint32_t wave_front_size;
 	uint32_t max_scratch_slots_per_cu;
 	uint32_t lds_size;
+	uint32_t cu_bitmap[4][4];
 };
 
 /* For getting GPU local memory information from KGD */

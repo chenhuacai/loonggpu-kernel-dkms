@@ -316,6 +316,8 @@ void gsgpu_lgkcd_get_cu_info(struct gsgpu_device *adev, struct kcd_cu_info *cu_i
 
 	cu_info->cu_active_number = acu_info.number;
 	cu_info->cu_ao_mask = acu_info.ao_cu_mask;
+	memcpy(&cu_info->cu_bitmap[0], &acu_info.bitmap[0],
+	       sizeof(cu_info->cu_bitmap));
 
 	cu_info->num_shader_engines = adev->gfx.config.max_shader_engines;
 	cu_info->num_shader_arrays_per_engine = adev->gfx.config.max_sh_per_se;

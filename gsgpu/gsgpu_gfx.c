@@ -128,6 +128,7 @@ err1:
 
 static int gfx_gpu_get_cu_info(struct gsgpu_device *adev)
 {
+	int i, j;
 	struct gsgpu_cu_info *acu_info = &adev->gfx.cu_info;
 
 	memset(acu_info, 0, sizeof(*acu_info));
@@ -140,6 +141,12 @@ static int gfx_gpu_get_cu_info(struct gsgpu_device *adev)
 
 	acu_info->number = 2;
 
+	for (i = 0; i < adev->gfx.config.max_shader_engines; i++) {
+		for (j = 0; j < adev->gfx.config.max_sh_per_se; j++) {
+			acu_info->bitmap[i][j] = 0x1;
+			acu_info->ao_cu_bitmap[i][j] = 0x1;
+		}
+	}
 	return 0;
 }
 

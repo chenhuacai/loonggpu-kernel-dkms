@@ -36,6 +36,40 @@
  */
 static uint32_t gpu_processor_id_low = 0x80001000;
 
+static struct kcd_gpu_cache_info lg200_cache_info[] = {
+	{
+		/* TCP L1 Cache per CU */
+		.cache_size = 16,
+		.cache_level = 1,
+		.flags = (CRAT_CACHE_FLAGS_ENABLED |
+				CRAT_CACHE_FLAGS_DATA_CACHE |
+				CRAT_CACHE_FLAGS_SIMD_CACHE),
+		.num_cu_shared = 1,
+	},
+	{
+		/* Scalar L1 Instruction Cache (in SQC module) per bank */
+		.cache_size = 16,
+		.cache_level = 1,
+		.flags = (CRAT_CACHE_FLAGS_ENABLED |
+				CRAT_CACHE_FLAGS_INST_CACHE |
+				CRAT_CACHE_FLAGS_SIMD_CACHE),
+		.num_cu_shared = 1,
+	},
+	{
+		/* Scalar L1 Data Cache (in SQC module) per bank */
+		.cache_size = 16,
+		.cache_level = 1,
+		.flags = (CRAT_CACHE_FLAGS_ENABLED |
+				CRAT_CACHE_FLAGS_DATA_CACHE |
+				CRAT_CACHE_FLAGS_SIMD_CACHE),
+		.num_cu_shared = 1,
+	},
+
+	/* TODO: Add L2 Cache information */
+};
+
+#define dummy_cache_info lg200_cache_info
+
 /* Return the next available gpu_processor_id and increment it for next GPU
  *	@total_cu_count - Total CUs present in the GPU including ones
  *			  masked off
@@ -446,6 +480,24 @@ err:
 		kcd_release_topology_device_list(device_list);
 
 	return ret;
+}
+
+int kcd_get_gpu_cache_info(struct kcd_node *kdev, struct kcd_gpu_cache_info **pcache_info)
+{
+	int num_of_cache_types = 0;
+
+	switch (kdev->adev->family_type) {
+	case CHIP_LG200:
+		*pcache_info = lg200_cache_info;
+		num_of_cache_types = ARRAY_SIZE(lg200_cache_info);
+		break;
+	default:
+		*pcache_info = dummy_cache_info;
+		num_of_cache_types = ARRAY_SIZE(dummy_cache_info);
+		pr_warn("dummy cache info is used temporarily and real cache info need update later.\n");
+		break;
+	}
+	return num_of_cache_types;
 }
 
 /* Memory required to create Virtual CRAT.
