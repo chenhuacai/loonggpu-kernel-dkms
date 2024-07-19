@@ -119,7 +119,9 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 	#if defined(TTM_PL_FLAG_VRAM)
 		places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_VRAM | TTM_PL_FLAG_WC;
 	#else
+	#if defined(TTM_PL_FLAG_UNCACHED)
 		places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
+	#endif
 		places[c].mem_type = TTM_PL_VRAM;
 	#endif
 
@@ -128,8 +130,10 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 			places[c].flags |= TTM_PL_FLAG_NO_EVICT;
 	#endif
 
+	#if defined(TTM_PL_FLAG_UNCACHED)
 		if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
 			places[c].flags |= TTM_PL_FLAG_WC;
+	#endif
 
 		if (flags & GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED)
 			places[c].lpfn = visible_pfn;
@@ -153,12 +157,13 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 		places[c].flags = 0;
 		places[c].mem_type = TTM_PL_TT;
 	#endif
-
+	#if defined(TTM_PL_FLAG_UNCACHED)
 		if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
 			places[c].flags |= TTM_PL_FLAG_WC |
 				TTM_PL_FLAG_UNCACHED;
 		else
 			places[c].flags |= TTM_PL_FLAG_CACHED;
+	#endif
 		c++;
 	}
 
@@ -171,11 +176,13 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 		places[c].mem_type = TTM_PL_SYSTEM;
 		places[c].flags = 0;
 	#endif
+	#if defined(TTM_PL_FLAG_UNCACHED)
 		if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
 			places[c].flags |= TTM_PL_FLAG_WC |
 				TTM_PL_FLAG_UNCACHED;
 		else
 			places[c].flags |= TTM_PL_FLAG_CACHED;
+	#endif
 		c++;
 	}
 
@@ -402,7 +409,11 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 		.interruptible = (bp->type != ttm_bo_type_kernel),
 		.no_wait_gpu = false,
 		.resv = bp->resv,
+	#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+		.allow_res_evict = true,
+	#else
 		.flags = TTM_OPT_FLAG_ALLOW_RES_EVICT
+	#endif
 	};
 	struct gsgpu_bo *bo;
 	lg_dma_resv_t *resv;
@@ -1208,7 +1219,7 @@ void gsgpu_bo_move_notify(struct ttm_buffer_object *bo,
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct gsgpu_bo *abo;
-	lg_ttm_mem_t *old_mem = &bo->mem;
+	lg_ttm_mem_t *old_mem = lg_tbo_to_mem(bo);
 
 	if (!gsgpu_bo_is_gsgpu_bo(bo))
 		return;
@@ -1257,11 +1268,11 @@ int gsgpu_bo_fault_reserve_notify(struct ttm_buffer_object *bo)
 	/* Remember that this BO was accessed by the CPU */
 	abo->flags |= GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED;
 
-	if (bo->mem.mem_type != TTM_PL_VRAM)
+	if (lg_tbo_to_mem(bo)->mem_type != TTM_PL_VRAM)
 		return 0;
 
-	size = bo->mem.num_pages << PAGE_SHIFT;
-	offset = bo->mem.start << PAGE_SHIFT;
+	size = lg_tbo_get_num_pages(bo) << PAGE_SHIFT;
+	offset = lg_tbo_to_mem(bo)->start << PAGE_SHIFT;
 	if ((offset + size) <= adev->gmc.visible_vram_size)
 		return 0;
 
@@ -1282,9 +1293,9 @@ int gsgpu_bo_fault_reserve_notify(struct ttm_buffer_object *bo)
 	if (unlikely(r != 0))
 		return r;
 
-	offset = bo->mem.start << PAGE_SHIFT;
+	offset = lg_tbo_to_mem(bo)->start << PAGE_SHIFT;
 	/* this should never happen */
-	if (bo->mem.mem_type == TTM_PL_VRAM &&
+	if (lg_tbo_to_mem(bo)->mem_type == TTM_PL_VRAM &&
 	    (offset + size) > adev->gmc.visible_vram_size)
 		return -EINVAL;
 
@@ -1329,7 +1340,7 @@ u64 gsgpu_bo_gpu_offset(struct gsgpu_bo *bo)
 	WARN_ON_ONCE(lg_get_bo_mem_type(bo) == TTM_PL_TT &&
 		     !gsgpu_gtt_mgr_has_gart_addr(&bo->tbo.mem));
 	WARN_ON_ONCE(!ww_mutex_is_locked(&resv->lock) && !lg_bo_pin_count(bo));
-	WARN_ON_ONCE(bo->tbo.mem.start == GSGPU_BO_INVALID_OFFSET);
+	WARN_ON_ONCE(lg_tbo_to_mem(bo->tbo)->start == GSGPU_BO_INVALID_OFFSET);
 	WARN_ON_ONCE(lg_get_bo_mem_type(bo) == TTM_PL_VRAM &&
 		     !(bo->flags & GSGPU_GEM_CREATE_VRAM_CONTIGUOUS));
 

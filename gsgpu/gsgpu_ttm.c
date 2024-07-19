@@ -110,10 +110,16 @@ static void gsgpu_evict_flags(struct ttm_buffer_object *bo,
 		.fpfn = 0,
 		.lpfn = 0,
 	#if defined(TTM_PL_FLAG_SYSTEM)
+	#if defined(TTM_PL_MASK_CACHING)
 		.flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_SYSTEM
 	#else
+		.flags = TTM_PL_FLAG_SYSTEM
+	#endif
+	#else
 		.mem_type = TTM_PL_SYSTEM,
+	#if defined(TTM_PL_MASK_CACHING)
 		.flags = TTM_PL_MASK_CACHING
+	#endif
 	#endif
 	};
 
@@ -443,9 +449,15 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 	placements.fpfn = 0;
 	placements.lpfn = 0;
 #if defined(TTM_PL_FLAG_TT)
+#if defined(TTM_PL_MASK_CACHING)
 	placements.flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_TT;
 #else
+	placements.flags = TTM_PL_FLAG_TT;
+#endif
+#else
+#if defined(TTM_PL_MASK_CACHING)
 	placements.flags = TTM_PL_MASK_CACHING;
+#endif
 	placements.mem_type = TTM_PL_TT;
 #endif
 	r = ttm_bo_mem_space(bo, &placement, &tmp_mem, ctx);
@@ -506,10 +518,16 @@ static int gsgpu_move_ram_vram(struct ttm_buffer_object *bo, bool evict,
 	placements.fpfn = 0;
 	placements.lpfn = 0;
 #if defined(TTM_PL_FLAG_TT)
+#if defined(TTM_PL_MASK_CACHING)
 	placements.flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_TT;
 #else
+	placements.flags = TTM_PL_FLAG_TT;
+#endif
+#else
 	placements.mem_type = TTM_PL_TT;
+#if defined(TTM_PL_MASK_CACHING)
 	placements.flags = TTM_PL_MASK_CACHING;
+#endif
 #endif
 
 	r = ttm_bo_mem_space(bo, &placement, &tmp_mem, ctx);
