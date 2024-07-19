@@ -144,15 +144,6 @@ static inline unsigned gsgpu_bo_ngpu_pages(struct gsgpu_bo *bo)
 #endif
 }
 
-static inline unsigned gsgpu_bo_gpu_page_alignment(struct gsgpu_bo *bo)
-{
-#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
-	return (bo->tbo.page_alignment << PAGE_SHIFT) / GSGPU_GPU_PAGE_SIZE;
-#else
-	return (bo->tbo.mem.page_alignment << PAGE_SHIFT) / GSGPU_GPU_PAGE_SIZE;
-#endif
-}
-
 #if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE) || defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 #define to_dma_resv(bo) ((bo)->tbo.base.resv)
 #else

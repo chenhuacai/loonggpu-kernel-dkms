@@ -217,12 +217,12 @@ static inline uint64_t lg_gsgpu_ttm_alloc_gart_get_bo_offset(struct gsgpu_device
 #define lg_gtt_mgr_new_mem_reg lg_ttm_mem_t **mem
 #define lg_gtt_mgr_alloc_arg &gtt_node->base
 #define lg_gtt_mgr_set_res_ptr *mem = &gtt_node->base;
-#define lg_gtt_get_pages(tbo, mem) PFN_UP(tbo->base.size);
+#define lg_gtt_get_pages(tbo, mem) PFN_UP(tbo->base.size)
 #else
 #define lg_gtt_mgr_new_mem_reg lg_ttm_mem_t *mem
 #define lg_gtt_mgr_alloc_arg mem
 #define lg_gtt_mgr_set_res_ptr
-#define lg_gtt_get_pages(tbo, mem) mem->num_pages;
+#define lg_gtt_get_pages(tbo, mem) mem->num_pages
 #endif
 
 static inline int lg_alloc_gtt_node(lg_gsgpu_gtt_node *node)

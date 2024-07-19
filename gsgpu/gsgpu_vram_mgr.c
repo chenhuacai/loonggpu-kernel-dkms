@@ -93,7 +93,7 @@ u64 gsgpu_vram_mgr_bo_visible_size(struct gsgpu_bo *bo)
 	lg_vram_mgr_get_usage_size
 	return usage;
 }
-
+#if !defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 /**
  * gsgpu_vram_mgr_new - allocate new ranges
  *
@@ -231,7 +231,7 @@ static void gsgpu_vram_mgr_del(lg_ttm_manager_t *man,
 	kvfree(mem->mm_node);
 	mem->mm_node = NULL;
 }
-
+#endif
 /**
  * gsgpu_vram_mgr_usage - how many bytes are used in this domain
  *
@@ -260,6 +260,7 @@ uint64_t gsgpu_vram_mgr_vis_usage(lg_ttm_manager_t *man)
 	return atomic64_read(&mgr->vis_usage);
 }
 
+#if !defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 /**
  * gsgpu_vram_mgr_debug - dump VRAM table
  *
@@ -281,7 +282,7 @@ static void gsgpu_vram_mgr_debug(lg_ttm_manager_t *man,
 		   man->size, gsgpu_vram_mgr_usage(man) >> 20,
 		   gsgpu_vram_mgr_vis_usage(man) >> 20);
 }
-
+#endif
 const lg_ttm_mem_func_t gsgpu_vram_mgr_func = {
 	lg_vram_mgr_func_setting
 };
