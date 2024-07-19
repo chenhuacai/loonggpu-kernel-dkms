@@ -297,7 +297,7 @@ static inline int lg_ttm_bo_evict_mm(lg_ttm_device_t *bdev, int type)
 #if defined(LG_TTM_BO_EVICT_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	return ttm_bo_evict_mm(bdev, type);
 #else
-	return ttm_resource_manager_evict_all(bdev, ttm_manager_type(bdev, type);
+	return ttm_resource_manager_evict_all(bdev, ttm_manager_type(bdev, type));
 #endif
 }
 #endif /* __GSGPU_TTM_HELPER_H__ */

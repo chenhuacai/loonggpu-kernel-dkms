@@ -819,4 +819,31 @@ static inline u32 lg_tbo_get_page_alignment(struct ttm_buffer_object *tbo)
 #endif
 }
 
+static inline int lg_drm_irq_install(struct drm_device *ddev, struct pci_dev *pdev,
+					int *irq, int vec, irq_handler_t handler)
+{
+	int r;
+#if defined(LG_DRM_DRM_IRQ_H_PRESENT)
+	r = drm_irq_install(ddev, pdev->irq);
+#else
+	r = pci_irq_vector(pdev, vec);
+	if (r < 0)
+		return r;
+	*irq = r;
+	/* PCI devices require shared interrupts. */
+	r = request_irq(*irq, handler, IRQF_SHARED,
+			ddev->driver->name, ddev);
+#endif
+	return r;
+}
+
+
+static inline void lg_drm_irq_uninstall(struct drm_device *ddev, int irq)
+{
+#if defined(LG_DRM_DRM_IRQ_H_PRESENT)
+	drm_irq_uninstall(ddev);
+#else
+	free_irq(irq, ddev);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

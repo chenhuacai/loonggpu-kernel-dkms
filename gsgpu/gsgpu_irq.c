@@ -160,7 +160,7 @@ static bool gsgpu_msi_ok(struct gsgpu_device *adev)
  */
 int gsgpu_irq_init(struct gsgpu_device *adev)
 {
-	int r = 0;
+	int r = 0, irq;
 	struct pci_dev *loongson_dc;
 
 	spin_lock_init(&adev->irq.lock);
@@ -179,12 +179,13 @@ int gsgpu_irq_init(struct gsgpu_device *adev)
 	INIT_WORK(&adev->reset_work, gsgpu_irq_reset_work_func);
 
 	adev->irq.installed = true;
-	r = drm_irq_install(adev->ddev, adev->pdev->irq);
+	r = lg_drm_irq_install(adev->ddev, adev->pdev, &irq, 0, gsgpu_irq_handler);
 	if (r) {
 		adev->irq.installed = false;
 		cancel_work_sync(&adev->reset_work);
 		return r;
 	}
+	adev->irq.irq = irq;
 	adev->ddev->max_vblank_count = 0x00ffffff;
 
 	loongson_dc = adev->loongson_dc;
@@ -219,7 +220,7 @@ void gsgpu_irq_fini(struct gsgpu_device *adev)
 	unsigned i, j;
 
 	if (adev->irq.installed) {
-		drm_irq_uninstall(adev->ddev);
+		lg_drm_irq_uninstall(adev->ddev, adev->irq.irq);
 		adev->irq.installed = false;
 		if (adev->irq.msi_enabled)
 			pci_disable_msi(adev->pdev);

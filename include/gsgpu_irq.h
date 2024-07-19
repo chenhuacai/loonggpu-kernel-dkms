@@ -48,6 +48,7 @@ struct gsgpu_irq_src_funcs {
 
 struct gsgpu_irq {
 	bool				installed;
+	unsigned int			irq;
 	spinlock_t			lock;
 	/* interrupt sources */
 	struct gsgpu_irq_client	client[GSGPU_IH_CLIENTID_MAX];
