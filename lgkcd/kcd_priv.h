@@ -103,7 +103,7 @@
 
 #define KCD_UNMAP_LATENCY_MS	(4000)
 
-#define KCD_MAX_SDMA_QUEUES	8
+#define KCD_MAX_SDMA_QUEUES	128
 
 /*
  * Kernel module parameter to specify maximum number of supported queues per
