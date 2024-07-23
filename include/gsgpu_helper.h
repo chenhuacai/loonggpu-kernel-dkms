@@ -945,4 +945,41 @@ static inline void lg_ttm_unmap_and_unpopulate_pages(struct gsgpu_device *adev,
 #endif
 }
 
+static inline dma_addr_t *lg_tbo_to_dma_address(struct ttm_buffer_object *tbo)
+{
+#if defined(LG_TTM_DMA_TT)
+	struct ttm_dma_tt *ttm;
+	ttm = container_of(tbo->ttm, struct ttm_dma_tt, ttm);
+	return ttm->dma_address;
+#else
+	return tbo->ttm->dma_address;
+#endif
+}
+
+static bool gsgpu_drm_sched_dependency_optimized(struct dma_fence* fence,
+					struct drm_sched_entity *entity)
+{
+	struct drm_gpu_scheduler *sched = entity->rq->sched;
+	struct drm_sched_fence *s_fence;
+
+	if (!fence || dma_fence_is_signaled(fence))
+		return false;
+	if (fence->context == entity->fence_context)
+		return true;
+	s_fence = to_drm_sched_fence(fence);
+	if (s_fence && s_fence->sched == sched)
+		return true;
+
+	return false;
+}
+
+static inline bool lg_drm_sched_dependency_optimized(struct dma_fence *fence,
+						struct drm_sched_entity *s_entity)
+{
+#if defined(LG_DRM_SCHED_DEPENDENCY_OPTIMIZED)
+	return drm_sched_dependency_optimized(fence, s_entity);
+#else
+	return gsgpu_drm_sched_dependency_optimized(fence, s_entity);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

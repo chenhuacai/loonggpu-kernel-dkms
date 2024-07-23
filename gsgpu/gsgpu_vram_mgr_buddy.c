@@ -1,6 +1,14 @@
-#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 #include "gsgpu.h"
 #include "gsgpu_vram_mgr_helper.h"
+#include "gsgpu_ttm.h"
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+
+struct gsgpu_vram_reservation {
+	u64 start;
+	u64 size;
+	struct list_head allocated;
+	struct list_head blocks;
+};
 
 static inline struct drm_buddy_block *
 gsgpu_vram_mgr_first_block(struct list_head *list)
@@ -46,8 +54,8 @@ int gsgpu_vram_mgr_new_buddy(struct ttm_resource_manager *man,
 			     struct ttm_resource **res)
 {
 	u64 vis_usage = 0, max_bytes, cur_size, min_block_size;
-	struct gsgpu_vram_mgr *mgr = to_vram_mgr(man);
-	struct gsgpu_device *adev = to_gsgpu_device(mgr);
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
+	struct gsgpu_device *adev = vram_mgr_to_gsgpu_device(mgr);
 	struct gsgpu_vram_mgr_resource *vres;
 	u64 size, remaining_size, lpfn, fpfn;
 	struct drm_buddy *mm = &mgr->b_mm;
@@ -215,8 +223,8 @@ error_fini:
 /* Commit the reservation of VRAM pages */
 static void gsgpu_vram_mgr_do_reserve(struct ttm_resource_manager *man)
 {
-	struct gsgpu_vram_mgr *mgr = to_vram_mgr(man);
-	struct gsgpu_device *adev = to_gsgpu_device(mgr);
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
+	struct gsgpu_device *adev = vram_mgr_to_gsgpu_device(mgr);
 	struct gsgpu_vram_reservation *rsv, *tmp;
 	struct drm_buddy *mm = &mgr->b_mm;
 	struct drm_buddy_block *block;
@@ -260,8 +268,8 @@ void gsgpu_vram_mgr_del_buddy(struct ttm_resource_manager *man,
 			      struct ttm_resource *res)
 {
 	struct gsgpu_vram_mgr_resource *vres = to_gsgpu_vram_mgr_resource(res);
-	struct gsgpu_vram_mgr *mgr = to_vram_mgr(man);
-	struct gsgpu_device *adev = to_gsgpu_device(mgr);
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
+	struct gsgpu_device *adev = vram_mgr_to_gsgpu_device(mgr);
 	struct drm_buddy *mm = &mgr->b_mm;
 	struct drm_buddy_block *block;
 	uint64_t vis_usage = 0;
@@ -292,7 +300,7 @@ void gsgpu_vram_mgr_del_buddy(struct ttm_resource_manager *man,
 void gsgpu_vram_mgr_debug_buddy(struct ttm_resource_manager *man,
 			  	struct drm_printer *printer)
 {
-	struct gsgpu_vram_mgr *mgr = to_vram_mgr(man);
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
 	struct drm_buddy *mm = &mgr->b_mm;
 
 	mutex_lock(&mgr->m_lock);

@@ -249,18 +249,15 @@ LG_HEADER_PRESENCE_TESTS = \
  drm/drm_device.h \
  drm/drm_mode_config.h \
  drm/drm_modeset_lock.h \
- drm/drm_atomic_uapi.h \
  drm/display/drm_dp_mst_helper.h \
  drm/ttm/ttm_bo.h \
  drm/drm_damage_helper.h \
- drm/drm_buddy.h \
  drm/ttm/ttm_device.h \
  drm/ttm/ttm_bo_api.h \
  drm/ttm/ttm_caching.h \
  drm/ttm/ttm_bo_driver.h \
  drm/drm_buddy.h \
  drm/ttm/ttm_range_manager.h \
- drm/drm_aperture.h \
  drm/ttm/ttm_resource.h \
  drm/drm_irq.h \
  drm/ttm/ttm_page_alloc.h \

@@ -1,7 +1,12 @@
-#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+#include "gsgpu.h"
+#include "gsgpu_ttm_helper.h"
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+#include <drm/ttm/ttm_bo.h>
+#endif
 
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 void gsgpu_res_first(struct ttm_resource *res,
-		     uint64_t start, uint64_t size,
+		     u64 start, u64 size,
 		     struct gsgpu_res_cursor *cur)
 {
 	struct drm_buddy_block *block;
@@ -63,7 +68,7 @@ fallback:
 	return;
 }
 
-void gsgpu_res_next(struct gsgpu_res_cursor *cur, uint64_t size)
+void gsgpu_res_next(struct gsgpu_res_cursor *cur, u64 size)
 {
 	struct drm_buddy_block *block;
 	struct drm_mm_node *node;
@@ -110,7 +115,7 @@ unsigned long gsgpu_ttm_io_mem_pfn_buddy(struct ttm_buffer_object *bo,
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct gsgpu_res_cursor cursor;
 
-	gsgpu_res_first(bo->resource, (u64)page_offset << PAGE_SHIFT, 0, &cursor);
+	gsgpu_res_first(bo->resource, page_offset << PAGE_SHIFT, 0, &cursor);
 
 	return (adev->gmc.aper_base + cursor.start) >> PAGE_SHIFT;
 }
@@ -119,15 +124,15 @@ static int gsgpu_ttm_map_buffer(struct ttm_buffer_object *bo,
 				 struct ttm_resource *mem,
 				 struct gsgpu_res_cursor *mm_cur,
 				 unsigned int window, struct gsgpu_ring *ring,
-				 bool tmz, uint64_t *size, uint64_t *addr)
+				 bool tmz, u64 *size, u64 *addr)
 {
 	struct gsgpu_device *adev = ring->adev;
 	unsigned int offset, num_pages, num_dw, num_bytes;
-	uint64_t src_addr, dst_addr;
+	u64 src_addr, dst_addr;
 	struct gsgpu_job *job;
 	struct dma_fence *fence;
 	void *cpu_addr;
-	uint64_t flags;
+	u64 flags;
 	unsigned int i;
 	int r;
 
@@ -150,7 +155,7 @@ static int gsgpu_ttm_map_buffer(struct ttm_buffer_object *bo,
 	num_pages = PFN_UP(*size + offset);
 	num_pages = min_t(uint32_t, num_pages, GSGPU_GTT_MAX_TRANSFER_SIZE);
 
-	*size = min(*size, (uint64_t)num_pages * PAGE_SIZE - offset);
+	*size = min(*size, (u64)num_pages * PAGE_SIZE - offset);
 
 	*addr = adev->gmc.gart_start;
 	*addr += (u64)window * GSGPU_GTT_MAX_TRANSFER_SIZE *
@@ -160,10 +165,7 @@ static int gsgpu_ttm_map_buffer(struct ttm_buffer_object *bo,
 	num_dw = ALIGN(adev->mman.buffer_funcs->copy_num_dw, 8);
 	num_bytes = num_pages * 8 * GSGPU_GPU_PAGES_IN_CPU_PAGE;
 
-	r = gsgpu_job_alloc_with_ib(adev, &adev->mman.entity,
-				    GSGPU_FENCE_OWNER_UNDEFINED,
-				    num_dw * 4 + num_bytes,
-				    GSGPU_IB_POOL_DELAYED, &job);
+	r = gsgpu_job_alloc_with_ib(adev, num_dw * 4 + num_bytes, &job);
 	if (r)
 		return r;
 
@@ -219,13 +221,8 @@ static int gsgpu_ttm_prepare_job(struct gsgpu_device *adev,
 				  bool delayed)
 {
 	int r;
-	enum gsgpu_ib_pool_type pool = direct_submit ?
-					GSGPU_IB_POOL_DIRECT :
-					GSGPU_IB_POOL_DELAYED;
 
-	r = gsgpu_job_alloc_with_ib(adev, &adev->mman.entity,
-				     GSGPU_FENCE_OWNER_UNDEFINED,
-				     num_dw * 4, pool, job);
+	r = gsgpu_job_alloc_with_ib(adev, num_dw * 4, job);
 	if (r)
 		return r;
 
@@ -237,7 +234,7 @@ static int gsgpu_ttm_prepare_job(struct gsgpu_device *adev,
 }
 
 static int gsgpu_ttm_fill_mem(struct gsgpu_ring *ring, uint32_t src_data,
-			       uint64_t dst_addr, uint32_t byte_count,
+			       u64 dst_addr, uint32_t byte_count,
 			       struct dma_resv *resv,
 			       struct dma_fence **fence,
 			       bool vm_needs_flush, bool delayed)
@@ -300,7 +297,7 @@ int gsgpu_fill_buffer_buddy(struct gsgpu_bo *bo,
 	mutex_lock(&adev->mman.gtt_window_lock);
 	while (dst.remaining) {
 		struct dma_fence *next;
-		uint64_t cur_size, to;
+		u64 cur_size, to;
 
 		/* Never fill more than 256MiB at once to avoid timeouts */
 		cur_size = min(dst.size, 256ULL << 20);

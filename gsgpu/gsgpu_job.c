@@ -161,7 +161,7 @@ static struct dma_fence *gsgpu_job_dependency(struct drm_sched_job *sched_job,
 
 	fence = gsgpu_sync_get_fence(&job->sync, &explicit);
 	if (fence && explicit) {
-		if (drm_sched_dependency_optimized(fence, s_entity)) {
+		if (lg_drm_sched_dependency_optimized(fence, s_entity)) {
 			r = gsgpu_sync_fence(ring->adev, &job->sched_sync,
 					      fence, false);
 			if (r)

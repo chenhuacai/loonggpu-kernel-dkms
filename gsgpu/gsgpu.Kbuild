@@ -94,6 +94,7 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_evict_mm
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_tt_destroy_common
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_dma_tt_fini
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += swiotlb_nr_tbl
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_sched_dependency_optimized
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers

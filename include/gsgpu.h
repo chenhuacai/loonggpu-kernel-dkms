@@ -1398,5 +1398,15 @@ int gsgpu_cs_find_mapping(struct gsgpu_cs_parser *parser,
 			   uint64_t addr, struct gsgpu_bo **bo,
 			   struct gsgpu_bo_va_mapping **mapping);
 
+enum gsgpu_ib_pool_type {
+	/* Normal submissions to the top of the pipeline. */
+	GSGPU_IB_POOL_DELAYED,
+	/* Immediate submissions to the bottom of the pipeline. */
+	GSGPU_IB_POOL_IMMEDIATE,
+	/* Direct submission to the ring buffer during init and reset. */
+	GSGPU_IB_POOL_DIRECT,
+	GSGPU_IB_POOL_MAX
+};
+
 #include "gsgpu_object.h"
 #endif

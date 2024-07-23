@@ -2094,6 +2094,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DMA_RESV_ADD_FENCE" "" "functions"
         ;;
 
+        drm_sched_dependency_optimized)
+            #
+            # Determine if drm_sched_dependency_optimized function exists.
+            #
+            # Changed by commit 2cf9886e281678ae9ee57e24a656749071d543bb ("drm/scheduler:
+            # remove drm_sched_dependency_optimized") in v6.1-rc4
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            #include <linux/dma-fence.h>
+            bool conftest_drm_sched_dependency_optimized(struct dma_fence *fence,
+                                                         struct drm_sched_entity *entity) {
+                return drm_sched_dependency_optimized(fence, entity);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_DEPENDENCY_OPTIMIZED" "" "functions"
+        ;;
+
         ttm_global)
             #
             # Determine if ttm_global structure exists.

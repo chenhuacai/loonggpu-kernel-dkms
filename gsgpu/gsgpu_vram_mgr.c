@@ -57,7 +57,7 @@ int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man)
  *
  * Calculate how many bytes of the MM node are inside visible VRAM
  */
-static u64 gsgpu_vram_mgr_vis_size(struct gsgpu_device *adev,
+u64 gsgpu_vram_mgr_vis_size(struct gsgpu_device *adev,
 				   lg_vram_mgr_vis_size_arg)
 {
 	uint64_t start = lg_vram_mgr_vis_size_start;

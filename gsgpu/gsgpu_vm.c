@@ -1389,13 +1389,10 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 		nodes = NULL;
 		exclusive = NULL;
 	} else {
-		struct ttm_dma_tt *ttm;
-
 		mem = lg_tbo_to_mem(&bo->tbo);
 		nodes = lg_res_to_drm_node(mem);
 		if (mem->mem_type == TTM_PL_TT) {
-			ttm = container_of(bo->tbo.ttm, struct ttm_dma_tt, ttm);
-			pages_addr = ttm->dma_address;
+			pages_addr = lg_tbo_to_dma_address(&bo->tbo);
 		}
 
 		bo_resv = to_dma_resv(bo);

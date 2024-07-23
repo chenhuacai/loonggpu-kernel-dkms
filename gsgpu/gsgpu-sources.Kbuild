@@ -49,6 +49,7 @@ GSGPU_SOURCES += gsgpu/gsgpu_sync.c
 GSGPU_SOURCES += gsgpu/gsgpu_test.c
 GSGPU_SOURCES += gsgpu/gsgpu_trace_points.c
 GSGPU_SOURCES += gsgpu/gsgpu_ttm.c
+GSGPU_SOURCES += gsgpu/gsgpu_ttm_buddy.c
 GSGPU_SOURCES += gsgpu/gsgpu_vm.c
 GSGPU_SOURCES += gsgpu/gsgpu_vm_it.c
 GSGPU_SOURCES += gsgpu/gsgpu_vram_mgr.c
