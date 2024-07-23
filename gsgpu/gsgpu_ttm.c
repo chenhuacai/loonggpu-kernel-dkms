@@ -916,7 +916,7 @@ int gsgpu_ttm_gart_bind(struct gsgpu_device *adev,
 	int r;
 
 	r = gsgpu_gart_bind(adev, gtt->offset, ttm->num_pages,
-			    ttm->pages, lg_gsgputtm_to_ttm(gtt)->dma_address, flags);
+			    ttm->pages, gtt->ttm.dma_address, flags);
 	if (r)
 		DRM_ERROR("failed to bind %lu pages at 0x%08llX\n",
 			  (unsigned long)ttm->num_pages, gtt->offset);
@@ -961,7 +961,7 @@ int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 	/* bind pages into GART page tables */
 	gtt->offset = (u64)bo_mem->start << PAGE_SHIFT;
 	r = gsgpu_gart_bind(adev, gtt->offset, ttm->num_pages,
-		ttm->pages, lg_gsgputtm_to_ttm(gtt)->dma_address, flags);
+		ttm->pages, gtt->ttm.dma_address, flags);
 
 	if (r)
 		DRM_ERROR("failed to bind %lu pages at 0x%08llX\n",
@@ -1847,7 +1847,7 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 	gsgpu_ring_pad_ib(ring, &job->ibs[0]);
 	WARN_ON(job->ibs[0].length_dw > num_dw);
 
-	dma_address = lg_gsgputtm_to_ttm(gtt)->dma_address[offset >> PAGE_SHIFT];
+	dma_address = gtt->ttm.dma_address[offset >> PAGE_SHIFT];
 	flags = gsgpu_ttm_tt_pte_flags(adev, ttm, mem);
 	r = gsgpu_gart_map(adev, 0, num_pages, dma_address, flags,
 			    &job->ibs[0].ptr[num_dw]);
