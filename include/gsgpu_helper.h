@@ -875,7 +875,7 @@ static inline void lg_ttm_move_null(struct ttm_buffer_object *tbo,
 
 static inline lg_dma_resv_t *lg_tbo_to_resv(struct ttm_buffer_object *tbo)
 {
-#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT) || !defined(LG_TBO_HAS_RESV)
 	return tbo->base.resv;
 #else
 	return tbo->resv;

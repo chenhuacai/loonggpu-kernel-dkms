@@ -1595,6 +1595,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_BACKEDN_OPS_HAS_PREPARE" "" "types"
         ;;
 
+        ttm_buffer_object_has_resv)
+            #
+            # Determine if ttm_buffer_object structure has resv member.
+            #
+            # Changed by commit a82f30b04c6aaefe62cbbfd297e1bb23435b6b3a ("drm/scheduler:
+            # rename dependency callback into prepare_job") in v6.1-rc1
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            int conftest_ttm_buffer_object_has_resv(void) {
+                return offsetof(struct ttm_buffer_object, resv);
+            }"
+            compile_check_conftest "$CODE" "LG_TBO_HAS_RESV" "" "types"
+        ;;
+
         dma_resv_usage_bookkeep)
             #
             # Determine if enum dma_resv_usage has bookkeep member.
