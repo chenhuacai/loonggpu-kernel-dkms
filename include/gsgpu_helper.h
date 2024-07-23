@@ -24,10 +24,13 @@
 #include <drm/drm_aperture.h>
 #endif
 #include <drm/drm_drv.h>
+#include <linux/dma-mapping.h>
 #if defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
 #include <linux/pci_dma_compat.h>
 #endif
-#include <linux/dma-mapping.h>
+#if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
+#include <drm/ttm/ttm_page_alloc.h>
+#endif
 
 /*
  * drm_sched_hw_job_reset() was replaced with drm_seched_stop.
@@ -870,7 +873,7 @@ static inline void lg_ttm_move_null(struct ttm_buffer_object *tbo,
 #endif
 }
 
-static inline struct dma_resv *lg_tbo_to_resv(struct ttm_buffer_object *tbo)
+static inline lg_dma_resv_t *lg_tbo_to_resv(struct ttm_buffer_object *tbo)
 {
 #if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 	return tbo->base.resv;
@@ -917,7 +920,11 @@ static inline int lg_ttm_bo_move_ttm(struct ttm_buffer_object *tbo,
 }
 
 static inline int lg_ttm_populate_and_map_pages(struct gsgpu_device *adev,
+					#if defined(LG_TTM_DMA_TT)
+						struct ttm_dma_tt *ttm,
+					#else
 						struct ttm_tt *ttm,
+					#endif
 						struct ttm_operation_ctx *ctx)
 {
 #if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
@@ -936,7 +943,12 @@ static inline int lg_ttm_populate_and_map_pages(struct gsgpu_device *adev,
 }
 
 static inline void lg_ttm_unmap_and_unpopulate_pages(struct gsgpu_device *adev,
-						struct ttm_tt *ttm)
+					#if defined(LG_TTM_DMA_TT)
+						struct ttm_dma_tt *ttm
+					#else
+						struct ttm_tt *ttm
+					#endif
+						)
 {
 #if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
 	ttm_unmap_and_unpopulate_pages(adev->dev, ttm);

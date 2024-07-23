@@ -1174,7 +1174,7 @@ static int gsgpu_ttm_tt_populate(lg_ttm_tt_populate_arg,
 
 	/* fall back to generic helper to populate the page array
 	 * and map them to the device */
-	return lg_ttm_populate_and_map_pages(adev, lg_gsgputtm_to_ttm(gtt), ctx);
+	return lg_ttm_populate_and_map_pages(adev, &gtt->ttm, ctx);
 }
 
 /**
@@ -1216,7 +1216,7 @@ static void gsgpu_ttm_tt_unpopulate(lg_ttm_tt_populate_arg)
 #endif
 
 	/* fall back to generic helper to unmap and unpopulate array */
-	lg_ttm_unmap_and_unpopulate_pages(adev, lg_gsgputtm_to_ttm(gtt));
+	lg_ttm_unmap_and_unpopulate_pages(adev, &gtt->ttm);
 }
 
 /**

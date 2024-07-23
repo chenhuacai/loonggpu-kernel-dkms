@@ -58,7 +58,13 @@ static inline void lg_ttm_tt_destroy_common(lg_ttm_device_t *bdev, struct ttm_tt
 #endif
 }
 
-static inline void lg_ttm_dma_tt_fini(struct ttm_tt *ttm)
+static inline void lg_ttm_dma_tt_fini(
+		#if defined(LG_TTM_DMA_TT)
+			struct ttm_dma_tt *ttm
+		#else
+			struct ttm_tt *ttm
+		#endif
+			)
 {
 #if defined(LG_TTM_DMA_TT_FINI)
 	ttm_dma_tt_fini(ttm);
@@ -327,4 +333,11 @@ static inline void lg_bdev_set_no_retry(lg_ttm_device_t *bdev, bool flag)
 	bdev->no_retry = flag;
 #endif
 }
+
+#if defined(LG_TTM_DMA_TT)
+#define lg_gsgputtm_to_dma_ttm(gtt) &gtt->ttm
+#else
+#define lg_gsgputtm_to_dma_ttm(gtt) NULL
+#endif
+
 #endif /* __GSGPU_TTM_HELPER_H__ */
