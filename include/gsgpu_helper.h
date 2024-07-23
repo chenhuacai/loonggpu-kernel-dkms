@@ -31,6 +31,9 @@
 #if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
 #include <drm/ttm/ttm_page_alloc.h>
 #endif
+#if defined(LG_DRM_DRM_IRQ_H_PRESENT)
+#include <drm/drm_irq.h>
+#endif
 
 /*
  * drm_sched_hw_job_reset() was replaced with drm_seched_stop.
