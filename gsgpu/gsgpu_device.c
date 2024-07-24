@@ -1533,7 +1533,7 @@ static int gsgpu_zip_gem_bo_validate(int id, void *ptr, void *data)
 			unsigned fpfn, lpfn;
 
 			fpfn = bo->node_offset;
-			lpfn = bo->node_offset + lg_get_bo_num_pages(bo);
+			lpfn = bo->node_offset + lg_tbo_to_num_pages(&bo->tbo);
 
 			if (fpfn > bo->placements[i].fpfn)
 				bo->placements[i].fpfn = fpfn;
