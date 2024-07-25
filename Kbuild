@@ -293,7 +293,6 @@ LG_HEADER_PRESENCE_TESTS = \
  linux/nvhost.h \
  linux/nvhost_t194.h \
  linux/host1x-next.h \
- linux/pci_dma_compat.h \
  asm/book3s/64/hash-64k.h \
  asm/set_memory.h \
  asm/prom.h \

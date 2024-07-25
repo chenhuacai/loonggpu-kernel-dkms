@@ -26,7 +26,7 @@
 #include <drm/drm_drv.h>
 #include <linux/dma-mapping.h>
 #if defined(LG_LINUX_PCI_DMA_COMPAT_H_PRESENT)
-#include <linux/pci_dma_compat.h>
+#include <linux/pci-dma-compat.h>
 #endif
 #if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
 #include <drm/ttm/ttm_page_alloc.h>
@@ -830,6 +830,9 @@ static inline int lg_drm_irq_install(struct drm_device *ddev, struct pci_dev *pd
 {
 	int r;
 #if defined(LG_DRM_DRM_IRQ_H_PRESENT)
+#if !defined(CONFIG_DRM_LEGACY)
+	ddev->driver->irq_handler = gsgpu_irq_handler;
+#endif
 	r = drm_irq_install(ddev, pdev->irq);
 #else
 	r = pci_irq_vector(pdev, vec);

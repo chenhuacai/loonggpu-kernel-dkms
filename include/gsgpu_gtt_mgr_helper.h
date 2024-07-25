@@ -234,17 +234,12 @@ static inline uint64_t lg_gsgpu_ttm_alloc_gart_get_bo_offset(struct gsgpu_device
 #define lg_gtt_get_pages(tbo, mem) mem->num_pages
 #endif
 
-static inline int lg_alloc_gtt_node(lg_gsgpu_gtt_node *node)
-{
 #if defined(LG_TTM_RANGE_MGR_NODE) && defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
-	node = kzalloc(struct_size(node, mm_nodes, 1), GFP_KERNEL);
+	#define lg_alloc_gtt_node gtt_node = kzalloc(struct_size(gtt_node, mm_nodes, 1), GFP_KERNEL);
 #else
-	node = kzalloc(sizeof(*node), GFP_KERNEL);
+	#define lg_alloc_gtt_node gtt_node = kzalloc(sizeof(*gtt_node), GFP_KERNEL);
 #endif
-	if (!node)
-		return -ENOMEM;
-	return 0;
-}
+
 
 static inline lg_gsgpu_gtt_node *lg_res_to_gtt_node(lg_ttm_mem_t *mem)
 {

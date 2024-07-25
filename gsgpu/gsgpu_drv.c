@@ -427,7 +427,9 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	if (IS_ERR(dev))
 		return PTR_ERR(dev);
 
-	//dev->pdev = pdev;
+#if defined(LG_DDEV_HAS_PDEV)
+	dev->pdev = pdev;
+#endif
 
 	pci_set_drvdata(pdev, dev);
 

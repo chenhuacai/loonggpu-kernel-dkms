@@ -758,6 +758,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
         ;;
 
+        drm_device_has_pdev)
+            #
+            # Determine if the drm_device has pdev member.
+            #
+            # Added by commit b347e04452ff6382ace8fba9c81f5bcb63be17a6 ("drm:
+            # Remove pdev field from struct drm_device") in v5.13-rc1.
+            CODE="
+            #include <drm/drm_device.h>
+            int conftest_drm_device_has_pdev(void) {
+                return offsetof(struct drm_device, pdev);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DDEV_HAS_PDEV" "" "types"
+        ;;
+
+
         drm_driver_has_gem_prime_res_obj)
             #
             # Determine if .gem_prime_res_obj exists in drm_driver.

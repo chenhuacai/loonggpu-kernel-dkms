@@ -167,7 +167,6 @@ int gsgpu_irq_init(struct gsgpu_device *adev)
 
 	/* Enable MSI if not disabled by module parameter */
 	adev->irq.msi_enabled = false;
-
 	if (gsgpu_msi_ok(adev)) {
 		int ret = pci_enable_msi(adev->pdev);
 		if (!ret) {

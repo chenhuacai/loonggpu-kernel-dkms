@@ -152,8 +152,8 @@ static int gsgpu_gtt_mgr_new(lg_ttm_manager_t *man,
 	atomic64_sub(num_pages, &mgr->available);
 	spin_unlock(&mgr->lock);
 
-	r = lg_alloc_gtt_node(gtt_node);
-	if (r) {
+	lg_alloc_gtt_node
+	if (!gtt_node) {
 		r = -ENOMEM;
 		goto err_out;
 	}
