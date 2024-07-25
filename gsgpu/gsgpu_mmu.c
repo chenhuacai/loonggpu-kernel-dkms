@@ -231,7 +231,7 @@ static int mmu_gart_enable(struct gsgpu_device *adev)
 		gsgpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UPG, 0),
 				GSGPU_MMU_DIR_CTRL_256M_1LVL, 0);
 
-		for (i = 1; i < GSGPU_NUM_OF_VMIDS; i++) {
+		for (i = 1; i < GSGPU_NUM_OF_VMIDS + 4; i++) {
 			gsgpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UPG, i),
 					GSGPU_MMU_DIR_CTRL_1T_3LVL, 0);
 		}
