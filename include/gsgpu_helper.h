@@ -605,6 +605,16 @@ static inline void lg_spin_lock_glob_lock(lg_ttm_global_t *glob,
 #endif
 }
 
+static inline void lg_spin_lock_glob_unlock(lg_ttm_global_t *glob,
+					  struct gsgpu_device *adev)
+{
+#if defined(LG_TTM_DEVICE_HAS_LRU_LOCK)
+	spin_unlock(&adev->mman.bdev.lru_lock);
+#else
+	spin_unlock(&glob->lru_lock);
+#endif
+}
+
 #if defined(LG_DRM_PLANE_HELPER_DESTROY)
 #define lg_setting_dc_destroy  .destroy = drm_plane_helper_destroy
 #else
