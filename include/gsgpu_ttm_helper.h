@@ -43,6 +43,7 @@ typedef struct ttm_bo_device lg_ttm_device_t;
 #define lg_ttm_backend_unbind_ret int
 #define lg_ttm_backend_unbind_return(ret) return ret
 #define lg_ttm_set_backend_func gtt->ttm.ttm.func = &gsgpu_backend_func;
+#define lg_gsgpu_ttm_backend_unbind
 #else
 #define lg_define_ttm_backend_func
 #define lg_ttm_backend_func_arg lg_ttm_device_t *bdev, struct ttm_tt *ttm
@@ -51,6 +52,7 @@ typedef struct ttm_bo_device lg_ttm_device_t;
 #define lg_ttm_backend_unbind_ret void
 #define lg_ttm_backend_unbind_return(ret) return
 #define lg_ttm_set_backend_func
+#define lg_gsgpu_ttm_backend_unbind gsgpu_ttm_backend_unbind(bdev, ttm);
 #endif
 
 static inline void lg_ttm_tt_destroy_common(lg_ttm_device_t *bdev, struct ttm_tt *ttm)

@@ -1079,11 +1079,11 @@ static void gsgpu_ttm_backend_destroy(lg_ttm_backend_func_arg)
 {
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 
-	gsgpu_ttm_backend_unbind(lg_ttm_backend_func_pass_param);
-	lg_ttm_tt_destroy_common(lg_ttm_backend_func_get_bdev, ttm);
-
 	if (gtt->usertask)
 		put_task_struct(gtt->usertask);
+
+	lg_gsgpu_ttm_backend_unbind
+	lg_ttm_tt_destroy_common(lg_ttm_backend_func_get_bdev, ttm);
 
 	lg_ttm_dma_tt_fini(&gtt->ttm);
 	kfree(gtt);
