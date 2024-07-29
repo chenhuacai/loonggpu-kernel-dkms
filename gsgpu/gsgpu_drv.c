@@ -542,9 +542,11 @@ static struct drm_driver kms_driver = {
 	.dumb_map_offset = gsgpu_mode_dumb_mmap,
 	.fops = &gsgpu_driver_kms_fops,
 
-	//.prime_handle_to_fd = drm_gem_prime_handle_to_fd,
-	//.prime_fd_to_handle = drm_gem_prime_fd_to_handle,
-	//.gem_prime_export = lg_gsgpu_gem_prime_export,
+#if defined(LG_DRM_GEM_PRIME_HANDLE_TO_FD)
+	.prime_handle_to_fd = drm_gem_prime_handle_to_fd,
+	.prime_fd_to_handle = drm_gem_prime_fd_to_handle,
+	.gem_prime_export = lg_gsgpu_gem_prime_export,
+#endif
 	.gem_prime_import = gsgpu_gem_prime_import,
 
 	LG_DRM_DRIVER_GEM_PRIME_RES_OBJ_CALLBACK

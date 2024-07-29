@@ -2143,6 +2143,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_DEPENDENCY_OPTIMIZED" "" "functions"
         ;;
 
+        prime_handle_to_fd)
+            #
+            # Determine if prime_handle_to_fd function exists.
+            #
+            # Changed by commit 2cf9886e281678ae9ee57e24a656749071d543bb ("drm/scheduler:
+            # remove drm_sched_dependency_optimized") in v6.1-rc4
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/drm_prime.h>
+            int conftest_prime_handle_to_fd(void) {
+                return drm_gem_prime_handle_to_fd();
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_GEM_PRIME_HANDLE_TO_FD" "" "functions"
+        ;;
+
         ttm_global)
             #
             # Determine if ttm_global structure exists.
