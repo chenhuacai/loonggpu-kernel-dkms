@@ -1436,6 +1436,23 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_BACKEND_OPS_TIMEDOUT_JOB_RET_SCHED_STAT" "" "types"
         ;;
 
+        drm_sched_entity_push_job)
+            #
+            # Determine if drm_sched_entity_push_job function removes entity argument.
+            #
+            # Changed by commit 0e10e9a1db230ae98c8ccfeaf0734545421c3995 ("drm/sched:
+            # drop entity parameter from drm_sched_push_job") in v5.15-rc1
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+
+            typeof(drm_sched_entity_push_job) conftest_drm_sched_entity_push_job;
+            void conftest_drm_sched_entity_push_job(struct drm_sched_job *sched_job) {
+                return ;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_ENTITY_PUSH_JOB_REMOVES_ENTITY" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

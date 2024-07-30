@@ -397,4 +397,14 @@ static inline int lg_atomic_read_drm_open_count(struct drm_device *dev)
 #define lg_gsgpu_job_timedout_ret void
 #define LG_DRM_GPU_SCHED_STAT_NOMINAL
 #endif
+
+static inline void lg_drm_sched_entity_push_job(struct drm_sched_job *sched_job,
+					struct drm_sched_entity *entity)
+{
+#if defined(LG_DRM_SCHED_ENTITY_PUSH_JOB_REMOVES_ENTITY)
+	drm_sched_entity_push_job(sched_job);
+#else
+	drm_sched_entity_push_job(sched_job, entity);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */
