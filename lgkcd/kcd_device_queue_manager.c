@@ -866,7 +866,7 @@ static int submit_queue_cpsch(struct device_queue_manager *dqm,
 				struct qcm_process_device *qpd,
 				struct queue *q)
 {
-	return pm_submit_queue(&dqm->packet_mgr, q->process->pasid, q->queue);
+	return pm_submit_queue(&dqm->packet_mgr, q->process->pasid, q->properties.queue_id);
 }
 
 /*
