@@ -1549,6 +1549,8 @@ int gsgpu_ttm_init(struct gsgpu_device *adev)
         if (r)
                 return r;
 
+	mutex_init(&adev->mman.gtt_window_lock);
+
 	/* No others user of address space so set it to 0 */
 	r = lg_gsgpu_ttm_bo_device_init(adev, &gsgpu_bo_driver);
 	if (r) {
@@ -1661,6 +1663,7 @@ void gsgpu_ttm_fini(struct gsgpu_device *adev)
 	ttm_bo_clean_mm(&adev->mman.bdev, TTM_PL_VRAM);
 	ttm_bo_clean_mm(&adev->mman.bdev, TTM_PL_TT);
 	ttm_bo_device_release(&adev->mman.bdev);
+	mutex_destroy(&adev->mman.gtt_window_lock);
 	lg_gsgpu_ttm_global_fini(adev);
 	adev->mman.initialized = false;
 	DRM_INFO("gsgpu: ttm finalized\n");

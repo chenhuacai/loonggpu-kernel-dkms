@@ -73,8 +73,6 @@ int lg_gsgpu_ttm_global_init(struct gsgpu_device *adev)
 		goto error_bo;
 	}
 
-	mutex_init(&adev->mman.gtt_window_lock);
-
 	adev->mman.mem_global_referenced = true;
 
 	return 0;
@@ -88,7 +86,6 @@ error_mem:
 void lg_gsgpu_ttm_global_fini(struct gsgpu_device *adev)
 {
 	if (adev->mman.mem_global_referenced) {
-		mutex_destroy(&adev->mman.gtt_window_lock);
 		drm_global_item_unref(&adev->mman.bo_global_ref.ref);
 		drm_global_item_unref(&adev->mman.mem_global_ref);
 		adev->mman.mem_global_referenced = false;
