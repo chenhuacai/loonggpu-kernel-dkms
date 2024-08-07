@@ -30,6 +30,16 @@ void dc_writel(struct gsgpu_device *adev, u32 reg, u32 val)
 	writel(val, adev->loongson_dc_rmmio + reg);
 }
 
+void dc_writel_check(struct gsgpu_device *adev, u32 reg, u32 val)
+{
+	u32 val_reg, count = 10000;
+
+	writel(val, adev->loongson_dc_rmmio + reg);
+	do {
+		val_reg = readl(adev->loongson_dc_rmmio + reg);
+	} while ((val_reg != val) && (count--));
+}
+
 u32 dc_readl_locked(struct gsgpu_device *adev, u32 reg)
 {
 	u32 val;

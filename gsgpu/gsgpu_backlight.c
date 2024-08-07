@@ -182,6 +182,8 @@ static int gsgpu_backlight_hw_request_init(struct gsgpu_backlight *ls_bl)
 	gpio_direction_output(GPIO_LCD_VDD, 1);
 	gpio_direction_output(GPIO_LCD_EN, 1);
 
+	gsgpu_backlight_power(ls_bl, 0);
+
 	return ret;
 
 ERROR_EN:

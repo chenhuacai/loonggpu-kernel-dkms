@@ -8,6 +8,7 @@ struct gsgpu_dc_crtc {
 	struct gsgpu_dc *dc;
 	struct list_head node;
 	int array_mode;
+	s32 clock;
 };
 
 enum fb_color_format {

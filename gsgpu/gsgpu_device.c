@@ -19,6 +19,7 @@
 #include <linux/firmware.h>
 #include "gsgpu_pm.h"
 #include "gsgpu_helper.h"
+#include "gsgpu_backlight.h"
 
 #define GSGPU_RESUME_MS		2000
 
@@ -1670,10 +1671,18 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 {
 	struct gsgpu_device *adev = dev->dev_private;
 	int r = 0;
+	int i;
 	struct drm_file *file;
+	struct gsgpu_backlight *ls_bl;
 
 	if (dev->switch_power_state == DRM_SWITCH_POWER_OFF)
 		return 0;
+
+	for (i = 0; i < 2; i++) {
+		ls_bl = adev->mode_info.backlights[i];
+		if (ls_bl && ls_bl->disable)
+			ls_bl->disable(ls_bl);
+	}
 
 	if (resume) {
 		pci_set_power_state(adev->pdev, PCI_D0);
@@ -1729,6 +1738,12 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 		gsgpu_fbdev_set_suspend(adev, 0);
 
 	drm_kms_helper_poll_enable(dev);
+
+	for (i = 0; i < 2; i++) {
+		ls_bl = adev->mode_info.backlights[i];
+		if (ls_bl && ls_bl->enable)
+			ls_bl->enable(ls_bl);
+	}
 
 	/*
 	 * Most of the connector probing functions try to acquire runtime pm
