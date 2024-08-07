@@ -30,6 +30,16 @@ void dc_writel(struct gsgpu_device *adev, u32 reg, u32 val)
 	writel(val, adev->loongson_dc_rmmio + reg);
 }
 
+void dc_writel_check(struct gsgpu_device *adev, u32 reg, u32 val)
+{
+	u32 val_reg, count = 10000;
+
+	writel(val, adev->loongson_dc_rmmio + reg);
+	do {
+		val_reg = readl(adev->loongson_dc_rmmio + reg);
+	} while ((val_reg != val) && (count--));
+}
+
 u32 dc_readl_locked(struct gsgpu_device *adev, u32 reg)
 {
 	u32 val;
@@ -490,12 +500,9 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 		if (!fb || !crtc || pcrtc != crtc)
 			continue;
 
-		new_crtc_state = drm_atomic_get_new_crtc_state(state, crtc);
-		if (!new_crtc_state->active) {
-			dc_crtc_enable(acrtc, false);
-			continue;
-		} else
-			dc_crtc_enable(acrtc, true);
+                new_crtc_state = drm_atomic_get_new_crtc_state(state, crtc);
+                if (!new_crtc_state->active)
+                        continue;
 
 		x = plane->state->crtc->x;
 		y = plane->state->crtc->y;
@@ -602,8 +609,6 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 				timing.use_dma = CRTC_CFG_DMA_128;
 		}
 
-		dc_crtc_enable(acrtc, false);
-		msleep(50);
 		dc_submit_timing_update(adev->dc, acrtc->crtc_id, &timing);
 
 		bridge = adev->mode_info.encoders[acrtc->crtc_id]->bridge;
@@ -710,8 +715,14 @@ void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 		manage_dc_interrupts(adev, acrtc, true);
 	}
 
-	/* update planes when needed per crtc*/
+	/* update planes when needed per crtc */
 	for_each_new_crtc_in_state(state, crtc, new_crtc_state, j) {
+		struct gsgpu_crtc *acrtc = to_gsgpu_crtc(crtc);
+		if (!new_crtc_state->active) {
+			dc_crtc_enable(acrtc, false);
+		} else {
+			dc_crtc_enable(acrtc, true);
+		}
 		gsgpu_dc_commit_planes(state, dev, crtc, &wait_for_vblank);
 	}
 
@@ -990,6 +1001,15 @@ static int dc_hw_fini(void *handle)
 	return 0;
 }
 
+void gsgpu_dc_crtc_suspend(struct gsgpu_dc *dc)
+{
+	struct gsgpu_dc_crtc *dc_crtc;
+
+	list_for_each_entry(dc_crtc, &dc->crtc_list, node) {
+		memset(dc_crtc->timing, 0, sizeof(struct dc_timing_info));
+	}
+}
+
 static int dc_suspend(void *handle)
 {
 	struct gsgpu_device *adev = handle;
@@ -1002,6 +1022,7 @@ static int dc_suspend(void *handle)
 	gsgpu_dc_meta_disable(adev);
 	gsgpu_dc_hpd_disable(adev);
 	gsgpu_bridge_suspend(adev);
+	gsgpu_dc_crtc_suspend(adev->dc);
 
 	return 0;
 }

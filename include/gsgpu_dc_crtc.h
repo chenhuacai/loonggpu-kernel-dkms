@@ -7,6 +7,7 @@ struct gsgpu_dc_crtc {
 	struct crtc_resource *resource;
 	struct gsgpu_dc *dc;
 	struct list_head node;
+	struct dc_timing_info *timing;
 	int array_mode;
 };
 

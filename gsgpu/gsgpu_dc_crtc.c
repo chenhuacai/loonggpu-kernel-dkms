@@ -6,6 +6,7 @@
 #include "gsgpu_dc_crtc.h"
 #include "gsgpu_dc_hdmi.h"
 #include "gsgpu_dc_reg.h"
+#include "gsgpu_backlight.h"
 
 static unsigned int
 cal_freq(unsigned int pixclock_khz, struct pixel_clock *pll_config)
@@ -140,10 +141,13 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	if (config_pll(adev, timing->clock, CURRENT_REG(DC_IO_PIX_PLL, link)) == false)
-		return false;
+	if (!memcmp(crtc->timing, timing, sizeof(struct dc_timing_info))) {
+		return true;
+	}
 
 	value = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, link));
+	dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), value & (~CRTC_CFG_ENABLE));
+	msleep(50);
 	value |= CRTC_CFG_RESET;
 
 	switch (crtc->array_mode) {
@@ -197,8 +201,9 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	}
 
 	temp = value | CRTC_CFG_ENABLE;
-	dc_writel(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link), stride_reg);
 
+
+	dc_writel(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link), stride_reg);
 	value = ((timing->hdisplay & CRTC_HPIXEL_MASK) << CRTC_HPIXEL_SHIFT);
 	value |= ((timing->htotal & CRTC_HTOTAL_MASK) << CRTC_HTOTAL_SHIFT);
 	dc_writel(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link), value);
@@ -221,10 +226,12 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 		CRTC_PANCFG_CLKPOL;
 	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, link), value);
 	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELTIM_REG, link), 0);
+	if (config_pll(adev, timing->clock, CURRENT_REG(DC_IO_PIX_PLL, link)) == false)
+		return false;
 
+	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), temp);
 	hdmi_phy_pll_config(adev, link, timing->clock);
-
-	dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), temp);
+	memcpy(crtc->timing, timing, sizeof(struct dc_timing_info));
 
 	return true;
 }
@@ -232,6 +239,7 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 {
 	struct gsgpu_device *adev = acrtc->base.dev->dev_private;
+	struct gsgpu_backlight *ls_bl;
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
 	u32 hdmi_phy;
@@ -281,6 +289,9 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
 	}
 
+	ls_bl = adev->mode_info.backlights[crtc_id];
+	if (ls_bl && ls_bl->power)
+		ls_bl->power(ls_bl, enable);
 
 	return true;
 }
@@ -460,6 +471,7 @@ struct gsgpu_dc_crtc *dc_crtc_construct(struct gsgpu_dc *dc, struct crtc_resourc
 		return NULL;
 
 	crtc = kzalloc(sizeof(*crtc), GFP_KERNEL);
+	crtc->timing = kzalloc(sizeof(struct dc_timing_info), GFP_KERNEL);
 
 	if (IS_ERR_OR_NULL(crtc))
 		return NULL;
