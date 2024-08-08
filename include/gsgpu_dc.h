@@ -100,7 +100,6 @@ struct dc_cursor_move {
 
 u32 dc_readl(struct gsgpu_device *adev, u32 reg);
 void dc_writel(struct gsgpu_device *adev, u32 reg, u32 val);
-void dc_writel_check(struct gsgpu_device *adev, u32 reg, u32 val);
 u32 dc_readl_locked(struct gsgpu_device *adev, u32 reg);
 void dc_writel_locked(struct gsgpu_device *adev, u32 reg, u32 val);
 
