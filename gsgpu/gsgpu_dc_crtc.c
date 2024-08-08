@@ -199,7 +199,7 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 
 	x = dc_readl(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link)) & CRTC_HPIXEL_MASK;
 	y = dc_readl(adev, CURRENT_REG(DC_CRTC_VDISPLAY_REG, link)) & CRTC_VPIXEL_MASK;
-	if (timing->hdisplay == x && timing->vdisplay == y && crtc->clock && timing->clock != crtc->clock)
+	if (timing->hdisplay == x && timing->vdisplay == y && timing->clock != crtc->clock)
 		goto enable_cfg;
 
 	dc_writel(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link), stride_reg);
