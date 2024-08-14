@@ -91,7 +91,7 @@ static inline int lg_vram_mgr_init(struct gsgpu_device *adev)
 			adev->gmc.real_vram_size >> PAGE_SHIFT);
 #else
 	return gsgpu_vram_mgr_init(&adev->mman.vram_mgr.manager,
-		adev->gmc.real_vram_size >> PAGE_SHIFT);
+		adev->gmc.real_vram_size);
 #endif
 }
 
