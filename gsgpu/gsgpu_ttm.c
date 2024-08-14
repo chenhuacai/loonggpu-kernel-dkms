@@ -43,6 +43,9 @@
 #define mmMM_INDEX_HI      0x6
 #define mmMM_DATA          0x1
 
+static void gsgpu_ttm_backend_unbind(struct ttm_device *bdev,
+                                    struct ttm_tt *ttm);
+
 static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 			     lg_ttm_mem_t *mem, unsigned num_pages,
 			     uint64_t offset, unsigned window,
@@ -558,65 +561,86 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 			  struct ttm_operation_ctx *ctx,
 			  lg_bo_move_ttm_mem_place_arg)
 {
-	struct gsgpu_device *adev;
-	struct gsgpu_bo *abo;
-	lg_ttm_mem_t *old_mem = lg_tbo_to_mem(bo);
-	int r;
+        struct gsgpu_device *adev;
+        struct gsgpu_bo *abo;
+        struct ttm_resource *old_mem = bo->resource;
+        int r;
 
-	/* Can't move a pinned BO */
-	abo = ttm_to_gsgpu_bo(bo);
-	if (WARN_ON_ONCE(lg_bo_pin_count(abo) > 0))
-		return -EINVAL;
+        if (new_mem->mem_type == TTM_PL_TT) {
+                r = gsgpu_ttm_backend_bind(bo->bdev, bo->ttm, new_mem);
+                if (r)
+                        return r;
+        }
 
-	adev = gsgpu_ttm_adev(bo->bdev);
+        abo = ttm_to_gsgpu_bo(bo);
+        if (WARN_ON_ONCE(abo->tbo.pin_count > 0))
+                return -EINVAL;
 
-	if (old_mem->mem_type == TTM_PL_SYSTEM && bo->ttm == NULL) {
-		gsgpu_move_null(bo, new_mem);
-		return 0;
-	}
-	if ((old_mem->mem_type == TTM_PL_TT &&
-	     new_mem->mem_type == TTM_PL_SYSTEM) ||
-	    (old_mem->mem_type == TTM_PL_SYSTEM &&
-	     new_mem->mem_type == TTM_PL_TT)) {
-		/* bind is enough */
-		gsgpu_move_null(bo, new_mem);
-		return 0;
-	}
+        adev = gsgpu_ttm_adev(bo->bdev);
 
-	if (!adev->mman.buffer_funcs_enabled)
-		goto memcpy;
+        if (!old_mem || (old_mem->mem_type == TTM_PL_SYSTEM &&
+                         bo->ttm == NULL)) {
+                ttm_bo_move_null(bo, new_mem);
+                goto out;
+        }
+        if (old_mem->mem_type == TTM_PL_SYSTEM &&
+            new_mem->mem_type == TTM_PL_TT) {
+                ttm_bo_move_null(bo, new_mem);
+                goto out;
+        }
+        if (old_mem->mem_type == TTM_PL_TT &&
+            new_mem->mem_type == TTM_PL_SYSTEM) {
+                r = ttm_bo_wait_ctx(bo, ctx);
+                if (r)
+                        return r;
 
-	if (old_mem->mem_type == TTM_PL_VRAM &&
-	    new_mem->mem_type == TTM_PL_SYSTEM) {
-		r = gsgpu_move_vram_ram(bo, evict, ctx, new_mem);
-	} else if (old_mem->mem_type == TTM_PL_SYSTEM &&
-		   new_mem->mem_type == TTM_PL_VRAM) {
-		r = gsgpu_move_ram_vram(bo, evict, ctx, new_mem);
-	} else {
-		r = gsgpu_move_blit(bo, evict, ctx->no_wait_gpu,
-				     new_mem, old_mem);
-	}
+                gsgpu_ttm_backend_unbind(bo->bdev, bo->ttm);
+                ttm_resource_free(bo, &bo->resource);
+                ttm_bo_assign_mem(bo, new_mem);
+                goto out;
+        }
 
-	if (r) {
+        if (bo->type == ttm_bo_type_device &&
+            new_mem->mem_type == TTM_PL_VRAM &&
+            old_mem->mem_type != TTM_PL_VRAM) {
+                /* gsgpu_bo_fault_reserve_notify will re-set this if the CPU
+                 * accesses the BO after it's moved.
+                 */
+                abo->flags &= ~GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED;
+        }
+
+        if (!adev->mman.buffer_funcs_enabled)
+                goto memcpy;
+
+        if (adev->mman.buffer_funcs_enabled) {
+                if (((old_mem->mem_type == TTM_PL_SYSTEM &&
+                      new_mem->mem_type == TTM_PL_VRAM) ||
+                     (old_mem->mem_type == TTM_PL_VRAM &&
+                      new_mem->mem_type == TTM_PL_SYSTEM))) {
+                        hop->fpfn = 0;
+                        hop->lpfn = 0;
+                        hop->mem_type = TTM_PL_TT;
+                        hop->flags = TTM_PL_FLAG_TEMPORARY;
+                        return -EMULTIHOP;
+                }
+
+                r = gsgpu_move_blit(bo, evict, ctx->no_wait_gpu, new_mem, old_mem);
+        } else {
+                r = -ENODEV;
+        }
+
+        if (r) {
 memcpy:
-		r = ttm_bo_move_memcpy(bo, ctx, new_mem);
-		if (r) {
-			return r;
-		}
-	}
+                r = ttm_bo_move_memcpy(bo, ctx, new_mem);
+                if (r)
+                        return r;
+        }
 
-	if (bo->type == ttm_bo_type_device &&
-	    new_mem->mem_type == TTM_PL_VRAM &&
-	    old_mem->mem_type != TTM_PL_VRAM) {
-		/* gsgpu_bo_fault_reserve_notify will re-set this if the CPU
-		 * accesses the BO after it's moved.
-		 */
-		abo->flags &= ~GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED;
-	}
-
-	/* update statistics */
-	atomic64_add(lg_tbo_to_size(bo), &adev->num_bytes_moved);
-	return 0;
+out:
+        /* update statistics */
+        atomic64_add(bo->base.size, &adev->num_bytes_moved);
+        gsgpu_bo_move_notify(bo, evict, new_mem);
+        return 0;
 }
 
 /**
