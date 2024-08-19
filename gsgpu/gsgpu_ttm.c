@@ -565,7 +565,6 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
         struct gsgpu_bo *abo;
         struct ttm_resource *old_mem = bo->resource;
         int r;
-
         if (new_mem->mem_type == TTM_PL_TT) {
                 r = gsgpu_ttm_backend_bind(bo->bdev, bo->ttm, new_mem);
                 if (r)
@@ -593,7 +592,6 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
                 r = ttm_bo_wait_ctx(bo, ctx);
                 if (r)
                         return r;
-
                 gsgpu_ttm_backend_unbind(bo->bdev, bo->ttm);
                 ttm_resource_free(bo, &bo->resource);
                 ttm_bo_assign_mem(bo, new_mem);
@@ -917,7 +915,6 @@ static void gsgpu_ttm_tt_unpin_userptr(lg_ttm_device_t *bdev, struct ttm_tt *ttm
 	int write = !(gtt->userflags & GSGPU_GEM_USERPTR_READONLY);
 	enum dma_data_direction direction = write ?
 		DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
-
 	/* double check that we don't free the table twice */
 	if (!ttm->sg->sgl)
 		return;
@@ -938,7 +935,6 @@ int gsgpu_ttm_gart_bind(struct gsgpu_device *adev,
 	struct ttm_tt *ttm = tbo->ttm;
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	int r;
-
 	r = gsgpu_gart_bind(adev, gtt->offset, ttm->num_pages,
 			    ttm->pages, gtt->ttm.dma_address, flags);
 	if (r)
@@ -961,7 +957,6 @@ int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	uint64_t flags;
 	int r = 0;
-
 	if (gtt->userptr) {
 		r = gsgpu_ttm_tt_pin_userptr(lg_ttm_backend_func_get_bdev, ttm);
 		if (r) {
@@ -1001,20 +996,19 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct ttm_operation_ctx ctx = { false, false };
 	struct gsgpu_ttm_tt *gtt = (void *)bo->ttm;
-	lg_ttm_mem_t tmp, *p;
+	lg_ttm_mem_t *tmp, *p;
 	struct ttm_placement placement;
 	struct ttm_place placements;
 	uint64_t flags;
 	int r;
 
-	if (lg_tbo_to_mem(bo)->mem_type != TTM_PL_TT ||
-	    gsgpu_gtt_mgr_has_gart_addr(lg_tbo_to_mem(bo)))
-		return 0;
+	if (bo->resource->start != GSGPU_BO_INVALID_OFFSET)
+                return 0;
 
 	/* allocate GTT space */
-	tmp = *lg_tbo_to_mem(bo);
-	p = &tmp;
-	lg_clear_drm_node(lg_res_to_drm_node(p));
+	tmp = lg_tbo_to_mem(bo);
+	//p = &tmp;
+	//lg_clear_drm_node(lg_res_to_drm_node(p));
 	placement.num_placement = 1;
 	placement.placement = &placements;
 	placement.num_busy_placement = 1;
@@ -1029,23 +1023,23 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	placements.mem_type = TTM_PL_TT;
 #endif
 
-	r = lg_ttm_bo_mem_space(bo, &placement, p, &ctx);
+	r = ttm_bo_mem_space(bo, &placement, &tmp, &ctx);
 	if (unlikely(r))
 		return r;
 
 	/* compute PTE flags for this buffer object */
-	flags = gsgpu_ttm_tt_pte_flags(adev, bo->ttm, &tmp);
+	flags = gsgpu_ttm_tt_pte_flags(adev, bo->ttm, tmp);
 
 	/* Bind pages */
-	gtt->offset = (u64)tmp.start << PAGE_SHIFT;
+	gtt->offset = (u64)tmp->start << PAGE_SHIFT;
 	r = gsgpu_ttm_gart_bind(adev, bo, flags);
 	if (unlikely(r)) {
-		lg_ttm_bo_mem_put(bo, &tmp);
+		lg_ttm_bo_mem_put(bo, tmp);
 		return r;
 	}
 
 	lg_ttm_bo_mem_put(bo, lg_tbo_to_mem(bo));
-	lg_tbo_set_mem(bo, &tmp);
+	lg_tbo_set_mem(bo, tmp);
 	lg_gsgpu_ttm_alloc_gart_set_bo_offset(bo);
 
 	return 0;
@@ -1106,8 +1100,8 @@ static void gsgpu_ttm_backend_destroy(lg_ttm_backend_func_arg)
 	if (gtt->usertask)
 		put_task_struct(gtt->usertask);
 
-	lg_gsgpu_ttm_backend_unbind
-	lg_ttm_tt_destroy_common(lg_ttm_backend_func_get_bdev, ttm);
+	//lg_gsgpu_ttm_backend_unbind
+	//lg_ttm_tt_destroy_common(lg_ttm_backend_func_get_bdev, ttm);
 
 	lg_ttm_dma_tt_fini(&gtt->ttm);
 	kfree(gtt);
@@ -1213,6 +1207,7 @@ static void gsgpu_ttm_tt_unpopulate(lg_ttm_tt_populate_arg)
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	bool slave = 0;
 
+	gsgpu_ttm_backend_unbind(bdev, ttm);
 #if defined(TTM_PAGE_FLAG_SG)
 	slave = !!(ttm->page_flags & TTM_PAGE_FLAG_SG);
 #endif
@@ -1708,7 +1703,7 @@ int gsgpu_ttm_init(struct gsgpu_device *adev)
 		gtt_size = (uint64_t)gsgpu_gtt_size << 20;
 
 	/* Initialize GTT memory pool */
-	r = lg_gtt_mgr_init(adev, gtt_size >> PAGE_SHIFT);
+	r = lg_gtt_mgr_init(adev, gtt_size);
 	if (r) {
 		DRM_ERROR("Failed initializing GTT heap.\n");
 		return r;
@@ -1805,7 +1800,7 @@ void gsgpu_ttm_set_buffer_funcs_status(struct gsgpu_device *adev, bool enable)
 		size = adev->gmc.real_vram_size;
 	else
 		size = adev->gmc.visible_vram_size;
-	man->size = size >> PAGE_SHIFT;
+	man->size = size;
 	adev->mman.buffer_funcs_enabled = enable;
 }
 
@@ -1842,7 +1837,6 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 	uint64_t src_addr, dst_addr;
 	uint64_t flags;
 	int r;
-
 	BUG_ON(adev->mman.buffer_funcs->copy_max_bytes <
 	       GSGPU_GTT_MAX_TRANSFER_SIZE * 8);
 

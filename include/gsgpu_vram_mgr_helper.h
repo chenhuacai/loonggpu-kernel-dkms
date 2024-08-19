@@ -88,7 +88,7 @@ static inline int lg_vram_mgr_init(struct gsgpu_device *adev)
 {
 #if defined(LG_TTM_BO_INIT_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	return ttm_bo_init_mm(&adev->mman.bdev, TTM_PL_VRAM,
-			adev->gmc.real_vram_size >> PAGE_SHIFT);
+			adev->gmc.real_vram_size);
 #else
 	return gsgpu_vram_mgr_init(&adev->mman.vram_mgr.manager,
 		adev->gmc.real_vram_size);

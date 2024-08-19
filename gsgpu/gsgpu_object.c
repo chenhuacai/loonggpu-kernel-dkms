@@ -238,15 +238,20 @@ int gsgpu_bo_create_reserved(struct gsgpu_device *adev,
 	bool free = false;
 	int r;
 
+	if (!size) {
+                gsgpu_bo_unref(bo_ptr);
+                return 0;
+        }
+
 	memset(&bp, 0, sizeof(bp));
 	bp.size = size;
 	bp.byte_align = align;
 	bp.domain = domain;
-	bp.flags = GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED |
-		GSGPU_GEM_CREATE_VRAM_CONTIGUOUS;
+	bp.flags = cpu_addr ? GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED
+                : GSGPU_GEM_CREATE_NO_CPU_ACCESS;
+        bp.flags |= GSGPU_GEM_CREATE_VRAM_CONTIGUOUS;
 	bp.type = ttm_bo_type_kernel;
 	bp.resv = NULL;
-
 	if (!*bo_ptr) {
 		r = gsgpu_bo_create(adev, &bp, bo_ptr);
 		if (r) {
@@ -324,14 +329,14 @@ int gsgpu_bo_create_kernel(struct gsgpu_device *adev,
 			    u64 *gpu_addr, void **cpu_addr)
 {
 	int r;
-
 	r = gsgpu_bo_create_reserved(adev, size, align, domain, bo_ptr,
 				      gpu_addr, cpu_addr);
 
 	if (r)
 		return r;
 
-	gsgpu_bo_unreserve(*bo_ptr);
+	if (*bo_ptr)
+		gsgpu_bo_unreserve(*bo_ptr);
 
 	return 0;
 }
@@ -350,7 +355,7 @@ void gsgpu_bo_free_kernel(struct gsgpu_bo **bo, u64 *gpu_addr,
 {
 	if (*bo == NULL)
 		return;
-
+	
 	if (likely(gsgpu_bo_reserve(*bo, true) == 0)) {
 		if (cpu_addr)
 			gsgpu_bo_kunmap(*bo);
@@ -380,7 +385,7 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 	if (domain & GSGPU_GEM_DOMAIN_GTT) {
 		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_TT);
 
-		if (size < (man->size << PAGE_SHIFT))
+		if (size < man->size)
 			return true;
 		else
 			goto fail;
@@ -388,7 +393,7 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 
 	if (domain & GSGPU_GEM_DOMAIN_VRAM) {
 		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_VRAM);
-		if (size < (man->size << PAGE_SHIFT))
+		if (size < man->size)
 			return true;
 		else
 			goto fail;
@@ -423,8 +428,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 	unsigned long page_align, size = bp->size;
 	size_t acc_size;
 	int r;
-
-	page_align = roundup(bp->byte_align, PAGE_SIZE) >> PAGE_SHIFT;
+	page_align = ALIGN(bp->byte_align, PAGE_SIZE) >> PAGE_SHIFT;
 	size = ALIGN(size, PAGE_SIZE);
 
 	if (!gsgpu_bo_validate_size(adev, size, bp->domain))
