@@ -632,7 +632,7 @@ static inline void lg_spin_lock_glob_unlock(lg_ttm_global_t *glob,
 						.evict_flags = &gsgpu_evict_flags, \
 						.move = &gsgpu_bo_move, \
 						.io_mem_reserve = &gsgpu_ttm_io_mem_reserve, \
-						.io_mem_pfn = gsgpu_ttm_io_mem_pfn, \
+						.io_mem_pfn = gsgpu_ttm_io_mem_pfn_buddy, \
 						.access_memory = &gsgpu_ttm_access_memory, \
 						};
 #else
@@ -651,8 +651,8 @@ static inline void lg_spin_lock_glob_unlock(lg_ttm_global_t *glob,
 					.move_notify = &gsgpu_bo_move_notify, \
 					.fault_reserve_notify = &gsgpu_bo_fault_reserve_notify, \
 					.io_mem_reserve = &gsgpu_ttm_io_mem_reserve, \
-					.io_mem_free = &gsgpu_ttm_io_mem_free, \
 					.io_mem_pfn = gsgpu_ttm_io_mem_pfn, \
+					.io_mem_free = &gsgpu_ttm_io_mem_free, \
 					.access_memory = &gsgpu_ttm_access_memory \
 					};
 #endif

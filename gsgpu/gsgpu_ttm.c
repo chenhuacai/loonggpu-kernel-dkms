@@ -298,77 +298,61 @@ int gsgpu_ttm_copy_mem_to_mem(struct gsgpu_device *adev,
 	mutex_lock(&adev->mman.gtt_window_lock);
 
 	while (size) {
-		unsigned long cur_size;
-		uint64_t from = src_node_start, to = dst_node_start;
-		struct dma_fence *next;
+                uint64_t from = src_node_start, to = dst_node_start;
+                struct dma_fence *next;
+                uint32_t cur_size;
 
-		/* Copy size cannot exceed GTT_MAX_BYTES. So if src or dst
-		 * begins at an offset, then adjust the size accordingly
-		 */
-		cur_size = min3(min(src_node_size, dst_node_size), size,
-				GTT_MAX_BYTES);
-		if (cur_size + src_page_offset > GTT_MAX_BYTES ||
-		    cur_size + dst_page_offset > GTT_MAX_BYTES)
-			cur_size -= max(src_page_offset, dst_page_offset);
+                /* Copy size cannot exceed GTT_MAX_BYTES. So if src or dst
+                 * begins at an offset, then adjust the size accordingly
+                 */
+                cur_size = min3(min(src_node_size, dst_node_size), size,
+                                GTT_MAX_BYTES);
 
-		/* Map only what needs to be accessed. Map src to window 0 and
-		 * dst to window 1
-		 */
-		if (src->mem->mem_type == TTM_PL_TT &&
-		    !gsgpu_gtt_mgr_has_gart_addr(src->mem)) {
-			r = gsgpu_map_buffer(src->bo, src->mem,
-					PFN_UP(cur_size + src_page_offset),
-					src_node_start, 0, ring,
-					&from);
-			if (r)
-				goto error;
-			/* Adjust the offset because gsgpu_map_buffer returns
-			 * start of mapped page
-			 */
-			from += src_page_offset;
-		}
+                /* Map src to window 0 and dst to window 1. */
+                r = gsgpu_map_buffer(src->bo, src->mem,
+                                        PFN_UP(cur_size + src_page_offset),
+                                        src_node_start, 0, ring,
+                                        &from);
+                if (r)
+                        goto error;
 
-		if (dst->mem->mem_type == TTM_PL_TT &&
-		    !gsgpu_gtt_mgr_has_gart_addr(dst->mem)) {
-			r = gsgpu_map_buffer(dst->bo, dst->mem,
-					PFN_UP(cur_size + dst_page_offset),
-					dst_node_start, 1, ring,
-					&to);
-			if (r)
-				goto error;
-			to += dst_page_offset;
-		}
+                r = gsgpu_map_buffer(dst->bo, dst->mem,
+                                        PFN_UP(cur_size + dst_page_offset),
+                                        dst_node_start, 1, ring,
+                                        &to);
+                if (r)
+                        goto error;
 
-		r = gsgpu_copy_buffer(ring, from, to, cur_size,
-				       resv, &next, false, true);
-		if (r)
-			goto error;
+                r = gsgpu_copy_buffer(ring, from, to, cur_size,
+                                       resv, &next, false, true);
+                if (r)
+                        goto error;
 
-		dma_fence_put(fence);
-		fence = next;
+                dma_fence_put(fence);
+                fence = next;
 
-		size -= cur_size;
-		if (!size)
-			break;
+                size -= cur_size;
+                if (!size)
+                        break;
 
-		src_node_size -= cur_size;
-		if (!src_node_size) {
-			src_node_start = gsgpu_mm_node_addr(src->bo, ++src_mm,
-							     src->mem);
-			src_node_size = (src_mm->size << PAGE_SHIFT);
-		} else {
-			src_node_start += cur_size;
-			src_page_offset = src_node_start & (PAGE_SIZE - 1);
-		}
-		dst_node_size -= cur_size;
-		if (!dst_node_size) {
-			dst_node_start = gsgpu_mm_node_addr(dst->bo, ++dst_mm,
-							     dst->mem);
-			dst_node_size = (dst_mm->size << PAGE_SHIFT);
-		} else {
-			dst_node_start += cur_size;
-			dst_page_offset = dst_node_start & (PAGE_SIZE - 1);
-		}
+                src_node_size -= cur_size;
+                if (!src_node_size) {
+                        src_node_start = gsgpu_mm_node_addr(src->bo, ++src_mm,
+                                                             src->mem);
+                        src_node_size = (src_mm->size << PAGE_SHIFT);
+                } else {
+                        src_node_start += cur_size;
+                        src_page_offset = src_node_start & (PAGE_SIZE - 1);
+                }
+                dst_node_size -= cur_size;
+                if (!dst_node_size) {
+                        dst_node_start = gsgpu_mm_node_addr(dst->bo, ++dst_mm,
+                                                             dst->mem);
+                        dst_node_size = (dst_mm->size << PAGE_SHIFT);
+                } else {
+                        dst_node_start += cur_size;
+                        dst_page_offset = dst_node_start & (PAGE_SIZE - 1);
+                }
 	}
 error:
 	mutex_unlock(&adev->mman.gtt_window_lock);
@@ -408,7 +392,11 @@ static int gsgpu_move_blit(struct ttm_buffer_object *bo,
 	if (r)
 		goto error;
 
-	r = lg_ttm_bo_pipeline_move(bo, fence, evict, new_mem);
+	if (bo->type == ttm_bo_type_kernel)
+                r = ttm_bo_move_accel_cleanup(bo, fence, true, false, new_mem);
+        else
+                r = ttm_bo_move_accel_cleanup(bo, fence, evict, true, new_mem);
+
 	dma_fence_put(fence);
 	return r;
 
@@ -957,6 +945,10 @@ int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	uint64_t flags;
 	int r = 0;
+
+        if (!bo_mem)
+                return -EINVAL;
+
 	if (gtt->userptr) {
 		r = gsgpu_ttm_tt_pin_userptr(lg_ttm_backend_func_get_bdev, ttm);
 		if (r) {
@@ -1410,31 +1402,14 @@ uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
 static bool gsgpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 					    const struct ttm_place *place)
 {
-	lg_ttm_mem_t *mem = lg_tbo_to_mem(bo);
-	unsigned long num_pages = lg_mem_to_num_pages(mem);
-	struct drm_mm_node *node = lg_res_to_drm_node(mem);
+        if (!gsgpu_bo_is_gsgpu_bo(bo))
+                return ttm_bo_eviction_valuable(bo, place);
 
-	switch (mem->mem_type) {
-	case TTM_PL_TT:
-		return true;
+        /* Swapout? */
+        if (bo->resource->mem_type == TTM_PL_SYSTEM)
+                return true;
 
-	case TTM_PL_VRAM:
-		/* Check each drm MM node individually */
-		while (num_pages) {
-			if (place->fpfn < (node->start + node->size) &&
-			    !(place->lpfn && place->lpfn <= node->start))
-				return true;
-
-			num_pages -= node->size;
-			++node;
-		}
-		return false;
-
-	default:
-		break;
-	}
-
-	return ttm_bo_eviction_valuable(bo, place);
+        return ttm_bo_eviction_valuable(bo, place);
 }
 
 /**
