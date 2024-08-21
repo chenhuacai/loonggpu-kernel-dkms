@@ -4,8 +4,7 @@
 #include "gsgpu_irq.h"
 #include "gsgpu_lgkcd.h"
 
-static uint32_t int_cb_wptr_offset = 0;
-static uint32_t int_cb_rptr_offset = 0;
+static u32 lg2xx_ih_get_rptr(struct gsgpu_device *adev);
 
 static void gsgpu_ih_set_interrupt_funcs(struct gsgpu_device *adev);
 
@@ -49,21 +48,7 @@ static int gsgpu_ih_irq_init(struct gsgpu_device *adev)
 {
 	int rb_bufsz;
 	u64 wptr_off;
-
-	switch (adev->family_type)
-	{
-	case CHIP_LG100:
-		int_cb_wptr_offset = GSGPU_INT_CB_WPTR_OFFSET;
-		int_cb_rptr_offset = GSGPU_INT_CB_RPTR_OFFSET;
-		break;
-	case CHIP_LG200:
-		int_cb_wptr_offset = GSGPU_LG2XX_INT_CB_WPTR_OFFSET;
-		int_cb_rptr_offset = GSGPU_LG2XX_INT_CB_RPTR_OFFSET;
-		break;
-	default:
-		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
-		break;
-	}
+	u32 int_reg;
 
 	/* disable irqs */
 	gsgpu_ih_disable_interrupts(adev);
@@ -75,10 +60,14 @@ static int gsgpu_ih_irq_init(struct gsgpu_device *adev)
 		wptr_off = adev->irq.ih.rb_dma_addr;
 	else
 		wptr_off = adev->wb.gpu_addr;
+
 	if (adev->family_type == CHIP_LG100) {
 		WREG32(GSGPU_INT_CB_SIZE_OFFSET, rb_bufsz);
 		WREG32(GSGPU_INT_CB_BASE_LO_OFFSET, lower_32_bits(wptr_off));
 		WREG32(GSGPU_INT_CB_BASE_HI_OFFSET, upper_32_bits(wptr_off));
+		/* set rptr, wptr to 0 */
+		WREG32(GSGPU_INT_CB_WPTR_OFFSET, 0);
+		WREG32(GSGPU_INT_CB_RPTR_OFFSET, 0);
 	} else if (adev->family_type == CHIP_LG200) {
 		gsgpu_cmd_exec(adev,
 			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_EXC,
@@ -88,11 +77,12 @@ static int gsgpu_ih_irq_init(struct gsgpu_device *adev)
 			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_EXC,
 				LG2XX_ICMD32_SOP_EXC_EQSZ, 0),
 			rb_bufsz, 0);
-	}
 
-	/* set rptr, wptr to 0 */
-	WREG32(int_cb_wptr_offset, 0);
-	WREG32(int_cb_rptr_offset, 0);
+		/* clear rptr and wptr */
+		int_reg = le32_to_cpu(RREG32(GSGPU_HOST_INT));
+		WREG32(GSGPU_HOST_INT, int_reg | LG2XX_INT_CLEAR);
+		adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
+	}
 
 	pci_set_master(adev->pdev);
 
@@ -122,9 +112,9 @@ static u32 ih_func_get_wptr(struct gsgpu_device *adev)
 	u32 wptr;
 
 	if (adev->irq.ih.use_bus_addr)
-		wptr = le32_to_cpu(RREG32(int_cb_wptr_offset));
+		wptr = le32_to_cpu(RREG32(GSGPU_INT_CB_WPTR_OFFSET));
 	else
-		wptr = le32_to_cpu(RREG32(int_cb_wptr_offset));
+		wptr = le32_to_cpu(RREG32(GSGPU_INT_CB_WPTR_OFFSET));
 
 	return (wptr & adev->irq.ih.ptr_mask);
 }
@@ -140,6 +130,8 @@ static void lg2xx_ih_set_rptr(struct gsgpu_device *adev)
 
 	int_reg = RREG32(GSGPU_HOST_INT);
 	WREG32(GSGPU_HOST_INT, int_reg | LG2XX_INT_ACK1);
+
+	adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
 }
 
 static u32 lg2xx_ih_func_get_wptr(struct gsgpu_device *adev)
@@ -154,7 +146,7 @@ static u32 lg2xx_ih_func_get_wptr(struct gsgpu_device *adev)
 		wptr = int_reg & 0xfff;
 		DRM_ERROR("%s: interrupt overflow, rptr = %d, wptr = %d\n", __func__,rptr, wptr);
 
-		WREG32(LG2XX_INT_CLEAR, int_reg | LG2XX_INT_CLEAR);
+		WREG32(GSGPU_HOST_INT, int_reg | LG2XX_INT_CLEAR);
 		wptr = gsgpu_ih_get_wptr(adev);
 		adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
 	} else
@@ -200,7 +192,6 @@ static bool lg2xx_ih_func_prescreen_iv(struct gsgpu_device *adev)
 	}
 
 	lg2xx_ih_set_rptr(adev);
-	adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
 	return false;
 }
 
@@ -257,12 +248,11 @@ static void lg2xx_ih_func_decode_iv(struct gsgpu_device *adev,
 	entry->ring_id = 0;
 
 	lg2xx_ih_set_rptr(adev);
-	adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
 }
 
 static void ih_func_set_rptr(struct gsgpu_device *adev)
 {
-	WREG32(int_cb_rptr_offset, adev->irq.ih.rptr);
+	WREG32(GSGPU_INT_CB_RPTR_OFFSET, adev->irq.ih.rptr);
 }
 
 static void lg2xx_ih_func_set_rptr(struct gsgpu_device *adev)
@@ -285,7 +275,7 @@ static int gsgpu_ih_sw_init(void *handle)
 	if (adev->family_type == CHIP_LG100)
 		r = gsgpu_ih_ring_init(adev, 4 * 1024, true);
 	else if (adev->family_type == CHIP_LG200) 
-		r = gsgpu_ih_ring_init(adev, 16 * 4096, true);
+		r = gsgpu_ih_ring_init(adev, 8 * 4096, true);
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 

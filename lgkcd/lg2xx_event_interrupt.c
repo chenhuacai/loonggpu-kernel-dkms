@@ -36,8 +36,8 @@ struct lg2xx_ih_ring_entry {
 		uint32_t data0;
 	};
 
-	uint32_t data1; /* event id*/
-	uint32_t data2; /* pasid */
+	uint32_t data1; /* reserved */
+	uint32_t data2; /* event id */
 	uint32_t data3;
 };
 
@@ -59,16 +59,14 @@ static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
 	const struct lg2xx_ih_ring_entry *ihre =
 			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
 	uint32_t context_id = ihre->data2 & 0xfffffff;
-	uint32_t pasid = (ihre->data0 >> 8) & 0xffff;
+	uint32_t pasid = ihre->bitfields0.pasid;
+	uint32_t vmid = ihre->bitfields0.vmid;
 
 	if (ihre->bitfields0.source_id == GSGPU_LG200_SRCID_CPIPE)
 		kcd_signal_event_interrupt(pasid, context_id, 28);
 	else if (ihre->bitfields0.source_id == GSGPU_LG200_SRCID_MMU_PAGE_FAULT) {
-		uint32_t vmid = (ihre->data2 >> 8) & 0xff;
-		uint32_t pasid = (ihre->data2 >> 16) & 0xffff;
-
 		gsgpu_lgkcd_gpuvm_fault(dev->adev, pasid, vmid, 0,
-			(uint64_t)(ihre->data3 & 0xffff) << 32 | ihre->data1,
+			(uint64_t)(ihre->data3 & 0xffff) << 32 | ihre->data2,
 			ihre->data3 >> 28);
 	}
 }
