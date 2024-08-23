@@ -33,6 +33,34 @@ static void gsgpu_ih_disable_interrupts(struct gsgpu_device *adev)
 	adev->irq.ih.rptr = 0;
 }
 
+static uint16_t lg2xx_ih_get_hw_int_flags(struct gsgpu_device *adev)
+{
+	uint16_t flags;
+	int rb_bufsz = adev->irq.ih.ring_size / 4;
+
+	flags = LG2XX_INT_CFG0_VMID;
+	flags |= adev->irq.ih.use_bus_addr ? LG2XX_INT_CFG0_UMAP :
+			LG2XX_INT_CFG0_MAP;
+	switch (rb_bufsz / 4)
+	{
+	case 256:
+		flags |= LG2XX_INT_CFG0_SIZE_256;
+		break;
+	case 1024:
+		flags |= LG2XX_INT_CFG0_SIZE_1024;
+		break;
+	case 2048:
+		flags |= LG2XX_INT_CFG0_SIZE_2048;
+		break;
+	default:
+		DRM_ERROR("%s Illegal rb_bufsz  %d\n", __FUNCTION__, rb_bufsz);
+		break;
+	}
+
+	flags |= LG2XX_INT_CFG0_ENABLE;
+	return flags;
+}
+
 /**
  * gsgpu_ih_irq_init - init and enable the interrupt ring
  *
@@ -49,19 +77,16 @@ static int gsgpu_ih_irq_init(struct gsgpu_device *adev)
 	int rb_bufsz;
 	u64 wptr_off;
 	u32 int_reg;
+	u16 flags;
 
 	/* disable irqs */
 	gsgpu_ih_disable_interrupts(adev);
 
 	rb_bufsz = adev->irq.ih.ring_size / 4;
 
-	/* set the writeback address whether it's enabled or not */
-	if (adev->irq.ih.use_bus_addr)
-		wptr_off = adev->irq.ih.rb_dma_addr;
-	else
-		wptr_off = adev->wb.gpu_addr;
-
 	if (adev->family_type == CHIP_LG100) {
+		wptr_off = adev->irq.ih.use_bus_addr ? adev->irq.ih.rb_dma_addr
+				: adev->wb.gpu_addr;
 		WREG32(GSGPU_INT_CB_SIZE_OFFSET, rb_bufsz);
 		WREG32(GSGPU_INT_CB_BASE_LO_OFFSET, lower_32_bits(wptr_off));
 		WREG32(GSGPU_INT_CB_BASE_HI_OFFSET, upper_32_bits(wptr_off));
@@ -69,14 +94,13 @@ static int gsgpu_ih_irq_init(struct gsgpu_device *adev)
 		WREG32(GSGPU_INT_CB_WPTR_OFFSET, 0);
 		WREG32(GSGPU_INT_CB_RPTR_OFFSET, 0);
 	} else if (adev->family_type == CHIP_LG200) {
+		wptr_off = adev->irq.ih.use_bus_addr ? adev->irq.ih.rb_dma_addr
+				: adev->irq.ih.gpu_addr;
+		flags = lg2xx_ih_get_hw_int_flags(adev);
 		gsgpu_cmd_exec(adev,
 			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_EXC,
-				LG2XX_ICMD32_SOP_EXC_BEQ, 0),
+				LG2XX_ICMD32_SOP_EXC_HBEQ, flags),
 			lower_32_bits(wptr_off), upper_32_bits(wptr_off));
-		gsgpu_cmd_exec(adev,
-			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_EXC,
-				LG2XX_ICMD32_SOP_EXC_EQSZ, 0),
-			rb_bufsz, 0);
 
 		/* clear rptr and wptr */
 		int_reg = le32_to_cpu(RREG32(GSGPU_HOST_INT));

@@ -559,6 +559,7 @@ void gsgpu_fence_slab_fini(void);
 	#define LG2XX_ICMD32_SOP_EXC_BEQ	0x00000001
 	#define LG2XX_ICMD32_SOP_EXC_EQSZ	0x00000002
 	#define LG2XX_ICMD32_SOP_EXC_UBEQ	0x00000003
+	#define LG2XX_ICMD32_SOP_EXC_HBEQ	0x00000004
 
 /* Stream command mode */
 #define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)
@@ -582,6 +583,15 @@ void gsgpu_fence_slab_fini(void);
 #define LG2XX_INT_CLEAR	0x80000000
 #define LG2XX_INT_AFULL	0x20000000
 #define LG2XX_INT_ACK1  0x40000000
+
+#define LG2XX_INT_CFG0_SIZE_256		(0x7 << 4)
+#define LG2XX_INT_CFG0_SIZE_1024	(0x9 << 4)
+#define LG2XX_INT_CFG0_SIZE_2048	(0x8 << 4)
+#define LG2XX_INT_CFG0_ENABLE		(0x1 << 0)
+#define LG2XX_INT_CFG0_DISABLE		(0x0 << 0)
+#define LG2XX_INT_CFG0_UMAP		(0x1 << 8)
+#define LG2XX_INT_CFG0_MAP		(0x0 << 8)
+#define LG2XX_INT_CFG0_VMID		(0x0 << 9)
 
 /*
  * IRQS.
