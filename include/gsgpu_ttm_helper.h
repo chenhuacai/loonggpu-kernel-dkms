@@ -7,6 +7,9 @@
 #endif
 #include "conftest.h"
 
+unsigned long gsgpu_ttm_io_mem_pfn_buddy(struct ttm_buffer_object *bo,
+					unsigned long page_offset);
+
 struct gsgpu_vram_mgr_resource {
 	lg_ttm_mem_t base;
 	struct list_head blocks;
