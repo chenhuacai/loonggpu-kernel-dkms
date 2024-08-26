@@ -18,7 +18,7 @@ static inline bool gsgpu_cp_wait_done(struct gsgpu_device *adev)
 		if (RREG32(GSGPU_STATUS) == GSCMD_STS_DONE)
 			return true;
 
-		msleep(1);
+		udelay(100);
 	}
 
 	dev_err(adev->dev, "\n gsgpu cp hang!!! \n");
