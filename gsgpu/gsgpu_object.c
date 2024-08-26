@@ -380,7 +380,7 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 	if (domain & GSGPU_GEM_DOMAIN_GTT) {
 		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_TT);
 
-		if (size < (man->size << PAGE_SHIFT))
+		if (size < man->size)
 			return true;
 		else
 			goto fail;
@@ -388,7 +388,7 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 
 	if (domain & GSGPU_GEM_DOMAIN_VRAM) {
 		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_VRAM);
-		if (size < (man->size << PAGE_SHIFT))
+		if (size < man->size)
 			return true;
 		else
 			goto fail;
