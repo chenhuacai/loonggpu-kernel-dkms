@@ -977,7 +977,7 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct ttm_operation_ctx ctx = { false, false };
 	struct gsgpu_ttm_tt *gtt = (void *)bo->ttm;
-	lg_ttm_mem_t tmp, *p;
+	lg_ttm_mem_t *tmp, *p;
 	struct ttm_placement placement;
 	struct ttm_place placements;
 	uint64_t flags;
@@ -988,9 +988,7 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 		return 0;
 
 	/* allocate GTT space */
-	tmp = *lg_tbo_to_mem(bo);
-	p = &tmp;
-	lg_clear_drm_node(lg_res_to_drm_node(p));
+	tmp = lg_tbo_to_mem(bo);
 	placement.num_placement = 1;
 	placement.placement = &placements;
 	placement.num_busy_placement = 1;
@@ -1005,23 +1003,23 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	placements.mem_type = TTM_PL_TT;
 #endif
 
-	r = lg_ttm_bo_mem_space(bo, &placement, p, &ctx);
+	r = lg_ttm_bo_mem_space(bo, &placement, tmp, &ctx);
 	if (unlikely(r))
 		return r;
 
 	/* compute PTE flags for this buffer object */
-	flags = gsgpu_ttm_tt_pte_flags(adev, bo->ttm, &tmp);
+	flags = gsgpu_ttm_tt_pte_flags(adev, bo->ttm, tmp);
 
 	/* Bind pages */
-	gtt->offset = (u64)tmp.start << PAGE_SHIFT;
+	gtt->offset = (u64)tmp->start << PAGE_SHIFT;
 	r = gsgpu_ttm_gart_bind(adev, bo, flags);
 	if (unlikely(r)) {
-		lg_ttm_bo_mem_put(bo, &tmp);
+		lg_ttm_bo_mem_put(bo, tmp);
 		return r;
 	}
 
 	lg_ttm_bo_mem_put(bo, lg_tbo_to_mem(bo));
-	lg_tbo_set_mem(bo, &tmp);
+	lg_tbo_set_mem(bo, tmp);
 	lg_gsgpu_ttm_alloc_gart_set_bo_offset(bo);
 
 	return 0;
