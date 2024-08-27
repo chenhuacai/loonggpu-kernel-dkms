@@ -144,8 +144,8 @@ static int gsgpu_gtt_mgr_new(lg_ttm_manager_t *man,
 	uint32_t num_pages = lg_gtt_get_pages(tbo, mem);
 
 	spin_lock(&mgr->lock);
-	if ((lg_gtt_mgr_new_check_mem || lg_tbo_to_mem(tbo)->mem_type != TTM_PL_TT) &&
-	    atomic64_read(&mgr->available) < num_pages) {
+	if (lg_gtt_mgr_new_validate_mem(tbo, place, mem) &&
+		atomic64_read(&mgr->available) < num_pages) {
 		spin_unlock(&mgr->lock);
 		return LG_GTT_MGR_NEW_RET_VAL;
 	}

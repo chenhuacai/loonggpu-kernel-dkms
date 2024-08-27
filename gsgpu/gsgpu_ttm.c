@@ -567,10 +567,9 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 	abo = ttm_to_gsgpu_bo(bo);
 	if (WARN_ON_ONCE(lg_bo_pin_count(abo) > 0))
 		return -EINVAL;
-
 	adev = gsgpu_ttm_adev(bo->bdev);
 
-	if (old_mem->mem_type == TTM_PL_SYSTEM && bo->ttm == NULL) {
+	if (!old_mem || (old_mem->mem_type == TTM_PL_SYSTEM && bo->ttm == NULL)) {
 		gsgpu_move_null(bo, new_mem);
 		return 0;
 	}
@@ -1003,7 +1002,8 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	placements.mem_type = TTM_PL_TT;
 #endif
 
-	r = lg_ttm_bo_mem_space(bo, &placement, tmp, &ctx);
+	r = ttm_bo_mem_space(bo, &placement, &tmp, &ctx);
+
 	if (unlikely(r))
 		return r;
 

@@ -336,4 +336,15 @@ static inline int lg_ttm_resource_manager_evict_all(struct gsgpu_device *adev, i
 #endif
 }
 
+static inline bool lg_gtt_mgr_new_validate_mem(struct ttm_buffer_object *tbo,
+					const struct ttm_place *place,
+					lg_gtt_mgr_new_mem_reg)
+{
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_MEM)
+	return (&tbo->mem == mem || tbo->mem.mem_type != TTM_PL_TT);
+#else
+	return !(place->flags & TTM_PL_FLAG_TEMPORARY);
+#endif
+}
+
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */
