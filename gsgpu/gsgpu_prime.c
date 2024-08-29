@@ -336,9 +336,11 @@ static const struct dma_buf_ops gsgpu_dmabuf_ops = {
 	.unmap_dma_buf = drm_gem_unmap_dma_buf,
 	.release = drm_gem_dmabuf_release,
 	.begin_cpu_access = gsgpu_gem_begin_cpu_access,
+#if 0
 #if defined(LG_DRM_GEM_DMABUF_KMAP_PRESENT)
 	.map = drm_gem_dmabuf_kmap,
 	.unmap = drm_gem_dmabuf_kunmap,
+#endif
 #endif
 	.mmap = drm_gem_dmabuf_mmap,
 	.vmap = drm_gem_dmabuf_vmap,

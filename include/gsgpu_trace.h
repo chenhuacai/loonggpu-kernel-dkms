@@ -104,7 +104,7 @@ TRACE_EVENT(gsgpu_bo_create,
 
 	    TP_fast_assign(
 			   __entry->bo = bo;
-			   __entry->pages = bo->tbo.num_pages;
+			   //__entry->pages = bo->tbo.num_pages;
 			   __entry->type = lg_get_bo_mem_type(bo);
 			   __entry->prefer = bo->preferred_domains;
 			   __entry->allow = bo->allowed_domains;

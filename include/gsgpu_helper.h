@@ -285,10 +285,13 @@ static inline void lg_loongson_screen_state(int state)
 static inline struct i2c_client *lg_i2c_new_device(struct i2c_adapter *adap,
 						   struct i2c_board_info const *info)
 {
+	return i2c_new_client_device(adap, info);
+#if 0
 #if defined(LG_I2C_NEW_DEVICE)
 	return i2c_new_device(adap, info);
 #else
 	return i2c_new_client_device(adap, info);
+#endif
 #endif
 }
 
@@ -377,10 +380,13 @@ static inline struct rw_semaphore *lg_mm_struct_get_sem(struct mm_struct *mm)
 static inline struct sg_table *lg_drm_prime_pages_to_sg(struct drm_device *dev,
                                         struct page **pages, unsigned int nr_pages)
 {
+	return drm_prime_pages_to_sg(dev, pages, nr_pages);
+#if 0
 #if defined(LG_DRM_PRIME_PAGES_TO_SG_HAS_DRM_DEVICE)
 	return drm_prime_pages_to_sg(dev, pages, nr_pages);
 #else
 	return drm_prime_pages_to_sg(pages, nr_pages);
+#endif
 #endif
 }
 
