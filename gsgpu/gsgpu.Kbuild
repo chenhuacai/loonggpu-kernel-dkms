@@ -61,6 +61,7 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_prime_flag_present
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_irq_shared_flag_present
 
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_sched_stop
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_sched_job_cleanup
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_fb_helper_fill_info
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_gem_dmabuf_kmap
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_need_swiotlb

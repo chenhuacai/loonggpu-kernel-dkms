@@ -4,6 +4,7 @@
 #include <drm/drmP.h>
 #include "gsgpu.h"
 #include "gsgpu_trace.h"
+#include "gsgpu_helper.h"
 
 static void gsgpu_job_timedout(struct drm_sched_job *s_job)
 {
@@ -83,6 +84,8 @@ static void gsgpu_job_free_cb(struct drm_sched_job *s_job)
 {
 	struct gsgpu_ring *ring = to_gsgpu_ring(s_job->sched);
 	struct gsgpu_job *job = to_gsgpu_job(s_job);
+
+	lg_drm_sched_job_cleanup(s_job);
 
 	gsgpu_ring_priority_put(ring, s_job->s_priority);
 	dma_fence_put(job->fence);

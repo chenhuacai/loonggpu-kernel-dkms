@@ -503,6 +503,20 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_STOP_PRESENT" "" "functions"
         ;;
 
+        drm_sched_job_cleanup)
+            #
+            # Determine if the drm_sched_job_cleanup() function is present.
+            #
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            void conftest_drm_sched_job_cleanup(void) {
+                drm_sched_job_cleanup(NULL);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_CLEANUP_PRESENT" "" "functions"
+        ;;
+
         drm_fb_helper_fill_info)
             #
             # Determine if the drm_fb_helper_fill_info() function is present.

@@ -25,6 +25,17 @@ static inline void lg_drm_sched_stop(struct drm_gpu_scheduler *sched,
 }
 
 /*
+ * Use drm_sched_job_cleanup() .
+ *
+ */
+static inline void lg_drm_sched_job_cleanup(struct drm_sched_job *job)
+{
+#if defined(LG_DRM_SCHED_JOB_CLEANUP_PRESENT)
+	drm_sched_job_cleanup(job);
+#endif
+}
+
+/*
  * If the function drm_fb_helper_fill_info() is not present,
  * implement it.
  *
