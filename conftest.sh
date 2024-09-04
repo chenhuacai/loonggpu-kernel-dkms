@@ -1917,8 +1917,8 @@ compile_test() {
             #
             CODE="
             #include <drm/ttm/ttm_bo.h>
-            int conftest_drm_ttm_bo_pin_count(struct ttm_buffer_object tbo) {
-                return tbo->pin_count;
+            int conftest_drm_ttm_bo_pin_count(void) {
+                return offsetof(struct ttm_buffer_object, pin_count);
             }"
             compile_check_conftest "$CODE" "LG_DRM_TBO_PIN_COUNT" "" "types"
         ;;

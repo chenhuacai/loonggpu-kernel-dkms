@@ -44,7 +44,7 @@
 #define mmMM_DATA          0x1
 
 static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
-			     lg_ttm_mem_t *mem, unsigned num_pages,
+			     lg_ttm_mem_t *mem, struct gsgpu_res_cursor *src_mm, unsigned num_pages,
 			     uint64_t offset, unsigned window,
 			     struct gsgpu_ring *ring,
 			     uint64_t *addr);
@@ -267,7 +267,8 @@ int gsgpu_ttm_copy_mem_to_mem(struct gsgpu_device *adev,
 			       struct dma_fence **f)
 {
 	struct gsgpu_ring *ring = adev->mman.buffer_funcs_ring;
-	struct drm_mm_node *src_mm, *dst_mm;
+	//struct drm_mm_node *src_mm, *dst_mm;
+	struct gsgpu_res_cursor src_mm, dst_mm;
 	uint64_t src_node_start, dst_node_start, src_node_size,
 		 dst_node_size, src_page_offset, dst_page_offset;
 	struct dma_fence *fence = NULL;
@@ -280,21 +281,23 @@ int gsgpu_ttm_copy_mem_to_mem(struct gsgpu_device *adev,
 		return -EINVAL;
 	}
 
-	src_mm = gsgpu_find_mm_node(src->mem, &src->offset);
-	src_node_start = gsgpu_mm_node_addr(src->bo, src_mm, src->mem) +
-					     src->offset;
-	src_node_size = (src_mm->size << PAGE_SHIFT) - src->offset;
-	src_page_offset = src_node_start & (PAGE_SIZE - 1);
+	//src_mm = gsgpu_find_mm_node(src->mem, &src->offset);
+	//src_node_start = gsgpu_mm_node_addr(src->bo, src_mm, src->mem) +
+	//				     src->offset;
+	//src_node_size = (src_mm->size << PAGE_SHIFT) - src->offset;
+	//src_page_offset = src_node_start & (PAGE_SIZE - 1);
+	//dst_mm = gsgpu_find_mm_node(dst->mem, &dst->offset);
+	//dst_node_start = gsgpu_mm_node_addr(dst->bo, dst_mm, dst->mem) +
+	//				     dst->offset;
+	//dst_node_size = (dst_mm->size << PAGE_SHIFT) - dst->offset;
+	//dst_page_offset = dst_node_start & (PAGE_SIZE - 1);
 
-	dst_mm = gsgpu_find_mm_node(dst->mem, &dst->offset);
-	dst_node_start = gsgpu_mm_node_addr(dst->bo, dst_mm, dst->mem) +
-					     dst->offset;
-	dst_node_size = (dst_mm->size << PAGE_SHIFT) - dst->offset;
-	dst_page_offset = dst_node_start & (PAGE_SIZE - 1);
+	gsgpu_res_first(src->mem, src->offset, size, &src_mm);
+        gsgpu_res_first(dst->mem, dst->offset, size, &dst_mm);
 
 	mutex_lock(&adev->mman.gtt_window_lock);
 
-	while (size) {
+	while (src_mm.remaining) {
 		unsigned long cur_size;
 		uint64_t from = src_node_start, to = dst_node_start;
 		struct dma_fence *next;
@@ -302,39 +305,25 @@ int gsgpu_ttm_copy_mem_to_mem(struct gsgpu_device *adev,
 		/* Copy size cannot exceed GTT_MAX_BYTES. So if src or dst
 		 * begins at an offset, then adjust the size accordingly
 		 */
-		cur_size = min3(min(src_node_size, dst_node_size), size,
-				GTT_MAX_BYTES);
-		if (cur_size + src_page_offset > GTT_MAX_BYTES ||
-		    cur_size + dst_page_offset > GTT_MAX_BYTES)
-			cur_size -= max(src_page_offset, dst_page_offset);
+		//cur_size = min3(min(src_node_size, dst_node_size), size,
+		//		GTT_MAX_BYTES);
 
-		/* Map only what needs to be accessed. Map src to window 0 and
-		 * dst to window 1
-		 */
-		if (src->mem->mem_type == TTM_PL_TT &&
-		    !gsgpu_gtt_mgr_has_gart_addr(src->mem)) {
-			r = gsgpu_map_buffer(src->bo, src->mem,
-					PFN_UP(cur_size + src_page_offset),
-					src_node_start, 0, ring,
-					&from);
-			if (r)
-				goto error;
-			/* Adjust the offset because gsgpu_map_buffer returns
-			 * start of mapped page
-			 */
-			from += src_page_offset;
-		}
+		cur_size = min3(src_mm.size, dst_mm.size, GTT_MAX_BYTES);
 
-		if (dst->mem->mem_type == TTM_PL_TT &&
-		    !gsgpu_gtt_mgr_has_gart_addr(dst->mem)) {
-			r = gsgpu_map_buffer(dst->bo, dst->mem,
-					PFN_UP(cur_size + dst_page_offset),
-					dst_node_start, 1, ring,
-					&to);
-			if (r)
-				goto error;
-			to += dst_page_offset;
-		}
+		/* Map src to window 0 and dst to window 1. */
+                r = gsgpu_map_buffer(src->bo, src->mem, &src_mm,
+                                        PFN_UP(cur_size + src_page_offset),
+                                        src_node_start, 0, ring,
+                                        &from);
+                if (r)
+                        goto error;
+
+		r = gsgpu_map_buffer(dst->bo, dst->mem, &dst_mm,
+                                        PFN_UP(cur_size + dst_page_offset),
+                                        dst_node_start, 1, ring,
+                                        &to);
+                if (r)
+                        goto error;
 
 		r = gsgpu_copy_buffer(ring, from, to, cur_size,
 				       resv, &next, false, true);
@@ -344,28 +333,8 @@ int gsgpu_ttm_copy_mem_to_mem(struct gsgpu_device *adev,
 		dma_fence_put(fence);
 		fence = next;
 
-		size -= cur_size;
-		if (!size)
-			break;
-
-		src_node_size -= cur_size;
-		if (!src_node_size) {
-			src_node_start = gsgpu_mm_node_addr(src->bo, ++src_mm,
-							     src->mem);
-			src_node_size = (src_mm->size << PAGE_SHIFT);
-		} else {
-			src_node_start += cur_size;
-			src_page_offset = src_node_start & (PAGE_SIZE - 1);
-		}
-		dst_node_size -= cur_size;
-		if (!dst_node_size) {
-			dst_node_start = gsgpu_mm_node_addr(dst->bo, ++dst_mm,
-							     dst->mem);
-			dst_node_size = (dst_mm->size << PAGE_SHIFT);
-		} else {
-			dst_node_start += cur_size;
-			dst_page_offset = dst_node_start & (PAGE_SIZE - 1);
-		}
+                gsgpu_res_next(&src_mm, cur_size);
+                gsgpu_res_next(&dst_mm, cur_size);
 	}
 error:
 	mutex_unlock(&adev->mman.gtt_window_lock);
@@ -563,6 +532,12 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 	lg_ttm_mem_t *old_mem = lg_tbo_to_mem(bo);
 	int r;
 
+	if (new_mem->mem_type == TTM_PL_TT) {
+                r = gsgpu_ttm_backend_bind(bo->bdev, bo->ttm, new_mem);
+                if (r)
+                        return r;
+        }
+
 	/* Can't move a pinned BO */
 	abo = ttm_to_gsgpu_bo(bo);
 	if (WARN_ON_ONCE(lg_bo_pin_count(abo) > 0))
@@ -570,7 +545,10 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 	adev = gsgpu_ttm_adev(bo->bdev);
 
 	if (!old_mem || (old_mem->mem_type == TTM_PL_SYSTEM && bo->ttm == NULL)) {
-		gsgpu_move_null(bo, new_mem);
+		//gsgpu_move_null(bo, new_mem);
+		ttm_bo_move_null(bo, new_mem);
+		atomic64_add(bo->base.size, &adev->num_bytes_moved);
+		gsgpu_bo_move_notify(bo, evict, new_mem);
 		return 0;
 	}
 	if ((old_mem->mem_type == TTM_PL_TT &&
@@ -578,7 +556,9 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 	    (old_mem->mem_type == TTM_PL_SYSTEM &&
 	     new_mem->mem_type == TTM_PL_TT)) {
 		/* bind is enough */
-		gsgpu_move_null(bo, new_mem);
+		ttm_bo_move_null(bo, new_mem);
+		atomic64_add(bo->base.size, &adev->num_bytes_moved);
+		gsgpu_bo_move_notify(bo, evict, new_mem);
 		return 0;
 	}
 
@@ -615,6 +595,7 @@ memcpy:
 
 	/* update statistics */
 	atomic64_add(lg_tbo_to_size(bo), &adev->num_bytes_moved);
+	gsgpu_bo_move_notify(bo, evict, new_mem);
 	return 0;
 }
 
@@ -654,7 +635,7 @@ static int gsgpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 		 * pages in ttm_mem_reg.
 		 */
 		if (adev->mman.aper_base_kaddr &&
-		    (mm_node->size == lg_mem_to_num_pages(mem)))
+		    mem->placement & TTM_PL_FLAG_CONTIGUOUS)
 			mem->bus.addr = (u8 *)adev->mman.aper_base_kaddr +
 					mem->bus.offset;
 
@@ -1075,16 +1056,13 @@ static lg_ttm_backend_unbind_ret gsgpu_ttm_backend_unbind(lg_ttm_backend_func_ar
 
 static void gsgpu_ttm_backend_destroy(lg_ttm_backend_func_arg)
 {
-	struct gsgpu_ttm_tt *gtt = (void *)ttm;
+        struct gsgpu_ttm_tt *gtt = (void *)ttm;
 
-	if (gtt->usertask)
-		put_task_struct(gtt->usertask);
+        if (gtt->usertask)
+                put_task_struct(gtt->usertask);
 
-	lg_gsgpu_ttm_backend_unbind
-	lg_ttm_tt_destroy_common(lg_ttm_backend_func_get_bdev, ttm);
-
-	lg_ttm_dma_tt_fini(&gtt->ttm);
-	kfree(gtt);
+        ttm_tt_fini(&gtt->ttm);
+        kfree(gtt);
 }
 
 lg_define_ttm_backend_func
@@ -1801,7 +1779,7 @@ int gsgpu_mmap(struct file *filp, struct vm_area_struct *vma)
 }
 #endif
 static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
-			     lg_ttm_mem_t *mem, unsigned num_pages,
+			     lg_ttm_mem_t *mem, struct gsgpu_res_cursor *mm_cur, unsigned num_pages,
 			     uint64_t offset, unsigned window,
 			     struct gsgpu_ring *ring,
 			     uint64_t *addr)
@@ -1819,6 +1797,12 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 
 	BUG_ON(adev->mman.buffer_funcs->copy_max_bytes <
 	       GSGPU_GTT_MAX_TRANSFER_SIZE * 8);
+
+	if (mem->start != GSGPU_BO_INVALID_OFFSET) {
+                *addr = gsgpu_ttm_domain_start(adev, mem->mem_type) +
+                        mm_cur->start;
+                return 0;
+        }
 
 	*addr = adev->gmc.gart_start;
 	*addr += (u64)window * GSGPU_GTT_MAX_TRANSFER_SIZE *
@@ -1845,7 +1829,7 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 	gsgpu_ring_pad_ib(ring, &job->ibs[0]);
 	WARN_ON(job->ibs[0].length_dw > num_dw);
 
-	dma_address = &gtt->ttm.dma_address[offset >> PAGE_SHIFT];
+	dma_address = &gtt->ttm.dma_address[mm_cur->start >> PAGE_SHIFT];
 	flags = gsgpu_ttm_tt_pte_flags(adev, ttm, mem);
 	r = gsgpu_gart_map(adev, 0, num_pages, dma_address, flags,
 			    &job->ibs[0].ptr[num_dw]);

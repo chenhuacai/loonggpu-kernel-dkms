@@ -181,7 +181,7 @@ static inline void lg_ttm_bo_mem_put(struct ttm_buffer_object *bo, lg_ttm_mem_t 
 static inline void lg_set_bus_placement_base(lg_ttm_mem_t *mem, phys_addr_t base)
 {
 #if defined(LG_TTM_BUS_PLACEMENT_HAS_SIZE)
-	mem->bus.base = phys_addr_t;
+	mem->bus.base = base;
 #endif
 }
 

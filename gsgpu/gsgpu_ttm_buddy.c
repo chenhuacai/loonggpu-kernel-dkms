@@ -1,5 +1,6 @@
 #include "gsgpu.h"
 #include "gsgpu_ttm_helper.h"
+#include "gsgpu_gtt_mgr_helper.h"
 #if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 #include <drm/ttm/ttm_bo.h>
 #endif
@@ -108,6 +109,19 @@ void gsgpu_res_next(struct gsgpu_res_cursor *cur, u64 size)
 		return;
 	}
 }
+
+static struct drm_mm_node *gsgpu_find_gtt_mm_node(lg_ttm_mem_t *mem,
+                                               unsigned long *offset)
+{
+        struct drm_mm_node *mm_node = lg_res_to_drm_node(mem);
+
+        while (*offset >= (mm_node->size << PAGE_SHIFT)) {
+                *offset -= (mm_node->size << PAGE_SHIFT);
+                ++mm_node;
+        }
+        return mm_node;
+}
+
 
 unsigned long gsgpu_ttm_io_mem_pfn_buddy(struct ttm_buffer_object *bo,
 					unsigned long page_offset)
