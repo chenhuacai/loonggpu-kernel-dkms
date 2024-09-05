@@ -511,7 +511,7 @@ compile_test() {
             CODE="
             #include <drm/gpu_scheduler.h>
             void conftest_drm_sched_job_cleanup(void) {
-                drm_sched_job_cleanup(NULL);
+                drm_sched_job_cleanup();
             }"
 
             compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_CLEANUP_PRESENT" "" "functions"
