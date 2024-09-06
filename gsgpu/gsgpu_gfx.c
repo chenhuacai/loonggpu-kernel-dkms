@@ -527,8 +527,10 @@ static void gfx_ring_emit_ib_gfx(struct gsgpu_ring *ring,
 
 	if (ring->adev->family_type == CHIP_LG100)
 		header = GSPKT(GSPKT_INDIRECT, 3);
-	else if (ring->adev->family_type == CHIP_LG200)
+	else if (ring->adev->family_type == CHIP_LG200) {
+		gsgpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VMID, vmid));
 		header = LG2XX_SCMD32(LG2XX_SCMD32_OP_IB, 0);
+	}
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, ring->adev->family_type);
 

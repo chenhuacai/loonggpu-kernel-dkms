@@ -567,6 +567,7 @@ void gsgpu_fence_slab_fini(void);
 #define LG2XX_SCMD32_OP_NOP				0x00 /* no operation */
 #define LG2XX_SCMD32_OP_STSCFG				0x01
 #define LG2XX_SCMD32_OP_SBMT				0x03
+#define LG2XX_SCMD32_OP_VMID				0x0F
 #define LG2XX_SCMD32_OP_WB32				0x10
 #define LG2XX_SCMD32_OP_WB64				0x11 /* writeback operation */
 #define LG2XX_SCMD32_OP_INTR				0x14
