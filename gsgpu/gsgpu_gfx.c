@@ -557,6 +557,7 @@ static void gfx_ring_emit_fence_gfx(struct gsgpu_ring *ring, u64 addr,
 		if (write64bit)
 			gsgpu_ring_write(ring, upper_32_bits(seq));
 	} else if (ring->adev->family_type == CHIP_LG200) {
+		gsgpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VMID, 0));
 		gsgpu_ring_write(ring, LG2XX_SCMD32(write64bit?LG2XX_SCMD32_OP_WB32:
 				LG2XX_SCMD32_OP_WB32, 0));
 		gsgpu_ring_write(ring, lower_32_bits(addr));
@@ -584,6 +585,7 @@ static void gfx_ring_emit_pipeline_sync(struct gsgpu_ring *ring)
 				POLL_CONDITION(3) | /* equal */
 				POLL_REG_MEM(1)); /* reg/mem */
 	} else if (ring->adev->family_type == CHIP_LG200) {
+		gsgpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VMID, 0));
 		gsgpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_POLL, 0) |
 				POLL_CONDITION(3) | /* equal */
 				POLL_REG_MEM(1)); /* reg/mem */
