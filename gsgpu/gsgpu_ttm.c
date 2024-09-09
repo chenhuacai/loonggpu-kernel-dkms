@@ -1367,31 +1367,14 @@ uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
 static bool gsgpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 					    const struct ttm_place *place)
 {
-	lg_ttm_mem_t *mem = lg_tbo_to_mem(bo);
-	unsigned long num_pages = lg_mem_to_num_pages(mem);
-	struct drm_mm_node *node = lg_res_to_drm_node(mem);
+	if (!gsgpu_bo_is_gsgpu_bo(bo))
+                return ttm_bo_eviction_valuable(bo, place);
 
-	switch (mem->mem_type) {
-	case TTM_PL_TT:
-		return true;
+        /* Swapout? */
+        if (bo->resource->mem_type == TTM_PL_SYSTEM)
+                return true;
 
-	case TTM_PL_VRAM:
-		/* Check each drm MM node individually */
-		while (num_pages) {
-			if (place->fpfn < (node->start + node->size) &&
-			    !(place->lpfn && place->lpfn <= node->start))
-				return true;
-
-			num_pages -= node->size;
-			++node;
-		}
-		return false;
-
-	default:
-		break;
-	}
-
-	return ttm_bo_eviction_valuable(bo, place);
+        return ttm_bo_eviction_valuable(bo, place);
 }
 
 /**

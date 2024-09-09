@@ -66,6 +66,9 @@ int gsgpu_gtt_mgr_fini(lg_ttm_manager_t *man)
  */
 bool gsgpu_gtt_mgr_has_gart_addr(lg_ttm_mem_t *mem)
 {
+	if (mem->mem_type != TTM_PL_TT)
+		return true;
+
 	struct ttm_range_mgr_node *node = to_ttm_range_mgr_node(mem);
 
         return drm_mm_node_allocated(&node->mm_nodes[0]);
