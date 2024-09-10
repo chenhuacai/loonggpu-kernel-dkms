@@ -198,28 +198,19 @@ static inline bool gsgpu_bo_gpu_accessible(struct gsgpu_bo *bo)
 static inline bool gsgpu_bo_in_cpu_visible_vram(struct gsgpu_bo *bo)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
-	unsigned fpfn = adev->gmc.visible_vram_size >> PAGE_SHIFT;
-	struct drm_mm_node *node =
-			#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
-				&(to_ttm_range_mgr_node(bo->tbo.resource)->mm_nodes[0]);
-			#else
-				bo->tbo.mem.mm_node;
-			#endif
-	unsigned long pages_left;
+	struct gsgpu_res_cursor cursor;
 
-	if (lg_get_bo_mem_type(bo) != TTM_PL_VRAM)
+	if (!bo->tbo.resource || lg_get_bo_mem_type(bo) != TTM_PL_VRAM)
 		return false;
 
-	for (pages_left =
-#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE) || defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
-	     PFN_UP(bo->tbo.base.size);
-#else
-	     bo->tbo.mem.num_pages;
-#endif
-	     pages_left;
-	     pages_left -= node->size, node++)
-		if (node->start < fpfn)
+	gsgpu_res_first(bo->tbo.resource, 0, bo->tbo.base.size, &cursor);
+
+	while (cursor.remaining) {
+		if (cursor.start < adev->gmc.visible_vram_size)
 			return true;
+
+		gsgpu_res_next(&cursor, cursor.size);
+	}
 
 	return false;
 }
