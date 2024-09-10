@@ -1292,23 +1292,61 @@ error_free:
  * 0 for success, -EINVAL for failure.
  */
 static int gsgpu_vm_bo_split_mapping(struct gsgpu_device *ldev,
+				      lg_ttm_mem_t *res,
 				      struct dma_fence *exclusive,
 				      dma_addr_t *pages_addr,
 				      struct gsgpu_vm *vm,
 				      struct gsgpu_bo_va_mapping *mapping,
 				      u64 flags,
-				      struct drm_mm_node *nodes,
 				      struct dma_fence **fence)
 {
 	u64 pfn, start = mapping->start;
+	struct gsgpu_res_cursor cursor;
 	int r;
 
 	if (!(mapping->flags & GSGPU_PTE_WRITEABLE))
 		flags &= ~GSGPU_PTE_WRITEABLE;
-
 	trace_gsgpu_vm_bo_update(mapping);
 	pfn = mapping->offset >> PAGE_SHIFT;
 
+	gsgpu_res_first(pages_addr ? NULL : res, mapping->offset,
+			(mapping->last - mapping->start + 1) * GSGPU_GPU_PAGE_SIZE, &cursor);
+
+	while (cursor.remaining) {
+		dma_addr_t *dma_addr;
+		u64 max_entries;
+		u64 addr, last;
+
+		if (pages_addr) {
+			addr = pfn << PAGE_SHIFT;
+			max_entries = GSGPU_VM_MAX_UPDATE_SIZE;
+			dma_addr = pages_addr;
+		} else if (cursor.node) {
+			addr = cursor.start;
+			addr += ldev->vm_manager.vram_base_offset;
+			max_entries = cursor.size * GSGPU_GPU_PAGES_IN_CPU_PAGE;
+			dma_addr = NULL;
+		} else {
+			addr = 0;
+			dma_addr = NULL;
+		}
+
+		last = min(mapping->last, start + max_entries - 1);
+		r = gsgpu_vm_bo_update_mapping(ldev, exclusive, dma_addr, vm, start, last, flags, addr, fence);
+		if (r)
+			return r;
+
+		gsgpu_res_next(&cursor, last - start + 1);
+
+		pfn += (last - start + 1) / GSGPU_GPU_PAGES_IN_CPU_PAGE;
+
+		start = last + 1;
+
+		if (start == mapping->last + 1)
+			break;
+	}
+
+#if 0
 	/* vram - find the node and pfn with mapping->offset */
 	if ((!pages_addr) && nodes) {
 		while (pfn >= nodes->size) {
@@ -1352,7 +1390,7 @@ static int gsgpu_vm_bo_split_mapping(struct gsgpu_device *ldev,
 		start = last + 1;
 
 	} while (unlikely(start != mapping->last + 1));
-
+#endif
 	return 0;
 }
 
@@ -1377,7 +1415,6 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 	struct gsgpu_bo_va_mapping *mapping;
 	dma_addr_t *pages_addr = NULL;
 	lg_ttm_mem_t *mem;
-	struct drm_mm_node *nodes;
 	struct dma_fence *exclusive, **last_update;
 	lg_dma_resv_t *bo_resv, *root_resv;
 	u64 flags;
@@ -1385,11 +1422,9 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 
 	if (clear || !bo) {
 		mem = NULL;
-		nodes = NULL;
 		exclusive = NULL;
 	} else {
 		mem = lg_tbo_to_mem(&bo->tbo);
-		nodes = lg_res_to_drm_node(mem);
 		if (mem->mem_type == TTM_PL_TT) {
 			pages_addr = lg_tbo_to_dma_address(&bo->tbo);
 		}
@@ -1422,8 +1457,8 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 	}
 
 	list_for_each_entry(mapping, &bo_va->invalids, list) {
-		r = gsgpu_vm_bo_split_mapping(ldev, exclusive, pages_addr, vm,
-					       mapping, flags, nodes,
+		r = gsgpu_vm_bo_split_mapping(ldev, mem, exclusive, pages_addr, vm,
+					       mapping, flags,
 					       last_update);
 		if (r)
 			return r;
