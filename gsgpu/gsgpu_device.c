@@ -1512,7 +1512,6 @@ static int gsgpu_zip_gem_bo_validate(int id, void *ptr, void *data)
 	struct gsgpu_bo *bo = gem_to_gsgpu_bo(gobj);
 	int r, i;
 	struct ttm_operation_ctx ctx = { false, false };
-	struct drm_mm_node *node = NULL;
 	unsigned domain;
 
 	domain = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
@@ -1522,7 +1521,6 @@ static int gsgpu_zip_gem_bo_validate(int id, void *ptr, void *data)
 		gsgpu_bo_reserve(bo, false);
 
 		domain = bo->preferred_domains;
-		node = lg_res_to_drm_node(lg_tbo_to_mem(&bo->tbo));
 
 		bo->flags |= GSGPU_GEM_CREATE_VRAM_CONTIGUOUS;
 		/* force to pin into visible video ram */
