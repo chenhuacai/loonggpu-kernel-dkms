@@ -608,7 +608,6 @@ static int gsgpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 {
 	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(bdev, mem->mem_type);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
-	struct drm_mm_node *mm_node = lg_res_to_drm_node(mem);
 
 	mem->bus.addr = NULL;
 	mem->bus.offset = 0;
