@@ -1395,7 +1395,7 @@ static int gsgpu_ttm_access_memory(struct ttm_buffer_object *bo,
 {
 	struct gsgpu_bo *abo = ttm_to_gsgpu_bo(bo);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(abo->tbo.bdev);
-	struct drm_mm_node *nodes;
+	struct gsgpu_res_cursor cursor;
 	uint32_t value = 0;
 	int ret = 0;
 	uint64_t pos;
@@ -1406,8 +1406,8 @@ static int gsgpu_ttm_access_memory(struct ttm_buffer_object *bo,
 
 	DRM_DEBUG_DRIVER("%s Not implemented \n", __FUNCTION__);
 
-	nodes = gsgpu_find_mm_node(lg_tbo_to_mem(&abo->tbo), &offset);
-	pos = (nodes->start << PAGE_SHIFT) + offset;
+	gsgpu_res_first(bo->resource, offset, len, &cursor);
+	pos = cursor.start;
 
 	while (len && pos < adev->gmc.mc_vram_size) {
 		uint64_t aligned_pos = pos & ~(uint64_t)3;
@@ -1440,9 +1440,9 @@ static int gsgpu_ttm_access_memory(struct ttm_buffer_object *bo,
 		buf = (uint8_t *)buf + bytes;
 		pos += bytes;
 		len -= bytes;
-		if (pos >= (nodes->start + nodes->size) << PAGE_SHIFT) {
-			++nodes;
-			pos = (nodes->start << PAGE_SHIFT);
+		if (pos >= (cursor.start + cursor.size)) {
+			gsgpu_res_next(&cursor, cursor.size);
+			pos = cursor.start;
 		}
 	}
 
