@@ -370,11 +370,11 @@ bool gsgpu_vram_mgr_compatible(struct ttm_resource_manager *man,
 		unsigned long lpfn = fpfn +
 			(gsgpu_vram_mgr_block_size(block) >> PAGE_SHIFT);
 
-		if (place->fpfn < lpfn &&
-		    (!place->lpfn || place->lpfn > fpfn))
-			return true;
+		if (fpfn < place->fpfn ||
+		    (place->lpfn && lpfn > place->lpfn))
+			return false;
 	}
 
-	return false;
+	return true;
 }
 #endif
