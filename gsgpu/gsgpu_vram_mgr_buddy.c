@@ -240,6 +240,10 @@ static void gsgpu_vram_mgr_do_reserve(struct ttm_resource_manager *man)
 		if (ret)
 			continue;
 
+		block = gsgpu_vram_mgr_first_block(&rsv->allocated);
+		if (!block)
+			continue;
+
 		dev_dbg(adev->dev, "Reservation 0x%llx - %lld, Succeeded\n",
 			rsv->start, rsv->size);
 
