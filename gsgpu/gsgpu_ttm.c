@@ -1586,7 +1586,7 @@ int gsgpu_ttm_init(struct gsgpu_device *adev)
 	lg_bdev_set_no_retry(&adev->mman.bdev, true);
 
 	/* Initialize VRAM pool with all of VRAM divided into pages */
-	r = lg_vram_mgr_init(adev);
+	r = gsgpu_vram_mgr_init_buddy(adev);
 	if (r) {
 		DRM_ERROR("Failed initializing VRAM heap.\n");
 		return r;
@@ -1682,7 +1682,7 @@ void gsgpu_ttm_fini(struct gsgpu_device *adev)
 		iounmap(adev->mman.aper_base_kaddr);
 	adev->mman.aper_base_kaddr = NULL;
 
-	lg_gsgpu_vram_mgr_fini(adev);
+	gsgpu_vram_mgr_fini_buddy(adev);
 	lg_gsgpu_gtt_mgr_fini(adev);
 	lg_ttm_bo_clean_mm(adev, TTM_PL_VRAM);
 	lg_ttm_bo_clean_mm(adev, TTM_PL_TT);

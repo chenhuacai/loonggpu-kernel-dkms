@@ -10,6 +10,73 @@ struct gsgpu_vram_reservation {
 	struct list_head blocks;
 };
 
+/**
+ * gsgpu_vram_mgr_init - init VRAM manager and DRM MM
+ *
+ * @man: TTM memory type manager
+ * @p_size: maximum size of VRAM
+ *
+ * Allocate and initialize the VRAM manager.
+ */
+int gsgpu_vram_mgr_init_buddy(struct gsgpu_device *adev)
+{
+	struct gsgpu_vram_mgr *mgr = &adev->mman.vram_mgr;
+	struct ttm_resource_manager *man = &mgr->manager;
+	int err;
+
+	ttm_resource_manager_init(man, &adev->mman.bdev, adev->gmc.real_vram_size);
+
+	mutex_init(&mgr->m_lock);
+	INIT_LIST_HEAD(&mgr->reservations_pending);
+	INIT_LIST_HEAD(&mgr->reserved_pages);
+	mgr->default_page_size = PAGE_SIZE;
+
+	man->func = &gsgpu_vram_mgr_func;
+	err = drm_buddy_init(&mgr->b_mm, man->size, PAGE_SIZE);
+	if (err)
+		return err;
+	ttm_set_driver_manager(&adev->mman.bdev, TTM_PL_VRAM, &mgr->manager);
+	ttm_resource_manager_set_used(man, true);
+
+	return 0;
+}
+
+/**
+ * gsgpu_vram_mgr_fini - free and destroy VRAM manager
+ *
+ * @man: TTM memory type manager
+ *
+ * Destroy and free the VRAM manager, returns -EBUSY if ranges are still
+ * allocated inside it.
+ */
+void gsgpu_vram_mgr_fini_buddy(struct gsgpu_device *adev)
+{
+	struct gsgpu_vram_mgr *mgr = &adev->mman.vram_mgr;
+	struct ttm_resource_manager *man = &mgr->manager;
+	int ret;
+	struct gsgpu_vram_reservation *rsv, *temp;
+
+	ttm_resource_manager_set_used(man, false);
+
+	ret = ttm_resource_manager_evict_all(&adev->mman.bdev, man);
+	if (ret)
+		return;
+
+	mutex_lock(&mgr->m_lock);
+	list_for_each_entry_safe(rsv, temp, &mgr->reservations_pending, blocks)
+		kfree(rsv);
+
+	list_for_each_entry_safe(rsv, temp, &mgr->reserved_pages, blocks) {
+		drm_buddy_free_list(&mgr->b_mm, &rsv->allocated);
+		kfree(rsv);
+	}
+	drm_buddy_fini(&mgr->b_mm);
+	mutex_unlock(&mgr->m_lock);
+
+	ttm_resource_manager_cleanup(man);
+	ttm_set_driver_manager(&adev->mman.bdev, TTM_PL_VRAM, NULL);
+}
+
 static inline struct drm_buddy_block *
 gsgpu_vram_mgr_first_block(struct list_head *list)
 {

@@ -129,5 +129,7 @@ int gsgpu_fill_buffer_buddy(struct gsgpu_bo *bo,
 			    struct dma_resv *resv,
 			    struct dma_fence **f,
 			    bool delayed);
+int gsgpu_vram_mgr_init_buddy(struct gsgpu_device *adev);
+void gsgpu_vram_mgr_fini_buddy(struct gsgpu_device *adev);
 #endif
 #endif /* __GSGPU_TTM_H__ */
