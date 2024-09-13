@@ -15,6 +15,7 @@ int gsgpu_vram_mgr_init(lg_ttm_manager_t *man,
 	int r;
 	struct gsgpu_vram_mgr *mgr;
 	struct gsgpu_device *adev;
+
 	lg_vram_mgr_init_mgr(man, mgr);
 	adev = lg_vram_mgr_man_to_gsgpu(man, mgr);
 

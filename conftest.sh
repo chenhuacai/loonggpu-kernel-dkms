@@ -200,19 +200,6 @@ build_cflags() {
         fi
     fi
 
-    grep "CONFIG_AS_HAS_EXPLICIT_RELOCS \+1" $AUTOCONF_FILE > /dev/null 2>&1
-    if [ $? -eq 0 ]; then
-        echo "" > conftest$$.c
-
-        $CC -mexplicit-relocs -c -x c conftest$$.c > /dev/null 2>&1
-        rm -f conftest$$.c
-
-        if [ -f conftest$$.o ]; then
-            rm -f conftest$$.o
-            CFLAGS="$CFLAGS -mexplicit-relocs"
-        fi
-    fi
-
     #
     # If CONFIG_CPU_LOONGSON64 is enabled then reset _LOONGARCH_ISA to
     # _LOONGARCH_ISA_LOONGARCH64.

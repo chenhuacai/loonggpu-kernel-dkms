@@ -62,6 +62,7 @@ int gsgpu_driver_load_kms(struct drm_device *dev, unsigned long flags)
 	if ((gsgpu_runtime_pm != 0) &&
 	    ((flags & GSGPU_IS_APU) == 0))
 		flags |= GSGPU_IS_PX;
+
 	/* gsgpu_device_init should report only fatal error
 	 * like memory allocation failure or iomapping failure,
 	 * or memory manager initialization failure, it must

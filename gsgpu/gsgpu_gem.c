@@ -4,94 +4,21 @@
 #include <linux/pci.h>
 #include <linux/dma-buf.h>
 #include <drm/drm_debugfs.h>
-#include <drm/drm_gem_ttm_helper.h>
 #include "gsgpu.h"
 #include "gsgpu_drm.h"
 #include "gsgpu_display.h"
 #include "gsgpu_helper.h"
 #include "gsgpu_bo_pin_helper.h"
 
-static vm_fault_t gsgpu_gem_fault(struct vm_fault *vmf)
-{
-        struct ttm_buffer_object *bo = vmf->vma->vm_private_data;
-        struct drm_device *ddev = bo->base.dev;
-        vm_fault_t ret;
-        int idx;
-
-        ret = ttm_bo_vm_reserve(bo, vmf);
-        if (ret)
-                return ret;
-
-        if (drm_dev_enter(ddev, &idx)) {
-                ret = gsgpu_bo_fault_reserve_notify(bo);
-                if (ret) {
-                        drm_dev_exit(idx);
-                        goto unlock;
-                }
-
-                ret = ttm_bo_vm_fault_reserved(vmf, vmf->vma->vm_page_prot,
-                                               TTM_BO_VM_NUM_PREFAULT);
-
-                drm_dev_exit(idx);
-        } else {
-                ret = ttm_bo_vm_dummy_page(vmf, vmf->vma->vm_page_prot);
-        }
-        if (ret == VM_FAULT_RETRY && !(vmf->flags & FAULT_FLAG_RETRY_NOWAIT))
-                return ret;
-
-unlock:
-        dma_resv_unlock(bo->base.resv);
-        return ret;
-}
-
-static const struct vm_operations_struct gsgpu_gem_vm_ops = {
-        .fault = gsgpu_gem_fault,
-        .open = ttm_bo_vm_open,
-        .close = ttm_bo_vm_close,
-        .access = ttm_bo_vm_access
-};
-
-static int gsgpu_gem_object_mmap(struct drm_gem_object *obj, struct vm_area_struct *vma)
-{
-        struct gsgpu_bo *bo = gem_to_gsgpu_bo(obj);
-
-        if (gsgpu_ttm_tt_get_usermm(bo->tbo.ttm))
-                return -EPERM;
-        if (bo->flags & GSGPU_GEM_CREATE_NO_CPU_ACCESS)
-                return -EPERM;
-
-        /* Workaround for Thunk bug creating PROT_NONE,MAP_PRIVATE mappings
-         * for debugger access to invisible VRAM. Should have used MAP_SHARED
-         * instead. Clearing VM_MAYWRITE prevents the mapping from ever
-         * becoming writable and makes is_cow_mapping(vm_flags) false.
-         */
-        if (is_cow_mapping(vma->vm_flags) &&
-            !(vma->vm_flags & VM_ACCESS_FLAGS))
-                vm_flags_clear(vma, VM_MAYWRITE);
-
-        return drm_gem_ttm_mmap(obj, vma);
-}
-
 void gsgpu_gem_object_free(struct drm_gem_object *gobj)
 {
-        struct gsgpu_bo *robj = gem_to_gsgpu_bo(gobj);
+	struct gsgpu_bo *robj = gem_to_gsgpu_bo(gobj);
 
-        if (robj) {
-                gsgpu_bo_unref(&robj);
-        }
-//      drm_gem_object_release(gobj);
+	if (robj) {
+		gsgpu_mn_unregister(robj);
+		gsgpu_bo_unref(&robj);
+	}
 }
-
-static const struct drm_gem_object_funcs gsgpu_gem_object_funcs = {
-        .free = gsgpu_gem_object_free,
-        .open = gsgpu_gem_object_open,
-        .close = gsgpu_gem_object_close,
-        .export = gsgpu_gem_prime_export,
-        .vmap = drm_gem_ttm_vmap,
-        .vunmap = drm_gem_ttm_vunmap,
-        .mmap = gsgpu_gem_object_mmap,
-        .vm_ops = &gsgpu_gem_vm_ops,
-};
 
 int gsgpu_gem_object_create(struct gsgpu_device *adev, unsigned long size,
 			     int alignment, u32 initial_domain,
@@ -137,7 +64,7 @@ retry:
 		return r;
 	}
 	*obj = &bo->tbo.base;
-	(*obj)->funcs = &gsgpu_gem_object_funcs;
+
 	return 0;
 }
 

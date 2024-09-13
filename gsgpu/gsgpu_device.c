@@ -626,6 +626,7 @@ static void gsgpu_switcheroo_set_state(struct pci_dev *pdev, enum vga_switcheroo
 		return;
 
 	if (state == VGA_SWITCHEROO_ON) {
+		pr_info("gsgpu: switched on\n");
 		/* don't suspend or resume card normally */
 		dev->switch_power_state = DRM_SWITCH_POWER_CHANGING;
 
@@ -634,6 +635,7 @@ static void gsgpu_switcheroo_set_state(struct pci_dev *pdev, enum vga_switcheroo
 		dev->switch_power_state = DRM_SWITCH_POWER_ON;
 		drm_kms_helper_poll_enable(dev);
 	} else {
+		pr_info("gsgpu: switched off\n");
 		drm_kms_helper_poll_disable(dev);
 		dev->switch_power_state = DRM_SWITCH_POWER_CHANGING;
 		gsgpu_device_suspend(dev, true, true);

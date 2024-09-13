@@ -113,37 +113,59 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 	u32 c = 0;
 
 	if (domain & GSGPU_GEM_DOMAIN_VRAM) {
-                unsigned visible_pfn = adev->gmc.visible_vram_size >> PAGE_SHIFT;
+		unsigned visible_pfn = adev->gmc.visible_vram_size >> PAGE_SHIFT;
 
-                places[c].fpfn = 0;
-                places[c].lpfn = 0;
-                places[c].mem_type = TTM_PL_VRAM;
-                places[c].flags = 0;
+		places[c].fpfn = 0;
+		places[c].lpfn = 0;
+	#if defined(TTM_PL_FLAG_VRAM)
+		places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_VRAM | TTM_PL_FLAG_WC;
+	#else
+	#if defined(TTM_PL_FLAG_UNCACHED)
+		places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
+	#endif
+		places[c].mem_type = TTM_PL_VRAM;
+	#endif
 
-//              if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
-//                      places[c].flags |= TTM_PL_FLAG_WC;
+	#if defined(TTM_PL_FLAG_NO_EVICT)
+		if (flags & GSGPU_GEM_CREATE_COMPRESSED_MASK)
+			places[c].flags |= TTM_PL_FLAG_NO_EVICT;
+	#endif
 
-                if (flags & GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED)
-//                      places[c].lpfn = visible_pfn;
-                        places[c].lpfn = min_not_zero(places[c].lpfn, visible_pfn);
-                else
-                        places[c].flags |= TTM_PL_FLAG_TOPDOWN;
+	#if defined(TTM_PL_FLAG_UNCACHED)
+		if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
+			places[c].flags |= TTM_PL_FLAG_WC;
+	#endif
 
-                if (flags & GSGPU_GEM_CREATE_VRAM_CONTIGUOUS)
-                        places[c].flags |= TTM_PL_FLAG_CONTIGUOUS;
-                c++;
+		if (flags & GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED)
+			places[c].lpfn = visible_pfn;
+		else
+			places[c].flags |= TTM_PL_FLAG_TOPDOWN;
+
+		if (flags & GSGPU_GEM_CREATE_VRAM_CONTIGUOUS)
+			places[c].flags |= TTM_PL_FLAG_CONTIGUOUS;
+		c++;
 	}
 
 	if (domain & GSGPU_GEM_DOMAIN_GTT) {
-                places[c].fpfn = 0;
-                places[c].lpfn = 0;
-                places[c].mem_type = TTM_PL_TT;
-                places[c].flags = 0;
-                if (flags & GSGPU_GEM_CREATE_SHADOW)
-                        places[c].lpfn = adev->gmc.gart_size >> PAGE_SHIFT;
-                else
-                        places[c].lpfn = 0;
-                c++;
+		places[c].fpfn = 0;
+		if (flags & GSGPU_GEM_CREATE_SHADOW)
+			places[c].lpfn = adev->gmc.gart_size >> PAGE_SHIFT;
+		else
+			places[c].lpfn = 0;
+	#if defined(TTM_PL_FLAG_TT)
+		places[c].flags = TTM_PL_FLAG_TT;
+	#else
+		places[c].flags = 0;
+		places[c].mem_type = TTM_PL_TT;
+	#endif
+	#if defined(TTM_PL_FLAG_UNCACHED)
+		if (flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
+			places[c].flags |= TTM_PL_FLAG_WC |
+				TTM_PL_FLAG_UNCACHED;
+		else
+			places[c].flags |= TTM_PL_FLAG_CACHED;
+	#endif
+		c++;
 	}
 
 	if (domain & GSGPU_GEM_DOMAIN_CPU) {
@@ -216,20 +238,15 @@ int gsgpu_bo_create_reserved(struct gsgpu_device *adev,
 	bool free = false;
 	int r;
 
-	if (!size) {
-                gsgpu_bo_unref(bo_ptr);
-                return 0;
-        }
-
 	memset(&bp, 0, sizeof(bp));
 	bp.size = size;
 	bp.byte_align = align;
 	bp.domain = domain;
-	bp.flags = cpu_addr ? GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED
-                : GSGPU_GEM_CREATE_NO_CPU_ACCESS;
-        bp.flags |= GSGPU_GEM_CREATE_VRAM_CONTIGUOUS;
+	bp.flags = GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED |
+		GSGPU_GEM_CREATE_VRAM_CONTIGUOUS;
 	bp.type = ttm_bo_type_kernel;
 	bp.resv = NULL;
+
 	if (!*bo_ptr) {
 		r = gsgpu_bo_create(adev, &bp, bo_ptr);
 		if (r) {
@@ -307,14 +324,14 @@ int gsgpu_bo_create_kernel(struct gsgpu_device *adev,
 			    u64 *gpu_addr, void **cpu_addr)
 {
 	int r;
+
 	r = gsgpu_bo_create_reserved(adev, size, align, domain, bo_ptr,
 				      gpu_addr, cpu_addr);
 
 	if (r)
 		return r;
 
-	if (*bo_ptr)
-		gsgpu_bo_unreserve(*bo_ptr);
+	gsgpu_bo_unreserve(*bo_ptr);
 
 	return 0;
 }
@@ -333,7 +350,7 @@ void gsgpu_bo_free_kernel(struct gsgpu_bo **bo, u64 *gpu_addr,
 {
 	if (*bo == NULL)
 		return;
-	
+
 	if (likely(gsgpu_bo_reserve(*bo, true) == 0)) {
 		if (cpu_addr)
 			gsgpu_bo_kunmap(*bo);
@@ -362,7 +379,8 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 	 */
 	if (domain & GSGPU_GEM_DOMAIN_GTT) {
 		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_TT);
-		if (size < man->size)
+
+		if (size < (man->size << PAGE_SHIFT))
 			return true;
 		else
 			goto fail;
@@ -370,7 +388,7 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 
 	if (domain & GSGPU_GEM_DOMAIN_VRAM) {
 		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_VRAM);
-		if (size < man->size)
+		if (size < (man->size << PAGE_SHIFT))
 			return true;
 		else
 			goto fail;
@@ -405,7 +423,8 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 	unsigned long page_align, size = bp->size;
 	size_t acc_size;
 	int r;
-	page_align = ALIGN(bp->byte_align, PAGE_SIZE) >> PAGE_SHIFT;
+
+	page_align = roundup(bp->byte_align, PAGE_SIZE) >> PAGE_SHIFT;
 	size = ALIGN(size, PAGE_SIZE);
 
 	if (!gsgpu_bo_validate_size(adev, size, bp->domain))
@@ -438,6 +457,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 	gsgpu_bo_placement_from_domain(bo, bp->domain);
 	if (bp->type == ttm_bo_type_kernel)
 		bo->tbo.priority = 1;
+
 	r = lg_ttm_bo_init_reserved;
 	if (unlikely(r != 0))
 		return r;
