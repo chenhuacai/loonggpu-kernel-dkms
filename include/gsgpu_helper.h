@@ -357,6 +357,16 @@ static inline int lg_drm_bridge_attach(struct drm_encoder *encoder,
 #define lg_drm_driver_gem_prime_mmap_setting(func)
 #endif
 
+#if defined(LG_DRM_DRIVER_HAS_GEM_PRIME_EXPORT)
+#define lg_drm_driver_gem_prime_export_setting(func) .gem_prime_export = func,
+#define lg_drm_driver_prime_fd_to_handle_setting(func) .prime_fd_to_handle = func,
+#define lg_drm_driver_prime_handle_to_fd_setting(func) .prime_handle_to_fd = func,
+#else
+#define lg_drm_driver_gem_prime_export_setting(func)
+#define lg_drm_driver_prime_fd_to_handle_setting(func)
+#define lg_drm_driver_prime_handle_to_fd_setting(func)
+#endif
+
 static inline int lg_drm_fb_helper_init(struct drm_device *dev,
 					struct drm_fb_helper *fb_helper,
 					int max_conn_count)

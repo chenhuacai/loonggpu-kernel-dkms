@@ -787,6 +787,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
         ;;
 
+        drm_driver_has_gem_prime_export)
+            #
+            # Determine if the drm_driver has an gem_prime_export member.
+            #
+            # Added by commit 8eb8833e7ed3 ("drm/ttm: add gem base object")
+            # in v5.4-rc1.
+            CODE="
+            #include <drm/drm_drv.h>
+            int conftest_drm_driver_has_gem_prime_export(void) {
+                return offsetof(struct drm_driver, gem_prime_export);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_HAS_GEM_PRIME_EXPORT" "" "types"
+        ;;
+
+
         ttm_buffer_object_has_mem)
             #
             # Determine if the ttm_buffer_object has an mem member.

@@ -165,3 +165,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_mem_space
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_buffer_object_has_resv
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_device_has_pdev
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_buffer_object_has_mem
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_gem_prime_export
