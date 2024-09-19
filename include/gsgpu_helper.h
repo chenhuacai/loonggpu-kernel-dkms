@@ -1042,4 +1042,22 @@ static inline int lg_pwm_apply_state(struct pwm_device *pwm,
 	return pwm_apply_might_sleep(pwm, state);
 #endif
 }
+
+static inline unsigned long lg_get_man_size(lg_ttm_manager_t *man)
+{
+#if defined(LG_DRM_TTM_TTM_RESOURCE_H_PRESENT)
+	return man->size;
+#else
+	return man->size << PAGE_SHIFT;
+#endif
+}
+
+static inline unsigned long lg_get_tbo_res_size(struct ttm_buffer_object *bo)
+{
+#if defined(LG_TTM_RESOURCE_MANAGER)
+	return PFN_UP(bo->resource->size) << PAGE_SHIFT;
+#else
+	return bo->mem.num_pages << PAGE_SHIFT;
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

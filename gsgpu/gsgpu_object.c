@@ -380,7 +380,7 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 	if (domain & GSGPU_GEM_DOMAIN_GTT) {
 		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_TT);
 
-		if (size < man->size)
+		if (size < lg_get_man_size(man))
 			return true;
 		else
 			goto fail;
@@ -388,7 +388,7 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 
 	if (domain & GSGPU_GEM_DOMAIN_VRAM) {
 		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_VRAM);
-		if (size < man->size)
+		if (size < lg_get_man_size(man))
 			return true;
 		else
 			goto fail;
@@ -1231,10 +1231,6 @@ void gsgpu_bo_move_notify(struct ttm_buffer_object *bo,
 
 	gsgpu_bo_kunmap(abo);
 
-	//if (abo->tbo.base.dma_buf && !abo->tbo.base.import_attach &&
-        //    bo->resource->mem_type != TTM_PL_SYSTEM)
-        //        dma_buf_move_notify(abo->tbo.base.dma_buf);
-
 	/* remember the eviction */
 	if (evict)
 		atomic64_inc(&adev->num_evictions);
@@ -1277,8 +1273,7 @@ int gsgpu_bo_fault_reserve_notify(struct ttm_buffer_object *bo)
 	if (lg_tbo_to_mem(bo)->mem_type != TTM_PL_VRAM)
 		return 0;
 
-	//size = lg_tbo_to_num_pages(bo) << PAGE_SHIFT;
-	size = PFN_UP(bo->resource->size) << PAGE_SHIFT;
+	size = lg_get_tbo_res_size(bo);
 	offset = lg_tbo_to_mem(bo)->start << PAGE_SHIFT;
 	if ((offset + size) <= adev->gmc.visible_vram_size)
 		return 0;
