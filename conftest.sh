@@ -725,6 +725,39 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_MMU_NOTIFIER_PUT_PRESENT" "" "functions"
         ;;
 
+        mmu_notifier_unregister_no_release)
+            #
+            # Determine if mmu_notifier_unregister_no_release() is present.
+            #
+            # mmu_notifier_unregister_no_release() is removed
+            # by commit c96245148c1e ("mm/mmu_notifiers: remove unregister_no_release") in v5.3-rc6.
+            #
+            CODE="
+            #include <linux/mmu_notifier.h>
+            void conftest_mmu_notifier_unregister_no_release(void) {
+                mmu_notifier_unregister_no_release();
+            }"
+
+            compile_check_conftest "$CODE" "LG_MMU_NOTIFIER_UNREGISTER_NO_RELEASE" "" "functions"
+        ;;
+
+        mmu_notifier_unregister)
+            #
+            # Determine if mmu_notifier_unregister() is present.
+            #
+            # mmu_notifier_unregister_no_release() is removed
+            # by commit c96245148c1e ("mm/mmu_notifiers: remove unregister_no_release") in v5.3-rc6.
+            #
+            CODE="
+            #include <linux/mmu_notifier.h>
+            void conftest_mmu_notifier_unregister(void) {
+                mmu_notifier_unregister();
+            }"
+
+            compile_check_conftest "$CODE" "LG_MMU_NOTIFIER_UNREGISTER" "" "functions"
+        ;;
+
+
         drm_hdmi_avi_infoframe_from_display_mode)
             #
             # Determine if the function drm_hdmi_avi_infoframe_from_display_mode()
