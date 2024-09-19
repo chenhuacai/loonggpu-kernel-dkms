@@ -1338,6 +1338,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUS_PLACEMENT_HAS_SIZE" "" "types"
         ;;
 
+        dma_buf_ops_has_map)
+            #
+            # Determine if dma_buf_ops structure has map member.
+            #
+            # Changed by commit 54d04ea8cdbd143496e4f5cc9c0a9f86c0e55a2e ("drm/ttm:
+            # merge offset and base in ttm_bus_placement") in v5.9-rc4
+            #
+            CODE="
+            #include <linux/dma-buf.h>
+            int conftest_dma_buf_ops_has_map(void) {
+                return offsetof(struct dma_buf_ops, map);
+            }"
+            compile_check_conftest "$CODE" "LG_DMA_BUF_OPS_HAS_MAP" "" "types"
+        ;;
+
+
         get_user_pages_remote_has_tsk)
             #
             # Determine if get_user_pages_remote function has task argument.
