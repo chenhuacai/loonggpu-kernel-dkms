@@ -1570,8 +1570,8 @@ static int gsgpu_zip_gem_bo_evict(int id, void *ptr, void *data)
 
 		gsgpu_bo_reserve(bo, false);
 
-		gsgpu_res_first(bo->tbo.resource, 0, gobj->size, &cursor);
-		bo->node_offset = cursor.start;
+		lg_get_bo_buddy_start
+		bo->node_offset = lg_get_bo_start;
 
 		for (i = 0; i < bo->placement.num_placement; i++) {
 			bo->placements[i].lpfn = 0;
