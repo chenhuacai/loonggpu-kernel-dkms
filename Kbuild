@@ -332,6 +332,7 @@ LG_HEADER_PRESENCE_TESTS = \
  soc/tegra/bpmp.h \
  linux/sync_file.h \
  linux/cc_platform.h \
+ drm/drm_gem_ttm_helper.h \
  asm/cpufeature.h
 
 # Filename to store the define for the header in $(1); this is only consumed by

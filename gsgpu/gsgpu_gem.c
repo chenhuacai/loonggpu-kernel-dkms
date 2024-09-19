@@ -4,13 +4,16 @@
 #include <linux/pci.h>
 #include <linux/dma-buf.h>
 #include <drm/drm_debugfs.h>
-#include <drm/drm_gem_ttm_helper.h>
 #include "gsgpu.h"
 #include "gsgpu_drm.h"
 #include "gsgpu_display.h"
 #include "gsgpu_helper.h"
 #include "gsgpu_bo_pin_helper.h"
+#if defined(LG_DRM_DRM_GEM_TTM_HELPER_H_PRESENT)
+#include <drm/drm_gem_ttm_helper.h>
+#endif
 
+#if !defined(LG_DRM_DRIVER_HAS_GEM_FREE)
 static vm_fault_t gsgpu_gem_fault(struct vm_fault *vmf)
 {
         struct ttm_buffer_object *bo = vmf->vma->vm_private_data;
@@ -70,6 +73,7 @@ static int gsgpu_gem_object_mmap(struct drm_gem_object *obj, struct vm_area_stru
 
         return drm_gem_ttm_mmap(obj, vma);
 }
+#endif
 
 void gsgpu_gem_object_free(struct drm_gem_object *gobj)
 {
@@ -81,6 +85,7 @@ void gsgpu_gem_object_free(struct drm_gem_object *gobj)
 	}
 }
 
+#if !defined(LG_DRM_DRIVER_HAS_GEM_FREE)
 static const struct drm_gem_object_funcs gsgpu_gem_object_funcs = {
 	.free = gsgpu_gem_object_free,
 	.open = gsgpu_gem_object_open,
@@ -91,6 +96,7 @@ static const struct drm_gem_object_funcs gsgpu_gem_object_funcs = {
 	.mmap = gsgpu_gem_object_mmap,
 	.vm_ops = &gsgpu_gem_vm_ops,
 };
+#endif
 
 int gsgpu_gem_object_create(struct gsgpu_device *adev, unsigned long size,
 			     int alignment, u32 initial_domain,
@@ -136,7 +142,9 @@ retry:
 		return r;
 	}
 	*obj = &bo->tbo.base;
+#if !defined(LG_DRM_DRIVER_HAS_GEM_FREE)
 	(*obj)->funcs = &gsgpu_gem_object_funcs;
+#endif
 	return 0;
 }
 
