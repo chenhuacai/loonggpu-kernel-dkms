@@ -1165,13 +1165,13 @@ static lg_ttm_backend_unbind_ret gsgpu_ttm_backend_unbind(lg_ttm_backend_func_ar
 
 static void gsgpu_ttm_backend_destroy(lg_ttm_backend_func_arg)
 {
-        struct gsgpu_ttm_tt *gtt = (void *)ttm;
+	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 
-        if (gtt->usertask)
-                put_task_struct(gtt->usertask);
+	if (gtt->usertask)
+		put_task_struct(gtt->usertask);
 
-        ttm_tt_fini(&gtt->ttm);
-        kfree(gtt);
+	lg_ttm_dma_tt_fini(&gtt->ttm);
+	kfree(gtt);
 }
 
 lg_define_ttm_backend_func

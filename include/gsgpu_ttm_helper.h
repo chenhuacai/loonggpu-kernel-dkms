@@ -75,6 +75,8 @@ static inline void lg_ttm_dma_tt_fini(
 {
 #if defined(LG_TTM_DMA_TT_FINI)
 	ttm_dma_tt_fini(ttm);
+#else
+	ttm_tt_fini(ttm);
 #endif
 }
 
