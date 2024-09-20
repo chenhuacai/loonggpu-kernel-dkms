@@ -1194,11 +1194,12 @@ compile_test() {
             #
             CODE="
             #include <drm/drm_prime.h>
-            int conftest_drm_prime_pages_to_sg(struct drm_device *dev,
+            typeof(drm_prime_pages_to_sg) conftest_drm_prime_pages_to_sg;
+            struct sg_table *conftest_drm_prime_pages_to_sg(struct drm_device *dev,
                                                struct page **pages,
                                                unsigned int nr_pages)
             {
-                return drm_prime_pages_to_sg(dev, pages, nr_pages);
+                return NULL;
             }"
             compile_check_conftest "$CODE" "LG_DRM_PRIME_PAGES_TO_SG_HAS_DRM_DEVICE" "" "types"
         ;;
