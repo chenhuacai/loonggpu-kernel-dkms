@@ -26,8 +26,6 @@ typedef struct reservation_object_list lg_dma_resv_list_t;
 static inline lg_dma_resv_list_t *
 lg_dma_resv_get_list(lg_dma_resv_t *resv)
 {
-	return NULL;
-#if 0
 #if defined(LG_LINUX_DMA_RESV_H_PRESENT) && defined(LG_DMA_RESV_GET_LIST)
 	return dma_resv_get_list(resv);
 #elif defined(LG_LINUX_RESERVATION_H_PRESENT)
@@ -35,21 +33,17 @@ lg_dma_resv_get_list(lg_dma_resv_t *resv)
 #else
 	return NULL;
 #endif
-#endif
 }
 
 static inline struct dma_fence *
 lg_dma_resv_get_excl(lg_dma_resv_t *obj)
 {
-	return NULL;
-#if 0
 #if defined(LG_LINUX_DMA_RESV_H_PRESENT) && defined(LG_DMA_RESV_GET_EXCL_PRESENT)
 	return dma_resv_get_excl(obj);
 #elif defined(LG_LINUX_RESERVATION_H_PRESENT)
 	return reservation_object_get_excl(obj);
 #else
 	return NULL;
-#endif
 #endif
 }
 
