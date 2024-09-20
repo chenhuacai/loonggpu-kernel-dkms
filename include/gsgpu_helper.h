@@ -285,13 +285,10 @@ static inline void lg_loongson_screen_state(int state)
 static inline struct i2c_client *lg_i2c_new_device(struct i2c_adapter *adap,
 						   struct i2c_board_info const *info)
 {
+#if defined(LG_I2C_NEW_CLIENT_DEVICE)
 	return i2c_new_client_device(adap, info);
-#if 0
-#if defined(LG_I2C_NEW_DEVICE)
-	return i2c_new_device(adap, info);
 #else
-	return i2c_new_client_device(adap, info);
-#endif
+	return i2c_new_device(adap, info);
 #endif
 }
 
