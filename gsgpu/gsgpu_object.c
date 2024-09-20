@@ -66,9 +66,9 @@ static void gsgpu_bo_destroy(struct ttm_buffer_object *tbo)
 
 	gsgpu_bo_kunmap(bo);
 
-	if (bo->tbo.base.import_attach)
-		drm_prime_gem_destroy(&bo->tbo.base, bo->tbo.sg);
-	drm_gem_object_release(&bo->tbo.base);
+	if (lg_gbo_to_gem_obj(bo).import_attach)
+		drm_prime_gem_destroy(&lg_gbo_to_gem_obj(bo), bo->tbo.sg);
+	drm_gem_object_release(&lg_gbo_to_gem_obj(bo));
 	gsgpu_bo_unref(&bo->parent);
 	if (!list_empty(&bo->shadow_list)) {
 		mutex_lock(&adev->shadow_list_lock);
@@ -438,7 +438,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 	bo = kzalloc(sizeof(struct gsgpu_bo), GFP_KERNEL);
 	if (bo == NULL)
 		return -ENOMEM;
-	drm_gem_private_object_init(adev->ddev, &bo->tbo.base, size);
+	drm_gem_private_object_init(adev->ddev, &lg_gbo_to_gem_obj(bo), size);
 	INIT_LIST_HEAD(&bo->shadow_list);
 	INIT_LIST_HEAD(&bo->va);
 	bo->preferred_domains = bp->preferred_domain ? bp->preferred_domain :

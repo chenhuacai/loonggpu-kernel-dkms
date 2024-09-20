@@ -189,7 +189,7 @@ static int gsgpu_verify_access(struct ttm_buffer_object *bo, struct file *filp)
 
 	if (gsgpu_ttm_tt_get_usermm(bo->ttm))
 		return -EPERM;
-	return drm_vma_node_verify_access(&abo->tbo.base.vma_node,
+	return drm_vma_node_verify_access(&(lg_gbo_to_gem_obj(abo).vma_node),
 					  filp->private_data);
 }
 
@@ -354,7 +354,7 @@ int gsgpu_ttm_copy_mem_to_mem(struct gsgpu_device *adev,
 		 */
 		if (src->mem->mem_type == TTM_PL_TT &&
 			!gsgpu_gtt_mgr_has_gart_addr(src->mem)) {
-			r = gsgpu_map_buffer(src->bo, src->mem,
+			r = gsgpu_map_buffer(src->bo, src->mem, NULL,
 					PFN_UP(cur_size + src_page_offset),
 					src_node_start, 0, ring,
 					&from);
@@ -368,7 +368,7 @@ int gsgpu_ttm_copy_mem_to_mem(struct gsgpu_device *adev,
 
 		if (dst->mem->mem_type == TTM_PL_TT &&
 			!gsgpu_gtt_mgr_has_gart_addr(dst->mem)) {
-			r = gsgpu_map_buffer(dst->bo, dst->mem,
+			r = gsgpu_map_buffer(dst->bo, dst->mem, NULL,
 					PFN_UP(cur_size + dst_page_offset),
 					dst_node_start, 1, ring,
 					&to);
@@ -602,7 +602,11 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 	int r;
 
 	if (new_mem->mem_type == TTM_PL_TT) {
-                r = gsgpu_ttm_backend_bind(bo->bdev, bo->ttm, new_mem);
+                r = gsgpu_ttm_backend_bind(
+	#if !defined(LG_TTM_BACKEND_FUNC)
+			bo->bdev,
+	#endif
+			bo->ttm, new_mem);
                 if (r)
                         return r;
         }
@@ -615,7 +619,7 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 
 	if (!old_mem || (old_mem->mem_type == TTM_PL_SYSTEM && bo->ttm == NULL)) {
 		gsgpu_move_null(bo, new_mem);
-		atomic64_add(bo->base.size, &adev->num_bytes_moved);
+		atomic64_add(lg_gbo_to_gem_obj(abo).size, &adev->num_bytes_moved);
 		gsgpu_bo_move_notify(bo, evict, new_mem);
 		return 0;
 	}
@@ -631,7 +635,7 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 	     new_mem->mem_type == TTM_PL_TT)) {
 		/* bind is enough */
 		gsgpu_move_null(bo, new_mem);
-		atomic64_add(bo->base.size, &adev->num_bytes_moved);
+		atomic64_add(lg_gbo_to_gem_obj(abo).size, &adev->num_bytes_moved);
 		gsgpu_bo_move_notify(bo, evict, new_mem);
 		return 0;
 	}
@@ -668,7 +672,7 @@ memcpy:
 	}
 
 	/* update statistics */
-	atomic64_add(lg_tbo_to_size(bo), &adev->num_bytes_moved);
+	atomic64_add(lg_gbo_to_gem_obj(abo).size, &adev->num_bytes_moved);
 	gsgpu_bo_move_notify(bo, evict, new_mem);
 	return 0;
 }
@@ -1480,7 +1484,7 @@ static bool gsgpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
                 return ttm_bo_eviction_valuable(bo, place);
 
         /* Swapout? */
-        if (bo->resource->mem_type == TTM_PL_SYSTEM)
+        if (lg_tbo_to_mem(bo)->mem_type == TTM_PL_SYSTEM)
                 return true;
 
         return ttm_bo_eviction_valuable(bo, place);

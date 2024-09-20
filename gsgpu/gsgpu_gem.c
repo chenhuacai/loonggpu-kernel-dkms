@@ -141,7 +141,7 @@ retry:
 		}
 		return r;
 	}
-	*obj = &bo->tbo.base;
+	*obj = &lg_gbo_to_gem_obj(bo);
 #if !defined(LG_DRM_DRIVER_HAS_GEM_FREE)
 	(*obj)->funcs = &gsgpu_gem_object_funcs;
 #endif
@@ -755,7 +755,7 @@ int gsgpu_gem_op_ioctl(struct drm_device *dev, void *data,
 		struct drm_gsgpu_gem_create_in info;
 		void __user *out = u64_to_user_ptr(args->value);
 
-		info.bo_size = robj->tbo.base.size;
+		info.bo_size = lg_gbo_to_gem_obj(robj).size;
 		info.alignment = lg_tbo_get_page_alignment(&robj->tbo) << PAGE_SHIFT;
 		info.domains = robj->preferred_domains;
 		info.domain_flags = robj->flags;
@@ -871,8 +871,8 @@ static int gsgpu_debugfs_gem_bo_info(int id, void *ptr, void *data)
 	if (pin_count)
 		seq_printf(m, " pin count %d", pin_count);
 
-	dma_buf = READ_ONCE(bo->tbo.base.dma_buf);
-	attachment = READ_ONCE(bo->tbo.base.import_attach);
+	dma_buf = READ_ONCE(lg_gbo_to_gem_obj(bo).dma_buf);
+	attachment = READ_ONCE(lg_gbo_to_gem_obj(bo).import_attach);
 
 	if (attachment)
 		seq_printf(m, " imported from %p", dma_buf);

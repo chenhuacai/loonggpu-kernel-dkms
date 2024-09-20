@@ -387,13 +387,10 @@ static inline struct rw_semaphore *lg_mm_struct_get_sem(struct mm_struct *mm)
 static inline struct sg_table *lg_drm_prime_pages_to_sg(struct drm_device *dev,
                                         struct page **pages, unsigned int nr_pages)
 {
-	return drm_prime_pages_to_sg(dev, pages, nr_pages);
-#if 0
 #if defined(LG_DRM_PRIME_PAGES_TO_SG_HAS_DRM_DEVICE)
 	return drm_prime_pages_to_sg(dev, pages, nr_pages);
 #else
 	return drm_prime_pages_to_sg(pages, nr_pages);
-#endif
 #endif
 }
 
@@ -1030,7 +1027,7 @@ static inline bool lg_drm_sched_dependency_optimized(struct dma_fence *fence,
 }
 
 static inline int lg_pwm_apply_state(struct pwm_device *pwm,
-				const struct pwm_state *state)
+				     struct pwm_state *state)
 {
 #if defined(LG_PWM_APPLY_STATE)
 	return pwm_apply_state(pwm, state);
@@ -1056,4 +1053,11 @@ static inline unsigned long lg_get_tbo_res_size(struct ttm_buffer_object *bo)
 	return bo->mem.num_pages << PAGE_SHIFT;
 #endif
 }
+
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE) || defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+#define lg_gbo_to_gem_obj(bo) bo->tbo.base
+#else
+#define lg_gbo_to_gem_obj(bo) bo->gem_base
+#endif
+
 #endif /* __GSGPU_HELPER_H__ */

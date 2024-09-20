@@ -150,7 +150,7 @@ gsgpu_gem_prime_import_sg_table(struct drm_device *dev,
 		bo->prime_shared_count = 1;
 
 	ww_mutex_unlock(&resv->lock);
-	return &bo->tbo.base;
+	return &lg_gbo_to_gem_obj(bo);
 
 error:
 	ww_mutex_unlock(&resv->lock);
@@ -336,7 +336,7 @@ static const struct dma_buf_ops gsgpu_dmabuf_ops = {
 	.unmap_dma_buf = drm_gem_unmap_dma_buf,
 	.release = drm_gem_dmabuf_release,
 	.begin_cpu_access = gsgpu_gem_begin_cpu_access,
-#if defined(LG_DMA_BUF_OPS_HAS_MAP)
+#if defined(LG_DRM_GEM_DMABUF_KMAP_PRESENT)
 	.map = drm_gem_dmabuf_kmap,
 	.unmap = drm_gem_dmabuf_kunmap,
 #endif

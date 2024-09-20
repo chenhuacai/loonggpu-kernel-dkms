@@ -7,6 +7,7 @@
 #if defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
 #include <drm/ttm/ttm_range_manager.h>
 #endif
+#include "gsgpu_gtt_mgr_helper.h"
 
 #define GSGPU_BO_INVALID_OFFSET	LONG_MAX
 #define GSGPU_BO_MAX_PLACEMENTS	3
@@ -211,7 +212,7 @@ static inline bool gsgpu_bo_in_cpu_visible_vram(struct gsgpu_bo *bo)
 	unsigned long pages_left;
 #endif
 
-	if (!bo->tbo.resource || lg_get_bo_mem_type(bo) != TTM_PL_VRAM)
+	if (!lg_tbo_to_mem(&bo->tbo) || lg_get_bo_mem_type(bo) != TTM_PL_VRAM)
 		return false;
 
 #if defined(LG_DRM_DRM_BUDDY_H_PRESENT)

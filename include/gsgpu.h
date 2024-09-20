@@ -272,7 +272,11 @@ struct gsgpu_clock {
  */
 
 #define GSGPU_GEM_DOMAIN_MAX		0x3
+#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE) || defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 #define gem_to_gsgpu_bo(gobj) container_of((gobj), struct gsgpu_bo, tbo.base)
+#else
+#define gem_to_gsgpu_bo(gobj) container_of((gobj), struct gsgpu_bo, gem_base)
+#endif
 
 void gsgpu_gem_object_free(struct drm_gem_object *obj);
 int gsgpu_gem_object_open(struct drm_gem_object *obj,
