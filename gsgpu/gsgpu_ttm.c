@@ -614,18 +614,23 @@ static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 	adev = gsgpu_ttm_adev(bo->bdev);
 
 	if (!old_mem || (old_mem->mem_type == TTM_PL_SYSTEM && bo->ttm == NULL)) {
-		//gsgpu_move_null(bo, new_mem);
-		ttm_bo_move_null(bo, new_mem);
+		gsgpu_move_null(bo, new_mem);
 		atomic64_add(bo->base.size, &adev->num_bytes_moved);
 		gsgpu_bo_move_notify(bo, evict, new_mem);
 		return 0;
 	}
+
+	if (old_mem->mem_type == TTM_PL_SYSTEM && bo->ttm == NULL) {
+		gsgpu_move_null(bo, new_mem);
+		return 0;
+	}
+
 	if ((old_mem->mem_type == TTM_PL_TT &&
 	     new_mem->mem_type == TTM_PL_SYSTEM) ||
 	    (old_mem->mem_type == TTM_PL_SYSTEM &&
 	     new_mem->mem_type == TTM_PL_TT)) {
 		/* bind is enough */
-		ttm_bo_move_null(bo, new_mem);
+		gsgpu_move_null(bo, new_mem);
 		atomic64_add(bo->base.size, &adev->num_bytes_moved);
 		gsgpu_bo_move_notify(bo, evict, new_mem);
 		return 0;

@@ -901,9 +901,8 @@ static inline void lg_set_tbo_moving_fence(struct ttm_buffer_object *tbo, struct
 static inline void lg_ttm_move_null(struct ttm_buffer_object *tbo,
 			lg_ttm_mem_t *old_mem, lg_ttm_mem_t *new_mem)
 {
-#if defined(LG_TTM_RANGE_MGR_NODE) && defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
-	ttm_resource_free(tbo, &tbo->resource);
-	ttm_bo_assign_mem(tbo, new_mem);
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	ttm_bo_move_null(tbo, new_mem);
 #else
 	BUG_ON(old_mem->mm_node != NULL);
 	*old_mem = *new_mem;
