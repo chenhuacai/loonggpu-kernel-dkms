@@ -683,6 +683,12 @@ static int gsgpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(bdev, mem->mem_type);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+	struct gsgpu_res_cursor cur;
+	gsgpu_res_first(mem, 0, mem->size, &cur);
+#else
+	struct drm_mm_node *mm_node = lg_res_to_drm_node(mem);
+#endif
 	mem->bus.addr = NULL;
 	mem->bus.offset = 0;
 	lg_set_bus_placement_base(mem, 0);
@@ -708,7 +714,12 @@ static int gsgpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 		 * pages in ttm_mem_reg.
 		 */
 		if (adev->mman.aper_base_kaddr &&
-		    mem->placement & TTM_PL_FLAG_CONTIGUOUS)
+		#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+			cur.size == mem->size
+		#else
+			mm_node->size == lg_mem_to_num_pages(mem)
+		#endif
+		   )
 			mem->bus.addr = (u8 *)adev->mman.aper_base_kaddr +
 					mem->bus.offset;
 
