@@ -1897,18 +1897,21 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 	dma_addr_t *dma_address;
 	struct dma_fence *fence;
 	uint64_t src_addr, dst_addr;
-	uint64_t flags;
+	uint64_t flags, dma_offset;
 	int r;
 
 	BUG_ON(adev->mman.buffer_funcs->copy_max_bytes <
 	       GSGPU_GTT_MAX_TRANSFER_SIZE * 8);
 
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 	if (mem->start != GSGPU_BO_INVALID_OFFSET) {
-                *addr = gsgpu_ttm_domain_start(adev, mem->mem_type) +
-                        mm_cur->start;
-                return 0;
-        }
-
+		*addr = gsgpu_ttm_domain_start(adev, mem->mem_type) + mm_cur->start;
+		return 0;
+	}
+	dma_offset = mm_cur->start >> PAGE_SHIFT;
+#else
+	dma_offset = offset >> PAGE_SHIFT;
+#endif
 	*addr = adev->gmc.gart_start;
 	*addr += (u64)window * GSGPU_GTT_MAX_TRANSFER_SIZE *
 		GSGPU_GPU_PAGE_SIZE;
@@ -1934,7 +1937,7 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 	gsgpu_ring_pad_ib(ring, &job->ibs[0]);
 	WARN_ON(job->ibs[0].length_dw > num_dw);
 
-	dma_address = &gtt->ttm.dma_address[mm_cur->start >> PAGE_SHIFT];
+	dma_address = &gtt->ttm.dma_address[dma_offset];
 	flags = gsgpu_ttm_tt_pte_flags(adev, ttm, mem);
 	r = gsgpu_gart_map(adev, 0, num_pages, dma_address, flags,
 			    &job->ibs[0].ptr[num_dw]);
