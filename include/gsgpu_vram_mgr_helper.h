@@ -90,8 +90,7 @@ static inline int lg_vram_mgr_init(struct gsgpu_device *adev)
 	return ttm_bo_init_mm(&adev->mman.bdev, TTM_PL_VRAM,
 			adev->gmc.real_vram_size);
 #else
-	return gsgpu_vram_mgr_init(&adev->mman.vram_mgr.manager,
-		adev->gmc.real_vram_size);
+	return gsgpu_vram_mgr_init_buddy(adev);
 #endif
 }
 
@@ -121,8 +120,8 @@ static inline void lg_vram_mgr_init_drv_ptr_used(lg_ttm_manager_t *man, struct g
 
 static inline void lg_gsgpu_vram_mgr_fini(struct gsgpu_device *adev)
 {
-#if !(defined(LG_TTM_BO_CLEAN_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT))
-	gsgpu_vram_mgr_fini(&adev->mman.vram_mgr.manager);
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+	gsgpu_vram_mgr_fini_buddy(adev);
 #endif
 }
 
