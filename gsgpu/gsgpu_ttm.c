@@ -1041,7 +1041,11 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct ttm_operation_ctx ctx = { false, false };
 	struct gsgpu_ttm_tt *gtt = (void *)bo->ttm;
-	lg_ttm_mem_t *tmp, *p;
+#if defined(LG_TTM_BO_MEM_SPACE_MEM_ARG_DOUBLE_PTR)
+	lg_ttm_mem_t *tmp;
+#else
+	lg_ttm_mem_t tmp;
+#endif
 	struct ttm_placement placement;
 	struct ttm_place placements;
 	uint64_t flags;
@@ -1052,7 +1056,12 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 		return 0;
 
 	/* allocate GTT space */
+#if defined(LG_TTM_BO_MEM_SPACE_MEM_ARG_DOUBLE_PTR)
 	tmp = lg_tbo_to_mem(bo);
+#else
+	tmp = bo->mem;
+	tmp.mm_node = NULL;
+#endif
 	placement.num_placement = 1;
 	placement.placement = &placements;
 	placement.num_busy_placement = 1;
@@ -1073,18 +1082,34 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 		return r;
 
 	/* compute PTE flags for this buffer object */
+#if defined(LG_TTM_BO_MEM_SPACE_MEM_ARG_DOUBLE_PTR)
 	flags = gsgpu_ttm_tt_pte_flags(adev, bo->ttm, tmp);
+#else
+	flags = gsgpu_ttm_tt_pte_flags(adev, bo->ttm, &tmp);
+#endif
 
 	/* Bind pages */
+#if defined(LG_TTM_BO_MEM_SPACE_MEM_ARG_DOUBLE_PTR)
 	gtt->offset = (u64)tmp->start << PAGE_SHIFT;
+#else
+	gtt->offset = (u64)tmp.start << PAGE_SHIFT;
+#endif
 	r = gsgpu_ttm_gart_bind(adev, bo, flags);
 	if (unlikely(r)) {
+#if defined(LG_TTM_BO_MEM_SPACE_MEM_ARG_DOUBLE_PTR)
 		lg_ttm_bo_mem_put(bo, tmp);
+#else
+		lg_ttm_bo_mem_put(bo, &tmp);
+#endif
 		return r;
 	}
 
 	lg_ttm_bo_mem_put(bo, lg_tbo_to_mem(bo));
+#if defined(LG_TTM_BO_MEM_SPACE_MEM_ARG_DOUBLE_PTR)
 	lg_tbo_set_mem(bo, tmp);
+#else
+	lg_tbo_set_mem(bo, &tmp);
+#endif
 	lg_gsgpu_ttm_alloc_gart_set_bo_offset(bo);
 
 	return 0;
