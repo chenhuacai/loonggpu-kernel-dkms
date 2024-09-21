@@ -1769,7 +1769,11 @@ int gsgpu_ttm_init(struct gsgpu_device *adev)
 		gtt_size = (uint64_t)gsgpu_gtt_size << 20;
 
 	/* Initialize GTT memory pool */
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 	r = lg_gtt_mgr_init(adev, gtt_size);
+#else
+	r = lg_gtt_mgr_init(adev, gtt_size >> PAGE_SHIFT);
+#endif
 	if (r) {
 		DRM_ERROR("Failed initializing GTT heap.\n");
 		return r;
@@ -1866,7 +1870,11 @@ void gsgpu_ttm_set_buffer_funcs_status(struct gsgpu_device *adev, bool enable)
 		size = adev->gmc.real_vram_size;
 	else
 		size = adev->gmc.visible_vram_size;
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 	man->size = size;
+#else
+	man->size = size >> PAGE_SHIFT;
+#endif
 	adev->mman.buffer_funcs_enabled = enable;
 }
 

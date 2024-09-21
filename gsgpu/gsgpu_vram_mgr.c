@@ -21,7 +21,7 @@ int gsgpu_vram_mgr_init(lg_ttm_manager_t *man,
 
 	lg_vram_mgr_init_man_func(man, adev, p_size, &gsgpu_vram_mgr_func);
 	lg_vram_init_mgr(mgr);
-	r = lg_vram_init_mgr_mm(mgr, 0, man->size);
+	r = lg_vram_init_mgr_mm(mgr, 0, p_size);
 	if (r)
 		return r;
 	lg_vram_mgr_init_drv_ptr_used(man, mgr);

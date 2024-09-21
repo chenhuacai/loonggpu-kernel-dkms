@@ -203,12 +203,7 @@ static inline bool gsgpu_bo_in_cpu_visible_vram(struct gsgpu_bo *bo)
 	struct gsgpu_res_cursor cursor;
 #else
 	unsigned fpfn = adev->gmc.visible_vram_size >> PAGE_SHIFT;
-	struct drm_mm_node *node =
-			#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
-				&(to_ttm_range_mgr_node(bo->tbo.resource)->mm_nodes[0]);
-			#else
-				bo->tbo.mem.mm_node;
-			#endif
+	struct drm_mm_node *node = bo->tbo.mem.mm_node;
 	unsigned long pages_left;
 #endif
 
@@ -225,14 +220,7 @@ static inline bool gsgpu_bo_in_cpu_visible_vram(struct gsgpu_bo *bo)
 		gsgpu_res_next(&cursor, cursor.size);
 	}
 #else
-	for (pages_left =
-	#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE) || defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
-		PFN_UP(bo->tbo.base.size);
-	#else
-		bo->tbo.mem.num_pages;
-	#endif
-		pages_left;
-		pages_left -= node->size, node++)
+	for (pages_left = bo->tbo.mem.num_pages; pages_left; pages_left -= node->size, node++)
 		if (node->start < fpfn)
 			return true;
 #endif
