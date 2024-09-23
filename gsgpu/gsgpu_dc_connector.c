@@ -287,7 +287,9 @@ int gsgpu_dc_connector_init(struct gsgpu_device *adev, uint32_t link_index)
 			lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C1;
 			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI1;
 		}
-		if (dc_connector->resource->type == DRM_MODE_CONNECTOR_VGA)
+
+		if (dc_connector->resource->type == DRM_MODE_CONNECTOR_VGA &&
+		    dc_connector->resource->hotplug == IRQ)
 			dc_connector->resource->hotplug = POLLING;
 		break;
 	case dev_2k2000:
