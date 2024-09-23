@@ -10,6 +10,7 @@ enum resource_type {
 	GSGPU_RESOURCE_GPIO,
 	GSGPU_RESOURCE_I2C,
 	GSGPU_RESOURCE_PWM,
+	GSGPU_RESOURCE_BACKLIGHT,
 	GSGPU_RESOURCE_CRTC,
 	GSGPU_RESOURCE_ENCODER,
 	GSGPU_RESOURCE_CONNECTOR,
@@ -107,6 +108,13 @@ struct ext_encoder_resources {
 	u32 data_checksum;
 	u32 data_size;
 	u8 data[ENCODER_DATA_MAX-8];
+};
+
+struct backlight_resource {
+	struct resource_object base;
+	u32 feature;
+	u8 used;
+	u32 type;
 };
 
 enum gpio_placement {

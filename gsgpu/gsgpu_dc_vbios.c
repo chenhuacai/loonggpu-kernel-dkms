@@ -214,6 +214,22 @@ static bool parse_vbios_pwm(struct vbios_desc *vb_desc, struct gsgpu_vbios *vbio
 	return ret;
 }
 
+static bool parse_vbios_backlight(struct vbios_desc *vb_desc, struct gsgpu_vbios *vbios)
+{
+	bool ret = false;
+	u8 *data;
+
+	if (IS_ERR_OR_NULL(vb_desc) || IS_ERR_OR_NULL(vbios))
+		return ret;
+
+	data = (u8 *)vbios->vbios_ptr + vb_desc->offset;
+
+	if (vbios->funcs && vbios->funcs->create_backlight_resource)
+		ret = vbios->funcs->create_backlight_resource(vbios, data, vb_desc->link, vb_desc->size);
+
+	return ret;
+}
+
 static bool parse_vbios_gpu(struct vbios_desc *vb_desc, struct gsgpu_vbios *vbios)
 {
 	bool ret = false;
@@ -264,6 +280,7 @@ static struct desc_func tables[] = {
 	FUNC(desc_connector, ver_v1, parse_vbios_connector),
 	FUNC(desc_i2c, ver_v1, parse_vbios_i2c),
 	FUNC(desc_pwm, ver_v1, parse_vbios_pwm),
+	FUNC(desc_backlight, ver_v1, parse_vbios_backlight),
 	FUNC(desc_gpu, ver_v1, parse_vbios_gpu),
 	FUNC(desc_res_encoder, ver_v1, parse_vbios_ext_encoder),
 };
@@ -420,6 +437,34 @@ static bool vbios_create_header_resource(struct gsgpu_vbios *vbios, void *data, 
 	header->base.type = GSGPU_RESOURCE_HEADER;
 
 	list_add_tail(&header->base.node, &vbios->resource_list);
+
+	return true;
+}
+
+static bool vbios_create_backlight(struct gsgpu_vbios *vbios, void *data,
+				   u32 link, u32 size)
+{
+	struct vbios_backlight vb_backlight;
+	struct backlight_resource *backlight;
+	u32 backlight_size = sizeof(struct vbios_backlight);
+
+	if (IS_ERR_OR_NULL(vbios) || IS_ERR_OR_NULL(data))
+		return false;
+
+	backlight = kvmalloc(sizeof(*backlight), GFP_KERNEL);
+	if (IS_ERR_OR_NULL(backlight))
+		return false;
+
+	memset(&vb_backlight, VBIOS_DATA_INVAL, backlight_size);
+	memcpy(&vb_backlight, data, min(size, backlight_size));
+
+	backlight->base.link = link;
+	backlight->base.type = GSGPU_RESOURCE_BACKLIGHT;
+	backlight->feature = vb_backlight.feature;
+	backlight->used = vb_backlight.used;
+	backlight->type = vb_backlight.type;
+
+	list_add_tail(&backlight->base.node, &vbios->resource_list);
 
 	return true;
 }
@@ -830,6 +875,27 @@ static struct ext_encoder_resources *vbios_get_ext_encoder_resource(struct gsgpu
 	return NULL;
 }
 
+static struct backlight_resource *vbios_get_backlight_resource(struct gsgpu_vbios *vbios, u32 link)
+{
+	struct resource_object *entry;
+	struct backlight_resource *backlight_resource;
+
+	if (IS_ERR_OR_NULL(vbios))
+		return NULL;
+
+	if (list_empty(&vbios->resource_list))
+		return NULL;
+
+	list_for_each_entry (entry, &vbios->resource_list, node) {
+		if ((entry->link == link) && (entry->type == GSGPU_RESOURCE_BACKLIGHT)) {
+			backlight_resource = container_of(entry, struct backlight_resource, base);
+			return backlight_resource;
+		}
+	}
+
+	return NULL;
+}
+
 static struct vbios_funcs vbios_funcs = {
 	.resource_pool_create = vbios_resource_pool_create,
 	.resource_pool_destory = vbios_resource_pool_destory,
@@ -843,6 +909,7 @@ static struct vbios_funcs vbios_funcs = {
 	.create_pwm_resource = vbios_create_pwm_resource,
 	.create_gpu_resource = vbios_create_gpu_resource,
 	.create_ext_encoder_resource = vbios_create_ext_encoder_resource,
+	.create_backlight_resource = vbios_create_backlight,
 
 	.get_header_resource = vbios_get_header_resource,
 	.get_crtc_resource = vbios_get_crtc_resource,
@@ -853,6 +920,7 @@ static struct vbios_funcs vbios_funcs = {
 	.get_pwm_resource = vbios_get_pwm_resource,
 	.get_gpu_resource = vbios_get_gpu_resource,
 	.get_ext_encoder_resource = vbios_get_ext_encoder_resource,
+	.get_backlight_resource = vbios_get_backlight_resource,
 };
 
 u8 gsgpu_vbios_checksum(const u8 *data, int size)
@@ -931,6 +999,10 @@ void *dc_get_vbios_resource(struct gsgpu_vbios *vbios, u32 link,
 	case GSGPU_RESOURCE_EXT_ENCODER:
 		if (vbios->funcs->get_ext_encoder_resource)
 			return (void *)vbios->funcs->get_ext_encoder_resource(vbios, link);
+		break;
+	case GSGPU_RESOURCE_BACKLIGHT:
+		if (vbios->funcs->get_backlight_resource)
+			return (void *)vbios->funcs->get_backlight_resource(vbios, link);
 		break;
 	default:
 		return NULL;

@@ -126,6 +126,18 @@ struct vbios_ext_encoder {
 	u8 data[ENCODER_DATA_MAX-8];
 } __packed;
 
+enum vbios_backlight_type {
+	bl_unuse,
+	bl_ec,
+	bl_pwm
+};
+
+struct vbios_backlight {
+	u32 feature;
+	u8 used;
+	enum vbios_backlight_type type;
+} __packed;
+
 struct gsgpu_vbios;
 
 struct vbios_funcs {
@@ -141,6 +153,7 @@ struct vbios_funcs {
 	bool (*create_encoder_resource)(struct gsgpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_connecor_resource)(struct gsgpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_ext_encoder_resource)(struct gsgpu_vbios *vbios, void *data, u32 link, u32 size);
+	bool (*create_backlight_resource)(struct gsgpu_vbios *vbios, void *data, u32 link, u32 size);
 
 	struct header_resource *(*get_header_resource)(struct gsgpu_vbios *vbios);
 	struct i2c_resource *(*get_i2c_resource)(struct gsgpu_vbios *vbios, u32 link);
@@ -151,6 +164,7 @@ struct vbios_funcs {
 	struct connector_resource *(*get_connector_resource)(struct gsgpu_vbios *vbios, u32 link);
 	struct encoder_resource *(*get_encoder_resource)(struct gsgpu_vbios *vbios, u32 link);
 	struct ext_encoder_resources *(*get_ext_encoder_resource)(struct gsgpu_vbios *vbios, u32 link);
+	struct backlight_resource *(*get_backlight_resource)(struct gsgpu_vbios *vbios, u32 link);
 };
 
 struct gsgpu_vbios {
