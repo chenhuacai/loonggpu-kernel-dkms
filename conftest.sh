@@ -1932,10 +1932,11 @@ compile_test() {
             #
             CODE="
             #include <linux/dma-resv.h>
-            static inline struct dma_fence *conftest_dma_resv_get_excl(void) {
-                return dma_resv_get_excl();
+            typeof(dma_resv_get_excl) conftest_dma_resv_get_excl;
+            struct dma_fence *conftest_dma_resv_get_excl(struct dma_resv *obj) {
+                return NULL;
             }"
-            compile_check_conftest "$CODE" "LG_DMA_RESV_GET_EXCL_PRESENT" "" "functions"
+            compile_check_conftest "$CODE" "LG_DMA_RESV_GET_EXCL_PRESENT" "" "types"
         ;;
 
         drm_plane_helper_destroy)
@@ -2197,10 +2198,11 @@ compile_test() {
             #
             CODE="
             #include <linux/dma-resv.h>
-            struct dma_resv_list *conftest_dma_resv_get_list(void) {
-                return dma_resv_get_list();
+            typeof(dma_resv_get_list) conftest_dma_resv_get_list;
+            struct dma_resv_list *conftest_dma_resv_get_list(struct dma_resv *obj) {
+                return NULL;
             }"
-            compile_check_conftest "$CODE" "LG_DMA_RESV_GET_LIST" "" "functions"
+            compile_check_conftest "$CODE" "LG_DMA_RESV_GET_LIST" "" "types"
         ;;
 
         ttm_bo_evict_mm)
