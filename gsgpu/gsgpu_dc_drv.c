@@ -900,30 +900,29 @@ static void gsgpu_display_print_display_setup(struct drm_device *dev)
 static int dc_initialize_drm_device(struct gsgpu_device *adev)
 {
 	struct gsgpu_mode_info *mode_info = &adev->mode_info;
-	int32_t total_primary_planes;
 	int32_t i;
+	s32 links = adev->dc->links;
 
 	if (dc_mode_config_init(adev)) {
 		DRM_ERROR("Failed to initialize mode config\n");
 		return -1;
 	}
 
-	total_primary_planes = 2;
-	for (i = (total_primary_planes - 1); i >= 0; i--) {
+	for (i = (links - 1); i >= 0; i--) {
 		if (initialize_plane(adev, mode_info, i)) {
 			DRM_ERROR("KMS: Failed to initialize primary plane\n");
 			goto fail;
 		}
 	}
 
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < links; i++) {
 		if (gsgpu_dc_crtc_init(adev, &mode_info->planes[i]->base, i)) {
 			DRM_ERROR("KMS: Failed to initialize crtc\n");
 			goto fail;
 		}
 	}
 
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < links; i++) {
 		gsgpu_i2c_init(adev, i);
 		if (gsgpu_dc_encoder_init(adev, i)) {
 			DRM_ERROR("KMS: Failed to initialize encoder\n");
@@ -1026,6 +1025,7 @@ static int dc_hw_init(void *handle)
 {
 	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
 
+	adev->mode_info.num_crtc = adev->dc->links;
 	if (gsgpu_dc_irq_init(adev)) {
 		DRM_ERROR("Failed to initialize IRQ support.\n");
 		goto error;
@@ -1037,7 +1037,6 @@ static int dc_hw_init(void *handle)
 	}
 	gsgpu_display_print_display_setup(adev->ddev);
 
-	adev->mode_info.num_crtc = adev->dc->links;
 	adev->ddev->mode_config.cursor_width = 32;
 	adev->ddev->mode_config.cursor_height = 32;
 
