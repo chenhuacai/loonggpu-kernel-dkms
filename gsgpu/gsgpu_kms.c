@@ -321,7 +321,9 @@ static int gsgpu_info_ioctl(struct drm_device *dev, void *data, struct drm_file 
 		vram_gtt.vram_cpu_accessible_size = adev->gmc.visible_vram_size -
 			atomic64_read(&adev->visible_pin_size);
 		vram_gtt.gtt_size = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_TT)->size;
+#if !defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 		vram_gtt.gtt_size *= PAGE_SIZE;
+#endif
 		vram_gtt.gtt_size -= atomic64_read(&adev->gart_pin_size);
 		return copy_to_user(out, &vram_gtt,
 				    min((size_t)size, sizeof(vram_gtt))) ? -EFAULT : 0;
