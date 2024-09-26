@@ -242,9 +242,13 @@ static void gsgpu_vram_mgr_del(lg_ttm_manager_t *man,
  */
 uint64_t gsgpu_vram_mgr_usage(lg_ttm_manager_t *man)
 {
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+	return ttm_resource_manager_usage(man);
+#else
 	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
 
 	return atomic64_read(&mgr->usage);
+#endif
 }
 
 /**
