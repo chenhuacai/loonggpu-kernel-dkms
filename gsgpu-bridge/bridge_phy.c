@@ -753,7 +753,7 @@ void gsgpu_bridge_suspend(struct gsgpu_device *adev)
 	struct gsgpu_bridge_phy *phy;
 	int i;
 
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < adev->dc->links; i++) {
 		phy = adev->mode_info.encoders[i]->bridge;
 		if (phy && phy->cfg_funcs && phy->cfg_funcs->suspend) {
 			phy->cfg_funcs->suspend(phy);
