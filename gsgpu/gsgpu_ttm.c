@@ -664,6 +664,7 @@ struct gsgpu_ttm_tt {
 	struct list_head        guptasks;
 	atomic_t		mmu_invalidations;
 	uint32_t		last_set_pages;
+	bool                    is_share_sg;
 };
 
 /**
@@ -1054,6 +1055,11 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
 	}
 	gtt->ttm.ttm.func = &gsgpu_backend_func;
 
+	if (page_flags & TTM_PAGE_FLAG_SG) {
+		page_flags &= ~TTM_PAGE_FLAG_SG;
+		gtt->is_share_sg = true;
+	}
+
 	/* allocate space for the uninitialized page entries */
 	if (ttm_sg_tt_init(&gtt->ttm, bo, page_flags)) {
 		kfree(gtt);
@@ -1086,7 +1092,7 @@ static int gsgpu_ttm_tt_populate(struct ttm_tt *ttm,
 		return 0;
 	}
 
-	if (slave && ttm->sg) {
+	if ((slave || gtt->is_share_sg) && ttm->sg) {
 		drm_prime_sg_to_page_addr_arrays(ttm->sg, ttm->pages,
 						 gtt->ttm.dma_address,
 						 ttm->num_pages);
@@ -1124,7 +1130,7 @@ static void gsgpu_ttm_tt_unpopulate(struct ttm_tt *ttm)
 		return;
 	}
 
-	if (slave)
+	if (slave || gtt->is_share_sg)
 		return;
 
 	adev = gsgpu_ttm_adev(ttm->bdev);

@@ -6,6 +6,7 @@
 #include <drm/drm_gem_framebuffer_helper.h>
 #include <drm/drm_fb_helper.h>
 #include "gsgpu_drm.h"
+#include <linux/dma-buf.h>
 
 #include "gsgpu.h"
 #include "gsgpu_display.h"
@@ -243,9 +244,27 @@ cleanup:
 	return r;
 }
 
+static int gsgpu_display_framebuffer_dirty(struct drm_framebuffer *fb,
+					   struct drm_file *file,
+					   unsigned flags, unsigned color,
+					   struct drm_clip_rect *clips,
+					   unsigned num_clips)
+{
+	int ret;
+
+	if (!fb || !gem_to_gsgpu_bo(fb->obj[0])->is_other_gpu_share)
+		return 0;
+
+	drm_modeset_lock_all(fb->dev);
+	ret = dma_buf_begin_cpu_access(fb->obj[0]->import_attach->dmabuf, DMA_FROM_DEVICE);
+	drm_modeset_unlock_all(fb->dev);
+	return ret;
+}
+
 static const struct drm_framebuffer_funcs gsgpu_fb_funcs = {
 	.destroy = drm_gem_fb_destroy,
 	.create_handle = drm_gem_fb_create_handle,
+	.dirty = gsgpu_display_framebuffer_dirty,
 };
 
 uint32_t gsgpu_display_supported_domains(struct gsgpu_device *adev)
@@ -279,6 +298,7 @@ gsgpu_display_user_framebuffer_create(struct drm_device *dev,
 	struct drm_gem_object *obj;
 	struct gsgpu_framebuffer *gsgpu_fb;
 	struct gsgpu_device *adev = dev->dev_private;
+	struct gsgpu_bo *bo;
 	int ret;
 
 	obj = drm_gem_object_lookup(file_priv, mode_cmd->handles[0]);
@@ -289,7 +309,9 @@ gsgpu_display_user_framebuffer_create(struct drm_device *dev,
 	}
 
 	/* Handle is imported dma-buf, so cannot be migrated to VRAM for scanout */
-	if (obj->import_attach) {
+	bo = gem_to_gsgpu_bo(obj);
+	bo->is_other_gpu_share = !!bo->prime_shared_count;
+	if (obj->import_attach && !bo->is_other_gpu_share) {
 		DRM_DEBUG_KMS("Cannot create framebuffer from imported dma_buf\n");
 		return ERR_PTR(-EINVAL);
 	}

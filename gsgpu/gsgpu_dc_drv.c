@@ -397,6 +397,7 @@ static void gsgpu_dc_do_flip(struct drm_crtc *crtc,
 	struct gsgpu_device *adev = crtc->dev->dev_private;
 	lg_dma_resv_t *resv;
 	uint64_t crtc_array_mode, crtc_address;
+	int align = 8;
 
 	/* Prepare wait for target vblank early - before the fence-waits */
 	target_vblank = target - (uint32_t)drm_crtc_vblank_count(crtc) +
@@ -445,9 +446,33 @@ static void gsgpu_dc_do_flip(struct drm_crtc *crtc,
 	spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
 
 	crtc_array_mode = GSGPU_TILING_GET(abo->tiling_flags, ARRAY_MODE);
+
+	if (crtc_array_mode == 0 && crtc->x) {
+		if (!(fb->width % 64))
+			align = 64;
+		else if (!(fb->width % 32))
+			align = 32;
+		else if (!(fb->width % 16))
+			align = 16;
+		else if (!(fb->width % 8))
+			align = 8;
+
+		if (!(crtc->x % 64) && align >= 64)
+			align = 64;
+		else if (!(crtc->x % 32) && align >= 32)
+			align = 32;
+		else if (!(crtc->x % 16) && align >= 32)
+			align = 16;
+		else if (!(crtc->x % 8) && align >= 32)
+			align = 8;
+
+		WARN_ON(crtc->x % 8);
+		WARN_ON(fb->width % 8);
+	}
+
 	switch (crtc_array_mode) {
 	case 0:
-		crtc_address = afb->address + crtc->y * afb->base.pitches[0] + ALIGN(crtc->x, 8) * 4;
+		crtc_address = afb->address + crtc->y * afb->base.pitches[0] + ALIGN(crtc->x, align) * 4;
 		break;
 	case 2:
 		crtc_address = afb->address + crtc->y * afb->base.pitches[0] + ALIGN(crtc->x, 8) * 4 * 4;
@@ -591,22 +616,43 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 			if (drm_fb->width < 480 || drm_fb->flags != 0)
 				continue;
 			if (x != 0 && (lfb != afb) && dc_crtc->array_mode == 0) {
-				align = 64;
-				if (!(drm_fb->width % 64))
+				if (!(drm_fb->width % 64)) {
+					align = 64;
 					timing.use_dma = CRTC_CFG_DMA_256;
-				else if (!(drm_fb->width % 32))
+				} else if (!(drm_fb->width % 32)) {
+					align = 32;
 					timing.use_dma = CRTC_CFG_DMA_128;
+				} else if (!(drm_fb->width % 16)) {
+					align = 16;
+					timing.use_dma = CRTC_CFG_DMA_64;
+				} else if (!(drm_fb->width % 8)) {
+					align = 8;
+					timing.use_dma = CRTC_CFG_DMA_32;
+				}
+
+				WARN_ON(drm_fb->width % 8);
 			}
 		}
 		mutex_unlock(&dev->mode_config.fb_lock);
 
 		/* x is used to calculate the DMA length when the dual screen
 		 * is arranged horizontally */
-		if (x != 0 && dc_crtc->array_mode == 0 && align == 8) {
-			if (!(x % 64))
+		if (x != 0 && dc_crtc->array_mode == 0) {
+			if (!(x % 64) && align >= 64) {
+				align = 64;
 				timing.use_dma = CRTC_CFG_DMA_256;
-			else if (!(x % 32))
+			} else if (!(x % 32) && align >= 32) {
+				align = 32;
 				timing.use_dma = CRTC_CFG_DMA_128;
+			} else if (!(x % 16) && align >= 16) {
+				align = 16;
+				timing.use_dma = CRTC_CFG_DMA_64;
+			} else if (!(x % 8) && align >= 8) {
+				align = 8;
+				timing.use_dma = CRTC_CFG_DMA_32;
+			}
+
+			WARN_ON(x % 8);
 		}
 
 		dc_submit_timing_update(adev->dc, acrtc->crtc_id, &timing);
@@ -657,6 +703,11 @@ void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 	 */
 	for_each_oldnew_crtc_in_state(state, crtc, old_crtc_state, new_crtc_state, i) {
 		struct gsgpu_crtc *acrtc = to_gsgpu_crtc(crtc);
+
+		if (old_crtc_state->active && !new_crtc_state->active) {
+			if (drm_atomic_crtc_needs_modeset(new_crtc_state))
+				dc_crtc_enable(to_gsgpu_crtc(crtc), false);
+		}
 
 		if (drm_atomic_crtc_needs_modeset(new_crtc_state)) {
 			manage_dc_interrupts(adev, acrtc, false);

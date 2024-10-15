@@ -598,10 +598,8 @@ static int __init gsgpu_init(void)
 
 	/* Prefer discrete card if present */
 	while ((pdev = pci_get_class(PCI_CLASS_DISPLAY_VGA << 8, pdev))) {
-		if (pdev->vendor != PCI_VENDOR_ID_LOONGSON)
-			return 0;
 
-		if (!gsgpu_lg100_support || (pdev->device != 0x7a36))
+		if (!gsgpu_lg100_support)
 			return -EINVAL;
 
 		fw_file = filp_open("/lib/firmware/loonggpu/lg100_cp.bin",

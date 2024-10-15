@@ -44,6 +44,9 @@ static int dc_plane_helper_prepare_fb(struct drm_plane *plane,
 	else
 		domain = GSGPU_GEM_DOMAIN_VRAM;
 
+	if (rbo->is_other_gpu_share)
+		domain = GSGPU_GEM_DOMAIN_GTT;
+
 	r = gsgpu_bo_pin(rbo, domain);
 	if (unlikely(r != 0)) {
 		if (r != -ERESTARTSYS)
@@ -65,7 +68,8 @@ static int dc_plane_helper_prepare_fb(struct drm_plane *plane,
 		fb_addr = (fb_addr & 0x1ffffffffffffULL);
 		afb->address = fb_addr;
 	} else {
-		afb->address = gsgpu_bo_gpu_offset(rbo);
+		if (!rbo->is_other_gpu_share)
+			afb->address = gsgpu_bo_gpu_offset(rbo);
 	}
 
 	if (plane->type == DRM_PLANE_TYPE_PRIMARY) {
