@@ -860,10 +860,6 @@ static void gsgpu_vm_update_pde(struct gsgpu_pte_update_params *params,
 	u64 pde, pt, flags;
 	unsigned level;
 
-	/* Don't update huge pages here */
-	if (entry->huge)
-		return;
-
 	for (level = 0, pbo = bo->parent; pbo; ++level)
 		pbo = pbo->parent;
 
@@ -1059,56 +1055,6 @@ void gsgpu_vm_get_entry(struct gsgpu_pte_update_params *p, u64 addr,
 }
 
 /**
- * gsgpu_vm_handle_huge_pages - handle updating the PD with huge pages
- *
- * @p: see gsgpu_pte_update_params definition
- * @entry: vm_pt entry to check
- * @parent: parent entry
- * @nptes: number of PTEs updated with this operation
- * @dst: destination address where the PTEs should point to
- * @flags: access flags fro the PTEs
- *
- * Check if we can update the PD with a huge page.
- */
-static void gsgpu_vm_handle_huge_pages(struct gsgpu_pte_update_params *p,
-					struct gsgpu_vm_pt *entry,
-					struct gsgpu_vm_pt *parent,
-					unsigned nptes, u64 dst,
-					u64 flags)
-{
-	u64 pde;
-
-	/**
-	 * In the case of a mixed PT the PDE must point to it
-	 */
-	if (!p->src && nptes == GSGPU_VM_PTE_COUNT(p->ldev)) {
-		/**
-		 * Set the huge page flag to stop scanning at this PDE
-		 */
-		flags |= GSGPU_PTE_HUGEPAGE;
-	}
-
-	if (!(flags & GSGPU_PTE_HUGEPAGE)) {
-		if (entry->huge) {
-			/**
-			 * Add the entry to the relocated list to update it.
-			 */
-			entry->huge = false;
-			list_move(&entry->base.vm_status, &p->vm->relocated);
-		}
-		return;
-	}
-
-	entry->huge = true;
-	gsgpu_gmc_get_vm_pde(p->ldev, GSGPU_VM_DIR2, &dst, &flags);
-
-	pde = (entry - parent->entries) * gsgpu_get_pde_pte_size(p->ldev);
-	if (parent->base.bo->shadow)
-		p->func(p, parent->base.bo->shadow, pde, dst, 1, 0, flags);
-	p->func(p, parent->base.bo, pde, dst, 1, 0, flags);
-}
-
-/**
  * gsgpu_vm_update_ptes - make sure that page tables are valid
  *
  * @params: see gsgpu_pte_update_params definition
@@ -1148,11 +1094,6 @@ static int gsgpu_vm_update_ptes(struct gsgpu_pte_update_params *params,
 			nptes = end - addr;
 		else
 			nptes = GSGPU_VM_PTE_COUNT(ldev) - (addr & mask);
-
-		gsgpu_vm_handle_huge_pages(params, entry, parent,
-					    nptes, dst, flags);
-		if (entry->huge)
-			continue;
 
 		pt = entry->base.bo;
 		pe_start = (addr & mask) * gsgpu_get_pde_pte_size(params->ldev);
