@@ -171,9 +171,6 @@ int gsgpu_hdmi_init(struct gsgpu_device *adev)
 	u32 link = 0;
 
 	for (link = 0; link < 2; link++) {
-		/* enable hdmi */
-		dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), 0x287);
-
 		/* hdmi zone idle */
 		dc_writel(adev, DC_HDMI_ZONEIDLE_REG + (link * 0x10), 0x00400040);
 

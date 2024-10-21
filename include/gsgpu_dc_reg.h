@@ -168,4 +168,6 @@
 #define DC_HDMI_AUDIO_INFOFRAME_REG	(0x17C0)
 #define DC_HDMI_AUDIO_SAMPLE_REG	(0x17E0)
 
+#define HDMI_EDID_AUDIO_STATUS      (1UL << (6))
+
 #endif /* __GSGPU_DC_REG_H__ */

@@ -8,6 +8,7 @@
 #include "gsgpu_dc_i2c.h"
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_backlight.h"
+#include "gsgpu_dc_reg.h"
 
 static struct drm_encoder *best_encoder(struct drm_connector *connector)
 {
@@ -33,6 +34,33 @@ static struct drm_encoder *best_encoder(struct drm_connector *connector)
 	return NULL;
 }
 
+static void check_hdmi_support_audio(struct gsgpu_device *adev, struct drm_connector *connector, struct edid *edid)
+{
+	u8 *ext_edid = NULL;
+	bool audio_support;
+
+	if (!edid->extensions) {
+		DRM_DEBUG("This monitor does not support audio. \n");
+		return;
+	}
+
+	if (connector->connector_type != DRM_MODE_CONNECTOR_HDMIA) {
+		DRM_DEBUG("This monitor does not support audio. \n");
+		return;
+	}
+
+	ext_edid = (u8 *)connector->edid_blob_ptr->data;
+	audio_support = ext_edid[131] & HDMI_EDID_AUDIO_STATUS ? true : false;
+
+	if (ext_edid && audio_support) {
+		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index), 0x287);
+		DRM_DEBUG("This monitor supports audio and turns on hdmi audio. \n");
+	} else {
+		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index), 0x289);
+		DRM_DEBUG("This monitor does not support audio and turns off hdmi audio. \n");
+	}
+}
+
 static int gsgpu_dc_connector_get_modes(struct drm_connector *connector)
 {
 	struct drm_device *dev = connector->dev;
@@ -46,6 +74,7 @@ static int gsgpu_dc_connector_get_modes(struct drm_connector *connector)
 	if (edid) {
 		INIT_LIST_HEAD(&connector->probed_modes); /*empty probed_modes*/
 		drm_connector_update_edid_property(connector, edid);
+		check_hdmi_support_audio(lgdev, connector, edid);
 		ret = drm_add_edid_modes(connector, edid);
 		kfree(edid);
 	} else {
