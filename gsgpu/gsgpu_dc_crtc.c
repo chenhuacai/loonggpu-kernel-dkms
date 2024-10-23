@@ -8,6 +8,7 @@
 #include "gsgpu_dc_hdmi.h"
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_backlight.h"
+#include "gsgpu_helper.h"
 
 static unsigned int
 cal_freq(unsigned int pixclock_khz, struct pixel_clock *pll_config)
@@ -591,9 +592,21 @@ static enum drm_mode_status gsgpu_dc_mode_valid(struct drm_crtc *crtc,
 	return MODE_OK;
 }
 
+static bool gsgpu_crtc_helper_scanout_position(struct drm_crtc *crtc,
+					bool in_vblank_irq, int *vpos,
+					int *hpos, ktime_t *stime, ktime_t *etime,
+					const struct drm_display_mode *mode)
+{
+	struct drm_device *dev = crtc->dev;
+	unsigned int pipe = crtc->index;
+
+	return gsgpu_display_get_crtc_scanoutpos(dev, pipe, 0, vpos, hpos, stime, etime, mode);
+}
+
 static const struct drm_crtc_helper_funcs gsgpu_dc_crtc_helper_funcs = {
 	.atomic_check = crtc_helper_atomic_check,
 	.mode_valid = gsgpu_dc_mode_valid,
+	lg_get_scanout_position_setting(gsgpu_crtc_helper_scanout_position)
 };
 
 static inline int dc_set_vblank(struct drm_crtc *crtc, bool enable)

@@ -84,3 +84,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_connector_for_each_possible_encoder
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_attach
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_priority
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_entity_init
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_crtc_helper_funcs

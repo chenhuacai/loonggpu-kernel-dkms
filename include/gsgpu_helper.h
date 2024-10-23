@@ -292,4 +292,10 @@ static inline int lg_drm_bridge_attach(struct drm_encoder *encoder,
 #define lg_bridge_phy_attach_args struct drm_bridge *bridge
 #endif
 
+#if defined(LG_DRM_CRTC_HELPER_FUNCS_HAS_GET_SCANOUT_POSITION)
+#define lg_get_scanout_position_setting(func) .get_scanout_position = func
+#else
+#define lg_get_scanout_position_setting(func)
+#endif
+
 #endif /* __GSGPU_HELPER_H__ */

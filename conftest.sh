@@ -941,6 +941,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_ENTITY_INIT_HAS_PRIORITY_ARG" "" "types"
         ;;
 
+	drm_crtc_helper_funcs)
+            #
+            # Determine if drm_crtc_helper_funcs structure contains the get_scanout_position argument.
+            #
+            # Changed by commit f1e2b6371c12aec5e772e5fdedaa4455c20a787f ("drm:
+            # Add get_scanout_position() to struct drm_crtc_helper_funcs") in v5.6-rc2
+            #
+            CODE="
+            #include <drm/drm_modeset_helper_vtables.h>
+            #include <linux/types.h>
+            int conftest_drm_crtc_helper_funcs(struct drm_crtc_helper_funcs *crtc_helper) {
+                return offsetof(struct drm_crtc_helper_funcs, get_scanout_position);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_CRTC_HELPER_FUNCS_HAS_GET_SCANOUT_POSITION" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
