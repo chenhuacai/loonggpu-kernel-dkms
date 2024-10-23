@@ -917,10 +917,10 @@ compile_test() {
             #
             CODE="
             #include <drm/drm_gem.h>
-            void conftest_drm_gem_object_put(struct drm_gem_object *obj) {
-                drm_gem_object_put_unlocked(gobj);
+            void conftest_drm_gem_object_put(void) {
+                drm_gem_object_put_unlocked();
             }"
-            compile_check_conftest "$CODE" "LG_DRM_GEM_OBJECT_PUT_UNLOCKED" "" "types"
+            compile_check_conftest "$CODE" "LG_DRM_GEM_OBJECT_PUT_UNLOCKED" "" "functions"
         ;;
 
         uts_release)

@@ -66,6 +66,7 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_fb_helper_fill_info
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_gem_dmabuf_kmap
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_need_swiotlb
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += mmu_notifier_put
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_gem_object_put
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers
@@ -82,4 +83,3 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += loongson_screen_state
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_connector_for_each_possible_encoder
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_funcs
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_attach
-LG_CONFTEST_TYPE_COMPILE_TESTS += drm_gem_object_put
