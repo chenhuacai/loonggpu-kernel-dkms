@@ -921,6 +921,26 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_GEM_OBJECT_PUT_UNLOCKED" "" "functions"
         ;;
 
+        drm_sched_entity_init)
+            #
+            # Determine if drm_sched_entity_init function contains the priority argument.
+            #
+            # Changed by commit b3ac17667f115e64c67ea6101fc814f47134b530 ("drm/scheduler:
+            # rework entity creation") in v5.6.
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            #include <linux/types.h>
+            int conftest_drm_sched_entity_init(struct drm_sched_entity *entity,
+                                               enum drm_sched_priority priority,
+                                               struct drm_gpu_scheduler **sched_list,
+                                               unsigned int num_sched_list,
+                                               atomic_t *guilty) {
+                return drm_sched_entity_init(entity, priority, sched_list, num_sched_list, guilty);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_ENTITY_INIT_HAS_PRIORITY_ARG" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

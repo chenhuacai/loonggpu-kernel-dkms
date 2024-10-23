@@ -2186,6 +2186,7 @@ int gsgpu_vm_init(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 	unsigned ring_instance;
 	struct gsgpu_ring *ring;
 	struct drm_sched_rq *rq;
+	struct drm_gpu_scheduler *sched;
 	unsigned long size;
 	u64 flags;
 	int r;
@@ -2205,7 +2206,9 @@ int gsgpu_vm_init(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 	ring_instance %= ldev->vm_manager.vm_pte_num_rings;
 	ring = ldev->vm_manager.vm_pte_rings[ring_instance];
 	rq = &ring->sched.sched_rq[DRM_SCHED_PRIORITY_KERNEL];
-	r = drm_sched_entity_init(&vm->entity, &rq, 1, NULL);
+	sched = &ring->sched;
+	r = lg_drm_sched_entity_init(&vm->entity, DRM_SCHED_PRIORITY_KERNEL,
+				  &sched, 1, &rq, 1, NULL);
 	if (r)
 		return r;
 
