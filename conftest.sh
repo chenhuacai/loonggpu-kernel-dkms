@@ -988,6 +988,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_I2C_NEW_DEVICE" "" "functions"
         ;;
 
+        drm_fb_helper_init_has_max_conn_count)
+            #
+            # Determine if drm_fb_helper_init function has max_conn_count.
+            #
+            # Changed by commit 2dea2d1182179e7dded5352d3ed9f84ad3945b93 ("drm:
+            # Remove unused arg from drm_fb_helper_init") in v5.6-rc5
+            #
+            CODE="
+            #include <drm/drm_fb_helper.h>
+            #include <drm/drm_device.h>
+            int conftest_drm_fb_helper_init_has_max_conn_count(struct drm_device *dev,
+                                                               struct drm_fb_helper *fb_helper,
+                                                               int max_conn_count) {
+                return drm_fb_helper_init(dev, fb_helper, max_conn_count);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_FB_HELP_INIT_HAS_MAX_CONN_COUNT" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

@@ -9,6 +9,7 @@
 #include <drm/drm_file.h>
 #include <drm/drm_bridge.h>
 #include <drm/drm_vblank.h>
+#include <drm/drm_fb_helper.h>
 #include "gsgpu.h"
 
 /*
@@ -318,5 +319,16 @@ static inline int lg_drm_bridge_attach(struct drm_encoder *encoder,
 #define lg_drm_driver_get_scanout_position_setting(func)
 #define lg_drm_driver_get_vblank_counter_setting(func)
 #endif
+
+static inline int lg_drm_fb_helper_init(struct drm_device *dev,
+					struct drm_fb_helper *fb_helper,
+					int max_conn_count)
+{
+#if defined(LG_DRM_FB_HELP_INIT_HAS_MAX_CONN_COUNT)
+	return drm_fb_helper_init(dev, fb_helper, max_conn_count);
+#else
+	return drm_fb_helper_init(dev, fb_helper);
+#endif
+}
 
 #endif /* __GSGPU_HELPER_H__ */

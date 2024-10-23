@@ -311,14 +311,13 @@ int gsgpu_fbdev_init(struct gsgpu_device *adev)
 	drm_fb_helper_prepare(adev->ddev, &rfbdev->helper,
 			&gsgpu_fb_helper_funcs);
 
-	ret = drm_fb_helper_init(adev->ddev, &rfbdev->helper,
+	ret = lg_drm_fb_helper_init(adev->ddev, &rfbdev->helper,
 				 GSGPUFB_CONN_LIMIT);
 	if (ret) {
 		kfree(rfbdev);
 		return ret;
 	}
 
-	drm_fb_helper_single_add_all_connectors(&rfbdev->helper);
 	drm_fb_helper_initial_config(&rfbdev->helper, bpp_sel);
 
 	return 0;
