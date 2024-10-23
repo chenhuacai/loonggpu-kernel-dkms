@@ -1,4 +1,3 @@
-#include <drm/drmP.h>
 #include "gsgpu.h"
 #include "gsgpu_drm.h"
 #include "gsgpu_sched.h"
@@ -6,7 +5,8 @@
 #include <linux/vga_switcheroo.h>
 #include <linux/slab.h>
 #include <linux/pm_runtime.h>
-
+#include <linux/pci.h>
+#include <drm/drm_debugfs.h>
 /**
  * gsgpu_driver_unload_kms - Main unload function for KMS.
  *

@@ -1,8 +1,12 @@
-#include <drm/drmP.h>
+#include "gsgpu.h"
 #include "gsgpu_drm.h"
 #include <drm/drm_gem.h>
 #include "gsgpu_drv.h"
 
+#include <linux/pci.h>
+#include <drm/drm_file.h>
+#include <drm/drm_drv.h>
+#include <drm/drm_device.h>
 #include <drm/drm_pciids.h>
 #include <linux/console.h>
 #include <linux/module.h>
@@ -10,7 +14,6 @@
 #include <linux/vga_switcheroo.h>
 #include <drm/drm_crtc_helper.h>
 
-#include "gsgpu.h"
 #include "gsgpu_irq.h"
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_dc_reg.h"

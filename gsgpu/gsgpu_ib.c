@@ -1,8 +1,8 @@
 #include <linux/seq_file.h>
 #include <linux/slab.h>
-#include <drm/drmP.h>
-#include "gsgpu_drm.h"
+#include <drm/drm_debugfs.h>
 #include "gsgpu.h"
+#include "gsgpu_drm.h"
 
 #define GSGPU_IB_TEST_TIMEOUT	msecs_to_jiffies(1000)
 

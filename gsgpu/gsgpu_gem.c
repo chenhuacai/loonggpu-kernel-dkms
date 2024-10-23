@@ -1,8 +1,11 @@
 #include <linux/ktime.h>
+#include <linux/module.h>
 #include <linux/pagemap.h>
-#include <drm/drmP.h>
-#include "gsgpu_drm.h"
+#include <linux/pci.h>
+#include <linux/dma-buf.h>
+#include <drm/drm_debugfs.h>
 #include "gsgpu.h"
+#include "gsgpu_drm.h"
 #include "gsgpu_display.h"
 #include "gsgpu_helper.h"
 

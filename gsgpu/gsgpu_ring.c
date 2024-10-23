@@ -1,9 +1,8 @@
 #include <linux/seq_file.h>
 #include <linux/slab.h>
 #include <linux/debugfs.h>
-#include <drm/drmP.h>
-#include "gsgpu_drm.h"
 #include "gsgpu.h"
+#include "gsgpu_drm.h"
 
 /*
  * Rings

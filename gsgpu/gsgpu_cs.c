@@ -1,9 +1,9 @@
 #include <linux/pagemap.h>
+#include <linux/file.h>
 #include <linux/sync_file.h>
-#include <drm/drmP.h>
+#include "gsgpu.h"
 #include "gsgpu_drm.h"
 #include <drm/drm_syncobj.h>
-#include "gsgpu.h"
 #include "gsgpu_vm_it.h"
 #include "gsgpu_trace.h"
 #include "gsgpu_gmc.h"

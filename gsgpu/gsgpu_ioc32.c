@@ -1,6 +1,6 @@
 #include <linux/compat.h>
 
-#include <drm/drmP.h>
+#include "gsgpu.h"
 #include "gsgpu_drm.h"
 #include "gsgpu_drv.h"
 

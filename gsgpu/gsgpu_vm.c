@@ -1,9 +1,8 @@
 #include <linux/dma-fence-array.h>
 #include <linux/interval_tree_generic.h>
 #include <linux/idr.h>
-#include <drm/drmP.h>
-#include "gsgpu_drm.h"
 #include "gsgpu.h"
+#include "gsgpu_drm.h"
 #include "gsgpu_trace.h"
 #include "gsgpu_vm_it.h"
 #include "gsgpu_gmc.h"

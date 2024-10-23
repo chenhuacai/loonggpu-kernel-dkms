@@ -1,10 +1,10 @@
 #include <linux/list.h>
 #include <linux/slab.h>
-#include <drm/drmP.h>
+#include <linux/dma-buf.h>
+#include "gsgpu.h"
 #include "gsgpu_drm.h"
 #include <drm/drm_cache.h>
 #include <asm/dma.h>
-#include "gsgpu.h"
 #include "gsgpu_trace.h"
 
 /**

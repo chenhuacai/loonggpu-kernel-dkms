@@ -1,6 +1,8 @@
 #include <linux/pm_runtime.h>
+#include <linux/pci.h>
 
-#include <drm/drmP.h>
+#include "gsgpu.h"
+#include <drm/drm_vblank.h>
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_edid.h>
 #include <drm/drm_gem_framebuffer_helper.h>
@@ -8,7 +10,6 @@
 #include "gsgpu_drm.h"
 #include <linux/dma-buf.h>
 
-#include "gsgpu.h"
 #include "gsgpu_display.h"
 
 static void gsgpu_display_flip_callback(struct dma_fence *f,

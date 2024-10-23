@@ -1,7 +1,7 @@
-#include <drm/drmP.h>
-#include "gsgpu_drm.h"
 #include "gsgpu.h"
+#include "gsgpu_drm.h"
 #include "gsgpu_hw_sema.h"
+#include <drm/drm_debugfs.h>
 
 
 static void gsgpu_sema_reset(struct gsgpu_device *adev, unsigned id)

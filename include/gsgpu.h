@@ -1,6 +1,7 @@
 #ifndef __GSGPU_H__
 #define __GSGPU_H__
 
+#include "conftest.h"
 #include <linux/atomic.h>
 #include <linux/wait.h>
 #include <linux/list.h>
@@ -8,6 +9,8 @@
 #include <linux/rbtree.h>
 #include <linux/hashtable.h>
 #include <linux/dma-fence.h>
+#include <linux/pci.h>
+#include <linux/aer.h>
 
 #include <drm/ttm/ttm_bo_api.h>
 #include <drm/ttm/ttm_bo_driver.h>
@@ -15,12 +18,15 @@
 #include <drm/ttm/ttm_module.h>
 #include <drm/ttm/ttm_execbuf_util.h>
 
+#if defined (LG_DRM_DRMP_H_PRESENT)
 #include <drm/drmP.h>
+#endif
 #include <drm/drm_gem.h>
 #include "gsgpu_drm.h"
+#include <drm/drm_gem.h>
+#include <drm/drm_ioctl.h>
 #include <drm/gpu_scheduler.h>
 
-#include "conftest.h"
 #include "gsgpu_shared.h"
 #include "gsgpu_mode.h"
 #include "gsgpu_ih.h"

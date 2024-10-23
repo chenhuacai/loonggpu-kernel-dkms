@@ -1,6 +1,5 @@
-#include <drm/drmP.h>
-#include <drm/drm_auth.h>
 #include "gsgpu.h"
+#include <drm/drm_auth.h>
 #include "gsgpu_sched.h"
 
 static int gsgpu_ctx_priority_permit(struct drm_file *filp,

@@ -4,7 +4,7 @@
 #include <linux/kref.h>
 #include <linux/slab.h>
 #include <linux/firmware.h>
-#include <drm/drmP.h>
+#include <drm/drm_debugfs.h>
 #include "gsgpu.h"
 #include "gsgpu_trace.h"
 

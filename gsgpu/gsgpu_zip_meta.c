@@ -1,6 +1,5 @@
-#include <drm/drmP.h>
-#include "gsgpu_drm.h"
 #include "gsgpu.h"
+#include "gsgpu_drm.h"
 
 /*
  * TODO write some description

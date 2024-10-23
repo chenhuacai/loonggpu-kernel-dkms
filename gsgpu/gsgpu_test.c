@@ -1,6 +1,5 @@
-#include <drm/drmP.h>
-#include "gsgpu_drm.h"
 #include "gsgpu.h"
+#include "gsgpu_drm.h"
 
 /* Test BO GTT->VRAM and VRAM->GTT GPU copies across the whole GTT aperture */
 static void gsgpu_do_test_moves(struct gsgpu_device *adev)

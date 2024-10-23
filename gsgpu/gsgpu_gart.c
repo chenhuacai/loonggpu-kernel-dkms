@@ -1,7 +1,6 @@
-#include <drm/drmP.h>
-#include "gsgpu_drm.h"
-
+#include <linux/pci.h>
 #include "gsgpu.h"
+#include "gsgpu_drm.h"
 
 /*
  * GART

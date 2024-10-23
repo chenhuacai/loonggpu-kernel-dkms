@@ -1,6 +1,10 @@
 #include <linux/kthread.h>
-#include <drm/drmP.h>
 #include <linux/debugfs.h>
+#include <linux/pci.h>
+#include <linux/uaccess.h>
+#include <linux/pm_runtime.h>
+#include <linux/poll.h>
+#include <drm/drm_debugfs.h>
 #include "gsgpu.h"
 
 /**

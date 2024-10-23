@@ -1,11 +1,13 @@
 #include <linux/irq.h>
 #include <linux/pm_runtime.h>
+#include <linux/pci.h>
 
-#include <drm/drmP.h>
+#include "gsgpu.h"
+#include <drm/drm_irq.h>
+#include <drm/drm_vblank.h>
 #include <drm/drm_crtc_helper.h>
 #include "gsgpu_drm.h"
 
-#include "gsgpu.h"
 #include "gsgpu_ih.h"
 #include "gsgpu_trace.h"
 #include "gsgpu_dc_irq.h"

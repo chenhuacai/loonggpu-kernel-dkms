@@ -2,7 +2,7 @@
 #include <linux/kthread.h>
 #include <linux/console.h>
 #include <linux/slab.h>
-#include <drm/drmP.h>
+#include "gsgpu.h"
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_atomic_helper.h>
 #include "gsgpu_drm.h"
@@ -10,7 +10,6 @@
 #include <linux/vga_switcheroo.h>
 #include <linux/efi.h>
 #include <loongson-pch.h>
-#include "gsgpu.h"
 #include "gsgpu_trace.h"
 #include "gsgpu_cp.h"
 #include "gsgpu_common.h"
