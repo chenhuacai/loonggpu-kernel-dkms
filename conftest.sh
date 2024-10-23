@@ -973,6 +973,21 @@ compile_test() {
         ;;
 
 
+	i2c_new_device)
+            #
+            # Determine if i2c_new_device function exists.
+            #
+            # Changed by commit 390fd0475af565d2fc31de98fcc84f3c2922e008 ("i2c:
+            # remove deprecated i2c_new_device API") in v5.7-rc1
+            #
+            CODE="
+            #include <linux/i2c.h>
+            extern struct i2c_client *conftest_i2c_new_device(void) {
+                return i2c_new_device();
+            }"
+            compile_check_conftest "$CODE" "LG_I2C_NEW_DEVICE" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

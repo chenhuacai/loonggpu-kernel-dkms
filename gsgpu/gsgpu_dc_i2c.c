@@ -10,6 +10,7 @@
 #include "gsgpu_dc_i2c.h"
 #include "gsgpu_dc_hdmi.h"
 #include "gsgpu_dc_reg.h"
+#include "gsgpu_helper.h"
 
 static void dc_gpio_set_dir(struct gsgpu_device *adev,
 			    unsigned int pin, int input)
@@ -310,7 +311,7 @@ static int gsgpu_dc_i2c_init(struct gsgpu_device *adev,
 		goto out_free;
 	}
 
-	ddc_client = i2c_new_device(&i2c->adapter, &ddc_info);
+	ddc_client = lg_i2c_new_device(&i2c->adapter, &ddc_info);
 	if (IS_ERR(ddc_client)) {
 		ret = PTR_ERR(ddc_client);
 		DRM_ERROR("Failed to create standard ddc client\n");
@@ -382,7 +383,7 @@ static int gsgpu_dc_gpio_init(struct gsgpu_device *adev,
 	i2c_algo_data->data = i2c;
 	i2c_set_adapdata(&i2c->adapter, i2c);
 
-	ddc_client = i2c_new_device(&i2c->adapter, &ddc_info);
+	ddc_client = lg_i2c_new_device(&i2c->adapter, &ddc_info);
 	if (IS_ERR(ddc_client)) {
 		ret = PTR_ERR(ddc_client);
 		DRM_ERROR("Failed to create standard ddc client\n");

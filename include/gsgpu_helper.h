@@ -265,6 +265,16 @@ static inline void lg_loongson_screen_state(int state)
 	drm_connector_for_each_possible_encoder(connector, encoder)
 #endif
 
+static inline struct i2c_client *lg_i2c_new_device(struct i2c_adapter *adap,
+						   struct i2c_board_info const *info)
+{
+#if defined(LG_I2C_NEW_DEVICE)
+	return i2c_new_device(adap, info);
+#else
+	return i2c_new_client_device(adap, info);
+#endif
+}
+
 static inline void lg_drm_gem_object_put(struct drm_gem_object *gobj)
 {
 #if defined(LG_DRM_GEM_OBJECT_PUT_UNLOCKED)
