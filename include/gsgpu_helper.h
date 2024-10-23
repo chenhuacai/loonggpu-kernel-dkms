@@ -339,4 +339,15 @@ static inline struct rw_semaphore *lg_mm_struct_get_sem(struct mm_struct *mm)
 	return &mm->mmap_sem;
 #endif
 }
+
+static inline struct sg_table *lg_drm_prime_pages_to_sg(struct drm_device *dev,
+                                        struct page **pages, unsigned int nr_pages)
+{
+#if defined(LG_DRM_PRIME_PAGES_TO_SG_HAS_DRM_DEVICE)
+	return drm_prime_pages_to_sg(dev, pages, nr_pages);
+#else
+	return drm_prime_pages_to_sg(pages, nr_pages);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

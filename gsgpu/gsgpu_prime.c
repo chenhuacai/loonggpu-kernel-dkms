@@ -20,7 +20,7 @@ struct sg_table *gsgpu_gem_prime_get_sg_table(struct drm_gem_object *obj)
 	struct gsgpu_bo *bo = gem_to_gsgpu_bo(obj);
 	int npages = bo->tbo.num_pages;
 
-	return drm_prime_pages_to_sg(bo->tbo.ttm->pages, npages);
+	return lg_drm_prime_pages_to_sg(obj->dev, bo->tbo.ttm->pages, npages);
 }
 
 /**

@@ -89,3 +89,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_entity_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_crtc_helper_funcs
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_get_vblank_timestamp
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_fb_helper_init_has_max_conn_count
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_prime_pages_to_sg

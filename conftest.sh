@@ -1021,6 +1021,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_MM_STRUCT_HAS_MMAP_LOCK" "" "types"
         ;;
 
+        drm_prime_pages_to_sg)
+            #
+            # Determine if drm_prime_pages_to_sg function contains the drm_device argument.
+            #
+            # Changed by commit 707d561f77b5e2a6f90c9786bee44ee7a8dedc7e ("drm:
+            # allow limiting the scatter list size") in v5.9-rc4
+            #
+            CODE="
+            #include <drm/drm_prime.h>
+            int conftest_drm_prime_pages_to_sg(struct drm_device *dev,
+                                               struct page **pages,
+                                               unsigned int nr_pages)
+            {
+                return drm_prime_pages_to_sg(dev, pages, nr_pages);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_PRIME_PAGES_TO_SG_HAS_DRM_DEVICE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
