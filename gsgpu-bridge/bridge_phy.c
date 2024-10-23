@@ -170,7 +170,25 @@ void bridge_phy_mode_set(struct gsgpu_bridge_phy *phy,
 	__bridge_phy_mode_set(phy, mode, adj_mode);
 }
 
+/*
+ * +++ enum drm_bridge_attach_flags {
+ * +++     DRM_BRIDGE_ATTACH_NO_CONNECTOR = BIT(0),
+ * +++ }
+ *
+ * struct drm_bridge_funcs {
+ * ...
+ * --- int (*attach)(struct drm_bridge *bridge);
+ * +++ int (*attach)(struct drm_bridge *bridge,
+ * +++               enum drm_bridge_attach_flags flags);
+ * ...
+ * }
+ */
+#if defined(LG_DRM_BRIDGE_FUNCS_ATTACH_HAS_FLAGS_ATTR)
+static int bridge_phy_attach(struct drm_bridge *bridge,
+			enum drm_bridge_attach_flags flags)
+#else
 static int bridge_phy_attach(struct drm_bridge *bridge)
+#endif
 {
 	struct gsgpu_bridge_phy *phy = to_bridge_phy(bridge);
 	struct gsgpu_connector *lconnector;
@@ -248,7 +266,16 @@ static int bridge_phy_bind(struct gsgpu_bridge_phy *phy)
 
 	phy->bridge.funcs = &bridge_funcs;
 	drm_bridge_add(&phy->bridge);
+/*
+ * int drm_bridge_attach(struct drm_encoder *encoder, struct drm_bridge *bridge,
+ *                       struct drm_bridge *previous,
+ * ---                   enum drm_bridge_attach_flags flags)
+ */
+#if defined(LG_DRM_BRIDGE_ATTACH_HAS_FLAGS_ARG)
+	ret = drm_bridge_attach(phy->encoder, &phy->bridge, NULL, 0);
+#else
 	ret = drm_bridge_attach(phy->encoder, &phy->bridge, NULL);
+#endif
 	if (ret) {
 		DRM_ERROR("[Bridge_phy] %s Failed to attach phy ret %d\n",
 			  phy->res->chip_name, ret);
