@@ -629,6 +629,14 @@ static void dc_disable_vblank(struct drm_crtc *crtc)
 	dc_set_vblank(crtc, false);
 }
 
+static u32 gsgpu_get_vblank_counter_crtc(struct drm_crtc *crtc)
+{
+	struct drm_device *dev = crtc->dev;
+	unsigned int pipe = crtc->index;
+
+	return gsgpu_get_vblank_counter_kms(dev, pipe);
+}
+
 static const struct drm_crtc_funcs gsgpu_dc_crtc_funcs = {
 	.set_config = drm_atomic_helper_set_config,
 	.page_flip = drm_atomic_helper_page_flip,
@@ -638,6 +646,7 @@ static const struct drm_crtc_funcs gsgpu_dc_crtc_funcs = {
 	.atomic_destroy_state = drm_atomic_helper_crtc_destroy_state,
 	.enable_vblank = dc_enable_vblank,
 	.disable_vblank = dc_disable_vblank,
+	.get_vblank_counter = gsgpu_get_vblank_counter_crtc
 };
 
 int gsgpu_dc_crtc_init(struct gsgpu_device *adev,

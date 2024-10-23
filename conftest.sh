@@ -957,6 +957,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_CRTC_HELPER_FUNCS_HAS_GET_SCANOUT_POSITION" "" "types"
         ;;
 
+	drm_driver_has_get_vblank_timestamp)
+            #
+            # Determine if drm_driver has get_vblank_timestamp.
+            #
+            # Changed by commit f397d66b31ab4f1380d3f31e2770e160a3e5a73b ("drm:
+            # Clean-up VBLANK-related callbacks in struct drm_driver") in v5.6-rc1
+            #
+            CODE="
+            #include <drm/drm_drv.h>
+            int conftest_drm_driver_has_get_vblank_timestamp(void) {
+                return offsetof(struct drm_driver, get_vblank_timestamp);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_HAS_GET_VBLANK_TIMESTAMP" "" "types"
+        ;;
+
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

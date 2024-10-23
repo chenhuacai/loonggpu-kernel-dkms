@@ -8,6 +8,7 @@
 #include <drm/drm_cache.h>
 #include <drm/drm_file.h>
 #include <drm/drm_bridge.h>
+#include <drm/drm_vblank.h>
 #include "gsgpu.h"
 
 /*
@@ -296,6 +297,16 @@ static inline int lg_drm_bridge_attach(struct drm_encoder *encoder,
 #define lg_get_scanout_position_setting(func) .get_scanout_position = func
 #else
 #define lg_get_scanout_position_setting(func)
+#endif
+
+#if defined(LG_DRM_DRIVER_HAS_GET_VBLANK_TIMESTAMP)
+#define lg_drm_driver_get_vblank_timestamp_setting() .get_vblank_timestamp = drm_calc_vbltimestamp_from_scanoutpos,
+#define lg_drm_driver_get_scanout_position_setting(func) .get_scanout_position = func,
+#define lg_drm_driver_get_vblank_counter_setting(func)   .get_vblank_counter = func,
+#else
+#define lg_drm_driver_get_vblank_timestamp_setting(func)
+#define lg_drm_driver_get_scanout_position_setting(func)
+#define lg_drm_driver_get_vblank_counter_setting(func)
 #endif
 
 #endif /* __GSGPU_HELPER_H__ */

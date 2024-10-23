@@ -543,9 +543,9 @@ static struct drm_driver kms_driver = {
 	.postclose = gsgpu_driver_postclose_kms,
 	.lastclose = gsgpu_driver_lastclose_kms,
 	.unload = gsgpu_driver_unload_kms,
-	.get_vblank_counter = gsgpu_get_vblank_counter_kms,
-	.get_vblank_timestamp = drm_calc_vbltimestamp_from_scanoutpos,
-	.get_scanout_position = gsgpu_get_crtc_scanout_position,
+	lg_drm_driver_get_vblank_counter_setting(gsgpu_get_vblank_counter_kms)
+	lg_drm_driver_get_vblank_timestamp_setting()
+	lg_drm_driver_get_scanout_position_setting(gsgpu_get_crtc_scanout_position)
 	.irq_handler = gsgpu_irq_handler,
 	.ioctls = gsgpu_ioctls_kms,
 	.gem_free_object_unlocked = gsgpu_gem_object_free,
