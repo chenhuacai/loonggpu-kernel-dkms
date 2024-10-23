@@ -331,4 +331,12 @@ static inline int lg_drm_fb_helper_init(struct drm_device *dev,
 #endif
 }
 
+static inline struct rw_semaphore *lg_mm_struct_get_sem(struct mm_struct *mm)
+{
+#if defined(LG_MM_STRUCT_HAS_MMAP_LOCK)
+	return &mm->mmap_lock;
+#else
+	return &mm->mmap_sem;
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

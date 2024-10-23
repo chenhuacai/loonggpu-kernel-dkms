@@ -4,6 +4,7 @@
 #include <linux/interval_tree.h>
 #include "gsgpu.h"
 #include <drm/drm.h>
+#include "gsgpu_helper.h"
 
 
 /**
@@ -295,7 +296,7 @@ struct gsgpu_mn *gsgpu_mn_get(struct gsgpu_device *adev,
 	int r;
 
 	mutex_lock(&adev->mn_lock);
-	if (down_write_killable(&mm->mmap_sem)) {
+	if (down_write_killable(lg_mm_struct_get_sem(mm))) {
 		mutex_unlock(&adev->mn_lock);
 		return ERR_PTR(-EINTR);
 	}
@@ -326,13 +327,13 @@ struct gsgpu_mn *gsgpu_mn_get(struct gsgpu_device *adev,
 	hash_add(adev->mn_hash, &amn->node, GSGPU_MN_KEY(mm, type));
 
 release_locks:
-	up_write(&mm->mmap_sem);
+	up_write(lg_mm_struct_get_sem(mm));
 	mutex_unlock(&adev->mn_lock);
 
 	return amn;
 
 free_amn:
-	up_write(&mm->mmap_sem);
+	up_write(lg_mm_struct_get_sem(mm));
 	mutex_unlock(&adev->mn_lock);
 	kfree(amn);
 

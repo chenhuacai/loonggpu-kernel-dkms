@@ -696,7 +696,7 @@ int gsgpu_ttm_tt_get_user_pages(struct ttm_tt *ttm, struct page **pages)
 	if (!(gtt->userflags & GSGPU_GEM_USERPTR_READONLY))
 		flags |= FOLL_WRITE;
 
-	down_read(&mm->mmap_sem);
+	down_read(lg_mm_struct_get_sem(mm));
 
 	if (gtt->userflags & GSGPU_GEM_USERPTR_ANONONLY) {
 		/*
@@ -708,7 +708,7 @@ int gsgpu_ttm_tt_get_user_pages(struct ttm_tt *ttm, struct page **pages)
 
 		vma = find_vma(mm, gtt->userptr);
 		if (!vma || vma->vm_file || vma->vm_end < end) {
-			up_read(&mm->mmap_sem);
+			up_read(lg_mm_struct_get_sem(mm));
 			return -EPERM;
 		}
 	}
@@ -743,12 +743,12 @@ int gsgpu_ttm_tt_get_user_pages(struct ttm_tt *ttm, struct page **pages)
 
 	} while (pinned < ttm->num_pages);
 
-	up_read(&mm->mmap_sem);
+	up_read(lg_mm_struct_get_sem(mm));
 	return 0;
 
 release_pages:
 	release_pages(pages, pinned);
-	up_read(&mm->mmap_sem);
+	up_read(lg_mm_struct_get_sem(mm));
 	return r;
 }
 

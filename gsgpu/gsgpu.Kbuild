@@ -57,6 +57,7 @@ $(obj)/$(GSGPU_INTERFACE): $(addprefix $(obj)/,$(GSGPU_OBJECTS))
 LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_OBJECTS)
 LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_BRIDGE_OBJECTS)
 
+LG_CONFTEST_TYPE_COMPILE_TESTS += mm_struct_has_mmap_lock
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_prime_flag_present
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_irq_shared_flag_present
 

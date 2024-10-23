@@ -1006,6 +1006,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_FB_HELP_INIT_HAS_MAX_CONN_COUNT" "" "types"
         ;;
 
+        mm_struct_has_mmap_lock)
+            #
+            # Determine if mm_struct has mmap_lock.
+            #
+            # Changed by commit da1c55f1b272f4bd54671d459b39ea7b54944ef9 ("mmap locking API:
+            # rename mmap_sem to mmap_lock") in v5.8-rc1
+            #
+            CODE="
+            #include <linux/mm_types.h>
+            int conftest_mm_struct_has_mmap_lock(void) {
+                return offsetof (struct mm_struct, mmap_lock);
+            }"
+            compile_check_conftest "$CODE" "LG_MM_STRUCT_HAS_MMAP_LOCK" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
