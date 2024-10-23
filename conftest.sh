@@ -1039,6 +1039,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_PRIME_PAGES_TO_SG_HAS_DRM_DEVICE" "" "types"
         ;;
 
+        ttm_fbdev_mmap)
+            #
+            # Determine if ttm_fbdev_mmap function exists.
+            #
+            # Changed by commit 12067e0e89aa296ce994299aef26eddd612cf3c4 ("drm/ttm:
+            # rename ttm_fbdev_mmap") in v5.4-rc3
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+	    int conftest_ttm_fbdev_mmap(void) {
+		return ttm_fbdev_mmap();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_FBDEV_MMAP" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

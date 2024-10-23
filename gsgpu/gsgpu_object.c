@@ -6,6 +6,7 @@
 #include <drm/drm_cache.h>
 #include <asm/dma.h>
 #include "gsgpu_trace.h"
+#include "gsgpu_helper.h"
 
 /**
  * DOC: gsgpu_object
@@ -1042,7 +1043,7 @@ void gsgpu_bo_fini(struct gsgpu_device *adev)
 int gsgpu_bo_fbdev_mmap(struct gsgpu_bo *bo,
 			     struct vm_area_struct *vma)
 {
-	return ttm_fbdev_mmap(vma, &bo->tbo);
+	return lg_ttm_fbdev_mmap(vma, &bo->tbo);
 }
 
 /**

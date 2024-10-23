@@ -10,6 +10,7 @@
 #include <drm/drm_bridge.h>
 #include <drm/drm_vblank.h>
 #include <drm/drm_fb_helper.h>
+#include <drm/ttm/ttm_bo_api.h>
 #include "gsgpu.h"
 
 /*
@@ -347,6 +348,18 @@ static inline struct sg_table *lg_drm_prime_pages_to_sg(struct drm_device *dev,
 	return drm_prime_pages_to_sg(dev, pages, nr_pages);
 #else
 	return drm_prime_pages_to_sg(pages, nr_pages);
+#endif
+}
+
+static inline int lg_ttm_fbdev_mmap(struct vm_area_struct *vma, struct ttm_buffer_object *bo)
+{
+#if defined(LG_TTM_FBDEV_MMAP)
+	return ttm_fbdev_mmap(vma, bo);
+#else
+	if (vma->vm_pgoff != 0)
+		return -EACCES;
+
+        return ttm_bo_mmap_obj(vma, bo);
 #endif
 }
 
