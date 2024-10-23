@@ -1,0 +1,75 @@
+#ifndef __GSGPU_GTT_MGR_HELPER_H__
+#define __GSGPU_GTT_MGR_HELPER_H__
+
+static inline struct gsgpu_device *lg_gtt_mgr_man_to_adev(lg_ttm_manager_t *man,
+						struct gsgpu_gtt_mgr *gtt_mgr)
+{
+#if defined(LG_TTM_RESOURCE_MANAGER)
+	return container_of(gtt_mgr, struct gsgpu_device, mman.gtt_mgr);
+#else
+	return gsgpu_ttm_adev(man->bdev);
+#endif
+}
+
+static inline void lg_gtt_mgr_set_man_priv(lg_ttm_manager_t *man,
+					   struct gsgpu_gtt_mgr *mgr)
+{
+#if !defined(LG_TTM_RESOURCE_MANAGER)
+	man->priv = mgr;
+#endif
+}
+
+static inline void lg_gtt_mgr_fini_free_mgr(struct gsgpu_gtt_mgr *mgr)
+{
+#if !defined(LG_TTM_RESOURCE_MANAGER)
+	kfree(mgr);
+#endif
+}
+
+#if defined(LG_TTM_RESOURCE_MANAGER)
+#define lg_gtt_mgr_set_funcs	.alloc = gsgpu_gtt_mgr_new, \
+				.free = gsgpu_gtt_mgr_del, \
+				.debug = gsgpu_gtt_mgr_debug
+#else
+#define lg_gtt_mgr_set_funcs	.init = gsgpu_gtt_mgr_init, \
+				.takedown = gsgpu_gtt_mgr_fini, \
+				.get_node = gsgpu_gtt_mgr_new, \
+				.put_node = gsgpu_gtt_mgr_del, \
+				.debug = gsgpu_gtt_mgr_debug
+#endif
+
+static inline lg_ttm_manager_t *lg_bdev_to_ttm_man(struct ttm_bo_device *bdev, int mem_type)
+{
+#if defined(LG_TTM_RESOURCE_MANAGER)
+	return ttm_manager_type(bdev, mem_type);
+#else
+	return &bdev->man[mem_type];
+#endif
+}
+
+static inline uint64_t lg_bdev_to_gpu_offset(struct ttm_bo_device *bdev, int mem_type)
+{
+#if defined(LG_TTM_RESOURCE_MANAGER)
+	return gsgpu_ttm_domain_start(gsgpu_ttm_adev(bdev), mem_type);
+#else
+	return bdev->man[mem_type].gpu_offset;
+#endif
+}
+
+static inline struct gsgpu_gtt_mgr *lg_man_to_gtt_mgr(lg_ttm_manager_t *man)
+{
+#if defined(LG_TTM_RESOURCE_MANAGER)
+	return container_of(man, struct gsgpu_gtt_mgr, manager);
+#else
+	return man->priv;
+#endif
+}
+
+#if defined(LG_TTM_RESOURCE_MANAGER)
+#define lg_gtt_mgr_init_mgr(man, mgr)  mgr = container_of(man, struct gsgpu_gtt_mgr, manager);
+#else
+#define lg_gtt_mgr_init_mgr(man, mgr)	mgr = kzalloc(sizeof(*mgr), GFP_KERNEL); \
+					if (!mgr)                                \
+						return -ENOMEM;
+#endif
+#endif /* __GSGPU_GTT_MGR_HELPER_H__ */
