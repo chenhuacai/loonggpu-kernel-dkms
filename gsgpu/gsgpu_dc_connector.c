@@ -13,24 +13,11 @@
 
 static struct drm_encoder *best_encoder(struct drm_connector *connector)
 {
-	int enc_id = connector->encoder_ids[0];
-	struct drm_mode_object *obj;
 	struct drm_encoder *encoder;
 
-	DRM_DEBUG_DRIVER("Finding the best encoder\n");
-
-	/* pick the encoder ids */
-	if (enc_id) {
-		obj = drm_mode_object_find(connector->dev, NULL, enc_id, DRM_MODE_OBJECT_ENCODER);
-		if (!obj) {
-			DRM_ERROR("Couldn't find a matching encoder for our connector\n");
-			return NULL;
-		}
-		encoder = obj_to_encoder(obj);
+	/* pick the first one */
+	lg_drm_connector_for_each_possible_encoder(connector, encoder)
 		return encoder;
-	}
-
-	DRM_ERROR("No encoder id\n");
 
 	return NULL;
 }
