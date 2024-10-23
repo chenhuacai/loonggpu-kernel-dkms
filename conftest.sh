@@ -908,6 +908,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_BRIDGE_ATTACH_HAS_FLAGS_ARG" "" "types"
         ;;
 
+        drm_gem_object_put)
+            #
+            # Determine if drm_gem_object_put_unlocked() function exist.
+            #
+            # Changed by commit ab15d56e27be47b7feebffd6e8319ece01959fbf ("drm:
+            # remove transient drm_gem_object_put_unlocked()") in v5.8-rc1.
+            #
+            CODE="
+            #include <drm/drm_gem.h>
+            void conftest_drm_gem_object_put(struct drm_gem_object *obj) {
+                drm_gem_object_put_unlocked(gobj);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_GEM_OBJECT_PUT_UNLOCKED" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

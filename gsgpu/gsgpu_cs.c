@@ -27,7 +27,7 @@ static int gsgpu_cs_user_fence_chunk(struct gsgpu_cs_parser *p,
 	lg_ttm_validate_buffer_set_shared(&p->uf_entry.tv, true);
 	p->uf_entry.user_pages = NULL;
 
-	drm_gem_object_put_unlocked(gobj);
+	lg_drm_gem_object_put(gobj);
 
 	size = gsgpu_bo_size(p->uf_entry.robj);
 	if (size != PAGE_SIZE || (data->offset + 8) > size) {

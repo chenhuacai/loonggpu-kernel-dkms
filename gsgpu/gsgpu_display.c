@@ -9,7 +9,7 @@
 #include <drm/drm_fb_helper.h>
 #include "gsgpu_drm.h"
 #include <linux/dma-buf.h>
-
+#include "gsgpu_helper.h"
 #include "gsgpu_display.h"
 
 static void gsgpu_display_flip_callback(struct dma_fence *f,
@@ -319,14 +319,14 @@ gsgpu_display_user_framebuffer_create(struct drm_device *dev,
 
 	gsgpu_fb = kzalloc(sizeof(*gsgpu_fb), GFP_KERNEL);
 	if (gsgpu_fb == NULL) {
-		drm_gem_object_put_unlocked(obj);
+		lg_drm_gem_object_put(obj);
 		return ERR_PTR(-ENOMEM);
 	}
 
 	ret = gsgpu_display_framebuffer_init(dev, gsgpu_fb, mode_cmd, obj);
 	if (ret) {
 		kfree(gsgpu_fb);
-		drm_gem_object_put_unlocked(obj);
+		lg_drm_gem_object_put(obj);
 		return ERR_PTR(ret);
 	}
 

@@ -264,4 +264,12 @@ static inline void lg_loongson_screen_state(int state)
 	drm_connector_for_each_possible_encoder(connector, encoder)
 #endif
 
+static inline void lg_drm_gem_object_put(struct drm_gem_object *gobj)
+{
+#if defined(LG_DRM_GEM_OBJECT_PUT_UNLOCKED)
+	drm_gem_object_put_unlocked(gobj);
+#else
+	drm_gem_object_put(gobj);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

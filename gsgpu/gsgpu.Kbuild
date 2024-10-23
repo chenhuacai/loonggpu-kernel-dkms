@@ -82,3 +82,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += loongson_screen_state
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_connector_for_each_possible_encoder
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_funcs
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_attach
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_gem_object_put
