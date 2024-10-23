@@ -109,5 +109,6 @@ uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
 				 lg_ttm_mem_t *mem);
 int gsgpu_vram_mgr_init(lg_ttm_manager_t *man, unsigned long p_size);
 int gsgpu_gtt_mgr_init(lg_ttm_manager_t *man, unsigned long p_size);
-
+int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man);
+int gsgpu_gtt_mgr_fini(lg_ttm_manager_t *man);
 #endif /* __GSGPU_TTM_H__ */

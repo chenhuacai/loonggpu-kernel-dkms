@@ -1084,6 +1084,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_INIT_MM" "" "functions"
         ;;
 
+        ttm_bo_clean_mm)
+            #
+            # Determine if the ttm_bo_clean_mm function exists.
+            #
+            # Changed by commit 0cf0a7984268c64e906b63a96df3e331ca61f989 ("drm/ttm:
+            # make TTM responsible for cleaning system only") v5.9-rc1
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            int conftest_ttm_bo_clean_mm(void) {
+                return ttm_bo_clean_mm();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_CLEAN_MM" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

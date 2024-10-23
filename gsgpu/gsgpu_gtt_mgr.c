@@ -43,16 +43,22 @@ int gsgpu_gtt_mgr_init(lg_ttm_manager_t *man,
  * Destroy and free the GTT manager, returns -EBUSY if ranges are still
  * allocated inside it.
  */
-static int gsgpu_gtt_mgr_fini(lg_ttm_manager_t *man)
+int gsgpu_gtt_mgr_fini(lg_ttm_manager_t *man)
 {
+	int ret;
 	struct gsgpu_gtt_mgr *mgr = lg_man_to_gtt_mgr(man);
 	struct gsgpu_device *adev = lg_gtt_mgr_man_to_adev(man, mgr);
+
+	ret = lg_gtt_mgr_fini_set_used_clean_list(man, &adev->mman.bdev);
+	if (ret)
+		return ret;
 
 	spin_lock(&mgr->lock);
 	drm_mm_takedown(&mgr->mm);
 	spin_unlock(&mgr->lock);
 	lg_gtt_mgr_fini_free_mgr(mgr);
 	lg_gtt_mgr_set_man_priv(man, NULL);
+	lg_gtt_mgr_fini_clean_up(man, &adev->mman.bdev);
 	return 0;
 }
 

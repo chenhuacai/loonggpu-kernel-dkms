@@ -1663,8 +1663,10 @@ void gsgpu_ttm_fini(struct gsgpu_device *adev)
 		iounmap(adev->mman.aper_base_kaddr);
 	adev->mman.aper_base_kaddr = NULL;
 
-	ttm_bo_clean_mm(&adev->mman.bdev, TTM_PL_VRAM);
-	ttm_bo_clean_mm(&adev->mman.bdev, TTM_PL_TT);
+	lg_gsgpu_vram_mgr_fini(adev);
+	lg_gsgpu_gtt_mgr_fini(adev);
+	lg_ttm_bo_clean_mm(adev, TTM_PL_VRAM);
+	lg_ttm_bo_clean_mm(adev, TTM_PL_TT);
 	ttm_bo_device_release(&adev->mman.bdev);
 	mutex_destroy(&adev->mman.gtt_window_lock);
 	lg_gsgpu_ttm_global_fini(adev);

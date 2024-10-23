@@ -31,15 +31,19 @@ int gsgpu_vram_mgr_init(lg_ttm_manager_t *man,
  * Destroy and free the VRAM manager, returns -EBUSY if ranges are still
  * allocated inside it.
  */
-static int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man)
+int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man)
 {
 	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
+	int ret;
+
+	ret = lg_vram_mgr_fini_clean(man, mgr);
+	if (ret)
+		return ret;
 
 	spin_lock(&mgr->lock);
 	drm_mm_takedown(&mgr->mm);
 	spin_unlock(&mgr->lock);
-	kfree(mgr);
-	man->priv = NULL;
+	lg_vram_mgr_fini_free(man, mgr);
 	return 0;
 }
 

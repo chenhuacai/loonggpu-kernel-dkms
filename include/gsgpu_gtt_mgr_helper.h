@@ -102,4 +102,39 @@ static inline int lg_gtt_mgr_init(struct gsgpu_device *adev, uint64_t gtt_size)
 #endif
 }
 
+static inline int lg_gtt_mgr_fini_set_used_clean_list(lg_ttm_manager_t *man,
+					struct ttm_bo_device *bdev)
+{
+#if !defined(LG_TTM_BO_CLEAN_MM)
+	ttm_resource_manager_set_used(man, false);
+	return ttm_resource_manager_force_list_clean(bdev, man);
+#endif
+	return 0;
+}
+
+static inline void lg_gtt_mgr_fini_clean_up(lg_ttm_manager_t *man,
+					struct ttm_bo_device *bdev)
+{
+#if !defined(LG_TTM_BO_CLEAN_MM)
+	ttm_resource_manager_cleanup(man);
+	ttm_set_driver_manager(bdev, TTM_PL_TT, NULL);
+#endif
+}
+
+static inline void lg_gsgpu_gtt_mgr_fini(struct gsgpu_device *adev)
+{
+#if !defined(LG_TTM_BO_CLEAN_MM)
+	gsgpu_gtt_mgr_fini(&adev->mman.gtt_mgr.manager);
+#endif
+}
+
+static inline void lg_ttm_bo_clean_mm(struct gsgpu_device *adev, int type)
+{
+#if defined(LG_TTM_BO_CLEAN_MM)
+	ttm_bo_clean_mm(&adev->mman.bdev, type);
+#else
+	ttm_range_man_fini(&adev->mman.bdev, type);
+#endif
+}
+
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */
