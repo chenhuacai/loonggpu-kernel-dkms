@@ -150,7 +150,7 @@ static int gsgpu_gtt_mgr_new(lg_ttm_manager_t *man,
 	if ((&tbo->mem == mem || tbo->mem.mem_type != TTM_PL_TT) &&
 	    atomic64_read(&mgr->available) < mem->num_pages) {
 		spin_unlock(&mgr->lock);
-		return 0;
+		return LG_GTT_MGR_NEW_RET_VAL;
 	}
 	atomic64_sub(mem->num_pages, &mgr->available);
 	spin_unlock(&mgr->lock);

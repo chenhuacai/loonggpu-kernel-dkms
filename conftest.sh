@@ -1099,6 +1099,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_CLEAN_MM" "" "functions"
         ;;
 
+        ttm_resource_alloc)
+            #
+            # Determine if the ttm_resource_alloc function exists.
+            #
+            # Changed by commit b2458726b38cb69f3da3677dbdf53e47af0e8792 ("drm/ttm:
+            # give resource functions their own [ch] files") in v5.9-rc1
+            #
+            CODE="
+            #include <drm/ttm/ttm_resource.h>
+            int conftest_ttm_resource_alloc(void) {
+                return ttm_resource_alloc();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_RESOURCE_ALLOC" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

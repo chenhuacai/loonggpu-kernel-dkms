@@ -137,4 +137,10 @@ static inline void lg_ttm_bo_clean_mm(struct gsgpu_device *adev, int type)
 #endif
 }
 
+#if defined(LG_TTM_RESOURCE_ALLOC)
+#define LG_GTT_MGR_NEW_RET_VAL -ENOSPC
+#else
+#define LG_GTT_MGR_NEW_RET_VAL 0
+#endif
+
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */
