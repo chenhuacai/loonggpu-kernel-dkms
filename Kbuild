@@ -255,6 +255,8 @@ LG_HEADER_PRESENCE_TESTS = \
  drm/drm_damage_helper.h \
  drm/ttm/ttm_range_manager.h \
  drm/drm_buddy.h \
+ drm/ttm/ttm_device.h \
+ drm/ttm/ttm_bo_api.h \
  dt-bindings/interconnect/tegra_icc_id.h \
  generated/autoconf.h \
  generated/compile.h \

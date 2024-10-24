@@ -75,9 +75,21 @@ static inline void lg_drm_fb_helper_fill_info(struct fb_info *info,
  * fix case 1/10/13
  */
 static inline int lg_gsgpu_ttm_bo_device_init(struct gsgpu_device *adev,
-					      struct ttm_bo_driver *driver)
+					#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+					      struct ttm_device_funcs *driver
+					#else
+					      struct ttm_bo_driver *driver
+					#endif
+					     )
 {
-#if defined(LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG)
+#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+	return ttm_device_init(&adev->mman.bdev,
+				driver, adev->dev,
+				adev->ddev.anon_inode->i_mapping,
+				adev->ddev.vma_offset_manager,
+				adev->need_swiotlb,
+				dma_addressing_limited(adev->dev));
+#elif defined(LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG)
 	return ttm_bo_device_init(&adev->mman.bdev,
 				  adev->mman.bo_global_ref.ref.object,
 				  driver,
@@ -585,4 +597,51 @@ static inline void lg_spin_lock_glob_lock(struct ttm_bo_global *glob,
 #define lg_setting_dc_destroy  .destroy = dc_plane_destroy
 #endif
 
+#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+#define lg_define_ttm_bo_driver static struct ttm_device_funcs gsgpu_bo_driver = { \
+						.ttm_tt_create = &gsgpu_ttm_tt_create, \
+						.ttm_tt_populate = &gsgpu_ttm_tt_populate, \
+						.ttm_tt_unpopulate = &gsgpu_ttm_tt_unpopulate, \
+						.ttm_tt_destroy = &gsgpu_ttm_backend_destroy, \
+						.eviction_valuable = &gsgpu_ttm_bo_eviction_valuable, \
+						.evict_flags = &gsgpu_evict_flags, \
+						.move = &gsgpu_bo_move, \
+						.io_mem_reserve = &gsgpu_ttm_io_mem_reserve, \
+						.io_mem_pfn = lg_ttm_io_mem_pfn, \
+						.access_memory = &gsgpu_ttm_access_memory, \
+						};
+#else
+#define lg_define_ttm_bo_driver static struct ttm_bo_driver gsgpu_bo_driver = { \
+					.ttm_tt_create = &gsgpu_ttm_tt_create, \
+					.ttm_tt_populate = &gsgpu_ttm_tt_populate, \
+					.ttm_tt_unpopulate = &gsgpu_ttm_tt_unpopulate, \
+					lg_ttm_bo_driver_set_invalidate_caches \
+					lg_ttm_bo_driver_set_init_mem_type \
+					lg_ttm_bo_driver_set_bind_unbind_destroy \
+					.eviction_valuable = gsgpu_ttm_bo_eviction_valuable, \
+					.evict_flags = &gsgpu_evict_flags, \
+					.move = &gsgpu_bo_move, \
+					.verify_access = &gsgpu_verify_access, \
+					.move_notify = &gsgpu_bo_move_notify, \
+					.fault_reserve_notify = &gsgpu_bo_fault_reserve_notify, \
+					.io_mem_reserve = &gsgpu_ttm_io_mem_reserve, \
+					.io_mem_free = &gsgpu_ttm_io_mem_free, \
+					.io_mem_pfn = gsgpu_ttm_io_mem_pfn, \
+					.access_memory = &gsgpu_ttm_access_memory \
+					};
+#endif
+static void lg_gsgpu_ttm_bo_device_fini(struct gsgpu_device *adev)
+{
+#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+	ttm_device_fini(&adev->mman.bdev);
+#else
+	ttm_bo_device_release(&adev->mman.bdev);
+#endif
+}
+
+#if defined(LG_TTM_BO_MMAP) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
+#define lg_set_file_mmap_ops .mmap = gsgpu_mmap,
+#else
+#define lg_set_file_mmap_ops .mmap = drm_gem_mmap,
+#endif
 #endif /* __GSGPU_HELPER_H__ */

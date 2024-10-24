@@ -83,6 +83,7 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_sched_job_arm
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_lock_delayed_workqueue
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_fb_helper_alloc_info
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += pwm_free
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_mmap
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers

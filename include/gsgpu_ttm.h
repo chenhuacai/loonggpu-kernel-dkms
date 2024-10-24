@@ -26,7 +26,11 @@ struct gsgpu_gtt_mgr {
 };
 
 struct gsgpu_mman {
+#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+	struct ttm_device               bdev;
+#else
 	struct ttm_bo_device		bdev;
+#endif
 	bool				mem_global_referenced;
 	bool				initialized;
 	void __iomem			*aper_base_kaddr;

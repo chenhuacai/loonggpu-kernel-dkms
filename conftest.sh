@@ -1752,6 +1752,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_TBO_PIN_COUNT" "" "types"
         ;;
 
+        ttm_bo_mmap)
+            #
+            # Determine if struct ttm_bo_mmap exists.
+            #
+            # Changed by commit a2c0a97b784f837300f7b0869c82ab712c600952 ("drm/
+            # ttm: Remove ttm_bo_mmap() and friends") in 5.13-rc4
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            void conftest_ttm_bo_mmap(void) {
+                ttm_bo_mmap();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_MMAP" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

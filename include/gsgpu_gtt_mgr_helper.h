@@ -43,7 +43,7 @@ static inline void lg_gtt_mgr_fini_free_mgr(struct gsgpu_gtt_mgr *mgr)
 				.debug = gsgpu_gtt_mgr_debug
 #endif
 
-static inline lg_ttm_manager_t *lg_bdev_to_ttm_man(struct ttm_bo_device *bdev, int mem_type)
+static inline lg_ttm_manager_t *lg_bdev_to_ttm_man(lg_ttm_bo_device_arg, int mem_type)
 {
 #if defined(LG_TTM_RESOURCE_MANAGER)
 	return ttm_manager_type(bdev, mem_type);
@@ -52,7 +52,7 @@ static inline lg_ttm_manager_t *lg_bdev_to_ttm_man(struct ttm_bo_device *bdev, i
 #endif
 }
 
-static inline uint64_t lg_bdev_to_gpu_offset(struct ttm_bo_device *bdev, int mem_type)
+static inline uint64_t lg_bdev_to_gpu_offset(lg_ttm_bo_device_arg, int mem_type)
 {
 #if defined(LG_TTM_RESOURCE_MANAGER)
 	return gsgpu_ttm_domain_start(gsgpu_ttm_adev(bdev), mem_type);
@@ -108,7 +108,7 @@ static inline void lg_ttm_resource_manager_init(lg_ttm_manager_t *man,
 }
 
 static inline void lg_gtt_mgr_init_set_man_and_used(lg_ttm_manager_t *man,
-					struct ttm_bo_device *bdev)
+					lg_ttm_bo_device_arg)
 {
 #if !defined(LG_TTM_BO_INIT_MM)
 	ttm_set_driver_manager(bdev, TTM_PL_TT, man);
@@ -126,7 +126,7 @@ static inline int lg_gtt_mgr_init(struct gsgpu_device *adev, uint64_t gtt_size)
 }
 
 static inline int lg_gtt_mgr_fini_set_used_clean_list(lg_ttm_manager_t *man,
-					struct ttm_bo_device *bdev)
+					lg_ttm_bo_device_arg)
 {
 #if !defined(LG_TTM_BO_CLEAN_MM)
 	ttm_resource_manager_set_used(man, false);
@@ -140,7 +140,7 @@ static inline int lg_gtt_mgr_fini_set_used_clean_list(lg_ttm_manager_t *man,
 }
 
 static inline void lg_gtt_mgr_fini_clean_up(lg_ttm_manager_t *man,
-					struct ttm_bo_device *bdev)
+					lg_ttm_bo_device_arg)
 {
 #if !defined(LG_TTM_BO_CLEAN_MM)
 	ttm_resource_manager_cleanup(man);

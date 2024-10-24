@@ -53,6 +53,12 @@
 #include <drm/drm_probe_helper.h>
 #endif
 
+#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+#define lg_ttm_bo_device_arg struct ttm_device *bdev
+#else
+#define lg_ttm_bo_device_arg struct ttm_bo_device *bdev
+#endif
+
 /*
  * Modules parameters.
  */
@@ -1158,7 +1164,7 @@ struct gsgpu_device {
 	bool inited;
 };
 
-static inline struct gsgpu_device *gsgpu_ttm_adev(struct ttm_bo_device *bdev)
+static inline struct gsgpu_device *gsgpu_ttm_adev(lg_ttm_bo_device_arg)
 {
 	return container_of(bdev, struct gsgpu_device, mman.bdev);
 }

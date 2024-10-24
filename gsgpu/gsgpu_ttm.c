@@ -50,7 +50,7 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 static int gsgpu_ttm_debugfs_init(struct gsgpu_device *adev);
 static void gsgpu_ttm_debugfs_fini(struct gsgpu_device *adev);
 
-static int gsgpu_invalidate_caches(struct ttm_bo_device *bdev, uint32_t flags)
+static int gsgpu_invalidate_caches(lg_ttm_bo_device_arg, uint32_t flags)
 {
 	return 0;
 }
@@ -66,7 +66,7 @@ static int gsgpu_invalidate_caches(struct ttm_bo_device *bdev, uint32_t flags)
  * This is called by ttm_bo_init_mm() when a buffer object is being
  * initialized.
  */
-static int gsgpu_init_mem_type(struct ttm_bo_device *bdev, uint32_t type,
+static int gsgpu_init_mem_type(lg_ttm_bo_device_arg, uint32_t type,
 				lg_ttm_manager_t *man)
 {
 	struct gsgpu_device *adev;
@@ -608,7 +608,7 @@ memcpy:
  *
  * Called by ttm_mem_io_reserve() ultimately via ttm_bo_vm_fault()
  */
-static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, lg_ttm_mem_t *mem)
+static int gsgpu_ttm_io_mem_reserve(lg_ttm_bo_device_arg, lg_ttm_mem_t *mem)
 {
 	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(bdev, mem->mem_type);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
@@ -654,7 +654,7 @@ static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, lg_ttm_mem_t *me
 	return 0;
 }
 
-static void gsgpu_ttm_io_mem_free(struct ttm_bo_device *bdev, lg_ttm_mem_t *mem)
+static void gsgpu_ttm_io_mem_free(lg_ttm_bo_device_arg, lg_ttm_mem_t *mem)
 {
 }
 
@@ -818,7 +818,7 @@ void gsgpu_ttm_tt_mark_user_pages(struct ttm_tt *ttm)
  *
  * Called by gsgpu_ttm_backend_bind()
  **/
-static int gsgpu_ttm_tt_pin_userptr(struct ttm_bo_device *bdev, struct ttm_tt *ttm)
+static int gsgpu_ttm_tt_pin_userptr(lg_ttm_bo_device_arg, struct ttm_tt *ttm)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
@@ -856,7 +856,7 @@ release_sg:
 /**
  * gsgpu_ttm_tt_unpin_userptr - Unpin and unmap userptr pages
  */
-static void gsgpu_ttm_tt_unpin_userptr(struct ttm_bo_device *bdev, struct ttm_tt *ttm)
+static void gsgpu_ttm_tt_unpin_userptr(lg_ttm_bo_device_arg, struct ttm_tt *ttm)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
@@ -1446,24 +1446,7 @@ static int gsgpu_ttm_access_memory(struct ttm_buffer_object *bo,
 	return ret;
 }
 
-static struct ttm_bo_driver gsgpu_bo_driver = {
-	.ttm_tt_create = &gsgpu_ttm_tt_create,
-	.ttm_tt_populate = &gsgpu_ttm_tt_populate,
-	.ttm_tt_unpopulate = &gsgpu_ttm_tt_unpopulate,
-	lg_ttm_bo_driver_set_invalidate_caches
-	lg_ttm_bo_driver_set_init_mem_type
-	lg_ttm_bo_driver_set_bind_unbind_destroy
-	.eviction_valuable = gsgpu_ttm_bo_eviction_valuable,
-	.evict_flags = &gsgpu_evict_flags,
-	.move = &gsgpu_bo_move,
-	.verify_access = &gsgpu_verify_access,
-	.move_notify = &gsgpu_bo_move_notify,
-	.fault_reserve_notify = &gsgpu_bo_fault_reserve_notify,
-	.io_mem_reserve = &gsgpu_ttm_io_mem_reserve,
-	.io_mem_free = &gsgpu_ttm_io_mem_free,
-	.io_mem_pfn = gsgpu_ttm_io_mem_pfn,
-	.access_memory = &gsgpu_ttm_access_memory
-};
+lg_define_ttm_bo_driver
 
 /*
  * Firmware Reservation functions
@@ -1701,6 +1684,7 @@ void gsgpu_ttm_fini(struct gsgpu_device *adev)
 	lg_ttm_bo_clean_mm(adev, TTM_PL_VRAM);
 	lg_ttm_bo_clean_mm(adev, TTM_PL_TT);
 	ttm_bo_device_release(&adev->mman.bdev);
+	lg_gsgpu_ttm_bo_device_fini(adev);
 	mutex_destroy(&adev->mman.gtt_window_lock);
 	lg_gsgpu_ttm_global_fini(adev);
 	adev->mman.initialized = false;

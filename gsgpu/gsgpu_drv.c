@@ -512,6 +512,7 @@ static const struct file_operations gsgpu_driver_kms_fops = {
 	.release = drm_release,
 	.unlocked_ioctl = gsgpu_drm_ioctl,
 	.mmap = gsgpu_mmap,
+	lg_set_file_mmap_ops
 	.poll = drm_poll,
 	.read = drm_read,
 #ifdef CONFIG_COMPAT
