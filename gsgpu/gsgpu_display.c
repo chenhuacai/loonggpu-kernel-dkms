@@ -7,6 +7,9 @@
 #include <drm/drm_edid.h>
 #include <drm/drm_gem_framebuffer_helper.h>
 #include <drm/drm_fb_helper.h>
+#if defined(LG_DRM_DRM_DAMAGE_HELPER_H_PRESENT)
+#include <drm/drm_damage_helper.h>
+#endif
 #include "gsgpu_drm.h"
 #include <linux/dma-buf.h>
 #include "gsgpu_helper.h"
