@@ -24,7 +24,7 @@ int gsgpu_to_sched_priority(int gsgpu_priority,
 		*prio = LG_DRM_SCHED_PRIORITY_LOW;
 		break;
 	case GSGPU_CTX_PRIORITY_UNSET:
-		*prio = DRM_SCHED_PRIORITY_UNSET;
+		*prio = LG_DRM_SCHED_PRIORITY_UNSET;
 		break;
 	default:
 		WARN(1, "Invalid context priority %d\n", gsgpu_priority);

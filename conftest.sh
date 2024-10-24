@@ -930,6 +930,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_PRIORITY_COUNT" "" "types"
         ;;
 
+        drm_sched_priority_has_unset)
+            #
+            # Determine if drm_sched_priority structure contains the DRM_SCHED_PRIORITY_UNSET.
+            #
+            # Changed by commit e2d732fdb7a9e421720a644580cd6a9400f97f60 ("drm/scheduler:
+            # Scheduler priority fixes (v2)") in v5.9-rc1.
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            enum drm_sched_priority conftest_drm_sched_priority_has_unset(void) {
+               return DRM_SCHED_PRIORITY_UNSET;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_PRIORITY_COUNT_HAS_UNSET" "" "types"
+        ;;
+
         drm_gem_object_put)
             #
             # Determine if drm_gem_object_put_unlocked() function exist.

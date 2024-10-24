@@ -17,6 +17,12 @@
 #define LG_DRM_SCHED_PRIORITY_INVALID DRM_SCHED_PRIORITY_INVALID
 #endif
 
+#if defined(LG_DRM_SCHED_PRIORITY_COUNT_HAS_UNSET)
+#define LG_DRM_SCHED_PRIORITY_UNSET DRM_SCHED_PRIORITY_UNSET
+#else
+#define LG_DRM_SCHED_PRIORITY_UNSET GSGPU_CTX_PRIORITY_UNSET
+#endif
+
 static inline int lg_drm_sched_entity_init(struct drm_sched_entity *entity,
                                           enum drm_sched_priority priority,
                                           struct drm_gpu_scheduler **sched_list,
