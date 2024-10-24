@@ -530,6 +530,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_CLEANUP_PRESENT" "" "functions"
         ;;
 
+        pwm_apply_state)
+            #
+            # Determine if the pwm_apply_state() function is present.
+            #
+            # Added by commit 222b5f044159 ("drm/sched: Refactor
+            # ring mirror list handling") in v5.1-rc1.
+            #
+            CODE="
+            #include <linux/pwm.h>
+            int conftest_pwm_apply_state(void) {
+                return pwm_apply_state();
+            }"
+
+            compile_check_conftest "$CODE" "LG_PWM_APPLY_STATE" "" "functions"
+        ;;
+
         drm_fb_helper_fill_info)
             #
             # Determine if the drm_fb_helper_fill_info() function is present.

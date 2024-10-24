@@ -1014,4 +1014,14 @@ static inline bool lg_drm_sched_dependency_optimized(struct dma_fence *fence,
 	return gsgpu_drm_sched_dependency_optimized(fence, s_entity);
 #endif
 }
+
+static inline int lg_pwm_apply_state(struct pwm_device *pwm,
+				const struct pwm_state *state)
+{
+#if defined(LG_PWM_APPLY_STATE)
+	return pwm_apply_state(pwm, state);
+#else
+	return pwm_apply_might_sleep(pwm, state);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

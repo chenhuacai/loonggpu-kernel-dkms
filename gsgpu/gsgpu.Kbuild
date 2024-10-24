@@ -96,6 +96,7 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_dma_tt_fini
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += swiotlb_nr_tbl
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_sched_dependency_optimized
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += prime_handle_to_fd
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += pwm_apply_state
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers
