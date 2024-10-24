@@ -1114,6 +1114,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_RESOURCE_ALLOC" "" "functions"
         ;;
 
+        ttm_bo_pipeline_move)
+            #
+            # Determine if the ttm_bo_pipeline_move function exists.
+            #
+            # Changed by commit e46f468fef953dea30e7a7c69ad7e0370af26855 ("drm/ttm:
+            # drop special pipeline accel cleanup function") in v5.9-rc6
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_driver.h>
+            int conftest_ttm_bo_pipeline_move(void) {
+                return ttm_bo_pipeline_move();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_PIPELINE_MOVE" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

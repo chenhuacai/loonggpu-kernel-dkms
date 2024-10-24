@@ -61,4 +61,21 @@ static inline void lg_init_mem_type_vram(lg_ttm_manager_t *man,
 #endif
 }
 
+static inline int lg_ttm_bo_pipeline_move(struct ttm_buffer_object *bo,
+					  struct dma_fence *fence,
+					  bool evict, lg_ttm_mem_t *new_mem)
+{
+	int r;
+
+#if defined(LG_TTM_BO_PIPELINE_MOVE)
+	r = ttm_bo_pipeline_move(bo, fence, evict, new_mem);
+#else
+	if (bo->type == ttm_bo_type_kernel)
+		r = ttm_bo_move_accel_cleanup(bo, fence, true, false, new_mem);
+	else
+		r = ttm_bo_move_accel_cleanup(bo, fence, evict, true, new_mem);
+#endif
+	return r;
+}
+
 #endif /* __GSGPU_TTM_HELPER_H__ */
