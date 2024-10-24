@@ -101,3 +101,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_resource_manager
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bus_placement_has_size
 LG_CONFTEST_TYPE_COMPILE_TESTS += get_user_pages_remote_has_tsk
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_buffer_obj_has_offset
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_backend_func

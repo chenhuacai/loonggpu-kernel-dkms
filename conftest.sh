@@ -1204,6 +1204,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJ_HAS_OFFSET" "" "types"
         ;;
 
+        ttm_backend_func)
+            #
+            # Determine if ttm_backend_func structure exists.
+            #
+            # Changed by commit 04e89ff364dec3dc261243c2f0780635448bc466 ("drm/ttm:
+            # drop the tt backend function paths") in v5.9-rc4
+            #
+            CODE="
+            #include <drm/ttm/ttm_tt.h>
+            void conftest_ttm_backend_func(void) {
+               struct ttm_backend_func func;
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BACKEND_FUNC" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

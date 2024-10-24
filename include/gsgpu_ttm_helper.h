@@ -7,7 +7,32 @@
 struct ttm_bo_global_ref;
 struct drm_global_reference;
 struct gsgpu_device;
-int gsgpu_ttm_backend_bind(struct ttm_tt *ttm, lg_ttm_mem_t *bo_mem);
+
+#if defined(LG_TTM_BACKEND_FUNC)
+#define lg_define_ttm_backend_func static struct ttm_backend_func gsgpu_backend_func = { \
+							.bind = &gsgpu_ttm_backend_bind, \
+							.unbind = &gsgpu_ttm_backend_unbind, \
+							.destroy = &gsgpu_ttm_backend_destroy, \
+							};
+#define lg_ttm_backend_func_arg struct ttm_tt *ttm
+#define lg_ttm_backend_func_get_bdev ttm->bdev
+#define lg_gsgpu_ttm_backend_unbind
+#define lg_ttm_tt_destroy_common
+#define lg_ttm_backend_unbind_ret int
+#define lg_ttm_backend_unbind_return(ret) return ret
+#define lg_ttm_set_backend_func gtt->ttm.ttm.func = &gsgpu_backend_func;
+#else
+#define lg_define_ttm_backend_func
+#define lg_ttm_backend_func_arg struct ttm_bo_device *bdev, struct ttm_tt *ttm
+#define lg_ttm_backend_func_get_bdev bdev
+#define lg_gsgpu_ttm_backend_unbind gsgpu_ttm_backend_unbind(bdev, ttm);
+#define lg_ttm_tt_destroy_common ttm_tt_destroy_common(bdev, ttm);
+#define lg_ttm_backend_unbind_ret void
+#define lg_ttm_backend_unbind_return(ret) return
+#define lg_ttm_set_backend_func
+#endif
+
+int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg, lg_ttm_mem_t *bo_mem);
 
 #if defined(LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG)
 #define LG_GSGPU_MMAN_COMPAT_MEMBERS \

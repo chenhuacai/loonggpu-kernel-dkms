@@ -795,9 +795,9 @@ void gsgpu_ttm_tt_mark_user_pages(struct ttm_tt *ttm)
  *
  * Called by gsgpu_ttm_backend_bind()
  **/
-static int gsgpu_ttm_tt_pin_userptr(struct ttm_tt *ttm)
+static int gsgpu_ttm_tt_pin_userptr(struct ttm_bo_device *bdev, struct ttm_tt *ttm)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(ttm->bdev);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	unsigned nents;
 	int r;
@@ -833,9 +833,9 @@ release_sg:
 /**
  * gsgpu_ttm_tt_unpin_userptr - Unpin and unmap userptr pages
  */
-static void gsgpu_ttm_tt_unpin_userptr(struct ttm_tt *ttm)
+static void gsgpu_ttm_tt_unpin_userptr(struct ttm_bo_device *bdev, struct ttm_tt *ttm)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(ttm->bdev);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 
 	int write = !(gtt->userflags & GSGPU_GEM_USERPTR_READONLY);
@@ -878,16 +878,16 @@ int gsgpu_ttm_gart_bind(struct gsgpu_device *adev,
  * Called by ttm_tt_bind() on behalf of ttm_bo_handle_move_mem().
  * This handles binding GTT memory to the device address space.
  */
-int gsgpu_ttm_backend_bind(struct ttm_tt *ttm,
+int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 				   lg_ttm_mem_t *bo_mem)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(ttm->bdev);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	uint64_t flags;
 	int r = 0;
 
 	if (gtt->userptr) {
-		r = gsgpu_ttm_tt_pin_userptr(ttm);
+		r = gsgpu_ttm_tt_pin_userptr(lg_ttm_backend_func_get_bdev, ttm);
 		if (r) {
 			DRM_ERROR("failed to pin userptr\n");
 			return r;
@@ -996,43 +996,42 @@ int gsgpu_ttm_recover_gart(struct ttm_buffer_object *tbo)
  * Called by ttm_tt_unbind() on behalf of ttm_bo_move_ttm() and
  * ttm_tt_destroy().
  */
-static int gsgpu_ttm_backend_unbind(struct ttm_tt *ttm)
+static lg_ttm_backend_unbind_ret gsgpu_ttm_backend_unbind(lg_ttm_backend_func_arg)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(ttm->bdev);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	int r;
 
 	/* if the pages have userptr pinning then clear that first */
 	if (gtt->userptr)
-		gsgpu_ttm_tt_unpin_userptr(ttm);
+		gsgpu_ttm_tt_unpin_userptr(lg_ttm_backend_func_get_bdev, ttm);
 
 	if (gtt->offset == GSGPU_BO_INVALID_OFFSET)
-		return 0;
+		lg_ttm_backend_unbind_return(0);
 
 	/* unbind shouldn't be done for GDS/GWS/OA in ttm_bo_clean_mm */
 	r = gsgpu_gart_unbind(adev, gtt->offset, ttm->num_pages);
 	if (r)
 		DRM_ERROR("failed to unbind %lu pages at 0x%08llX\n",
 			  gtt->ttm.ttm.num_pages, gtt->offset);
-	return r;
+	lg_ttm_backend_unbind_return(r);
 }
 
-static void gsgpu_ttm_backend_destroy(struct ttm_tt *ttm)
+static void gsgpu_ttm_backend_destroy(lg_ttm_backend_func_arg)
 {
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 
 	if (gtt->usertask)
 		put_task_struct(gtt->usertask);
 
+	lg_gsgpu_ttm_backend_unbind
+	lg_ttm_tt_destroy_common
+
 	ttm_dma_tt_fini(&gtt->ttm);
 	kfree(gtt);
 }
 
-static struct ttm_backend_func gsgpu_backend_func = {
-	.bind = &gsgpu_ttm_backend_bind,
-	.unbind = &gsgpu_ttm_backend_unbind,
-	.destroy = &gsgpu_ttm_backend_destroy,
-};
+lg_define_ttm_backend_func
 
 /**
  * gsgpu_ttm_tt_create - Create a ttm_tt object for a given BO
@@ -1053,7 +1052,8 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
 	if (gtt == NULL) {
 		return NULL;
 	}
-	gtt->ttm.ttm.func = &gsgpu_backend_func;
+
+	lg_ttm_set_backend_func
 
 	if (page_flags & TTM_PAGE_FLAG_SG) {
 		page_flags &= ~TTM_PAGE_FLAG_SG;
@@ -1077,7 +1077,7 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
 static int gsgpu_ttm_tt_populate(struct ttm_tt *ttm,
 			struct ttm_operation_ctx *ctx)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(ttm->bdev);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	bool slave = !!(ttm->page_flags & TTM_PAGE_FLAG_SG);
 
@@ -1133,7 +1133,7 @@ static void gsgpu_ttm_tt_unpopulate(struct ttm_tt *ttm)
 	if (slave || gtt->is_share_sg)
 		return;
 
-	adev = gsgpu_ttm_adev(ttm->bdev);
+	adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 
 #ifdef CONFIG_SWIOTLB
 	if (adev->need_swiotlb && swiotlb_nr_tbl()) {
