@@ -1189,6 +1189,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_GET_USER_PAGES_REMOTE_HAS_TSK" "" "types"
         ;;
 
+        ttm_buffer_obj_has_offset)
+            #
+            # Determine if ttm_buffer_object structure has offset member.
+            #
+            # Changed by commit 6407d666c5353d15d9e5c7cc1b8d8ced40e425f0 ("drm/ttm:
+            # do not keep GPU dependent addresses") in v5.8-rc3
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_api.h>
+            int conftest_ttm_buffer_obj_has_offset(void) {
+                return offsetof(struct ttm_buffer_object, offset);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJ_HAS_OFFSET" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

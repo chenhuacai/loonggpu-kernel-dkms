@@ -152,4 +152,12 @@ static inline phys_addr_t lg_get_bus_placement_base(lg_ttm_mem_t *mem, struct gs
 #endif
 }
 
+static inline void lg_gsgpu_ttm_alloc_gart_set_bo_offset(struct ttm_buffer_object *bo)
+{
+#if defined(LG_TTM_BUFFER_OBJ_HAS_OFFSET)
+	bo->offset = (bo->mem.start << PAGE_SHIFT) +
+		lg_bdev_to_ttm_man(bo->bdev, bo->mem.mem_type)->gpu_offset;
+#endif
+}
+
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */

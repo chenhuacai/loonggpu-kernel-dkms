@@ -964,8 +964,7 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 
 	lg_ttm_bo_mem_put(bo, &bo->mem);
 	bo->mem = tmp;
-	bo->offset = (bo->mem.start << PAGE_SHIFT) +
-		lg_bdev_to_gpu_offset(bo->bdev, bo->mem.mem_type);
+	lg_gsgpu_ttm_alloc_gart_set_bo_offset(bo);
 
 	return 0;
 }
