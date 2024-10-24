@@ -126,4 +126,16 @@ static inline void lg_add_bus_placement_offset(lg_ttm_mem_t *mem, phys_addr_t of
 #endif
 }
 
+static inline long lg_get_user_pages_remote(struct task_struct *tsk, struct mm_struct *mm,
+					unsigned long start, unsigned long nr_pages,
+					unsigned int gup_flags, struct page **pages,
+					struct vm_area_struct **vmas, int *locked)
+{
+#if defined(LG_GET_USER_PAGES_REMOTE_HAS_TSK)
+	return get_user_pages_remote(tsk, mm, start, nr_pages, gup_flags, pages, vmas, locked);
+#else
+	return get_user_pages_remote(mm, start, nr_pages, gup_flags, pages, vmas, locked);
+#endif
+}
+
 #endif /* __GSGPU_TTM_HELPER_H__ */

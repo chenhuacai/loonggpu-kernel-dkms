@@ -1174,6 +1174,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUS_PLACEMENT_HAS_SIZE" "" "types"
         ;;
 
+        get_user_pages_remote_has_tsk)
+            #
+            # Determine if get_user_pages_remote function has task argument.
+            #
+            # Changed by commit 64019a2e467a288a16b65ab55ddcbf58c1b00187 ("mm/gup:
+            # remove task_struct pointer for all gup code") in v5.9-rc1
+            #
+            CODE="
+            #include <linux/mm.h>
+            void conftest_get_user_pages_remote_has_tsk(void) {
+               return get_user_pages_remote(NULL, NULL, 0, 0, 0, NULL, NULL, NULL);
+            }"
+            compile_check_conftest "$CODE" "LG_GET_USER_PAGES_REMOTE_HAS_TSK" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
