@@ -933,7 +933,7 @@ int gsgpu_ttm_gart_bind(struct gsgpu_device *adev,
 int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 				   lg_ttm_mem_t *bo_mem)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	uint64_t flags;
 	int r = 0;
@@ -1079,13 +1079,13 @@ static void gsgpu_ttm_backend_destroy(lg_ttm_backend_func_arg)
 {
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 
-	gsgpu_ttm_backend_unbind(bdev, ttm);
-	lg_ttm_tt_destroy_common(bdev, ttm);
+	gsgpu_ttm_backend_unbind(lg_ttm_backend_func_pass_param);
+	lg_ttm_tt_destroy_common(lg_ttm_backend_func_get_bdev, ttm);
 
 	if (gtt->usertask)
 		put_task_struct(gtt->usertask);
 
-	lg_ttm_dma_tt_fini(lg_gsgputtm_to_ttm(gtt));
+	lg_ttm_dma_tt_fini(&gtt->ttm);
 	kfree(gtt);
 }
 
@@ -1120,7 +1120,7 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
 	}
 
 	/* allocate space for the uninitialized page entries */
-	if (lg_ttm_sg_tt_init(lg_gsgputtm_to_ttm(gtt), abo->flags, bo, page_flags)) {
+	if (lg_ttm_sg_tt_init(&gtt->ttm, abo->flags, bo, page_flags)) {
 		kfree(gtt);
 		return NULL;
 	}
