@@ -1088,7 +1088,7 @@ static int gsgpu_ttm_tt_populate(lg_ttm_tt_populate_arg,
 			return -ENOMEM;
 
 		ttm->page_flags |= TTM_PAGE_FLAG_SG;
-		ttm->state = tt_unbound;
+		lg_ttm_set_state_unbound(ttm);
 		lg_ttm_tt_set_populated(ttm);
 		return 0;
 	}
@@ -1097,7 +1097,7 @@ static int gsgpu_ttm_tt_populate(lg_ttm_tt_populate_arg,
 		drm_prime_sg_to_page_addr_arrays(ttm->sg, ttm->pages,
 						 gtt->ttm.dma_address,
 						 ttm->num_pages);
-		ttm->state = tt_unbound;
+		lg_ttm_set_state_unbound(ttm);
 		lg_ttm_tt_set_populated(ttm);
 		return 0;
 	}

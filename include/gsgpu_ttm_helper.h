@@ -176,4 +176,11 @@ static inline void lg_ttm_tt_set_populated(struct ttm_tt *ttm)
 #define lg_ttm_tt_populate_arg struct ttm_tt *ttm
 #endif
 
+static inline void lg_ttm_set_state_unbound(struct ttm_tt *ttm)
+{
+#if defined(LG_TTM_TT_HAS_STATE)
+       ttm->state = tt_unbound;
+#endif
+}
+
 #endif /* __GSGPU_TTM_HELPER_H__ */

@@ -1249,6 +1249,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_TT_POPULATE_HAS_BDEV" "" "types"
         ;;
 
+        ttm_tt_has_state)
+            #
+            # Determine if ttm_tt structure has state member.
+            #
+            # Changed by commit 3a4ab168a5df5c9532763ac26cde5c2ad06ca1e5 ("drm/ttm:
+            # split bound/populated flags") in v5.9-rc6
+            #
+            CODE="
+            #include <drm/ttm/ttm_tt.h>
+            int conftest_ttm_tt_has_state(void) {
+               return offsetof(struct ttm_tt, state);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_TT_HAS_STATE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

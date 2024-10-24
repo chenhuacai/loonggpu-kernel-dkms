@@ -104,3 +104,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += get_user_pages_remote_has_tsk
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_buffer_obj_has_offset
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_backend_func
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_tt_populate_has_bdev
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_tt_has_state
