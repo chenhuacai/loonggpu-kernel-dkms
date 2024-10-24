@@ -459,7 +459,7 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 	/* move BO (in tmp_mem) to new_mem */
 	r = ttm_bo_move_ttm(bo, ctx, new_mem);
 out_cleanup:
-	ttm_bo_mem_put(bo, &tmp_mem);
+	lg_ttm_bo_mem_put(bo, &tmp_mem);
 	return r;
 }
 
@@ -508,7 +508,7 @@ static int gsgpu_move_ram_vram(struct ttm_buffer_object *bo, bool evict,
 		goto out_cleanup;
 	}
 out_cleanup:
-	ttm_bo_mem_put(bo, &tmp_mem);
+	lg_ttm_bo_mem_put(bo, &tmp_mem);
 	return r;
 }
 
@@ -955,11 +955,11 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	gtt->offset = (u64)tmp.start << PAGE_SHIFT;
 	r = gsgpu_ttm_gart_bind(adev, bo, flags);
 	if (unlikely(r)) {
-		ttm_bo_mem_put(bo, &tmp);
+		lg_ttm_bo_mem_put(bo, &tmp);
 		return r;
 	}
 
-	ttm_bo_mem_put(bo, &bo->mem);
+	lg_ttm_bo_mem_put(bo, &bo->mem);
 	bo->mem = tmp;
 	bo->offset = (bo->mem.start << PAGE_SHIFT) +
 		lg_bdev_to_gpu_offset(bo->bdev, bo->mem.mem_type);
@@ -1499,7 +1499,7 @@ static int gsgpu_ttm_fw_reserve_vram_init(struct gsgpu_device *adev)
 			bo->placements[i].lpfn = (offset + size) >> PAGE_SHIFT;
 		}
 
-		ttm_bo_mem_put(&bo->tbo, &bo->tbo.mem);
+		lg_ttm_bo_mem_put(&bo->tbo, &bo->tbo.mem);
 		r = ttm_bo_mem_space(&bo->tbo, &bo->placement,
 				     &bo->tbo.mem, &ctx);
 		if (r)

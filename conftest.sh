@@ -1144,6 +1144,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_TT_BIND" "" "functions"
         ;;
 
+        ttm_bo_mem_put)
+            #
+            # Determine if the ttm_bo_mem_put function exists.
+            #
+            # Changed by commit b2458726b38cb69f3da3677dbdf53e47af0e8792 ("drm/ttm:
+            # give resource functions their own [ch] files") in v5.9-rc1
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_driver.h>
+            int conftest_ttm_bo_mem_put(void) {
+                return ttm_bo_mem_put();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_MEM_PUT" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

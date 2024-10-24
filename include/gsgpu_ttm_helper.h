@@ -96,4 +96,13 @@ static inline int lg_ttm_tt_bind(struct ttm_buffer_object *bo, lg_ttm_mem_t *mem
 #endif
 }
 
+static inline void lg_ttm_bo_mem_put(struct ttm_buffer_object *bo, lg_ttm_mem_t *mem)
+{
+#if defined(LG_TTM_BO_MEM_PUT)
+	ttm_bo_mem_put(bo, mem);
+#else
+	ttm_resource_free(bo, mem);
+#endif
+}
+
 #endif /* __GSGPU_TTM_HELPER_H__ */
