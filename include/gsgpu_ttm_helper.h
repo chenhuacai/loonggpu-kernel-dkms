@@ -199,4 +199,13 @@ static inline void lg_ttm_set_state_unbound(struct ttm_tt *ttm)
 #define lg_ttm_bo_driver_set_bind_unbind_destroy
 #endif
 
+static inline struct ttm_bo_global *lg_get_ttm_bo_glob(struct ttm_bo_device *bdev)
+{
+#if !defined(LG_TTM_BO_DEVICE_HAS_GLOB)
+	return &ttm_bo_glob;
+#else
+	return bdev->glob;
+#endif
+}
+
 #endif /* __GSGPU_TTM_HELPER_H__ */

@@ -1294,6 +1294,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_DRIVER_HAS_TTM_TT_BIND" "" "types"
         ;;
 
+	ttm_bo_device_has_glob)
+            #
+            # Determine if ttm_bo_device structure has glob member.
+            #
+            # Changed by commit 97588b5b9a6b330dc2e3fbf3dea987e37d30194e ("drm/ttm:
+            # remove pointers to globals") in v5.4-rc5
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_driver.h>
+            int conftest_ttm_bo_device_has_glob(void) {
+		return offsetof(struct ttm_bo_device, glob);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_DEVICE_HAS_GLOB" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

@@ -38,7 +38,7 @@
  */
 static int gsgpu_gart_dummy_page_init(struct gsgpu_device *adev)
 {
-	struct page *dummy_page = adev->mman.bdev.glob->dummy_read_page;
+	struct page *dummy_page = lg_get_ttm_bo_glob(&adev->mman.bdev)->dummy_read_page;
 	void *dummy_addr;
 
 	if (adev->dummy_page_addr)
