@@ -7,6 +7,7 @@
 struct ttm_bo_global_ref;
 struct drm_global_reference;
 struct gsgpu_device;
+int gsgpu_ttm_backend_bind(struct ttm_tt *ttm, lg_ttm_mem_t *bo_mem);
 
 #if defined(LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG)
 #define LG_GSGPU_MMAN_COMPAT_MEMBERS \
@@ -76,6 +77,23 @@ static inline int lg_ttm_bo_pipeline_move(struct ttm_buffer_object *bo,
 		r = ttm_bo_move_accel_cleanup(bo, fence, evict, true, new_mem);
 #endif
 	return r;
+}
+
+static inline int lg_ttm_tt_bind(struct ttm_buffer_object *bo, lg_ttm_mem_t *mem,
+				 struct ttm_operation_ctx *ctx)
+{
+#if defined(LG_TTM_TT_BIND)
+	return ttm_tt_bind(bo->ttm, mem, ctx);
+#else
+	int r;
+	r = ttm_tt_populate(bo->bdev, bo->ttm, ctx);
+	if (r)
+		return r;
+	r = gsgpu_ttm_backend_bind(bo->bdev, bo->ttm, mem);
+	if (r)
+		return r;
+	return r;
+#endif
 }
 
 #endif /* __GSGPU_TTM_HELPER_H__ */

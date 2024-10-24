@@ -445,7 +445,7 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 	}
 
 	/* Bind the memory to the GTT space */
-	r = ttm_tt_bind(bo->ttm, &tmp_mem, ctx);
+	r = lg_ttm_tt_bind(bo, &tmp_mem, ctx);
 	if (unlikely(r)) {
 		goto out_cleanup;
 	}
@@ -875,7 +875,7 @@ int gsgpu_ttm_gart_bind(struct gsgpu_device *adev,
  * Called by ttm_tt_bind() on behalf of ttm_bo_handle_move_mem().
  * This handles binding GTT memory to the device address space.
  */
-static int gsgpu_ttm_backend_bind(struct ttm_tt *ttm,
+int gsgpu_ttm_backend_bind(struct ttm_tt *ttm,
 				   lg_ttm_mem_t *bo_mem)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(ttm->bdev);
