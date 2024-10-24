@@ -105,3 +105,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_buffer_obj_has_offset
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_backend_func
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_tt_populate_has_bdev
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_tt_has_state
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_driver_has_invalidate

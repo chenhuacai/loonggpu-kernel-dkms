@@ -183,4 +183,12 @@ static inline void lg_ttm_set_state_unbound(struct ttm_tt *ttm)
 #endif
 }
 
+#if defined(LG_TTM_BO_DRIVER_HAS_INVALIDATE)
+#define lg_ttm_bo_driver_set_invalidate_caches  .invalidate_caches = &gsgpu_invalidate_caches,
+#define lg_ttm_bo_driver_set_init_mem_type      .init_mem_type = &gsgpu_init_mem_type,
+#else
+#define lg_ttm_bo_driver_set_invalidate_caches
+#define lg_ttm_bo_driver_set_init_mem_type
+#endif
+
 #endif /* __GSGPU_TTM_HELPER_H__ */

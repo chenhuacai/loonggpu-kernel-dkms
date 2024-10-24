@@ -1264,6 +1264,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_TT_HAS_STATE" "" "types"
         ;;
 
+        ttm_bo_driver_has_invalidate)
+            #
+            # Determine if ttm_bo_driver structure has invalidate member.
+            #
+            # Changed by commit 5e791166d377c539db0f889e7793204912c374da ("drm/ttm:
+            # nuke invalidate_caches callback") in v5.5-rc6
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_driver.h>
+            int conftest_ttm_bo_driver_has_invalidate(void) {
+               return offsetof(struct ttm_bo_driver, invalidate_caches);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_DRIVER_HAS_INVALIDATE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
