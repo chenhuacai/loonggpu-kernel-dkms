@@ -105,4 +105,25 @@ static inline void lg_ttm_bo_mem_put(struct ttm_buffer_object *bo, lg_ttm_mem_t 
 #endif
 }
 
+static inline void lg_set_bus_placement_base(lg_ttm_mem_t *mem, phys_addr_t base)
+{
+#if defined(LG_TTM_BUS_PLACEMENT_HAS_SIZE)
+	mem->bus.base = phys_addr_t;
+#endif
+}
+
+static inline void lg_set_bus_placement_size(lg_ttm_mem_t *mem, unsigned long size)
+{
+#if defined(LG_TTM_BUS_PLACEMENT_HAS_SIZE)
+	mem->bus.size = size;
+#endif
+}
+
+static inline void lg_add_bus_placement_offset(lg_ttm_mem_t *mem, phys_addr_t offset)
+{
+#if !defined(LG_TTM_BUS_PLACEMENT_HAS_SIZE)
+	mem->bus.offset += offset;
+#endif
+}
+
 #endif /* __GSGPU_TTM_HELPER_H__ */

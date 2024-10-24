@@ -595,8 +595,8 @@ static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, lg_ttm_mem_t *me
 
 	mem->bus.addr = NULL;
 	mem->bus.offset = 0;
-	mem->bus.size = mem->num_pages << PAGE_SHIFT;
-	mem->bus.base = 0;
+	lg_set_bus_placement_base(mem, 0);
+	lg_set_bus_placement_size(mem, mem->num_pages << PAGE_SHIFT);
 	mem->bus.is_iomem = false;
 	if (!(man->flags & TTM_MEMTYPE_FLAG_MAPPABLE))
 		return -EINVAL;
@@ -609,7 +609,7 @@ static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, lg_ttm_mem_t *me
 	case TTM_PL_VRAM:
 		mem->bus.offset = mem->start << PAGE_SHIFT;
 		/* check if it's visible */
-		if ((mem->bus.offset + mem->bus.size) > adev->gmc.visible_vram_size)
+		if ((mem->bus.offset + ((size_t)mem->num_pages << PAGE_SHIFT)) > adev->gmc.visible_vram_size)
 			return -EINVAL;
 		/* Only physically contiguous buffers apply. In a contiguous
 		 * buffer, size of the first mm_node would match the number of
@@ -620,7 +620,9 @@ static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, lg_ttm_mem_t *me
 			mem->bus.addr = (u8 *)adev->mman.aper_base_kaddr +
 					mem->bus.offset;
 
-		mem->bus.base = adev->gmc.aper_base;
+		lg_set_bus_placement_base(mem, adev->gmc.aper_base);
+		lg_add_bus_placement_offset(mem, adev->gmc.aper_base);
+
 		mem->bus.is_iomem = true;
 		break;
 	default:
@@ -638,9 +640,10 @@ static unsigned long gsgpu_ttm_io_mem_pfn(struct ttm_buffer_object *bo,
 {
 	struct drm_mm_node *mm;
 	unsigned long offset = (page_offset << PAGE_SHIFT);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 
 	mm = gsgpu_find_mm_node(&bo->mem, &offset);
-	return (bo->mem.bus.base >> PAGE_SHIFT) + mm->start +
+	return (lg_get_bus_placement_base(&bo->mem, adev) >> PAGE_SHIFT) + mm->start +
 		(offset >> PAGE_SHIFT);
 }
 

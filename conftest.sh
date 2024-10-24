@@ -1159,6 +1159,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_MEM_PUT" "" "functions"
         ;;
 
+        ttm_bus_placement_has_size)
+            #
+            # Determine if ttm_bus_placement structure has size member.
+            #
+            # Changed by commit 54d04ea8cdbd143496e4f5cc9c0a9f86c0e55a2e ("drm/ttm:
+            # merge offset and base in ttm_bus_placement") in v5.9-rc4
+            #
+            CODE="
+            #include <drm/ttm/ttm_placement.h>
+            int conftest_ttm_bus_placement_has_size(void) {
+                return offsetof(struct ttm_bus_placement, size);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BUS_PLACEMENT_HAS_SIZE" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

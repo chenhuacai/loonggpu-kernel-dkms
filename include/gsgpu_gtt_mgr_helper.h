@@ -143,4 +143,13 @@ static inline void lg_ttm_bo_clean_mm(struct gsgpu_device *adev, int type)
 #define LG_GTT_MGR_NEW_RET_VAL 0
 #endif
 
+static inline phys_addr_t lg_get_bus_placement_base(lg_ttm_mem_t *mem, struct gsgpu_device *adev)
+{
+#if defined(LG_TTM_BUS_PLACEMENT_HAS_SIZE)
+	return mem->bus.base;
+#else
+	return adev->gmc.aper_base;
+#endif
+}
+
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */
