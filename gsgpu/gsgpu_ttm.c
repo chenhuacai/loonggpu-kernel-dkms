@@ -1074,7 +1074,7 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
  * Map the pages of a ttm_tt object to an address space visible
  * to the underlying device.
  */
-static int gsgpu_ttm_tt_populate(struct ttm_tt *ttm,
+static int gsgpu_ttm_tt_populate(lg_ttm_tt_populate_arg,
 			struct ttm_operation_ctx *ctx)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
@@ -1119,7 +1119,7 @@ static int gsgpu_ttm_tt_populate(struct ttm_tt *ttm,
  * Unmaps pages of a ttm_tt object from the device address space and
  * unpopulates the page array backing it.
  */
-static void gsgpu_ttm_tt_unpopulate(struct ttm_tt *ttm)
+static void gsgpu_ttm_tt_unpopulate(lg_ttm_tt_populate_arg)
 {
 	struct gsgpu_device *adev;
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;

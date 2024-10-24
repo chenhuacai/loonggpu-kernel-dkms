@@ -170,4 +170,10 @@ static inline void lg_ttm_tt_set_populated(struct ttm_tt *ttm)
 #endif
 }
 
+#if defined(LG_TTM_TT_POPULATE_HAS_BDEV)
+#define lg_ttm_tt_populate_arg struct ttm_bo_device *bdev, struct ttm_tt *ttm
+#else
+#define lg_ttm_tt_populate_arg struct ttm_tt *ttm
+#endif
+
 #endif /* __GSGPU_TTM_HELPER_H__ */

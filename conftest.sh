@@ -1234,6 +1234,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_TT_SET_POPULATED" "" "functions"
         ;;
 
+        ttm_tt_populate_has_bdev)
+            #
+            # Determine if ttm_tt_populate function contains bdev argument.
+            #
+            # Changed by commit 0a667b500703db80eb30759bb67df671641dbc5b ("drm/ttm:
+            # remove bdev from ttm_tt") in v5.9-rc4
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_driver.h>
+            int conftest_ttm_tt_populate_has_bdev(struct ttm_bo_driver *drv) {
+               return drv->ttm_tt_populate(NULL, NULL, NULL);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_TT_POPULATE_HAS_BDEV" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.
