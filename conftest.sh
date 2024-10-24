@@ -1963,6 +1963,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_GLOBAL" "" "types"
         ;;
 
+        ttm_dma_tt)
+            #
+            # Determine if ttm_dma_tt structure exists.
+            #
+            # Changed by commit e34b8feeaa4b65725b25f49c9b08a0f8707e8e86 ("drm/ttm:
+            # merge ttm_dma_tt back into ttm_tt") in v5.10-rc1
+            # proting in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_tt.h>
+            typeof(ttm_dma_tt_init) conftest_ttm_dma_tt_init;
+            int conftest_ttm_dma_tt_init(struct ttm_dma_tt *ttm_dma, struct ttm_buffer_object *bo,
+                                         uint32_t page_flags) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_DMA_TT" "" "types"
+        ;;
+
         ttm_resource_free_double_ptr)
             #
             # Determine if ttm_resource_free->res is double ptr.

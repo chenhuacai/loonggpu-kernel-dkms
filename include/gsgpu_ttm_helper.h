@@ -8,7 +8,7 @@
 #include "conftest.h"
 
 struct gsgpu_vram_mgr_resource {
-	struct ttm_resource base;
+	lg_ttm_mem_t base;
 	struct list_head blocks;
 	unsigned long flags;
 };

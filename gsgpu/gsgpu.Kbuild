@@ -149,3 +149,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_init_has_device
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_init_reserved_has_size
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_global
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_resource_free_double_ptr
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_dma_tt
