@@ -1800,6 +1800,26 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_GET_USER_PAGES_HAS_VMAS" "" "types"
         ;;
 
+        ttm_sg_tt_init_has_caching)
+            #
+            # Determine if ttm_sg_tt_init function has caching argument.
+            #
+            # Changed by commit 1b4ea4c5980ff3a64607166298269c30a9671d33 ("drm/
+            # ttm: set the tt caching state at creation time") in 5.10-rc1
+            # porting in 6.6
+            #
+            CODE="
+            #include <drm/ttm/ttm_tt.h>
+            typeof(ttm_sg_tt_init) conftest_ttm_sg_tt_init_has_caching;
+            int conftest_ttm_sg_tt_init_has_caching(struct ttm_tt *ttm,
+                                                    struct ttm_buffer_object *bo,
+                                                    uint32_t page_flags,
+                                                    enum ttm_caching caching) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_SG_TT_INIT_HAS_CACHING" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

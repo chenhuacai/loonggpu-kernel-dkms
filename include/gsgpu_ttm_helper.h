@@ -242,4 +242,21 @@ to_gsgpu_vram_mgr_resource(struct ttm_resource *res)
 #define lg_fill_buffer(bo, src_data, resv, f, delayed) gsgpu_fill_buffer(bo, src_data, resv, f);
 #endif
 
+static inline int lg_ttm_sg_tt_init(struct ttm_dma_tt *ttm, struct ttm_buffer_object *bo,
+				    uint32_t page_flags)
+{
+#if defined(LG_TTM_SG_TT_INIT_HAS_CACHING)
+	struct gsgpu_bo *abo = ttm_to_gsgpu_bo(bo);
+	if (abo->flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
+		caching = ttm_write_combined;
+	else
+		caching = ttm_cached;
+
+	/* allocate space for the uninitialized page entries */
+	return ttm_sg_tt_init(ttm, bo, page_flags, caching);
+#else
+	return ttm_sg_tt_init(ttm, bo, page_flags);
+#endif
+}
+
 #endif /* __GSGPU_TTM_HELPER_H__ */
