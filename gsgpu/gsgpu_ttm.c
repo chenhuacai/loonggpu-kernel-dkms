@@ -1077,6 +1077,7 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
 {
 	struct gsgpu_device *adev;
 	struct gsgpu_ttm_tt *gtt;
+	struct gsgpu_bo *abo = ttm_to_gsgpu_bo(bo);
 
 	adev = gsgpu_ttm_adev(bo->bdev);
 
@@ -1093,7 +1094,7 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
 	}
 
 	/* allocate space for the uninitialized page entries */
-	if (lg_ttm_sg_tt_init(&gtt->ttm, bo, page_flags)) {
+	if (lg_ttm_sg_tt_init(&gtt->ttm, bo, abo->flags, page_flags)) {
 		kfree(gtt);
 		return NULL;
 	}

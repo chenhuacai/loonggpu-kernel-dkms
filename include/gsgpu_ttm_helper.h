@@ -264,12 +264,13 @@ static inline int lg_ttm_sg_tt_init(
 			#else
 				    struct ttm_tt *ttm,
 			#endif
+				    u64	abo_flags,
 				    struct ttm_buffer_object *bo,
 				    uint32_t page_flags)
 {
 #if defined(LG_TTM_SG_TT_INIT_HAS_CACHING)
-	struct gsgpu_bo *abo = ttm_to_gsgpu_bo(bo);
-	if (abo->flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
+	enum ttm_caching caching;
+	if (abo_flags & GSGPU_GEM_CREATE_CPU_GTT_USWC)
 		caching = ttm_write_combined;
 	else
 		caching = ttm_cached;
