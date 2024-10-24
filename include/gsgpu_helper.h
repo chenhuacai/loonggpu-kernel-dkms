@@ -608,6 +608,7 @@ static inline void lg_spin_lock_glob_lock(lg_ttm_global_t *glob,
 #endif
 
 #if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+#define lg_bo_move_ttm_mem_place_arg lg_ttm_mem_t *new_mem, struct ttm_place *hop
 #define lg_define_ttm_bo_driver static struct ttm_device_funcs gsgpu_bo_driver = { \
 						.ttm_tt_create = &gsgpu_ttm_tt_create, \
 						.ttm_tt_populate = &gsgpu_ttm_tt_populate, \
@@ -617,10 +618,11 @@ static inline void lg_spin_lock_glob_lock(lg_ttm_global_t *glob,
 						.evict_flags = &gsgpu_evict_flags, \
 						.move = &gsgpu_bo_move, \
 						.io_mem_reserve = &gsgpu_ttm_io_mem_reserve, \
-						.io_mem_pfn = lg_ttm_io_mem_pfn, \
+						.io_mem_pfn = gsgpu_ttm_io_mem_pfn, \
 						.access_memory = &gsgpu_ttm_access_memory, \
 						};
 #else
+#define lg_bo_move_ttm_mem_place_arg lg_ttm_mem_t *new_mem
 #define lg_define_ttm_bo_driver static struct ttm_bo_driver gsgpu_bo_driver = { \
 					.ttm_tt_create = &gsgpu_ttm_tt_create, \
 					.ttm_tt_populate = &gsgpu_ttm_tt_populate, \
@@ -846,4 +848,101 @@ static inline void lg_drm_irq_uninstall(struct drm_device *ddev, int irq)
 	free_irq(irq, ddev);
 #endif
 }
+
+static inline void lg_set_tbo_moving_fence(struct ttm_buffer_object *tbo, struct dma_fence *fence)
+{
+#if !defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	dma_fence_put(tbo->moving);
+	tbo->moving = dma_fence_get(fence);
+#endif
+}
+
+static inline void lg_ttm_move_null(struct ttm_buffer_object *tbo,
+			lg_ttm_mem_t *old_mem, lg_ttm_mem_t *new_mem)
+{
+#if defined(LG_TTM_RANGE_MGR_NODE) && defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
+	ttm_resource_free(tbo, &tbo->resource);
+	ttm_bo_assign_mem(tbo, new_mem);
+#else
+	BUG_ON(old_mem->mm_node != NULL);
+	*old_mem = *new_mem;
+	new_mem->mm_node = NULL;
+#endif
+}
+
+static inline struct dma_resv *lg_tbo_to_resv(struct ttm_buffer_object *tbo)
+{
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	return tbo->base.resv;
+#else
+	return tbo->resv;
+#endif
+}
+
+static inline uint64_t lg_mem_to_size(lg_ttm_mem_t *mem)
+{
+#if defined(LG_TTM_RES_HAS_NUM_PAGES)
+	return mem->num_pages << PAGE_SHIFT;
+#else
+	return mem->size;
+#endif
+}
+
+static inline uint64_t lg_mem_to_num_pages(lg_ttm_mem_t *mem)
+{
+#if defined(LG_TTM_RES_HAS_NUM_PAGES)
+	return mem->num_pages;
+#else
+	return mem->size >> PAGE_SHIFT;
+#endif
+}
+
+static inline uint64_t lg_tbo_to_size(struct ttm_buffer_object *tbo)
+{
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	return tbo->base.size;
+#else
+	return tbo->num_pages << PAGE_SHIFT;
+#endif
+}
+
+static inline int lg_ttm_bo_move_ttm(struct ttm_buffer_object *tbo,
+			struct ttm_operation_ctx *ctx, lg_ttm_mem_t *new_mem)
+{
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	return 0;
+#else
+	return ttm_bo_move_ttm(tbo, ctx, new_mem);
+#endif
+}
+
+static inline int lg_ttm_populate_and_map_pages(struct gsgpu_device *adev,
+						struct ttm_tt *ttm,
+						struct ttm_operation_ctx *ctx)
+{
+#if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
+	return ttm_populate_and_map_pages(adev->dev, ttm, ctx);
+#else
+	int ret, i;
+
+	ret = ttm_pool_alloc(&adev->mman.bdev.pool, ttm, ctx);
+	if (ret)
+		return ret;
+
+	for (i = 0; i < ttm->num_pages; ++i)
+		ttm->pages[i]->mapping = adev->mman.bdev.dev_mapping;
+	return 0;
+#endif
+}
+
+static inline void lg_ttm_unmap_and_unpopulate_pages(struct gsgpu_device *adev,
+						struct ttm_tt *ttm)
+{
+#if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
+	ttm_unmap_and_unpopulate_pages(adev->dev, ttm);
+#else
+	ttm_pool_free(&adev->mman.bdev.pool, ttm);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

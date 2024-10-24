@@ -91,6 +91,9 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += dma_resv_reserve_fences
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += dma_resv_get_list
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += dma_resv_add_fence
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_evict_mm
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_tt_destroy_common
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_dma_tt_fini
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += swiotlb_nr_tbl
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers
@@ -154,3 +157,5 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_dma_tt
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_priority_has_unset
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_gem_free
 LG_CONFTEST_TYPE_COMPILE_TESTS += vgacon_text_force
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_resource_has_num_pages
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_mem_space

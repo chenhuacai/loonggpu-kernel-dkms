@@ -19,7 +19,7 @@ static const struct dma_buf_ops gsgpu_dmabuf_ops;
 struct sg_table *gsgpu_gem_prime_get_sg_table(struct drm_gem_object *obj)
 {
 	struct gsgpu_bo *bo = gem_to_gsgpu_bo(obj);
-	int npages = lg_tbo_get_num_pages(&bo->tbo);
+	int npages = lg_tbo_to_num_pages(&bo->tbo);
 
 	return lg_drm_prime_pages_to_sg(obj->dev, bo->tbo.ttm->pages, npages);
 }
@@ -38,7 +38,7 @@ void *gsgpu_gem_prime_vmap(struct drm_gem_object *obj)
 	struct gsgpu_bo *bo = gem_to_gsgpu_bo(obj);
 	int ret;
 
-	ret = ttm_bo_kmap(&bo->tbo, 0, lg_tbo_get_num_pages(&bo->tbo),
+	ret = ttm_bo_kmap(&bo->tbo, 0, lg_tbo_to_num_pages(&bo->tbo),
 			  &bo->dma_buf_vmap);
 	if (ret)
 		return ERR_PTR(ret);
@@ -60,6 +60,7 @@ void gsgpu_gem_prime_vunmap(struct drm_gem_object *obj, void *vaddr)
 	ttm_bo_kunmap(&bo->dma_buf_vmap);
 }
 
+#if defined(LG_DRM_DRIVER_HAS_GEM_FREE)
 /**
  * gsgpu_gem_prime_mmap - &drm_driver.gem_prime_mmap implementation
  * @obj: GEM buffer object
@@ -104,7 +105,7 @@ int gsgpu_gem_prime_mmap(struct drm_gem_object *obj, struct vm_area_struct *vma)
 
 	return ret;
 }
-
+#endif
 /**
  * gsgpu_gem_prime_import_sg_table - &drm_driver.gem_prime_import_sg_table
  * implementation

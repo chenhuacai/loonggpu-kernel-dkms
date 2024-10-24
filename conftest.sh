@@ -1060,6 +1060,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_MM_STRUCT_HAS_MMAP_LOCK" "" "types"
         ;;
 
+        ttm_resource_has_num_pages)
+            #
+            # Determine if ttm_resource has num_pages.
+            #
+            # Changed by commit e3c92eb4a84fb0f00442e6b5cabf4f11b0eaaf41 ("drm/ttm:
+            # rework on ttm_resource to use size_t type") in v6.1-rc3
+            #
+            CODE="
+            #include <drm/ttm/ttm_resource.h>
+            int conftest_ttm_resource_has_num_pages(void) {
+                return offsetof (struct ttm_resource, num_pages);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_RES_HAS_NUM_PAGES" "" "types"
+        ;;
+
+
         drm_prime_pages_to_sg)
             #
             # Determine if drm_prime_pages_to_sg function contains the drm_device argument.
@@ -1273,6 +1289,52 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_TT_SET_POPULATED" "" "functions"
         ;;
 
+        ttm_tt_destroy_common)
+            #
+            # Determine if ttm_tt_destroy_common function exists.
+            #
+            # Changed by commit d5f45d1e2f08685c34483719b39f91010d6222e8 ("drm/ttm/tt:
+            # remove ttm_tt_destroy_common v2") in v5.14
+            #
+            CODE="
+            #include <drm/ttm/ttm_tt.h>
+            void conftest_ttm_tt_destroy_common(void) {
+                ttm_tt_destroy_common();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_TT_DESTROY_COMMON" "" "functions"
+        ;;
+
+        swiotlb_nr_tbl)
+            #
+            # Determine if swiotlb_nr_tbl function exists.
+            #
+            # Changed by commit 2cbc2776efe4faed0e17c48ae076aa03a0fcc61f ("swiotlb:
+            # remove swiotlb_nr_tbl") in v5.12-rc3
+            #
+            CODE="
+            #include <linux/swiotlb.h>
+            void conftest_swiotlb_nr_tbl(void) {
+                swiotlb_nr_tbl();
+            }"
+            compile_check_conftest "$CODE" "LG_SWIOTLB_NR_TBL" "" "functions"
+        ;;
+
+
+        ttm_dma_tt_fini)
+            #
+            # Determine if ttm_dma_tt_fini function exists.
+            #
+            # Changed by commit e34b8feeaa4b65725b25f49c9b08a0f8707e8e86 ("drm/ttm:
+            # merge ttm_dma_tt back into ttm_tt") in v5.10-rc1
+            #
+            CODE="
+            #include <drm/ttm/ttm_tt.h>
+            void conftest_ttm_dma_tt_fini(void) {
+                ttm_dma_tt_fini();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_DMA_TT_FINI" "" "functions"
+        ;;
+
         ttm_tt_populate_has_bdev)
             #
             # Determine if ttm_tt_populate function contains bdev argument.
@@ -1466,6 +1528,26 @@ compile_test() {
                 return ;
             }"
             compile_check_conftest "$CODE" "LG_DRM_SCHED_ENTITY_PUSH_JOB_REMOVES_ENTITY" "" "types"
+        ;;
+
+        ttm_bo_mem_space)
+            #
+            # Determine if ttm_bo_mem_space function has **mem member.
+            #
+            # Changed by commit bfa3357ef9abc9d56a2910222d2deeb9f15c91ff ("drm/ttm:
+            # allocate resource object instead of embedding it v2") in v5.13-rc5
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo.h>
+
+            typeof(ttm_bo_mem_space) conftest_ttm_bo_mem_space;
+            int conftest_ttm_bo_mem_space(struct ttm_buffer_object *bo,
+                                          struct ttm_placement *placement,
+                                          struct ttm_resource **mem,
+                                          struct ttm_operation_ctx *ctx) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_MEM_SPACE_MEM_ARG_DOUBLE_PTR" "" "types"
         ;;
 
         dma_resv_wait_timeout)

@@ -68,7 +68,7 @@ static inline int lg_gsgpu_sync_resv(struct gsgpu_device *adev,
                 dma_fence_chain_for_each(f, f) {
                         struct dma_fence *tmp = dma_fence_chain_contained(f);
                         if (gsgpu_sync_test_fence(adev, mode, owner, tmp)) {
-                                r = gsgpu_sync_fence(adev, sync, f);
+                                r = gsgpu_sync_fence(adev, sync, f, explicit_sync);
                                 dma_fence_put(f);
                                 if (r)
                                         return r;

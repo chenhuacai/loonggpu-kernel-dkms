@@ -15,6 +15,15 @@ static inline lg_ttm_mem_t *lg_tbo_to_mem(struct ttm_buffer_object *tbo)
 #endif
 }
 
+static inline void lg_tbo_set_mem(struct ttm_buffer_object *tbo, lg_ttm_mem_t *new_mem)
+{
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	tbo->resource = new_mem;
+#else
+	tbo->mem = *new_mem;
+#endif
+}
+
 static inline struct gsgpu_device *lg_gtt_mgr_man_to_adev(lg_ttm_manager_t *man,
 						struct gsgpu_gtt_mgr *gtt_mgr)
 {
@@ -252,6 +261,15 @@ static inline struct drm_mm_node *lg_res_to_drm_node(lg_ttm_mem_t *mem)
 	return &to_ttm_range_mgr_node(mem)->mm_nodes[0];
 #else
 	return &((struct gsgpu_gtt_node *)(mem->mm_node))->node;
+#endif
+}
+
+static inline void lg_clear_drm_node(struct drm_mm_node *node)
+{
+#if defined(LG_TTM_RANGE_MGR_NODE) && defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
+	memset(node, 0, sizeof(*node));
+#else
+	node = NULL;
 #endif
 }
 

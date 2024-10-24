@@ -39,8 +39,6 @@ typedef struct ttm_bo_device lg_ttm_device_t;
 							};
 #define lg_ttm_backend_func_arg struct ttm_tt *ttm
 #define lg_ttm_backend_func_get_bdev ttm->bdev
-#define lg_gsgpu_ttm_backend_unbind
-#define lg_ttm_tt_destroy_common
 #define lg_ttm_backend_unbind_ret int
 #define lg_ttm_backend_unbind_return(ret) return ret
 #define lg_ttm_set_backend_func gtt->ttm.ttm.func = &gsgpu_backend_func;
@@ -48,12 +46,24 @@ typedef struct ttm_bo_device lg_ttm_device_t;
 #define lg_define_ttm_backend_func
 #define lg_ttm_backend_func_arg lg_ttm_device_t *bdev, struct ttm_tt *ttm
 #define lg_ttm_backend_func_get_bdev bdev
-#define lg_gsgpu_ttm_backend_unbind gsgpu_ttm_backend_unbind(bdev, ttm);
-#define lg_ttm_tt_destroy_common ttm_tt_destroy_common(bdev, ttm);
 #define lg_ttm_backend_unbind_ret void
 #define lg_ttm_backend_unbind_return(ret) return
 #define lg_ttm_set_backend_func
 #endif
+
+static inline void lg_ttm_tt_destroy_common(lg_ttm_device_t *bdev, struct ttm_tt *ttm)
+{
+#if defined(LG_TTM_TT_DESTROY_COMMON)
+	lg_ttm_tt_destroy_common(bdev, ttm);
+#endif
+}
+
+static inline void lg_ttm_dma_tt_fini(struct ttm_tt *ttm)
+{
+#if defined(LG_TTM_DMA_TT_FINI)
+	ttm_dma_tt_fini(ttm);
+#endif
+}
 
 int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg, lg_ttm_mem_t *bo_mem);
 
@@ -197,7 +207,7 @@ static inline void lg_ttm_tt_set_populated(struct ttm_tt *ttm)
 #endif
 }
 
-#if defined(LG_TTM_TT_POPULATE_HAS_BDEV)
+#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT) || defined(LG_TTM_TT_POPULATE_HAS_BDEV)
 #define lg_ttm_tt_populate_arg lg_ttm_device_t *bdev, struct ttm_tt *ttm
 #else
 #define lg_ttm_tt_populate_arg struct ttm_tt *ttm
@@ -298,6 +308,23 @@ static inline int lg_ttm_bo_evict_mm(lg_ttm_device_t *bdev, int type)
 	return ttm_bo_evict_mm(bdev, type);
 #else
 	return ttm_resource_manager_evict_all(bdev, ttm_manager_type(bdev, type));
+#endif
+}
+
+static inline int lg_ttm_bo_mem_space(struct ttm_buffer_object *bo, struct ttm_placement *placement,
+				     lg_ttm_mem_t *mem, struct ttm_operation_ctx *ctx)
+{
+#if defined(LG_TTM_BO_MEM_SPACE_MEM_ARG_DOUBLE_PTR)
+	return ttm_bo_mem_space(bo, placement, &mem, ctx);
+#else
+	return ttm_bo_mem_space(bo, placement, mem, ctx);
+#endif
+}
+
+static inline void lg_bdev_set_no_retry(lg_ttm_device_t *bdev, bool flag)
+{
+#if !defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+	bdev->no_retry = flag;
 #endif
 }
 #endif /* __GSGPU_TTM_HELPER_H__ */

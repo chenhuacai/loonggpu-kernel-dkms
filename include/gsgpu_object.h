@@ -1,12 +1,12 @@
 #ifndef __GSGPU_OBJECT_H__
 #define __GSGPU_OBJECT_H__
 
-#if defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
-#include <drm/ttm/ttm_range_manager.h>
-#endif
 #include "gsgpu_drm.h"
 #include "gsgpu.h"
 #include "gsgpu_helper.h"
+#if defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
+#include <drm/ttm/ttm_range_manager.h>
+#endif
 
 #define GSGPU_BO_INVALID_OFFSET	LONG_MAX
 #define GSGPU_BO_MAX_PLACEMENTS	3
@@ -135,7 +135,7 @@ static inline unsigned long gsgpu_bo_size(struct gsgpu_bo *bo)
 #endif
 }
 
-static inline unsigned long lg_tbo_get_num_pages(struct ttm_buffer_object *tbo)
+static inline unsigned long lg_tbo_to_num_pages(struct ttm_buffer_object *tbo)
 {
 #if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 	return PFN_UP(tbo->base.size);
@@ -201,7 +201,7 @@ static inline bool gsgpu_bo_in_cpu_visible_vram(struct gsgpu_bo *bo)
 	unsigned fpfn = adev->gmc.visible_vram_size >> PAGE_SHIFT;
 	struct drm_mm_node *node =
 			#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
-				&to_ttm_range_mgr_node(bo->tbo.resource)->mm_nodes[0];
+				&(to_ttm_range_mgr_node(bo->tbo.resource)->mm_nodes[0]);
 			#else
 				bo->tbo.mem.mm_node;
 			#endif

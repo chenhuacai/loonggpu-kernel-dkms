@@ -13,7 +13,9 @@
 #include <linux/debugfs.h>
 
 #include <drm/ttm/ttm_placement.h>
+#if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
 #include <drm/ttm/ttm_page_alloc.h>
+#endif
 #include <drm/drm_cache.h>
 #include <drm/drm_debugfs.h>
 #include "gsgpu.h"
@@ -140,7 +142,7 @@ static void gsgpu_evict_flags(struct ttm_buffer_object *bo,
 	}
 
 	abo = ttm_to_gsgpu_bo(bo);
-	switch (bo->mem.mem_type) {
+	switch (lg_tbo_to_mem(bo)->mem_type) {
 	case TTM_PL_VRAM:
 		if (!adev->mman.buffer_funcs_enabled) {
 			/* Move to system memory */
@@ -202,11 +204,9 @@ static int gsgpu_verify_access(struct ttm_buffer_object *bo, struct file *filp)
 static void gsgpu_move_null(struct ttm_buffer_object *bo,
 			     lg_ttm_mem_t *new_mem)
 {
-	lg_ttm_mem_t *old_mem = &bo->mem;
+	lg_ttm_mem_t *old_mem = lg_tbo_to_mem(bo);
 
-	BUG_ON(old_mem->mm_node != NULL);
-	*old_mem = *new_mem;
-	new_mem->mm_node = NULL;
+	lg_ttm_move_null(bo, old_mem, new_mem);
 }
 
 /**
@@ -241,7 +241,7 @@ static uint64_t gsgpu_mm_node_addr(struct ttm_buffer_object *bo,
 static struct drm_mm_node *gsgpu_find_mm_node(lg_ttm_mem_t *mem,
 					       unsigned long *offset)
 {
-	struct drm_mm_node *mm_node = mem->mm_node;
+	struct drm_mm_node *mm_node = lg_res_to_drm_node(mem);
 
 	while (*offset >= (mm_node->size << PAGE_SHIFT)) {
 		*offset -= (mm_node->size << PAGE_SHIFT);
@@ -390,12 +390,7 @@ static int gsgpu_move_blit(struct ttm_buffer_object *bo,
 	struct gsgpu_copy_mem src, dst;
 	struct dma_fence *fence = NULL;
 	int r;
-
-#if defined(LG_TTM_BUFFER_OBJECT_HAS_BASE)
-	lg_dma_resv_t *resv = bo->base.resv;
-#else
-	lg_dma_resv_t *resv = bo->resv;
-#endif
+	lg_dma_resv_t *resv = lg_tbo_to_resv(bo);
 
 	src.bo = bo;
 	dst.bo = bo;
@@ -405,7 +400,7 @@ static int gsgpu_move_blit(struct ttm_buffer_object *bo,
 	dst.offset = 0;
 
 	r = gsgpu_ttm_copy_mem_to_mem(adev, &src, &dst,
-				      new_mem->num_pages << PAGE_SHIFT,
+				      lg_mem_to_size(new_mem),
 				      resv, &fence);
 	if (r)
 		goto error;
@@ -431,8 +426,8 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 				lg_ttm_mem_t *new_mem)
 {
 	struct gsgpu_device *adev;
-	lg_ttm_mem_t *old_mem = &bo->mem;
-	lg_ttm_mem_t tmp_mem;
+	lg_ttm_mem_t *old_mem = lg_tbo_to_mem(bo);
+	lg_ttm_mem_t tmp_mem, *p;
 	struct ttm_place placements;
 	struct ttm_placement placement;
 	int r;
@@ -441,7 +436,8 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 
 	/* create space/pages for new_mem in GTT space */
 	tmp_mem = *new_mem;
-	tmp_mem.mm_node = NULL;
+	p = &tmp_mem;
+	lg_clear_drm_node(lg_res_to_drm_node(&tmp_mem));
 	placement.num_placement = 1;
 	placement.placement = &placements;
 	placement.num_busy_placement = 1;
@@ -460,17 +456,18 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 #endif
 	placements.mem_type = TTM_PL_TT;
 #endif
-	r = ttm_bo_mem_space(bo, &placement, &tmp_mem, ctx);
+	r = lg_ttm_bo_mem_space(bo, &placement, p, ctx);
 	if (unlikely(r)) {
 		return r;
 	}
 
+#if defined(TTM_PL_FLAG_WC)
 	/* set caching flags */
 	r = ttm_tt_set_placement_caching(bo->ttm, tmp_mem.placement);
 	if (unlikely(r)) {
 		goto out_cleanup;
 	}
-
+#endif
 	/* Bind the memory to the GTT space */
 	r = lg_ttm_tt_bind(bo, &tmp_mem, ctx);
 	if (unlikely(r)) {
@@ -484,7 +481,7 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 	}
 
 	/* move BO (in tmp_mem) to new_mem */
-	r = ttm_bo_move_ttm(bo, ctx, new_mem);
+	r = lg_ttm_bo_move_ttm(bo, ctx, new_mem);
 out_cleanup:
 	lg_ttm_bo_mem_put(bo, &tmp_mem);
 	return r;
@@ -500,8 +497,8 @@ static int gsgpu_move_ram_vram(struct ttm_buffer_object *bo, bool evict,
 				lg_ttm_mem_t *new_mem)
 {
 	struct gsgpu_device *adev;
-	lg_ttm_mem_t *old_mem = &bo->mem;
-	lg_ttm_mem_t tmp_mem;
+	lg_ttm_mem_t *old_mem = lg_tbo_to_mem(bo);
+	lg_ttm_mem_t tmp_mem, *p;
 	struct ttm_placement placement;
 	struct ttm_place placements;
 	int r;
@@ -510,7 +507,8 @@ static int gsgpu_move_ram_vram(struct ttm_buffer_object *bo, bool evict,
 
 	/* make space in GTT for old_mem buffer */
 	tmp_mem = *new_mem;
-	tmp_mem.mm_node = NULL;
+	p = &tmp_mem;
+	lg_clear_drm_node(lg_res_to_drm_node(&tmp_mem));
 	placement.num_placement = 1;
 	placement.placement = &placements;
 	placement.num_busy_placement = 1;
@@ -530,13 +528,13 @@ static int gsgpu_move_ram_vram(struct ttm_buffer_object *bo, bool evict,
 #endif
 #endif
 
-	r = ttm_bo_mem_space(bo, &placement, &tmp_mem, ctx);
+	r = lg_ttm_bo_mem_space(bo, &placement, p, ctx);
 	if (unlikely(r)) {
 		return r;
 	}
 
 	/* move/bind old memory to GTT space */
-	r = ttm_bo_move_ttm(bo, ctx, &tmp_mem);
+	r = lg_ttm_bo_move_ttm(bo, ctx, &tmp_mem);
 	if (unlikely(r)) {
 		goto out_cleanup;
 	}
@@ -558,11 +556,11 @@ out_cleanup:
  */
 static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 			  struct ttm_operation_ctx *ctx,
-			  lg_ttm_mem_t *new_mem)
+			  lg_bo_move_ttm_mem_place_arg)
 {
 	struct gsgpu_device *adev;
 	struct gsgpu_bo *abo;
-	lg_ttm_mem_t *old_mem = &bo->mem;
+	lg_ttm_mem_t *old_mem = lg_tbo_to_mem(bo);
 	int r;
 
 	/* Can't move a pinned BO */
@@ -617,7 +615,7 @@ memcpy:
 	}
 
 	/* update statistics */
-	atomic64_add((u64)bo->num_pages << PAGE_SHIFT, &adev->num_bytes_moved);
+	atomic64_add(lg_tbo_to_size(bo), &adev->num_bytes_moved);
 	return 0;
 }
 
@@ -630,12 +628,12 @@ static int gsgpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 {
 	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(bdev, mem->mem_type);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
-	struct drm_mm_node *mm_node = mem->mm_node;
+	struct drm_mm_node *mm_node = lg_res_to_drm_node(mem);
 
 	mem->bus.addr = NULL;
 	mem->bus.offset = 0;
 	lg_set_bus_placement_base(mem, 0);
-	lg_set_bus_placement_size(mem, mem->num_pages << PAGE_SHIFT);
+	lg_set_bus_placement_size(mem, lg_mem_to_size(mem));
 	mem->bus.is_iomem = false;
 #if defined(TTM_MEMTYPE_FLAG_MAPPABLE)
 	if (!(man->flags & TTM_MEMTYPE_FLAG_MAPPABLE))
@@ -650,14 +648,14 @@ static int gsgpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 	case TTM_PL_VRAM:
 		mem->bus.offset = mem->start << PAGE_SHIFT;
 		/* check if it's visible */
-		if ((mem->bus.offset + ((size_t)mem->num_pages << PAGE_SHIFT)) > adev->gmc.visible_vram_size)
+		if ((mem->bus.offset + ((size_t)lg_mem_to_size(mem))) > adev->gmc.visible_vram_size)
 			return -EINVAL;
 		/* Only physically contiguous buffers apply. In a contiguous
 		 * buffer, size of the first mm_node would match the number of
 		 * pages in ttm_mem_reg.
 		 */
 		if (adev->mman.aper_base_kaddr &&
-		    (mm_node->size == mem->num_pages))
+		    (mm_node->size == lg_mem_to_num_pages(mem)))
 			mem->bus.addr = (u8 *)adev->mman.aper_base_kaddr +
 					mem->bus.offset;
 
@@ -684,8 +682,8 @@ static unsigned long gsgpu_ttm_io_mem_pfn(struct ttm_buffer_object *bo,
 	unsigned long offset = (page_offset << PAGE_SHIFT);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 
-	mm = gsgpu_find_mm_node(&bo->mem, &offset);
-	return (lg_get_bus_placement_base(&bo->mem, adev) >> PAGE_SHIFT) + mm->start +
+	mm = gsgpu_find_mm_node(lg_tbo_to_mem(bo), &offset);
+	return (lg_get_bus_placement_base(lg_tbo_to_mem(bo), adev) >> PAGE_SHIFT) + mm->start +
 		(offset >> PAGE_SHIFT);
 }
 
@@ -713,6 +711,15 @@ struct gsgpu_ttm_tt {
 	uint32_t		last_set_pages;
 	bool                    is_share_sg;
 };
+
+static inline struct ttm_tt *lg_gsgputtm_to_ttm(struct gsgpu_ttm_tt *gtt)
+{
+#if defined(LG_TTM_DMA_TT)
+	return &gtt->ttm.ttm;
+#else
+	return &gtt->ttm;
+#endif
+}
 
 /**
  * gsgpu_ttm_tt_get_user_pages - Pin pages of memory pointed to by a USERPTR
@@ -909,10 +916,10 @@ int gsgpu_ttm_gart_bind(struct gsgpu_device *adev,
 	int r;
 
 	r = gsgpu_gart_bind(adev, gtt->offset, ttm->num_pages,
-			    ttm->pages, gtt->ttm.dma_address, flags);
+			    ttm->pages, lg_gsgputtm_to_ttm(gtt)->dma_address, flags);
 	if (r)
 		DRM_ERROR("failed to bind %lu pages at 0x%08llX\n",
-			  ttm->num_pages, gtt->offset);
+			  (unsigned long)ttm->num_pages, gtt->offset);
 
 	return r;
 }
@@ -926,7 +933,7 @@ int gsgpu_ttm_gart_bind(struct gsgpu_device *adev,
 int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 				   lg_ttm_mem_t *bo_mem)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
+	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 	uint64_t flags;
 	int r = 0;
@@ -940,7 +947,7 @@ int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 	}
 	if (!ttm->num_pages) {
 		WARN(1, "nothing to bind %lu pages for mreg %p back %p!\n",
-		     ttm->num_pages, bo_mem, ttm);
+		     (unsigned long)ttm->num_pages, bo_mem, ttm);
 	}
 
 	if (!gsgpu_gtt_mgr_has_gart_addr(bo_mem)) {
@@ -954,11 +961,11 @@ int gsgpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 	/* bind pages into GART page tables */
 	gtt->offset = (u64)bo_mem->start << PAGE_SHIFT;
 	r = gsgpu_gart_bind(adev, gtt->offset, ttm->num_pages,
-		ttm->pages, gtt->ttm.dma_address, flags);
+		ttm->pages, lg_gsgputtm_to_ttm(gtt)->dma_address, flags);
 
 	if (r)
 		DRM_ERROR("failed to bind %lu pages at 0x%08llX\n",
-			  ttm->num_pages, gtt->offset);
+			  (unsigned long)ttm->num_pages, gtt->offset);
 	return r;
 }
 
@@ -970,19 +977,20 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct ttm_operation_ctx ctx = { false, false };
 	struct gsgpu_ttm_tt *gtt = (void *)bo->ttm;
-	lg_ttm_mem_t tmp;
+	lg_ttm_mem_t tmp, *p;
 	struct ttm_placement placement;
 	struct ttm_place placements;
 	uint64_t flags;
 	int r;
 
-	if (bo->mem.mem_type != TTM_PL_TT ||
-	    gsgpu_gtt_mgr_has_gart_addr(&bo->mem))
+	if (lg_tbo_to_mem(bo)->mem_type != TTM_PL_TT ||
+	    gsgpu_gtt_mgr_has_gart_addr(lg_tbo_to_mem(bo)))
 		return 0;
 
 	/* allocate GTT space */
-	tmp = bo->mem;
-	tmp.mm_node = NULL;
+	tmp = *lg_tbo_to_mem(bo);
+	p = &tmp;
+	lg_clear_drm_node(lg_res_to_drm_node(p));
 	placement.num_placement = 1;
 	placement.placement = &placements;
 	placement.num_busy_placement = 1;
@@ -990,14 +998,14 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	placements.fpfn = 0;
 	placements.lpfn = adev->gmc.gart_size >> PAGE_SHIFT;
 #if defined(TTM_PL_MASK_MEM)
-	placements.flags = (bo->mem.placement & ~TTM_PL_MASK_MEM) |
+	placements.flags = (lg_tbo_to_mem(bo)->placement & ~TTM_PL_MASK_MEM) |
 		TTM_PL_FLAG_TT;
 #else
-	placements.flags = bo->mem.placement;
+	placements.flags = lg_tbo_to_mem(bo)->placement;
 	placements.mem_type = TTM_PL_TT;
 #endif
 
-	r = ttm_bo_mem_space(bo, &placement, &tmp, &ctx);
+	r = lg_ttm_bo_mem_space(bo, &placement, p, &ctx);
 	if (unlikely(r))
 		return r;
 
@@ -1012,8 +1020,8 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 		return r;
 	}
 
-	lg_ttm_bo_mem_put(bo, &bo->mem);
-	bo->mem = tmp;
+	lg_ttm_bo_mem_put(bo, lg_tbo_to_mem(bo));
+	lg_tbo_set_mem(bo, &tmp);
 	lg_gsgpu_ttm_alloc_gart_set_bo_offset(bo);
 
 	return 0;
@@ -1034,7 +1042,7 @@ int gsgpu_ttm_recover_gart(struct ttm_buffer_object *tbo)
 	if (!tbo->ttm)
 		return 0;
 
-	flags = gsgpu_ttm_tt_pte_flags(adev, tbo->ttm, &tbo->mem);
+	flags = gsgpu_ttm_tt_pte_flags(adev, tbo->ttm, lg_tbo_to_mem(tbo));
 	r = gsgpu_ttm_gart_bind(adev, tbo, flags);
 
 	return r;
@@ -1063,7 +1071,7 @@ static lg_ttm_backend_unbind_ret gsgpu_ttm_backend_unbind(lg_ttm_backend_func_ar
 	r = gsgpu_gart_unbind(adev, gtt->offset, ttm->num_pages);
 	if (r)
 		DRM_ERROR("failed to unbind %lu pages at 0x%08llX\n",
-			  gtt->ttm.ttm.num_pages, gtt->offset);
+			  (unsigned long)lg_gsgputtm_to_ttm(gtt)->num_pages, gtt->offset);
 	lg_ttm_backend_unbind_return(r);
 }
 
@@ -1071,13 +1079,13 @@ static void gsgpu_ttm_backend_destroy(lg_ttm_backend_func_arg)
 {
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
 
+	gsgpu_ttm_backend_unbind(bdev, ttm);
+	lg_ttm_tt_destroy_common(bdev, ttm);
+
 	if (gtt->usertask)
 		put_task_struct(gtt->usertask);
 
-	lg_gsgpu_ttm_backend_unbind
-	lg_ttm_tt_destroy_common
-
-	ttm_dma_tt_fini(&gtt->ttm);
+	lg_ttm_dma_tt_fini(lg_gsgputtm_to_ttm(gtt));
 	kfree(gtt);
 }
 
@@ -1112,11 +1120,11 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
 	}
 
 	/* allocate space for the uninitialized page entries */
-	if (lg_ttm_sg_tt_init(&gtt->ttm, abo->flags, bo, page_flags)) {
+	if (lg_ttm_sg_tt_init(lg_gsgputtm_to_ttm(gtt), abo->flags, bo, page_flags)) {
 		kfree(gtt);
 		return NULL;
 	}
-	return &gtt->ttm.ttm;
+	return lg_gsgputtm_to_ttm(gtt);
 }
 
 /**
@@ -1130,38 +1138,43 @@ static int gsgpu_ttm_tt_populate(lg_ttm_tt_populate_arg,
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
-	bool slave = !!(ttm->page_flags & TTM_PAGE_FLAG_SG);
+	bool slave = 0;
 
+#if defined(TTM_PAGE_FLAG_SG)
+	slave = !!(ttm->page_flags & TTM_PAGE_FLAG_SG);
+#endif
 	/* user pages are bound by gsgpu_ttm_tt_pin_userptr() */
 	if (gtt && gtt->userptr) {
 		ttm->sg = kzalloc(sizeof(struct sg_table), GFP_KERNEL);
 		if (!ttm->sg)
 			return -ENOMEM;
 
+#if defined(TTM_PAGE_FLAG_SG)
 		ttm->page_flags |= TTM_PAGE_FLAG_SG;
+#endif
 		lg_ttm_set_state_unbound(ttm);
 		lg_ttm_tt_set_populated(ttm);
 		return 0;
 	}
 
 	if ((slave || gtt->is_share_sg) && ttm->sg) {
-		drm_prime_sg_to_page_addr_arrays(ttm->sg, ttm->pages,
-						 gtt->ttm.dma_address,
-						 ttm->num_pages);
+		lg_drm_prime_sg_to_addr_array;
 		lg_ttm_set_state_unbound(ttm);
 		lg_ttm_tt_set_populated(ttm);
 		return 0;
 	}
 
 #ifdef CONFIG_SWIOTLB
+#if defined(LG_SWIOTLB_NR_TBL)
 	if (adev->need_swiotlb && swiotlb_nr_tbl()) {
-		return ttm_dma_populate(&gtt->ttm, adev->dev, ctx);
+		return ttm_dma_populate(lg_gsgputtm_to_ttm(gtt), adev->dev, ctx);
 	}
+#endif
 #endif
 
 	/* fall back to generic helper to populate the page array
 	 * and map them to the device */
-	return ttm_populate_and_map_pages(adev->dev, &gtt->ttm, ctx);
+	return lg_ttm_populate_and_map_pages(adev, lg_gsgputtm_to_ttm(gtt), ctx);
 }
 
 /**
@@ -1174,12 +1187,17 @@ static void gsgpu_ttm_tt_unpopulate(lg_ttm_tt_populate_arg)
 {
 	struct gsgpu_device *adev;
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
-	bool slave = !!(ttm->page_flags & TTM_PAGE_FLAG_SG);
+	bool slave = 0;
 
+#if defined(TTM_PAGE_FLAG_SG)
+	slave = !!(ttm->page_flags & TTM_PAGE_FLAG_SG);
+#endif
 	if (gtt && gtt->userptr) {
 		gsgpu_ttm_tt_set_user_pages(ttm, NULL);
 		kfree(ttm->sg);
+#if defined(TTM_PAGE_FLAG_SG)
 		ttm->page_flags &= ~TTM_PAGE_FLAG_SG;
+#endif
 		return;
 	}
 
@@ -1189,14 +1207,16 @@ static void gsgpu_ttm_tt_unpopulate(lg_ttm_tt_populate_arg)
 	adev = gsgpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 
 #ifdef CONFIG_SWIOTLB
+#if defined(LG_SWIOTLB_NR_TBL)
 	if (adev->need_swiotlb && swiotlb_nr_tbl()) {
-		ttm_dma_unpopulate(&gtt->ttm, adev->dev);
+		ttm_dma_unpopulate(lg_gsgputtm_to_ttm(gtt), adev->dev);
 		return;
 	}
 #endif
+#endif
 
 	/* fall back to generic helper to unmap and unpopulate array */
-	ttm_unmap_and_unpopulate_pages(adev->dev, &gtt->ttm);
+	lg_ttm_unmap_and_unpopulate_pages(adev, lg_gsgputtm_to_ttm(gtt));
 }
 
 /**
@@ -1268,7 +1288,7 @@ bool gsgpu_ttm_tt_affect_userptr(struct ttm_tt *ttm, unsigned long start,
 	/* Return false if no part of the ttm_tt object lies within
 	 * the range
 	 */
-	size = (unsigned long)gtt->ttm.ttm.num_pages * PAGE_SIZE;
+	size = (unsigned long)(lg_gsgputtm_to_ttm(gtt)->num_pages) * PAGE_SIZE;
 	if (gtt->userptr > end || gtt->userptr + size <= start)
 		return false;
 
@@ -1371,10 +1391,11 @@ uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
 static bool gsgpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 					    const struct ttm_place *place)
 {
-	unsigned long num_pages = bo->mem.num_pages;
-	struct drm_mm_node *node = bo->mem.mm_node;
+	lg_ttm_mem_t *mem = lg_tbo_to_mem(bo);
+	unsigned long num_pages = lg_mem_to_num_pages(mem);
+	struct drm_mm_node *node = lg_res_to_drm_node(mem);
 
-	switch (bo->mem.mem_type) {
+	switch (mem->mem_type) {
 	case TTM_PL_TT:
 		return true;
 
@@ -1421,12 +1442,12 @@ static int gsgpu_ttm_access_memory(struct ttm_buffer_object *bo,
 	uint64_t pos;
 	unsigned long flags;
 
-	if (bo->mem.mem_type != TTM_PL_VRAM)
+	if (lg_tbo_to_mem(bo)->mem_type != TTM_PL_VRAM)
 		return -EIO;
 
 	DRM_DEBUG_DRIVER("%s Not implemented \n", __FUNCTION__);
 
-	nodes = gsgpu_find_mm_node(&abo->tbo.mem, &offset);
+	nodes = gsgpu_find_mm_node(lg_tbo_to_mem(&abo->tbo), &offset);
 	pos = (nodes->start << PAGE_SHIFT) + offset;
 
 	while (len && pos < adev->gmc.mc_vram_size) {
@@ -1538,9 +1559,10 @@ static int gsgpu_ttm_fw_reserve_vram_init(struct gsgpu_device *adev)
 			bo->placements[i].lpfn = (offset + size) >> PAGE_SHIFT;
 		}
 
-		lg_ttm_bo_mem_put(&bo->tbo, &bo->tbo.mem);
-		r = ttm_bo_mem_space(&bo->tbo, &bo->placement,
-				     &bo->tbo.mem, &ctx);
+		lg_ttm_bo_mem_put(&bo->tbo, lg_tbo_to_mem(&bo->tbo));
+		r = lg_ttm_bo_mem_space(&bo->tbo, &bo->placement,
+					lg_tbo_to_mem(&bo->tbo),
+					&ctx);
 		if (r)
 			goto error_pin;
 
@@ -1603,7 +1625,7 @@ int gsgpu_ttm_init(struct gsgpu_device *adev)
 	adev->mman.initialized = true;
 
 	/* We opt to avoid OOM on system pages allocations */
-	adev->mman.bdev.no_retry = true;
+	lg_bdev_set_no_retry(&adev->mman.bdev, true);
 
 	/* Initialize VRAM pool with all of VRAM divided into pages */
 	r = lg_vram_mgr_init(adev);
@@ -1763,6 +1785,7 @@ void gsgpu_ttm_set_buffer_funcs_status(struct gsgpu_device *adev, bool enable)
 	adev->mman.buffer_funcs_enabled = enable;
 }
 
+#if defined(LG_TTM_BO_MMAP) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 int gsgpu_mmap(struct file *filp, struct vm_area_struct *vma)
 {
 	struct drm_file *file_priv;
@@ -1778,7 +1801,7 @@ int gsgpu_mmap(struct file *filp, struct vm_area_struct *vma)
 
 	return ttm_bo_mmap(filp, vma, &adev->mman.bdev);
 }
-
+#endif
 static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 			     lg_ttm_mem_t *mem, unsigned num_pages,
 			     uint64_t offset, unsigned window,
@@ -1824,7 +1847,7 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 	gsgpu_ring_pad_ib(ring, &job->ibs[0]);
 	WARN_ON(job->ibs[0].length_dw > num_dw);
 
-	dma_address = &gtt->ttm.dma_address[offset >> PAGE_SHIFT];
+	dma_address = lg_gsgputtm_to_ttm(gtt)->dma_address[offset >> PAGE_SHIFT];
 	flags = gsgpu_ttm_tt_pte_flags(adev, ttm, mem);
 	r = gsgpu_gart_map(adev, 0, num_pages, dma_address, flags,
 			    &job->ibs[0].ptr[num_dw]);
@@ -1943,8 +1966,8 @@ int gsgpu_fill_buffer(struct gsgpu_bo *bo,
 			return r;
 	}
 
-	num_pages = bo->tbo.num_pages;
-	mm_node = bo->tbo.mem.mm_node;
+	num_pages = lg_tbo_to_num_pages(&bo->tbo);
+	mm_node = lg_res_to_drm_node(lg_tbo_to_mem(&bo->tbo));
 	num_loops = 0;
 	while (num_pages) {
 		uint32_t byte_count = mm_node->size << PAGE_SHIFT;
@@ -1971,14 +1994,14 @@ int gsgpu_fill_buffer(struct gsgpu_bo *bo,
 		}
 	}
 
-	num_pages = bo->tbo.num_pages;
-	mm_node = bo->tbo.mem.mm_node;
+	num_pages = lg_tbo_to_num_pages(&bo->tbo);
+	mm_node = lg_res_to_drm_node(lg_tbo_to_mem(&bo->tbo));
 
 	while (num_pages) {
 		uint32_t byte_count = mm_node->size << PAGE_SHIFT;
 		uint64_t dst_addr;
 
-		dst_addr = gsgpu_mm_node_addr(&bo->tbo, mm_node, &bo->tbo.mem);
+		dst_addr = gsgpu_mm_node_addr(&bo->tbo, mm_node, lg_tbo_to_mem(&bo->tbo));
 		while (byte_count) {
 			uint32_t cur_size_in_bytes = min(byte_count, max_bytes);
 
@@ -2028,9 +2051,11 @@ static int ttm_pl_tt = TTM_PL_TT;
 static const struct drm_info_list gsgpu_ttm_debugfs_list[] = {
 	{"gsgpu_vram_mm", gsgpu_mm_dump_table, 0, &ttm_pl_vram},
 	{"gsgpu_gtt_mm", gsgpu_mm_dump_table, 0, &ttm_pl_tt},
+#if defined(LG_DRM_TTM_TTM_PAGE_ALLOC_H_PRESENT)
 	{"ttm_page_pool", ttm_page_alloc_debugfs, 0, NULL},
 #ifdef CONFIG_SWIOTLB
 	{"ttm_dma_page_pool", ttm_dma_page_alloc_debugfs, 0, NULL}
+#endif
 #endif
 };
 
@@ -2335,8 +2360,10 @@ static int gsgpu_ttm_debugfs_init(struct gsgpu_device *adev)
 	count = ARRAY_SIZE(gsgpu_ttm_debugfs_list);
 
 #ifdef CONFIG_SWIOTLB
+#if defined(LG_SWIOTLB_NR_TBL)
 	if (!(adev->need_swiotlb && swiotlb_nr_tbl()))
 		--count;
+#endif
 #endif
 
 	return gsgpu_debugfs_add_files(adev, gsgpu_ttm_debugfs_list, count);

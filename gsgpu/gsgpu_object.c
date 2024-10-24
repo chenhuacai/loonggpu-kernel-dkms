@@ -1,6 +1,7 @@
 #include <linux/list.h>
 #include <linux/slab.h>
 #include <linux/dma-buf.h>
+#include <asm-generic/bug.h>
 #include "gsgpu.h"
 #include "gsgpu_drm.h"
 #include <drm/drm_cache.h>
@@ -192,7 +193,9 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 	#if defined(TTM_PL_FLAG_SYSTEM)
 		places[c].flags = TTM_PL_MASK_CACHING | TTM_PL_FLAG_SYSTEM;
 	#else
+	#if defined(TTM_PL_MASK_CACHING)
 		places[c].flags = TTM_PL_MASK_CACHING;
+	#endif
 		places[c].mem_type = TTM_PL_SYSTEM;
 	#endif
 		c++;
@@ -461,7 +464,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 
 	if (!gsgpu_gmc_vram_full_visible(&adev->gmc) &&
 	    lg_get_bo_mem_type(bo) == TTM_PL_VRAM &&
-	    lg_tbo_to_mem(bo->tbo)->start < adev->gmc.visible_vram_size >> PAGE_SHIFT)
+	    lg_tbo_to_mem(&bo->tbo)->start < adev->gmc.visible_vram_size >> PAGE_SHIFT)
 		gsgpu_cs_report_moved_bytes(adev, ctx.bytes_moved,
 					     ctx.bytes_moved);
 	else
@@ -483,8 +486,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 			goto fail_unreserve;
 
 		gsgpu_bo_fence(bo, fence, false);
-		dma_fence_put(bo->tbo.moving);
-		bo->tbo.moving = dma_fence_get(fence);
+		lg_set_tbo_moving_fence(&bo->tbo, fence);
 		dma_fence_put(fence);
 	}
 
@@ -741,7 +743,7 @@ int gsgpu_bo_kmap(struct gsgpu_bo *bo, void **ptr)
 	if (r < 0)
 		return r;
 
-	r = ttm_bo_kmap(&bo->tbo, 0, lg_tbo_get_num_pages(bo->tbo), &bo->kmap);
+	r = ttm_bo_kmap(&bo->tbo, 0, lg_tbo_to_num_pages(&bo->tbo), &bo->kmap);
 	if (r)
 		return r;
 
@@ -1271,7 +1273,7 @@ int gsgpu_bo_fault_reserve_notify(struct ttm_buffer_object *bo)
 	if (lg_tbo_to_mem(bo)->mem_type != TTM_PL_VRAM)
 		return 0;
 
-	size = lg_tbo_get_num_pages(bo) << PAGE_SHIFT;
+	size = lg_tbo_to_num_pages(bo) << PAGE_SHIFT;
 	offset = lg_tbo_to_mem(bo)->start << PAGE_SHIFT;
 	if ((offset + size) <= adev->gmc.visible_vram_size)
 		return 0;
@@ -1336,12 +1338,12 @@ u64 gsgpu_bo_gpu_offset(struct gsgpu_bo *bo)
 	lg_dma_resv_t *resv = to_dma_resv(bo);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
 
-	WARN_ON_ONCE(lg_get_bo_mem_type(bo) == TTM_PL_SYSTEM);
-	WARN_ON_ONCE(lg_get_bo_mem_type(bo) == TTM_PL_TT &&
-		     !gsgpu_gtt_mgr_has_gart_addr(&bo->tbo.mem));
+	WARN_ON_ONCE(lg_tbo_to_mem(&bo->tbo)->mem_type == TTM_PL_SYSTEM);
+	WARN_ON_ONCE(lg_tbo_to_mem(&bo->tbo)->mem_type == TTM_PL_TT &&
+		     !gsgpu_gtt_mgr_has_gart_addr(lg_tbo_to_mem(&bo->tbo)));
 	WARN_ON_ONCE(!ww_mutex_is_locked(&resv->lock) && !lg_bo_pin_count(bo));
-	WARN_ON_ONCE(lg_tbo_to_mem(bo->tbo)->start == GSGPU_BO_INVALID_OFFSET);
-	WARN_ON_ONCE(lg_get_bo_mem_type(bo) == TTM_PL_VRAM &&
+	WARN_ON_ONCE(lg_tbo_to_mem(&bo->tbo)->start == GSGPU_BO_INVALID_OFFSET);
+	WARN_ON_ONCE(lg_tbo_to_mem(&bo->tbo)->mem_type == TTM_PL_VRAM &&
 		     !(bo->flags & GSGPU_GEM_CREATE_VRAM_CONTIGUOUS));
 
 	return lg_gsgpu_ttm_alloc_gart_get_bo_offset(adev, &bo->tbo);

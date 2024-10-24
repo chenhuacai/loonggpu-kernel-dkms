@@ -13,10 +13,17 @@ uint64_t gsgpu_ttm_domain_start(struct gsgpu_device *adev, uint32_t type);
 
 struct gsgpu_vram_mgr {
         lg_gsgpu_vram_mgr_man
+	#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+	struct drm_buddy b_mm;
+	#endif
+	struct mutex m_lock;
         struct drm_mm mm;
         spinlock_t lock;
         atomic64_t usage;
         atomic64_t vis_usage;
+	struct list_head reservations_pending;
+	struct list_head reserved_pages;
+	u64 default_page_size;
 };
 
 struct gsgpu_gtt_mgr {

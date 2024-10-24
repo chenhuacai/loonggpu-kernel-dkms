@@ -85,7 +85,7 @@ static inline struct gsgpu_device *lg_vram_mgr_man_to_gsgpu(lg_ttm_manager_t *ma
 
 static inline int lg_vram_mgr_init(struct gsgpu_device *adev)
 {
-#if defined(LG_TTM_BO_INIT_MM)
+#if defined(LG_TTM_BO_INIT_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	return ttm_bo_init_mm(&adev->mman.bdev, TTM_PL_VRAM,
 			adev->gmc.real_vram_size >> PAGE_SHIFT);
 #else
@@ -97,7 +97,7 @@ static inline int lg_vram_mgr_init(struct gsgpu_device *adev)
 static inline void lg_vram_mgr_init_man_func(lg_ttm_manager_t *man, struct gsgpu_device *adev, u64 size,
 					     const lg_ttm_mem_func_t *func)
 {
-#if !defined(LG_TTM_BO_INIT_MM)
+#if !(defined(LG_TTM_BO_INIT_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT))
 	man->func = func;
 #if defined(LG_TTM_RESOURCE_MANAGER_INIT_HAS_BDEV)
 	ttm_resource_manager_init(man, &adev->mman.bdev, size);
@@ -109,25 +109,27 @@ static inline void lg_vram_mgr_init_man_func(lg_ttm_manager_t *man, struct gsgpu
 
 static inline void lg_vram_mgr_init_drv_ptr_used(lg_ttm_manager_t *man, struct gsgpu_vram_mgr *mgr)
 {
-#if !defined(LG_TTM_BO_INIT_MM)
+#if defined(LG_TTM_BO_INIT_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
+	man->priv = mgr;
+#else
 	ttm_set_driver_manager(&container_of(mgr, struct gsgpu_device, mman.vram_mgr)->mman.bdev,
 				TTM_PL_VRAM, &mgr->manager);
 	ttm_resource_manager_set_used(man, true);
-#else
-	man->priv = mgr;
 #endif
 }
 
 static inline void lg_gsgpu_vram_mgr_fini(struct gsgpu_device *adev)
 {
-#if !defined(LG_TTM_BO_CLEAN_MM)
+#if !(defined(LG_TTM_BO_CLEAN_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT))
 	gsgpu_vram_mgr_fini(&adev->mman.vram_mgr.manager);
 #endif
 }
 
 static inline int lg_vram_mgr_fini_clean(lg_ttm_manager_t *man, struct gsgpu_vram_mgr *mgr)
 {
-#if !defined(LG_TTM_BO_CLEAN_MM)
+#if defined(LG_TTM_BO_CLEAN_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
+	return 0;
+#else
 	ttm_resource_manager_set_used(man, false);
 	#if defined(LG_TTM_RESOURCE_MANAGER_EVICT_ALL)
 		return ttm_resource_manager_evict_all(&vram_mgr_to_gsgpu_device(mgr)->mman.bdev, man);
@@ -135,17 +137,16 @@ static inline int lg_vram_mgr_fini_clean(lg_ttm_manager_t *man, struct gsgpu_vra
 		return ttm_resource_manager_force_list_clean(&vram_mgr_to_gsgpu_device(mgr)->mman.bdev, man);
 	#endif
 #endif
-	return 0;
 }
 
 static inline void lg_vram_mgr_fini_free(lg_ttm_manager_t *man, struct gsgpu_vram_mgr *mgr)
 {
-#if !defined(LG_TTM_BO_CLEAN_MM)
-	ttm_resource_manager_cleanup(man);
-	ttm_set_driver_manager(&vram_mgr_to_gsgpu_device(mgr)->mman.bdev, TTM_PL_VRAM, NULL);
-#else
+#if defined(LG_TTM_BO_CLEAN_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 	kfree(mgr);
 	man->priv = NULL;
+#else
+	ttm_resource_manager_cleanup(man);
+	ttm_set_driver_manager(&vram_mgr_to_gsgpu_device(mgr)->mman.bdev, TTM_PL_VRAM, NULL);
 #endif
 }
 

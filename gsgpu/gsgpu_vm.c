@@ -7,6 +7,7 @@
 #include "gsgpu_vm_it.h"
 #include "gsgpu_gmc.h"
 #include "gsgpu_helper.h"
+#include "gsgpu_gtt_mgr_helper.h"
 
 /**
  * DOC: GPUVM
@@ -1390,8 +1391,8 @@ int gsgpu_vm_bo_update(struct gsgpu_device *ldev,
 	} else {
 		struct ttm_dma_tt *ttm;
 
-		mem = &bo->tbo.mem;
-		nodes = mem->mm_node;
+		mem = lg_tbo_to_mem(&bo->tbo);
+		nodes = lg_res_to_drm_node(mem);
 		if (mem->mem_type == TTM_PL_TT) {
 			ttm = container_of(bo->tbo.ttm, struct ttm_dma_tt, ttm);
 			pages_addr = ttm->dma_address;

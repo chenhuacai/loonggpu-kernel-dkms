@@ -420,8 +420,10 @@ void gsgpu_irq_gpu_reset_resume_helper(struct gsgpu_device *adev)
 int gsgpu_irq_get(struct gsgpu_device *adev, struct gsgpu_irq_src *src,
 		   unsigned type)
 {
+#if IS_ENABLED(CONFIG_DRM_LEGACY)
 	if (!adev->ddev->irq_enabled)
 		return -ENOENT;
+#endif
 
 	if (type >= src->num_types)
 		return -EINVAL;
@@ -450,8 +452,10 @@ int gsgpu_irq_get(struct gsgpu_device *adev, struct gsgpu_irq_src *src,
 int gsgpu_irq_put(struct gsgpu_device *adev, struct gsgpu_irq_src *src,
 		   unsigned type)
 {
+#if IS_ENABLED(CONFIG_DRM_LEGACY)
 	if (!adev->ddev->irq_enabled)
 		return -ENOENT;
+#endif
 
 	if (type >= src->num_types)
 		return -EINVAL;
@@ -481,8 +485,10 @@ int gsgpu_irq_put(struct gsgpu_device *adev, struct gsgpu_irq_src *src,
 bool gsgpu_irq_enabled(struct gsgpu_device *adev, struct gsgpu_irq_src *src,
 			unsigned type)
 {
+#if IS_ENABLED(CONFIG_DRM_LEGACY)
 	if (!adev->ddev->irq_enabled)
 		return false;
+#endif
 
 	if (type >= src->num_types)
 		return false;
