@@ -191,4 +191,12 @@ static inline void lg_ttm_set_state_unbound(struct ttm_tt *ttm)
 #define lg_ttm_bo_driver_set_init_mem_type
 #endif
 
+#if defined(LG_TTM_BO_DRIVER_HAS_TTM_TT_BIND)
+#define lg_ttm_bo_driver_set_bind_unbind_destroy	.ttm_tt_bind = &gsgpu_ttm_backend_bind,     \
+							.ttm_tt_unbind = &gsgpu_ttm_backend_unbind, \
+							.ttm_tt_destroy = &gsgpu_ttm_backend_destroy,
+#else
+#define lg_ttm_bo_driver_set_bind_unbind_destroy
+#endif
+
 #endif /* __GSGPU_TTM_HELPER_H__ */

@@ -1279,6 +1279,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_DRIVER_HAS_INVALIDATE" "" "types"
         ;;
 
+        ttm_bo_driver_has_ttm_tt_bind)
+            #
+            # Determine if ttm_bo_driver structure has ttm_tt_bind member.
+            #
+            # Changed by commit 86008a7553e6c57268e4a4f71e3a43e73b1b3ef1 ("drm/ttm:
+            # add optional bind/unbind via driver") in v5.9-rc4
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_driver.h>
+            int conftest_ttm_bo_driver_has_ttm_tt_bind(void) {
+               return offsetof(struct ttm_bo_driver, ttm_tt_bind);
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_DRIVER_HAS_TTM_TT_BIND" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

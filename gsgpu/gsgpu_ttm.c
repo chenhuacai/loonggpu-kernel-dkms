@@ -1424,6 +1424,7 @@ static struct ttm_bo_driver gsgpu_bo_driver = {
 	.ttm_tt_unpopulate = &gsgpu_ttm_tt_unpopulate,
 	lg_ttm_bo_driver_set_invalidate_caches
 	lg_ttm_bo_driver_set_init_mem_type
+	lg_ttm_bo_driver_set_bind_unbind_destroy
 	.eviction_valuable = gsgpu_ttm_bo_eviction_valuable,
 	.evict_flags = &gsgpu_evict_flags,
 	.move = &gsgpu_bo_move,
