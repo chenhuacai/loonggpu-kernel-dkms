@@ -108,3 +108,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_tt_has_state
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_driver_has_invalidate
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_driver_has_ttm_tt_bind
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_has_glob
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init_has_man

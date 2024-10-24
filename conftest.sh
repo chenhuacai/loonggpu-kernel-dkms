@@ -1309,6 +1309,29 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_DEVICE_HAS_GLOB" "" "types"
         ;;
 
+	ttm_bo_device_init_has_man)
+            #
+            # Determine if ttm_bo_device_init function has manager argument.
+            #
+            # Changed by commit 9d6f4484e81c0005f019c8e9b43629ead0d0d355 ("drm/ttm:
+            # turn ttm_bo_device.vma_manager into a pointer") in v5.3
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo_driver.h>
+            int conftest_ttm_bo_device_init_has_man(void) {
+               return
+                   ttm_bo_device_init(
+                           NULL, /* struct ttm_bo_device *bdev */
+                           NULL, /* struct ttm_bo_driver *driver */
+                           NULL, /* struct address_space *mapping */
+                           NULL, /* struct drm_vma_offset_manager *vma_manager */
+                           0     /* need_dma32 */);
+
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_DEVICE_INIT_HAS_MAN" "" "types"
+        ;;
+
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

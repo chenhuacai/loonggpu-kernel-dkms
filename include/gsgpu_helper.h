@@ -77,6 +77,12 @@ static inline int lg_gsgpu_ttm_bo_device_init(struct gsgpu_device *adev,
 				  adev->ddev->anon_inode->i_mapping,
 				  DRM_FILE_PAGE_OFFSET,
 				  adev->need_dma32);
+#elif defined(LG_TTM_BO_DEVICE_INIT_HAS_MAN)
+	return ttm_bo_device_init(&adev->mman.bdev,
+				  driver,
+				  adev->ddev->anon_inode->i_mapping,
+				  adev->ddev->vma_offset_manager,
+				  adev->need_dma32);
 #else
 	return ttm_bo_device_init(&adev->mman.bdev,
 				  driver,
