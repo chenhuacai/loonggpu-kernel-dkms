@@ -908,11 +908,12 @@ compile_test() {
             #
             CODE="
             #include <drm/drm_prime.h>
-            void conftest_drm_gem_dmabuf_kmap(void) {
-                return drm_gem_dmabuf_kmap();
+            typeof(drm_gem_dmabuf_kmap) conftest_drm_gem_dmabuf_kmap;
+            void conftest_drm_gem_dmabuf_kmap(struct dma_buf *dma_buf, unsigned long page_num) {
+                return NULL;
             }"
 
-            compile_check_conftest "$CODE" "LG_DRM_GEM_DMABUF_KMAP_PRESENT" "" "functions"
+            compile_check_conftest "$CODE" "LG_DRM_GEM_DMABUF_KMAP_PRESENT" "" "types"
         ;;
 
         drm_crtc_state_has_async_flip)
