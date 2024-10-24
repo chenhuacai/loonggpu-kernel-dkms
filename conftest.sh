@@ -1415,6 +1415,26 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_RESOURCE_MANAGER_EVICT_ALL" "" "functions"
         ;;
 
+        drm_sched_backend_ops_timedout_job_ret_sched_stat)
+            #
+            # Determine if the return type of drm_sched_backend_ops->timedout_job()
+            # is sched_stat.
+            #
+            # commit a6a1f036c74e3d2a3a56b3140492c7c3ecb879f3 ("drm/scheduler:
+            # Job timeout handler returns status (v3)") in v5.11-rc6.
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+
+            static const struct drm_sched_backend_ops *ops;
+            typeof(*ops->timedout_job) conftest_drm_sched_backend_ops_timedout_job_ret_sched_stat;
+            enum drm_gpu_sched_stat conftest_drm_sched_backend_ops_timedout_job_ret_sched_stat(
+                    struct drm_sched_job *sched_job) {
+                return DRM_GPU_SCHED_STAT_NONE;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_BACKEND_OPS_TIMEDOUT_JOB_RET_SCHED_STAT" "" "types"
+        ;;
 
         uts_release)
             #

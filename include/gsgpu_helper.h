@@ -390,4 +390,11 @@ static inline int lg_atomic_read_drm_open_count(struct drm_device *dev)
 #endif
 }
 
+#if defined(LG_DRM_SCHED_BACKEND_OPS_TIMEDOUT_JOB_RET_SCHED_STAT)
+#define lg_gsgpu_job_timedout_ret enum drm_gpu_sched_stat
+#define LG_DRM_GPU_SCHED_STAT_NOMINAL DRM_GPU_SCHED_STAT_NOMINAL
+#else
+#define lg_gsgpu_job_timedout_ret void
+#define LG_DRM_GPU_SCHED_STAT_NOMINAL
+#endif
 #endif /* __GSGPU_HELPER_H__ */

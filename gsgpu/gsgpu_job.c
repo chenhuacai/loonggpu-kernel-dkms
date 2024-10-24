@@ -1,11 +1,14 @@
 #include <linux/kthread.h>
 #include <linux/wait.h>
 #include <linux/sched.h>
+#include <drm/drm_drv.h>
+#include <drm/gpu_scheduler.h>
 #include "gsgpu.h"
 #include "gsgpu_trace.h"
 #include "gsgpu_helper.h"
+#include "gsgpu_helper.h"
 
-static void gsgpu_job_timedout(struct drm_sched_job *s_job)
+static lg_gsgpu_job_timedout_ret gsgpu_job_timedout(struct drm_sched_job *s_job)
 {
 	struct gsgpu_ring *ring = to_gsgpu_ring(s_job->sched);
 	struct gsgpu_job *job = to_gsgpu_job(s_job);
@@ -15,6 +18,7 @@ static void gsgpu_job_timedout(struct drm_sched_job *s_job)
 		  ring->fence_drv.sync_seq);
 
 	gsgpu_device_gpu_recover(ring->adev, job, false);
+	return LG_DRM_GPU_SCHED_STAT_NOMINAL;
 }
 
 int gsgpu_job_alloc(struct gsgpu_device *adev, unsigned num_ibs,
