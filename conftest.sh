@@ -1219,6 +1219,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BACKEND_FUNC" "" "types"
         ;;
 
+        ttm_tt_set_populated)
+            #
+            # Determine if ttm_tt_set_populated function exists.
+            #
+            # Changed by commit 7eec915138279d7a83ff8f219846bf7c8ae637c1 ("drm/ttm/tt:
+            # add wrappers to set tt state") in v5.9-rc6
+            #
+            CODE="
+            #include <drm/ttm/ttm_tt.h>
+            void conftest_ttm_tt_set_populated(void) {
+                ttm_tt_set_populated();
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_TT_SET_POPULATED" "" "functions"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

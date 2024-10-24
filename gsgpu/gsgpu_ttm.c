@@ -1089,6 +1089,7 @@ static int gsgpu_ttm_tt_populate(struct ttm_tt *ttm,
 
 		ttm->page_flags |= TTM_PAGE_FLAG_SG;
 		ttm->state = tt_unbound;
+		lg_ttm_tt_set_populated(ttm);
 		return 0;
 	}
 
@@ -1097,6 +1098,7 @@ static int gsgpu_ttm_tt_populate(struct ttm_tt *ttm,
 						 gtt->ttm.dma_address,
 						 ttm->num_pages);
 		ttm->state = tt_unbound;
+		lg_ttm_tt_set_populated(ttm);
 		return 0;
 	}
 

@@ -163,4 +163,11 @@ static inline long lg_get_user_pages_remote(struct task_struct *tsk, struct mm_s
 #endif
 }
 
+static inline void lg_ttm_tt_set_populated(struct ttm_tt *ttm)
+{
+#if defined(LG_TTM_TT_SET_POPULATED)
+	ttm_tt_set_populated(ttm);
+#endif
+}
+
 #endif /* __GSGPU_TTM_HELPER_H__ */
