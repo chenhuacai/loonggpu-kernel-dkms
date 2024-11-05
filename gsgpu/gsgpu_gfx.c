@@ -152,7 +152,7 @@ static int gfx_gpu_get_cu_info(struct gsgpu_device *adev)
 	acu_info->simd_per_cu = 4;
 	acu_info->max_waves_per_simd = 10;
 	acu_info->wave_front_size = 32;
-	acu_info->max_scratch_slots_per_cu = 0;
+	acu_info->max_scratch_slots_per_cu = 40;
 	acu_info->lds_size = 128;
 
 	acu_info->number = 2;
