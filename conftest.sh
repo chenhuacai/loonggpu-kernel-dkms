@@ -2323,6 +2323,23 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_RESOURCE_FREE_DOUBLE_PTR" "" "types"
         ;;
 
+        drm_driver_syncobj_timeline_present)
+            #
+            # Determine whether syncobj timeline is available.
+            #
+            # The syncobj timeline is available by commit e4f87db1d8a8
+            # ("drm/syncobj: add timeline signal ioctl for syncobj v5") in v5.1-rc3.
+            #
+            CODE="
+            #include <drm/drm.h>
+
+            unsigned int drm_syncobj_timeline_present_conftest(void) {
+                return DRM_IOCTL_SYNCOBJ_TIMELINE_SIGNAL;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_SYNCOBJ_TIMELINE_PRESENT" "" "types"
+        ;;
+
         uts_release)
             #
             # print the kernel's UTS_RELEASE string.

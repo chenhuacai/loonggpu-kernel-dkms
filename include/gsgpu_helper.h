@@ -1060,4 +1060,15 @@ static inline unsigned long lg_get_tbo_res_size(struct ttm_buffer_object *bo)
 #define lg_gbo_to_gem_obj(bo) bo->gem_base
 #endif
 
+static inline void lg_drm_syncobj_add_point(struct drm_syncobj *syncobj,
+						void *chain,
+						struct dma_fence *fence,
+						uint64_t point)
+{
+
+#ifdef LG_DRM_DRIVER_SYNCOBJ_TIMELINE_PRESENT
+	drm_syncobj_add_point(syncobj, (struct dma_fence_chain *)chain, fence, point);
+#endif
+}
+
 #endif /* __GSGPU_HELPER_H__ */

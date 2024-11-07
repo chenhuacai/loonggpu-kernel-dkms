@@ -514,6 +514,15 @@ struct drm_gsgpu_gem_va {
 #define GSGPU_CHUNK_ID_SYNCOBJ_IN      0x04
 #define GSGPU_CHUNK_ID_SYNCOBJ_OUT     0x05
 #define GSGPU_CHUNK_ID_BO_HANDLES      0x06
+/* #define GSGPU_CHUNK_ID_SCHEDULED_DEPENDENCIES	0x07 not supported yet.*/
+#define GSGPU_CHUNK_ID_SYNCOBJ_TIMELINE_WAIT    0x08
+#define GSGPU_CHUNK_ID_SYNCOBJ_TIMELINE_SIGNAL  0x09
+
+struct drm_gsgpu_cs_chunk_syncobj {
+       __u32 handle;
+       __u32 flags;
+       __u64 point;
+};
 
 struct drm_gsgpu_cs_chunk {
 	__u32		chunk_id;

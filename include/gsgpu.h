@@ -267,6 +267,16 @@ struct gsgpu_clock {
 	uint32_t max_pixel_clock;
 };
 
+struct gsgpu_cs_post_dep {
+	struct drm_syncobj *syncobj;
+#ifdef LG_DRM_DRIVER_SYNCOBJ_TIMELINE_PRESENT
+	struct dma_fence_chain *chain;
+#else
+	void *chain;
+#endif
+	u64 point;
+};
+
 /*
  * GEM.
  */
@@ -812,8 +822,8 @@ struct gsgpu_cs_parser {
 	/* user fence */
 	struct gsgpu_bo_list_entry	uf_entry;
 
-	unsigned num_post_dep_syncobjs;
-	struct drm_syncobj **post_dep_syncobjs;
+	unsigned			num_post_deps;
+	struct gsgpu_cs_post_dep	*post_deps;
 };
 
 static inline u32 gsgpu_get_ib_value(struct gsgpu_cs_parser *p,

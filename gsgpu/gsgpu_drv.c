@@ -522,6 +522,9 @@ static struct drm_driver kms_driver = {
 		| DRIVER_PRIME
 #endif
 		| DRIVER_MODESET | DRIVER_SYNCOBJ
+#ifdef LG_DRM_DRIVER_SYNCOBJ_TIMELINE_PRESENT
+		| DRIVER_SYNCOBJ_TIMELINE
+#endif
 		| DRIVER_RENDER | DRIVER_ATOMIC,
 	.load = gsgpu_driver_load_kms,
 	.open = gsgpu_driver_open_kms,

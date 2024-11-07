@@ -169,3 +169,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_gem_prime_export
 LG_CONFTEST_TYPE_COMPILE_TESTS += dma_buf_ops_has_map
 LG_CONFTEST_TYPE_COMPILE_TESTS += dma_resv_get_list
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_gem_dmabuf_kmap
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_syncobj_timeline_present

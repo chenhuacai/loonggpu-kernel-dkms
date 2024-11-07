@@ -189,6 +189,8 @@ static int gsgpu_cs_parser_init(struct gsgpu_cs_parser *p, union drm_gsgpu_cs *c
 		case GSGPU_CHUNK_ID_DEPENDENCIES:
 		case GSGPU_CHUNK_ID_SYNCOBJ_IN:
 		case GSGPU_CHUNK_ID_SYNCOBJ_OUT:
+		case GSGPU_CHUNK_ID_SYNCOBJ_TIMELINE_WAIT:
+		case GSGPU_CHUNK_ID_SYNCOBJ_TIMELINE_SIGNAL:
 			break;
 
 		default:
@@ -749,9 +751,11 @@ static void gsgpu_cs_parser_fini(struct gsgpu_cs_parser *parser, int error,
 		ttm_eu_backoff_reservation(&parser->ticket,
 					   &parser->validated);
 
-	for (i = 0; i < parser->num_post_dep_syncobjs; i++)
-		drm_syncobj_put(parser->post_dep_syncobjs[i]);
-	kfree(parser->post_dep_syncobjs);
+	for (i = 0; i < parser->num_post_deps; i++) {
+		drm_syncobj_put(parser->post_deps[i].syncobj);
+		kfree(parser->post_deps[i].chain);
+	}
+	kfree(parser->post_deps);
 
 	dma_fence_put(parser->fence);
 
@@ -948,6 +952,7 @@ static int gsgpu_cs_process_fence_dep(struct gsgpu_cs_parser *p,
 
 		fence = gsgpu_ctx_get_fence(ctx, ring,
 					     deps[i].handle);
+
 		if (IS_ERR(fence)) {
 			r = PTR_ERR(fence);
 			gsgpu_ctx_put(ctx);
@@ -965,12 +970,13 @@ static int gsgpu_cs_process_fence_dep(struct gsgpu_cs_parser *p,
 }
 
 static int gsgpu_syncobj_lookup_and_add_to_sync(struct gsgpu_cs_parser *p,
-						 uint32_t handle)
+						 uint32_t handle, u64 point,
+						 u64 flags)
 {
 	int r;
 	struct dma_fence *fence;
 
-	r = lg_drm_syncobj_find_fence(p->filp, handle, 0, 0, &fence);
+	r = lg_drm_syncobj_find_fence(p->filp, handle, point, flags, &fence);
 	if (r)
 		return r;
 
@@ -992,37 +998,128 @@ static int gsgpu_cs_process_syncobj_in_dep(struct gsgpu_cs_parser *p,
 		sizeof(struct drm_gsgpu_cs_chunk_sem);
 
 	for (i = 0; i < num_deps; ++i) {
-		r = gsgpu_syncobj_lookup_and_add_to_sync(p, deps[i].handle);
+		r = gsgpu_syncobj_lookup_and_add_to_sync(p, deps[i].handle, 0, 0);
 		if (r)
 			return r;
 	}
 	return 0;
 }
 
+static int gsgpu_cs_process_syncobj_timeline_in_dep(struct gsgpu_cs_parser *p,
+						     struct gsgpu_cs_chunk *chunk)
+{
+	struct drm_gsgpu_cs_chunk_syncobj *syncobj_deps;
+	unsigned num_deps;
+	int i, r;
+
+	syncobj_deps = (struct drm_gsgpu_cs_chunk_syncobj *)chunk->kdata;
+	num_deps = chunk->length_dw * 4 /
+		sizeof(struct drm_gsgpu_cs_chunk_syncobj);
+	for (i = 0; i < num_deps; ++i) {
+		r = gsgpu_syncobj_lookup_and_add_to_sync(p,
+							  syncobj_deps[i].handle,
+							  syncobj_deps[i].point,
+							  syncobj_deps[i].flags);
+		if (r)
+			return r;
+	}
+
+	return 0;
+}
+
+static int gsgpu_cs_process_syncobj_timeline_out_dep(struct gsgpu_cs_parser *p,
+						      struct gsgpu_cs_chunk
+						      *chunk)
+{
+	struct drm_gsgpu_cs_chunk_syncobj *syncobj_deps;
+	unsigned num_deps;
+	int i;
+
+	syncobj_deps = (struct drm_gsgpu_cs_chunk_syncobj *)chunk->kdata;
+	num_deps = chunk->length_dw * 4 /
+		sizeof(struct drm_gsgpu_cs_chunk_syncobj);
+
+	p->post_deps = kmalloc_array(num_deps, sizeof(*p->post_deps),
+				     GFP_KERNEL);
+	p->num_post_deps = 0;
+
+	if (!p->post_deps)
+		return -ENOMEM;
+
+	for (i = 0; i < num_deps; ++i) {
+		struct gsgpu_cs_post_dep *dep = &p->post_deps[i];
+
+		dep->chain = NULL;
+		if (syncobj_deps[i].point) {
+			dep->chain = kmalloc(sizeof(*dep->chain), GFP_KERNEL);
+			if (!dep->chain)
+				return -ENOMEM;
+		}
+
+		dep->syncobj = drm_syncobj_find(p->filp,
+						syncobj_deps[i].handle);
+		if (!dep->syncobj) {
+			kfree(dep->chain);
+			return -EINVAL;
+		}
+		dep->point = syncobj_deps[i].point;
+		p->num_post_deps++;
+	}
+
+	return 0;
+}
+
+static int gsgpu_cs_prepare_dependencies(struct gsgpu_cs_parser *p)
+{
+	int i, r;
+
+	for (i = 0; i < p->nchunks; ++i) {
+		struct gsgpu_cs_chunk *chunk;
+		chunk = &p->chunks[i];
+
+		if (chunk->chunk_id == GSGPU_CHUNK_ID_SYNCOBJ_TIMELINE_WAIT) {
+			r = gsgpu_cs_process_syncobj_timeline_in_dep(p, chunk);
+			if (r)
+				return r;
+		} else if (chunk->chunk_id == GSGPU_CHUNK_ID_SYNCOBJ_TIMELINE_SIGNAL) {
+			r = gsgpu_cs_process_syncobj_timeline_out_dep(p, chunk);
+			if (r)
+				return r;
+		}
+	}
+
+	return 0;
+}
+
 static int gsgpu_cs_process_syncobj_out_dep(struct gsgpu_cs_parser *p,
 					     struct gsgpu_cs_chunk *chunk)
 {
+	struct drm_gsgpu_cs_chunk_sem *deps;
 	unsigned num_deps;
 	int i;
-	struct drm_gsgpu_cs_chunk_sem *deps;
+
 	deps = (struct drm_gsgpu_cs_chunk_sem *)chunk->kdata;
 	num_deps = chunk->length_dw * 4 /
 		sizeof(struct drm_gsgpu_cs_chunk_sem);
 
-	p->post_dep_syncobjs = kmalloc_array(num_deps,
-					     sizeof(struct drm_syncobj *),
-					     GFP_KERNEL);
-	p->num_post_dep_syncobjs = 0;
+	p->post_deps = kmalloc_array(num_deps, sizeof(*p->post_deps),
+				     GFP_KERNEL);
+	p->num_post_deps = 0;
 
-	if (!p->post_dep_syncobjs)
+	if (!p->post_deps)
 		return -ENOMEM;
 
+
 	for (i = 0; i < num_deps; ++i) {
-		p->post_dep_syncobjs[i] = drm_syncobj_find(p->filp, deps[i].handle);
-		if (!p->post_dep_syncobjs[i])
+		p->post_deps[i].syncobj =
+			drm_syncobj_find(p->filp, deps[i].handle);
+		if (!p->post_deps[i].syncobj)
 			return -EINVAL;
-		p->num_post_dep_syncobjs++;
+		p->post_deps[i].chain = NULL;
+		p->post_deps[i].point = 0;
+		p->num_post_deps++;
 	}
+
 	return 0;
 }
 
@@ -1058,8 +1155,17 @@ static void gsgpu_cs_post_dependencies(struct gsgpu_cs_parser *p)
 {
 	int i;
 
-	for (i = 0; i < p->num_post_dep_syncobjs; ++i)
-		drm_syncobj_replace_fence(p->post_dep_syncobjs[i], p->fence);
+	for (i = 0; i < p->num_post_deps; ++i) {
+		if (p->post_deps[i].chain && p->post_deps[i].point) {
+			lg_drm_syncobj_add_point(p->post_deps[i].syncobj,
+					      p->post_deps[i].chain,
+					      p->fence, p->post_deps[i].point);
+			p->post_deps[i].chain = NULL;
+		} else {
+			drm_syncobj_replace_fence(p->post_deps[i].syncobj,
+						  p->fence);
+		}
+	}
 }
 
 static int gsgpu_cs_submit(struct gsgpu_cs_parser *p,
@@ -1164,6 +1270,10 @@ int gsgpu_cs_ioctl(struct drm_device *dev, void *data, struct drm_file *filp)
 	}
 
 	r = gsgpu_cs_ib_fill(adev, &parser);
+	if (r)
+		goto out;
+
+	r = gsgpu_cs_prepare_dependencies(&parser);
 	if (r)
 		goto out;
 
