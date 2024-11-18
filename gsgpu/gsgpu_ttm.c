@@ -1202,12 +1202,12 @@ static struct ttm_tt *gsgpu_ttm_tt_create(struct ttm_buffer_object *bo,
 	}
 
 	lg_ttm_set_backend_func
-
+#if defined(TTM_PAGE_FLAG_SG)
 	if (page_flags & TTM_PAGE_FLAG_SG) {
 		page_flags &= ~TTM_PAGE_FLAG_SG;
 		gtt->is_share_sg = true;
 	}
-
+#endif
 	/* allocate space for the uninitialized page entries */
 	if (lg_ttm_sg_tt_init(&gtt->ttm, abo->flags, bo, page_flags)) {
 		kfree(gtt);
