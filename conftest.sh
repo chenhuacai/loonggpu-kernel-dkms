@@ -916,6 +916,28 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_GEM_DMABUF_KMAP_PRESENT" "" "types"
         ;;
 
+        drm_sched_init_has_device_rq)
+            #
+            # Determine if drm_sched_init has device arg.
+            #
+            # Changed by commit 56e449603f0ac580700621a356d35d5716a62ce5
+            # drm/sched: Convert the GPU scheduler to variable number of run-queues") in v6.7-rc1
+            # porting in 6.7
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            typeof(drm_sched_init) conftest_drm_sched_init_has_device_rq;
+            int conftest_drm_sched_init_has_device_rq(struct drm_gpu_scheduler *sched,
+                                              const struct drm_sched_backend_ops *ops,
+                                              u32 num_rqs, uint32_t hw_submission,
+                                              unsigned int hang_limit,
+                                              long timeout, struct workqueue_struct *timeout_wq,
+                                              atomic_t *score, const char *name, struct device *dev) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_INIT_HAS_DEVICE_RQ" "" "types"
+        ;;
+
         drm_crtc_state_has_async_flip)
             #
             # Determine if the drm_crtc_state has an async_flip member.

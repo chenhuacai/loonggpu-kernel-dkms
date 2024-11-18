@@ -1849,7 +1849,7 @@ void gsgpu_ttm_set_buffer_funcs_status(struct gsgpu_device *adev, bool enable)
 		struct drm_gpu_scheduler *sched;
 
 		ring = adev->mman.buffer_funcs_ring;
-		rq = &ring->sched.sched_rq[DRM_SCHED_PRIORITY_KERNEL];
+		rq = lg_sched_to_sched_rq(&ring->sched, DRM_SCHED_PRIORITY_KERNEL);
 		sched = &ring->sched;
 		r = lg_drm_sched_entity_init(&adev->mman.entity, DRM_SCHED_PRIORITY_KERNEL,
 					     &sched, 1, &rq, 1, NULL);

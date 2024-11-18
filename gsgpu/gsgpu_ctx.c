@@ -62,7 +62,7 @@ static int gsgpu_ctx_init(struct gsgpu_device *adev,
 		struct drm_sched_rq *rq;
 		struct drm_gpu_scheduler *sched;
 
-		rq = &ring->sched.sched_rq[priority];
+		rq = lg_sched_to_sched_rq(&ring->sched, priority);
 		sched = &ring->sched;
 
 		r = lg_drm_sched_entity_init(&ctx->rings[i].entity,

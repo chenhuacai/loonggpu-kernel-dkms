@@ -707,14 +707,31 @@ static inline long lg_get_user_pages(uint64_t userptr, unsigned num_pages,
 #endif
 }
 
+static inline struct drm_sched_rq *lg_sched_to_sched_rq(struct drm_gpu_scheduler *sched,
+					enum drm_sched_priority priority)
+{
+#if defined(LG_DRM_SCHED_INIT_HAS_DEVICE_RQ)
+	return sched->sched_rq[priority];
+#else
+	return &sched->sched_rq[priority];
+#endif
+}
+
 static inline int lg_drm_sched_init(struct gsgpu_ring *ring,
 				const struct drm_sched_backend_ops *ops,
+				u32 num_rqs,
 				unsigned num_hw_submission,
 				unsigned hang_limit,
 				long timeout, struct gsgpu_device *adev)
 {
 #if defined(LG_DRM_SCHED_INIT_HAS_DEVICE)
 	return drm_sched_init(&ring->sched, ops,
+			   num_hw_submission, hang_limit,
+			   timeout, NULL,
+			   NULL, ring->name,
+			   adev->dev);
+#elif defined(LG_DRM_SCHED_INIT_HAS_DEVICE_RQ)
+	return drm_sched_init(&ring->sched, ops, num_rqs,
 			   num_hw_submission, hang_limit,
 			   timeout, NULL,
 			   NULL, ring->name,

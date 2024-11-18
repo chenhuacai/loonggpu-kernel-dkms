@@ -2243,7 +2243,7 @@ int gsgpu_vm_init(struct gsgpu_device *ldev, struct gsgpu_vm *vm,
 	ring_instance = atomic_inc_return(&ldev->vm_manager.vm_pte_next_ring);
 	ring_instance %= ldev->vm_manager.vm_pte_num_rings;
 	ring = ldev->vm_manager.vm_pte_rings[ring_instance];
-	rq = &ring->sched.sched_rq[DRM_SCHED_PRIORITY_KERNEL];
+	rq = lg_sched_to_sched_rq(&ring->sched, DRM_SCHED_PRIORITY_KERNEL);
 	sched = &ring->sched;
 	r = lg_drm_sched_entity_init(&vm->entity, DRM_SCHED_PRIORITY_KERNEL,
 				  &sched, 1, &rq, 1, NULL);
