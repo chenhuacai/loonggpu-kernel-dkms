@@ -1817,7 +1817,6 @@ void gsgpu_ttm_fini(struct gsgpu_device *adev)
 	lg_gsgpu_gtt_mgr_fini(adev);
 	lg_ttm_bo_clean_mm(adev, TTM_PL_VRAM);
 	lg_ttm_bo_clean_mm(adev, TTM_PL_TT);
-	ttm_bo_device_release(&adev->mman.bdev);
 	lg_gsgpu_ttm_bo_device_fini(adev);
 	mutex_destroy(&adev->mman.gtt_window_lock);
 	lg_gsgpu_ttm_global_fini(adev);
