@@ -14,6 +14,9 @@
 #include <linux/dma-buf.h>
 #include "gsgpu_helper.h"
 #include "gsgpu_display.h"
+#if defined (MODULE_IMPORT_NS)
+MODULE_IMPORT_NS(DMA_BUF);
+#endif
 
 static void gsgpu_display_flip_callback(struct dma_fence *f,
 					 struct dma_fence_cb *cb)
