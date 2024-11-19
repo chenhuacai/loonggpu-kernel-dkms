@@ -7,7 +7,11 @@ static int gsgpu_ctx_priority_permit(struct drm_file *filp,
 				      enum drm_sched_priority priority)
 {
 	/* NORMAL and below are accessible by everyone */
+#if defined (LG_DRM_SCHED_PRIORITY_KERNEL_IS_0)
+	if (priority >= DRM_SCHED_PRIORITY_NORMAL)
+#else
 	if (priority <= DRM_SCHED_PRIORITY_NORMAL)
+#endif
 		return 0;
 
 	if (capable(CAP_SYS_NICE))

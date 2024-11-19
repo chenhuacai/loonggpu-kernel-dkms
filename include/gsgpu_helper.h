@@ -1137,4 +1137,12 @@ static inline int lg_drm_sched_job_init(struct drm_sched_job *job,
 	return drm_sched_job_init(job, entity, owner);
 #endif
 }
+
+static inline void lg_define_sched_rq_priority_macro(void)
+{
+	if (DRM_SCHED_PRIORITY_KERNEL == 0) {
+	#define LG_DRM_SCHED_PRIORITY_KERNEL_IS_0 1
+	}
+}
+
 #endif /* __GSGPU_HELPER_H__ */

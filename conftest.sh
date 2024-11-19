@@ -1107,6 +1107,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_PRIORITY_COUNT" "" "types"
         ;;
 
+        drm_sched_priority_has_min)
+            #
+            # Determine if drm_sched_priority structure contains the DRM_SCHED_PRIORITY_MIN.
+            #
+            # Changed by commit fe375c74806dbd30b00ec038a80a5b7bf4653ab7 ("drm/sched:
+            # Rename priority MIN to LOW") in v6.7-rc3
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            enum drm_sched_priority conftest_drm_sched_priority(void) {
+               return DRM_SCHED_PRIORITY_MIN;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_PRIORITY_MIN" "" "types"
+        ;;
+
+
         drm_sched_priority_has_unset)
             #
             # Determine if drm_sched_priority structure contains the DRM_SCHED_PRIORITY_UNSET.
