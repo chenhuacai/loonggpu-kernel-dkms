@@ -963,6 +963,25 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ" "" "types"
         ;;
 
+        drm_sched_job_init_has_credits)
+            #
+            # Determine if drm_sched_job_init has credits arg.
+            #
+            # Changed by commit a78422e9dff366b3a46ae44caf6ec8ded9c9fc2f
+            # drm/sched: implement dynamic job-flow control") in v6.7-rc1
+            # porting in 6.8
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            typeof(drm_sched_job_init) conftest_drm_sched_job_init_has_credits;
+            int conftest_drm_sched_job_init_has_credits(struct drm_sched_job *job,
+                                                   struct drm_sched_entity *entity,
+                                                   u32 credits, void *owner
+                                                   ) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_INIT_HAS_CREDITS" "" "types"
+        ;;
 
         drm_crtc_state_has_async_flip)
             #

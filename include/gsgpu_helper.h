@@ -1127,4 +1127,14 @@ static inline void lg_ring_sched_thread_unpark(struct gsgpu_ring *ring)
 #endif
 }
 
+static inline int lg_drm_sched_job_init(struct drm_sched_job *job,
+					struct drm_sched_entity *entity,
+					u32 credits, void *owner)
+{
+#if defined(LG_DRM_SCHED_JOB_INIT_HAS_CREDITS)
+	return drm_sched_job_init(job, entity, credits, owner);
+#else
+	return drm_sched_job_init(job, entity, owner);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */

@@ -117,7 +117,7 @@ int gsgpu_job_submit(struct gsgpu_job *job, struct drm_sched_entity *entity,
 	if (!f)
 		return -EINVAL;
 
-	r = drm_sched_job_init(&job->base, entity, owner);
+	r = lg_drm_sched_job_init(&job->base, entity, 1, owner);
 	if (r)
 		return r;
 	lg_drm_sched_job_arm(&job->base);
