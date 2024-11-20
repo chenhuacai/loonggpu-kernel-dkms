@@ -2,6 +2,16 @@
 #define __GSGPU_VRAM_MGR_HELPER_H__
 
 #if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+static inline void lg_drm_buddy_free_list(struct drm_buddy *mm,
+					struct list_head *objects,
+					unsigned int flags)
+{
+#if defined(LG_DRM_BUDDY_FREE_LIST_HAS_FLAGS)
+	drm_buddy_free_list(mm, objects, flags);
+#else
+	drm_buddy_free_list(mm, objects);
+#endif
+}
 int gsgpu_vram_mgr_new_buddy(struct ttm_resource_manager *man,
 			     struct ttm_buffer_object *tbo,
 			     const struct ttm_place *place,

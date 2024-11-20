@@ -67,7 +67,7 @@ void gsgpu_vram_mgr_fini_buddy(struct gsgpu_device *adev)
 		kfree(rsv);
 
 	list_for_each_entry_safe(rsv, temp, &mgr->reserved_pages, blocks) {
-		drm_buddy_free_list(&mgr->b_mm, &rsv->allocated);
+		lg_drm_buddy_free_list(&mgr->b_mm, &rsv->allocated, 0);
 		kfree(rsv);
 	}
 	drm_buddy_fini(&mgr->b_mm);
@@ -278,7 +278,7 @@ int gsgpu_vram_mgr_new_buddy(struct ttm_resource_manager *man,
 	return 0;
 
 error_free_blocks:
-	drm_buddy_free_list(mm, &vres->blocks);
+	lg_drm_buddy_free_list(mm, &vres->blocks, 0);
 	mutex_unlock(&mgr->m_lock);
 error_fini:
 	ttm_resource_fini(man, &vres->base);
@@ -351,7 +351,7 @@ void gsgpu_vram_mgr_del_buddy(struct ttm_resource_manager *man,
 
 	gsgpu_vram_mgr_do_reserve(man);
 
-	drm_buddy_free_list(mm, &vres->blocks);
+	lg_drm_buddy_free_list(mm, &vres->blocks, vres->flags);
 	mutex_unlock(&mgr->m_lock);
 
 	atomic64_sub(vis_usage, &mgr->vis_usage);

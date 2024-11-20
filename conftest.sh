@@ -932,6 +932,26 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_GEM_DMABUF_KMAP_PRESENT" "" "types"
         ;;
 
+        drm_buddy_free_list_has_flags)
+            #
+            # Determine if drm_buddy_free_list has flags arg.
+            #
+            # Changed by commit 96950929eb232038022abd961be46d492d7a6f0f
+            # drm/buddy: Implement tracking clear page feature") in v6.9-rc6
+            # porting in v6.10
+            #
+            CODE="
+            #include <drm/drm_buddy.h>
+            typeof(drm_buddy_free_list) conftest_drm_buddy_free_list;
+            void conftest_drm_buddy_free_list(struct drm_buddy *mm,
+                                              struct list_head *objects,
+                                              unsigned int flags
+                                              ) {
+                return;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_BUDDY_FREE_LIST_HAS_FLAGS" "" "types"
+        ;;
+
         drm_sched_init_has_device_rq)
             #
             # Determine if drm_sched_init has num_rqs arg.
