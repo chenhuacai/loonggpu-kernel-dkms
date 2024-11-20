@@ -177,3 +177,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_job_init_has_credits
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_buddy_free_list_has_flags
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_buddy_block_trim_has_start
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_mode_config_funcs_has_output_pull_changed
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_lastclose

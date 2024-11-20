@@ -1073,6 +1073,23 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_MODE_CFG_FUNC_HAS_OUTPUT_PULL_CHANGED" "" "types"
         ;;
 
+        drm_driver_has_lastclose)
+            #
+            # Determine if the drm_driver has lastclose member.
+            #
+            # Added by commit b5757a5be2fac24f5c138e8ddb3b2c7be8ba1cb3 ("
+            # drm: Remove struct drm_driver.lastclose
+            # ") in v6.11-rc4
+            #
+            CODE="
+            #include <drm/drm_drv.h>
+            int conftest_drm_driver_has_lastclose(void) {
+                return offsetof(struct drm_driver, lastclose);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_HAS_LASTCLOSE" "" "types"
+        ;;
+
         drm_need_swiotlb)
             #
             # Determine if the funcion drm_need_swiotlb() is present.

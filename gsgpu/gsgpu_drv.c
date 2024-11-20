@@ -529,7 +529,7 @@ static struct drm_driver kms_driver = {
 	.load = gsgpu_driver_load_kms,
 	.open = gsgpu_driver_open_kms,
 	.postclose = gsgpu_driver_postclose_kms,
-	.lastclose = gsgpu_driver_lastclose_kms,
+	lg_drm_driver_set_lastclose
 	.unload = gsgpu_driver_unload_kms,
 	lg_drm_driver_get_vblank_counter_setting(gsgpu_get_vblank_counter_kms)
 	lg_drm_driver_get_vblank_timestamp_setting()

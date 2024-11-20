@@ -1169,4 +1169,10 @@ static inline void lg_ttm_placement_set_num_busy(struct ttm_placement *placement
 #else
 #define lg_drm_mode_cfg_func_set_output_pull_changed
 #endif
+
+#if defined(LG_DRM_DRIVER_HAS_LASTCLOSE)
+#define lg_drm_driver_set_lastclose .lastclose = gsgpu_driver_lastclose_kms,
+#else
+#define lg_drm_driver_set_lastclose
+#endif
 #endif /* __GSGPU_HELPER_H__ */
