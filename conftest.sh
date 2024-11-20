@@ -820,6 +820,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
         ;;
 
+        ttm_placement_has_busy_placement)
+            #
+            # Determine if the ttm_placement has an busy_placement member.
+            #
+            # Added by commit a78a8da51b36c7a0c0c16233f91d60aac03a5a49 ("drm/ttm:
+            # replace busy placement with flags v6")
+            # in v6.8-rc2.
+            CODE="
+            #include <drm/ttm/ttm_placement.h>
+            int conftest_ttm_placement_has_busy_placement(void) {
+                return offsetof(struct ttm_placement, num_busy_placement);
+            }"
+
+            compile_check_conftest "$CODE" "LG_TTM_PLACEMENT_HAS_BUSY_PLACEMENT" "" "types"
+        ;;
+
         drm_driver_has_gem_prime_export)
             #
             # Determine if the drm_driver has an gem_prime_export member.

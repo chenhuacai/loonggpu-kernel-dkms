@@ -128,16 +128,15 @@ static void gsgpu_evict_flags(struct ttm_buffer_object *bo,
 	/* Don't handle scatter gather BOs */
 	if (bo->type == ttm_bo_type_sg) {
 		placement->num_placement = 0;
-		placement->num_busy_placement = 0;
+		lg_ttm_placement_set_num_busy(placement, 0);
 		return;
 	}
 
 	/* Object isn't an GSGPU object so ignore */
 	if (!gsgpu_bo_is_gsgpu_bo(bo)) {
 		placement->placement = &placements;
-		placement->busy_placement = &placements;
 		placement->num_placement = 1;
-		placement->num_busy_placement = 1;
+		lg_ttm_placement_set_busy_place(placement, &placements, 1);
 		return;
 	}
 
@@ -160,8 +159,7 @@ static void gsgpu_evict_flags(struct ttm_buffer_object *bo,
 							 GSGPU_GEM_DOMAIN_GTT);
 			abo->placements[0].fpfn = adev->gmc.visible_vram_size >> PAGE_SHIFT;
 			abo->placements[0].lpfn = 0;
-			abo->placement.busy_placement = &abo->placements[1];
-			abo->placement.num_busy_placement = 1;
+			lg_ttm_placement_set_busy_place(&abo->placement, &abo->placements[1], 1);
 		} else {
 			/* Move to GTT memory */
 			gsgpu_bo_placement_from_domain(abo, GSGPU_GEM_DOMAIN_GTT);
@@ -478,8 +476,7 @@ static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 	lg_clear_drm_node(lg_res_to_drm_node(&tmp_mem));
 	placement.num_placement = 1;
 	placement.placement = &placements;
-	placement.num_busy_placement = 1;
-	placement.busy_placement = &placements;
+	lg_ttm_placement_set_busy_place(&placement, &placements, 1);
 	placements.fpfn = 0;
 	placements.lpfn = 0;
 #if defined(TTM_PL_FLAG_TT)
@@ -549,8 +546,7 @@ static int gsgpu_move_ram_vram(struct ttm_buffer_object *bo, bool evict,
 	lg_clear_drm_node(lg_res_to_drm_node(&tmp_mem));
 	placement.num_placement = 1;
 	placement.placement = &placements;
-	placement.num_busy_placement = 1;
-	placement.busy_placement = &placements;
+	lg_ttm_placement_set_busy_place(&placement, &placements, 1);
 	placements.fpfn = 0;
 	placements.lpfn = 0;
 #if defined(TTM_PL_FLAG_TT)
@@ -1068,8 +1064,7 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 #endif
 	placement.num_placement = 1;
 	placement.placement = &placements;
-	placement.num_busy_placement = 1;
-	placement.busy_placement = &placements;
+	lg_ttm_placement_set_busy_place(&placement, &placements, 1);
 	placements.fpfn = 0;
 	placements.lpfn = adev->gmc.gart_size >> PAGE_SHIFT;
 #if defined(TTM_PL_MASK_MEM)

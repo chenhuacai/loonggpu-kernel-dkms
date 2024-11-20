@@ -206,8 +206,7 @@ void gsgpu_bo_placement_from_domain(struct gsgpu_bo *abo, u32 domain)
 	placement->num_placement = c;
 	placement->placement = places;
 
-	placement->num_busy_placement = c;
-	placement->busy_placement = places;
+	lg_ttm_placement_set_busy_place(placement, places, c);
 }
 
 /**
@@ -1288,9 +1287,7 @@ int gsgpu_bo_fault_reserve_notify(struct ttm_buffer_object *bo)
 					GSGPU_GEM_DOMAIN_GTT);
 
 	/* Avoid costly evictions; only set GTT as a busy placement */
-	abo->placement.num_busy_placement = 1;
-	abo->placement.busy_placement = &abo->placements[1];
-
+	lg_ttm_placement_set_busy_place(&abo->placement, &abo->placements[1], 1);
 	r = ttm_bo_validate(bo, &abo->placement, &ctx);
 	if (unlikely(r != 0))
 		return r;
