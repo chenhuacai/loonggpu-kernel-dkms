@@ -952,6 +952,27 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_BUDDY_FREE_LIST_HAS_FLAGS" "" "types"
         ;;
 
+        drm_buddy_block_trim_has_start)
+            #
+            # Determine if drm_buddy_block_trim has start arg.
+            #
+            # Changed by commit d507ae0dc83b7f43cdf6760b8f1a30aac4fc405a
+            # drm/buddy: Add start address support to trim function") in v6.11-rc3
+            # porting in v6.11
+            #
+            CODE="
+            #include <drm/drm_buddy.h>
+            typeof(drm_buddy_block_trim) conftest_drm_buddy_block_trim_has_start;
+            int conftest_drm_buddy_block_trim_has_start(struct drm_buddy *mm,
+                                                        u64 *start,
+                                                        u64 new_size,
+                                                        struct list_head *blocks
+                                                        ) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_BUDDY_BLOCK_TRIM_HAS_START" "" "types"
+        ;;
+
         drm_sched_init_has_device_rq)
             #
             # Determine if drm_sched_init has num_rqs arg.

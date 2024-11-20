@@ -12,6 +12,17 @@ static inline void lg_drm_buddy_free_list(struct drm_buddy *mm,
 	drm_buddy_free_list(mm, objects);
 #endif
 }
+static inline void lg_drm_buddy_block_trim(struct drm_buddy *mm,
+					   u64 *start,
+					   u64 new_size,
+					   struct list_head *blocks)
+{
+#if defined(LG_DRM_BUDDY_BLOCK_TRIM_HAS_START)
+	drm_buddy_block_trim(mm, start, new_size, blocks);
+#else
+	drm_buddy_block_trim(mm, new_size, blocks);
+#endif
+}
 int gsgpu_vram_mgr_new_buddy(struct ttm_resource_manager *man,
 			     struct ttm_buffer_object *tbo,
 			     const struct ttm_place *place,

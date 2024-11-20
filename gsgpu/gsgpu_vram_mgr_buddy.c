@@ -246,7 +246,7 @@ int gsgpu_vram_mgr_new_buddy(struct ttm_resource_manager *man,
 		}
 
 		mutex_lock(&mgr->m_lock);
-		drm_buddy_block_trim(mm, original_size, trim_list);
+		lg_drm_buddy_block_trim(mm, NULL, original_size, trim_list);
 		mutex_unlock(&mgr->m_lock);
 
 		if (!list_empty(&temp))
