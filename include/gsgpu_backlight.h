@@ -5,6 +5,7 @@
 #include <linux/types.h>
 #include <linux/gpio.h>
 #include <linux/pwm.h>
+#include <linux/backlight.h>
 
 #define BL_MAX_LEVEL 100
 #define BL_MIN_LEVEL 1
