@@ -501,6 +501,9 @@ static const struct file_operations gsgpu_driver_kms_fops = {
 #ifdef CONFIG_COMPAT
 	.compat_ioctl = gsgpu_kms_compat_ioctl,
 #endif
+#ifdef FOP_UNSIGNED_OFFSET
+	.fop_flags = FOP_UNSIGNED_OFFSET,
+#endif
 };
 
 static bool
