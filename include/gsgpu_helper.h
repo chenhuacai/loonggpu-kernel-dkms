@@ -720,7 +720,6 @@ static inline struct drm_sched_rq *lg_sched_to_sched_rq(struct drm_gpu_scheduler
 
 static inline int lg_drm_sched_init(struct gsgpu_ring *ring,
 				const struct drm_sched_backend_ops *ops,
-				u32 num_rqs,
 				unsigned num_hw_submission,
 				unsigned hang_limit,
 				long timeout, struct gsgpu_device *adev)
@@ -732,13 +731,13 @@ static inline int lg_drm_sched_init(struct gsgpu_ring *ring,
 			   NULL, ring->name,
 			   adev->dev);
 #elif defined(LG_DRM_SCHED_INIT_HAS_DEVICE_RQ)
-	return drm_sched_init(&ring->sched, ops, num_rqs,
+	return drm_sched_init(&ring->sched, ops, DRM_SCHED_PRIORITY_COUNT,
 			   num_hw_submission, hang_limit,
 			   timeout, NULL,
 			   NULL, ring->name,
 			   adev->dev);
 #elif defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
-	return drm_sched_init(&ring->sched, ops, NULL, num_rqs,
+	return drm_sched_init(&ring->sched, ops, NULL, DRM_SCHED_PRIORITY_COUNT,
 			   num_hw_submission, hang_limit,
 			   timeout, NULL,
 			   NULL, ring->name,
