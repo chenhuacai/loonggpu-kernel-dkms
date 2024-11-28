@@ -321,6 +321,7 @@ int gsgpu_fbdev_init(struct gsgpu_device *adev)
 		return ret;
 	}
 
+	lg_drm_fb_helper_single_add_all_connectors(&rfbdev->helper);
 	lg_drm_fb_helper_initial_config(&rfbdev->helper, bpp_sel);
 
 	return 0;

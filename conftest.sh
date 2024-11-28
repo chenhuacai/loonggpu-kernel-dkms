@@ -781,6 +781,25 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_HDMI_AVI_INFOFRAME_FROM_DISPLAY_MODE_HAS_CONNECTOR_ARG" "" "types"
         ;;
 
+        drm_fb_helper_single_add_all_connectors)
+            #
+            # Determine if the function drm_fb_helper_single_add_all_connectors exist
+            #
+            # drm/fb-helper: Remove drm_fb_helper_connector
+            # commit e5852bee90d6cb7d9bd2c635c056e7746f137e06
+            # in v5.2-rc4.
+            #
+            CODE="
+            #include <drm/drm_fb_helper.h>
+
+            typeof(drm_fb_helper_single_add_all_connectors) conftest_drm_fb_helper_single_add_all_connectors;
+            int conftest_drm_fb_helper_single_add_all_connectors(struct drm_fb_helper *fb_helper) {
+                return 0;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_SINGLE_ADD_ALL_CONNECTORS" "" "types"
+        ;;
+
         drm_hdmi_avi_infoframe_from_display_mode_const_conn)
             #
             # Determine if the function drm_hdmi_avi_infoframe_from_display_mode()

@@ -536,6 +536,14 @@ static inline void lg_drm_fb_helper_prepare(struct drm_device *dev, struct drm_f
 #endif
 }
 
+static inline void lg_drm_fb_helper_single_add_all_connectors(struct drm_fb_helper *helper)
+{
+#if defined(LG_DRM_FB_HELPER_SINGLE_ADD_ALL_CONNECTORS)
+	drm_fb_helper_single_add_all_connectors(helper);
+#endif
+}
+
+
 static inline void lg_drm_fb_helper_initial_config(struct drm_fb_helper *helper, unsigned int bpp)
 {
 #if defined(LG_DRM_FB_HELPER_PREPARE_HAS_BPP)
