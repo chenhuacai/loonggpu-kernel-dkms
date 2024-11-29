@@ -256,6 +256,9 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	if (enable && (crtc_cfg & CRTC_CFG_ENABLE))
 		return true;
 
+	if (!enable && (!(crtc_cfg & CRTC_CFG_ENABLE)))
+		return true;
+
 	hdmi_phy = dc_readl(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, crtc_id));
 	crtc_pan = dc_readl(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id));
 	hsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id));
