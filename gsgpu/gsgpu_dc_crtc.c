@@ -497,6 +497,7 @@ void dc_crtc_destroy(struct gsgpu_dc_crtc *crtc)
 		return;
 
 	list_del(&crtc->node);
+	kfree(crtc->timing);
 	kfree(crtc);
 	crtc = NULL;
 }
