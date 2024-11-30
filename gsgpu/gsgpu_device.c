@@ -20,6 +20,8 @@
 #include "gsgpu_pm.h"
 #include "gsgpu_helper.h"
 #include "gsgpu_backlight.h"
+#include "gsgpu_dc_hdmi.h"
+#include "gsgpu_dc_crtc.h"
 
 #define GSGPU_RESUME_MS		2000
 
@@ -1681,6 +1683,7 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 	int i;
 	struct drm_file *file;
 	struct gsgpu_backlight *ls_bl;
+	struct gsgpu_crtc *acrtc;
 
 	if (dev->switch_power_state == DRM_SWITCH_POWER_OFF)
 		return 0;
@@ -1689,6 +1692,8 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 		ls_bl = adev->mode_info.backlights[i];
 		if (ls_bl && ls_bl->disable)
 			ls_bl->disable(ls_bl);
+		acrtc = adev->mode_info.crtcs[i];
+		dc_crtc_enable(acrtc, false);
 	}
 
 	if (resume) {
@@ -1753,6 +1758,8 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 		ls_bl = adev->mode_info.backlights[i];
 		if (ls_bl && ls_bl->enable)
 			ls_bl->enable(ls_bl);
+		acrtc = adev->mode_info.crtcs[i];
+		dc_crtc_enable(acrtc, false);
 	}
 
 	/*
