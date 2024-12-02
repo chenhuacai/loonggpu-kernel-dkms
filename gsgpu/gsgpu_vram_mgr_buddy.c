@@ -379,7 +379,7 @@ void gsgpu_vram_mgr_debug_buddy(struct ttm_resource_manager *man,
 	mutex_unlock(&mgr->m_lock);
 
 	drm_printf(printer, "man size:%llu pages, ram usage:%lluMB, vis usage:%lluMB\n",
-		   man->size, gsgpu_vram_mgr_usage(man) >> 20,
+		   (man->size)>>PAGE_SHIFT, gsgpu_vram_mgr_usage(man) >> 20,
 		   gsgpu_vram_mgr_vis_usage(man) >> 20);
 }
 
