@@ -51,7 +51,7 @@ struct gsgpu_dc {
 	int hw_version;
 	int links;
 	int max_cursor_size;
-	int hdmi_ctrl_reg;
+	int hdmi_ctrl_reg[DC_DVO_MAXLINK];
 
 	/* DC meta */
 	struct gsgpu_bo *meta_bo;

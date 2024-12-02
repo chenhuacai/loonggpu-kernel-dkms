@@ -117,6 +117,27 @@ static bool config_pll(struct gsgpu_device *adev, u32 clock, unsigned long pll_r
 	return true;
 }
 
+bool dc_set_pll(struct gsgpu_dc_crtc *crtc, u32 clock)
+{
+	struct gsgpu_device *adev = crtc->dc->adev;
+	u32 link;
+
+	if (IS_ERR_OR_NULL(crtc))
+		return false;
+
+	link = crtc->resource->base.link;
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	gsgpu_hdmi_enable(adev, link, false);
+	if (config_pll(adev, clock, CURRENT_REG(DC_IO_PIX_PLL, link)) == false)
+		return false;
+
+	hdmi_phy_pll_config(adev, link, clock);
+	gsgpu_hdmi_enable(adev, link, true);
+	return true;
+}
+
 bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timing)
 {
 	struct gsgpu_device *adev = crtc->dc->adev;
@@ -226,12 +247,12 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 		CRTC_PANCFG_CLKPOL;
 	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, link), value);
 	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELTIM_REG, link), 0);
-	if (config_pll(adev, timing->clock, CURRENT_REG(DC_IO_PIX_PLL, link)) == false)
-		return false;
 
-	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), temp);
-	hdmi_phy_pll_config(adev, link, timing->clock);
+	if (crtc->timing->clock != timing->clock)
+		dc_set_pll(crtc, timing->clock);
+
 	memcpy(crtc->timing, timing, sizeof(struct dc_timing_info));
+	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), temp);
 
 	return true;
 }
@@ -242,7 +263,6 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	struct gsgpu_backlight *ls_bl;
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
-	u32 hdmi_phy;
 	u32 crtc_id;
 
 	if (IS_ERR_OR_NULL(acrtc))
@@ -259,34 +279,29 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	if (!enable && (!(crtc_cfg & CRTC_CFG_ENABLE)))
 		return true;
 
-	hdmi_phy = dc_readl(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, crtc_id));
 	crtc_pan = dc_readl(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id));
 	hsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id));
 	vsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id));
 
 	if (enable) {
 		crtc_cfg |= CRTC_CFG_ENABLE;
-		hdmi_phy |= HDMI_PHY_CTRL_ENABLE;
 		crtc_pan |= CRTC_PANCFG_DE;
 		crtc_pan |= CRTC_PANCFG_CLKEN;
 		hsync_val |= CRTC_HSYNC_POLSE;
 		vsync_val |= CRTC_VSYNC_POLSE;
 
-		dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, crtc_id), hdmi_phy);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
 	} else {
 		crtc_cfg &= ~CRTC_CFG_ENABLE;
-		hdmi_phy &= ~HDMI_PHY_CTRL_ENABLE;
 		crtc_pan &= ~CRTC_PANCFG_DE;
 		crtc_pan &= ~CRTC_PANCFG_CLKEN;
 		hsync_val &= ~CRTC_HSYNC_POLSE;
 		vsync_val &= ~CRTC_VSYNC_POLSE;
 
 		dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
-		dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, crtc_id), hdmi_phy);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);

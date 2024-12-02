@@ -340,9 +340,21 @@ static int gsgpu_dc_atomic_commit(struct drm_device *dev,
 	return drm_atomic_helper_commit(dev, state, nonblock);
 }
 
+static void gsgpu_output_poll_changed(struct drm_device *dev)
+{
+       struct gsgpu_device *adev = dev->dev_private;
+       int i;
+
+       for (i = 0; i < 2; i++) {
+               struct gsgpu_dc_crtc *dc_crtc = adev->dc->link_info[i].crtc;
+               dc_crtc->timing->clock = 0;
+       }
+       drm_fb_helper_hotplug_event(dev->fb_helper);
+}
+
 static const struct drm_mode_config_funcs gsgpu_dc_mode_funcs = {
 	.fb_create = gsgpu_display_user_framebuffer_create,
-	.output_poll_changed = drm_fb_helper_output_poll_changed,
+	.output_poll_changed = gsgpu_output_poll_changed,
 	.atomic_check = drm_atomic_helper_check,
 	.atomic_commit = gsgpu_dc_atomic_commit,
 };

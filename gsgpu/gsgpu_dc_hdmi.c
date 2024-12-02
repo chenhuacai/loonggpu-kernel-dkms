@@ -13,7 +13,6 @@ void hdmi_phy_pll_config(struct gsgpu_device *adev, int index, int clock)
 	if (adev->chip == dev_2k2000 && index == 1)
 		return;
 
-	dc_writel_check(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, index), 0xf02);
 	dc_writel_check(adev, CURRENT_REG(DC_HDMI_PHY_PLLCFG_REG, index), 0x0);
 
 	if (clock >= 170000)
@@ -38,19 +37,49 @@ void hdmi_phy_pll_config(struct gsgpu_device *adev, int index, int clock)
 			return;
 		}
 	}
+}
 
-	dc_writel_check(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, index), 0xf03);
+bool gsgpu_hdmi_enable(struct gsgpu_device *adev, u32 link, bool enable)
+{
+	u32 hdmi_ctrl, hdmi_phy;
+
+	if (IS_ERR_OR_NULL(adev))
+		return false;
+
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	hdmi_phy = dc_readl(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, link));
+	if (enable && (hdmi_phy & HDMI_PHY_CTRL_ENABLE))
+		return true;
+
+	if (!enable && (!(hdmi_phy & HDMI_PHY_CTRL_ENABLE)))
+		return true;
+
+	if (enable) {
+		hdmi_phy |= HDMI_PHY_CTRL_ENABLE;
+		hdmi_ctrl = dc_readl(adev, DC_HDMI_CTRL_REG + (link * 0x10));
+		hdmi_ctrl |= HDMI_CTRL_ENABLE;
+		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, link), hdmi_ctrl);
+	} else {
+		hdmi_ctrl = dc_readl(adev, DC_HDMI_CTRL_REG + (link * 0x10));
+		hdmi_ctrl &= ~HDMI_CTRL_ENABLE;
+		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, link), hdmi_ctrl);
+		msleep(50);
+		hdmi_phy &= ~HDMI_PHY_CTRL_ENABLE;
+	}
+
+	dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_CTRL_REG, link), hdmi_phy);
+
+	return true;
 }
 
 void gsgpu_hdmi_suspend(struct gsgpu_device *adev)
 {
 	u32 link = 0;
 
-	adev->dc->hdmi_ctrl_reg = dc_readl(adev, DC_HDMI_CTRL_REG);
 	for (link = 0; link < 2; link++) {
-		dc_crtc_enable(adev->mode_info.crtcs[link], false);
-		dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), 0);
-		dc_writel(adev, DC_HDMI_ZONEIDLE_REG + (link * 0x10), 0);
+		adev->dc->hdmi_ctrl_reg[link] = dc_readl(adev, DC_HDMI_CTRL_REG + (link * 0x10));
 	}
 }
 
@@ -60,7 +89,7 @@ int gsgpu_hdmi_resume(struct gsgpu_device *adev)
 	u32 reg_val;
 
 	for (link = 0; link < 2; link++) {
-		dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), adev->dc->hdmi_ctrl_reg);
+		dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), adev->dc->hdmi_ctrl_reg[link]);
 		dc_writel(adev, DC_HDMI_ZONEIDLE_REG + (link * 0x10), 0x00400040);
 
 		dc_writel(adev, DC_HDMI_AUDIO_NCFG_REG + (link * 0x10), 6272);
@@ -70,7 +99,6 @@ int gsgpu_hdmi_resume(struct gsgpu_device *adev)
 		reg_val |= 0x4;
 		dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), reg_val);
 		dc_writel(adev, DC_HDMI_AUDIO_SAMPLE_REG + (link * 0x10), 0x1);
-		dc_crtc_enable(adev->mode_info.crtcs[link], true);
 	}
 
 	return 0;
