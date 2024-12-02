@@ -1100,11 +1100,34 @@ static int dc_resume(void *handle)
 	struct drm_device *ddev = adev->ddev;
 	struct gsgpu_dc *dc = adev->dc;
 	struct drm_crtc *crtc;
+	struct drm_plane *plane;
 	struct drm_crtc_state *new_crtc_state;
+	struct drm_plane_state *old_plane_state, *new_plane_state;
+	struct drm_framebuffer *fb;
+	struct gsgpu_framebuffer *afb;
+	struct gsgpu_bo *abo = gem_to_gsgpu_bo(fb->obj[0]);
+	void *kptr;
 	int i;
+	int r;
 
 	for_each_new_crtc_in_state(dc->cached_state, crtc, new_crtc_state, i)
 		new_crtc_state->active_changed = true;
+
+	for_each_oldnew_plane_in_state(dc->cached_state, plane, old_plane_state, new_plane_state, i) {
+		fb = new_plane_state->fb;
+		if (!fb)
+			continue;
+		afb = to_gsgpu_framebuffer(fb);
+		if (!afb)
+			continue;
+		abo = gem_to_gsgpu_bo(fb->obj[0]);
+		if (!abo)
+			continue;
+		kptr = gsgpu_bo_kptr(abo);
+		if (!kptr)
+			continue;
+		memset(kptr, 0, afb->base.height * afb->base.pitches[0]);
+	}
 
 	drm_atomic_helper_resume(ddev, dc->cached_state);
 
