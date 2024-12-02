@@ -9,6 +9,7 @@
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_backlight.h"
 #include "gsgpu_dc_reg.h"
+#include "gsgpu_dc_hdmi.h"
 
 static struct drm_encoder *best_encoder(struct drm_connector *connector)
 {
@@ -53,7 +54,7 @@ static void check_hdmi_support_audio(struct gsgpu_device *adev, struct drm_conne
 	audio_support = ext_edid[131] & HDMI_EDID_AUDIO_STATUS ? true : false;
 
 	if (ext_edid && audio_support) {
-		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index), 0x287);
+		gsgpu_hdmi_init(adev);
 		DRM_DEBUG("This monitor supports audio and turns on hdmi audio. \n");
 	} else {
 		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index), 0x289);
