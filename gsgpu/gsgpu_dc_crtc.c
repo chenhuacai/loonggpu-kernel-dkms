@@ -1,5 +1,6 @@
 #include <drm/drm_atomic_helper.h>
 #include <gsgpu.h>
+#include "gsgpu_helper.h"
 #include "gsgpu_dc.h"
 #include "gsgpu_dc_resource.h"
 #include "gsgpu_dc_plane.h"
@@ -290,6 +291,7 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		hsync_val |= CRTC_HSYNC_POLSE;
 		vsync_val |= CRTC_VSYNC_POLSE;
 
+		lg_loongson_screen_state(enable);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
@@ -301,6 +303,7 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		hsync_val &= ~CRTC_HSYNC_POLSE;
 		vsync_val &= ~CRTC_VSYNC_POLSE;
 
+		lg_loongson_screen_state(enable);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);

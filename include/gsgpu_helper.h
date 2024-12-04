@@ -2,6 +2,7 @@
 #define __GSGPU_HELPER_H__
 
 #include "gsgpu_drm.h"
+#include <linux/cpufreq.h>
 #include <drm/gpu_scheduler.h>
 #include <drm/drm_syncobj.h>
 #include <drm/drm_cache.h>
@@ -248,4 +249,10 @@ struct dma_buf *lg_gsgpu_gem_prime_export(
 					  struct drm_gem_object *gobj,
 					  int flags);
 
+static inline void lg_loongson_screen_state(int state)
+{
+#if defined(LG_LOONGSON_SCREEN_STATE)
+	loongson_screen_state(state);
+#endif
+}
 #endif /* __GSGPU_HELPER_H__ */
