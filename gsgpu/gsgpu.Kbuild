@@ -171,3 +171,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += dma_resv_get_list
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_gem_dmabuf_kmap
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_syncobj_timeline_present
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_init_has_device_rq
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_init_has_device_rq_submit_wq

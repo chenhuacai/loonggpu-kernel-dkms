@@ -918,7 +918,7 @@ compile_test() {
 
         drm_sched_init_has_device_rq)
             #
-            # Determine if drm_sched_init has device arg.
+            # Determine if drm_sched_init has num_rqs arg.
             #
             # Changed by commit 56e449603f0ac580700621a356d35d5716a62ce5
             # drm/sched: Convert the GPU scheduler to variable number of run-queues") in v6.7-rc1
@@ -937,6 +937,32 @@ compile_test() {
             }"
             compile_check_conftest "$CODE" "LG_DRM_SCHED_INIT_HAS_DEVICE_RQ" "" "types"
         ;;
+
+        drm_sched_init_has_device_rq_submit_wq)
+            #
+            # Determine if drm_sched_init has submit_wq arg.
+            #
+            # Changed by commit a6149f0393699308fb00149be913044977bceb56
+            # drm/sched: Convert drm scheduler to use a work queue rather than kthread") in v6.7-rc1
+            # porting in 6.8
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            typeof(drm_sched_init) conftest_drm_sched_init_has_submit_wq;
+            int conftest_drm_sched_init_has_submit_wq(struct drm_gpu_scheduler *sched,
+                                              const struct drm_sched_backend_ops *ops,
+                                              struct workqueue_struct *submit_wq,
+                                              u32 num_rqs, u32 credit_limit,
+                                              unsigned int hang_limit,
+                                              long timeout,
+                                              struct workqueue_struct *timeout_wq,
+                                              atomic_t *score, const char *name, struct device *dev
+                                              ) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ" "" "types"
+        ;;
+
 
         drm_crtc_state_has_async_flip)
             #

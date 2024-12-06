@@ -3,6 +3,7 @@
 
 #include "gsgpu_drm.h"
 #include <linux/dma-buf.h>
+#include <linux/kthread.h>
 #include <linux/cpufreq.h>
 #include <drm/gpu_scheduler.h>
 #include <drm/drm_syncobj.h>
@@ -710,7 +711,7 @@ static inline long lg_get_user_pages(uint64_t userptr, unsigned num_pages,
 static inline struct drm_sched_rq *lg_sched_to_sched_rq(struct drm_gpu_scheduler *sched,
 					enum drm_sched_priority priority)
 {
-#if defined(LG_DRM_SCHED_INIT_HAS_DEVICE_RQ)
+#if defined(LG_DRM_SCHED_INIT_HAS_DEVICE_RQ) || defined (LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
 	return sched->sched_rq[priority];
 #else
 	return &sched->sched_rq[priority];
@@ -732,6 +733,12 @@ static inline int lg_drm_sched_init(struct gsgpu_ring *ring,
 			   adev->dev);
 #elif defined(LG_DRM_SCHED_INIT_HAS_DEVICE_RQ)
 	return drm_sched_init(&ring->sched, ops, num_rqs,
+			   num_hw_submission, hang_limit,
+			   timeout, NULL,
+			   NULL, ring->name,
+			   adev->dev);
+#elif defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
+	return drm_sched_init(&ring->sched, ops, NULL, num_rqs,
 			   num_hw_submission, hang_limit,
 			   timeout, NULL,
 			   NULL, ring->name,
@@ -1085,6 +1092,38 @@ static inline void lg_drm_syncobj_add_point(struct drm_syncobj *syncobj,
 
 #ifdef LG_DRM_DRIVER_SYNCOBJ_TIMELINE_PRESENT
 	drm_syncobj_add_point(syncobj, (struct dma_fence_chain *)chain, fence, point);
+#endif
+}
+
+static inline bool lg_ring_sched_thread_avai(struct gsgpu_ring *ring)
+{
+	if (!ring)
+		return false;
+#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
+	if (!drm_sched_wqueue_ready(&ring->sched))
+		return false;
+#else
+	if (!ring->sched.thread)
+		return false;
+#endif
+	return true;
+}
+
+static inline void lg_ring_sched_thread_park(struct gsgpu_ring *ring)
+{
+#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
+	drm_sched_wqueue_stop(&ring->sched);
+#else
+	kthread_park(ring->sched.thread);
+#endif
+}
+
+static inline void lg_ring_sched_thread_unpark(struct gsgpu_ring *ring)
+{
+#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
+	drm_sched_wqueue_start(&ring->sched);
+#else
+	kthread_unpark(ring->sched.thread);
 #endif
 }
 

@@ -424,9 +424,9 @@ static int gsgpu_debugfs_test_ib(struct seq_file *m, void *data)
 	for (i = 0; i < GSGPU_MAX_RINGS; i++) {
 		struct gsgpu_ring *ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
-		kthread_park(ring->sched.thread);
+		lg_ring_sched_thread_park(ring);
 	}
 
 	seq_printf(m, "run ib test:\n");
@@ -440,9 +440,9 @@ static int gsgpu_debugfs_test_ib(struct seq_file *m, void *data)
 	for (i = 0; i < GSGPU_MAX_RINGS; i++) {
 		struct gsgpu_ring *ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
-		kthread_unpark(ring->sched.thread);
+		lg_ring_sched_thread_unpark(ring);
 	}
 
 	return 0;
@@ -461,9 +461,9 @@ static int gsgpu_debugfs_test_ring(struct seq_file *m, void *data)
 	for (i = 0; i < GSGPU_MAX_RINGS; i++) {
 		ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
-		kthread_park(ring->sched.thread);
+		lg_ring_sched_thread_park(ring);
 	}
 
 	seq_printf(m, "run ring test:\n");
@@ -488,9 +488,9 @@ static int gsgpu_debugfs_test_ring(struct seq_file *m, void *data)
 	for (i = 0; i < GSGPU_MAX_RINGS; i++) {
 		struct gsgpu_ring *ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
-		kthread_unpark(ring->sched.thread);
+		lg_ring_sched_thread_unpark(ring);
 	}
 
 	return 0;
@@ -509,9 +509,9 @@ static int gsgpu_debugfs_test_xdma(struct seq_file *m, void *data)
 	for (i = 0; i < GSGPU_MAX_RINGS; i++) {
 		ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
-		kthread_park(ring->sched.thread);
+		lg_ring_sched_thread_park(ring);
 	}
 
 	seq_printf(m, "run xdma test:\n");
@@ -528,9 +528,9 @@ static int gsgpu_debugfs_test_xdma(struct seq_file *m, void *data)
 	for (i = 0; i < GSGPU_MAX_RINGS; i++) {
 		struct gsgpu_ring *ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
-		kthread_unpark(ring->sched.thread);
+		lg_ring_sched_thread_unpark(ring);
 	}
 
 	return 0;

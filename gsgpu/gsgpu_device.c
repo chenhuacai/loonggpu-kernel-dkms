@@ -2158,10 +2158,10 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 	for (i = 0; i < GSGPU_MAX_RINGS; ++i) {
 		struct gsgpu_ring *ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
 
-		kthread_park(ring->sched.thread);
+		lg_ring_sched_thread_park(ring);
 
 		if (job && job->base.sched == &ring->sched)
 			continue;
@@ -2177,7 +2177,7 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 	for (i = 0; i < GSGPU_MAX_RINGS; ++i) {
 		struct gsgpu_ring *ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
 
 		/* only need recovery sched of the given job's ring
@@ -2191,8 +2191,7 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 		if ((!job || job->base.sched == &ring->sched) && !r)
 			drm_sched_job_recovery(&ring->sched);
 #endif
-
-		kthread_unpark(ring->sched.thread);
+		lg_ring_sched_thread_unpark(ring);
 	}
 
 	lg_ttm_bo_unlock_delayed_workqueue(adev, resched);
