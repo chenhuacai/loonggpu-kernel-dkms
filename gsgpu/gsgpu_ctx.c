@@ -1,6 +1,7 @@
 #include "gsgpu.h"
 #include <drm/drm_auth.h>
 #include "gsgpu_sched.h"
+#include "gsgpu_scheduler_helper.h"
 
 static int gsgpu_ctx_priority_permit(struct drm_file *filp,
 				      enum drm_sched_priority priority)
@@ -26,7 +27,7 @@ static int gsgpu_ctx_init(struct gsgpu_device *adev,
 	unsigned i, j;
 	int r;
 
-	if (priority < 0 || priority >= DRM_SCHED_PRIORITY_MAX)
+	if (priority < 0 || priority >= LG_DRM_SCHED_PRIORITY_MAX)
 		return -EINVAL;
 
 	r = gsgpu_ctx_priority_permit(filp, priority);
@@ -247,11 +248,11 @@ int gsgpu_ctx_ioctl(struct drm_device *dev, void *data,
 
 	r = 0;
 	id = args->in.ctx_id;
-	priority = gsgpu_to_sched_priority(args->in.priority);
+	r = gsgpu_to_sched_priority(args->in.priority, &priority);
 
 	/* For backwards compatibility reasons, we need to accept
 	 * ioctls with garbage in the priority field */
-	if (priority == DRM_SCHED_PRIORITY_INVALID)
+	if (r == -EINVAL)
 		priority = DRM_SCHED_PRIORITY_NORMAL;
 
 	switch (args->in.op) {

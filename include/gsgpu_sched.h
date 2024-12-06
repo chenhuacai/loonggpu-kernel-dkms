@@ -3,7 +3,7 @@
 
 #include "gsgpu.h"
 
-enum drm_sched_priority gsgpu_to_sched_priority(int gsgpu_priority);
+int gsgpu_to_sched_priority(int gsgpu_priority, enum drm_sched_priority *prio);
 int gsgpu_sched_ioctl(struct drm_device *dev, void *data,
 		       struct drm_file *filp);
 

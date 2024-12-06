@@ -2,6 +2,7 @@
 #define __GSGPU_RING_H__
 
 #include "gsgpu_drm.h"
+#include "gsgpu_scheduler_helper.h"
 #include <drm/gpu_scheduler.h>
 #include <drm/drm_print.h>
 
@@ -166,7 +167,7 @@ struct gsgpu_ring {
 	unsigned		vm_inv_eng;
 	struct dma_fence	*vmid_wait;
 
-	atomic_t		num_jobs[DRM_SCHED_PRIORITY_MAX];
+	atomic_t		num_jobs[LG_DRM_SCHED_PRIORITY_MAX];
 	struct mutex		priority_mutex;
 	/* protected by priority_mutex */
 	int			priority;

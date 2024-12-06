@@ -2,27 +2,36 @@
 #include <linux/pid.h>
 #include "gsgpu_drm.h"
 #include "gsgpu.h"
-
+#include "gsgpu_scheduler_helper.h"
 #include "gsgpu_vm.h"
 
-enum drm_sched_priority gsgpu_to_sched_priority(int gsgpu_priority)
+int gsgpu_to_sched_priority(int gsgpu_priority,
+			enum drm_sched_priority *prio)
 {
 	switch (gsgpu_priority) {
 	case GSGPU_CTX_PRIORITY_VERY_HIGH:
-		return DRM_SCHED_PRIORITY_HIGH_HW;
+		*prio = LG_DRM_SCHED_PRIORITY_HIGH_HW;
+		break;
 	case GSGPU_CTX_PRIORITY_HIGH:
-		return DRM_SCHED_PRIORITY_HIGH_SW;
+		*prio = LG_DRM_SCHED_PRIORITY_HIGH_SW;
+		break;
 	case GSGPU_CTX_PRIORITY_NORMAL:
-		return DRM_SCHED_PRIORITY_NORMAL;
+		*prio = DRM_SCHED_PRIORITY_NORMAL;
+		break;
 	case GSGPU_CTX_PRIORITY_LOW:
 	case GSGPU_CTX_PRIORITY_VERY_LOW:
-		return DRM_SCHED_PRIORITY_LOW;
+		*prio = LG_DRM_SCHED_PRIORITY_LOW;
+		break;
 	case GSGPU_CTX_PRIORITY_UNSET:
-		return DRM_SCHED_PRIORITY_UNSET;
+		*prio = DRM_SCHED_PRIORITY_UNSET;
+		break;
 	default:
 		WARN(1, "Invalid context priority %d\n", gsgpu_priority);
-		return DRM_SCHED_PRIORITY_INVALID;
+		*prio = LG_DRM_SCHED_PRIORITY_INVALID;
+		return -EINVAL;
 	}
+
+	return 0;
 }
 
 static int gsgpu_sched_process_priority_override(struct gsgpu_device *adev,
@@ -56,8 +65,8 @@ int gsgpu_sched_ioctl(struct drm_device *dev, void *data,
 	enum drm_sched_priority priority;
 	int r;
 
-	priority = gsgpu_to_sched_priority(args->in.priority);
-	if (args->in.flags || priority == DRM_SCHED_PRIORITY_INVALID)
+	r = gsgpu_to_sched_priority(args->in.priority, &priority);
+	if (args->in.flags || r == -EINVAL)
 		return -EINVAL;
 
 	switch (args->in.op) {

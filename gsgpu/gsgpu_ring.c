@@ -3,6 +3,7 @@
 #include <linux/debugfs.h>
 #include "gsgpu.h"
 #include "gsgpu_drm.h"
+#include "gsgpu_scheduler_helper.h"
 
 /*
  * Rings
@@ -283,7 +284,7 @@ int gsgpu_ring_init(struct gsgpu_device *adev, struct gsgpu_ring *ring,
 	INIT_LIST_HEAD(&ring->lru_list);
 	gsgpu_ring_lru_touch(adev, ring);
 
-	for (i = 0; i < DRM_SCHED_PRIORITY_MAX; ++i)
+	for (i = 0; i < LG_DRM_SCHED_PRIORITY_MAX; ++i)
 		atomic_set(&ring->num_jobs[i], 0);
 
 	if (gsgpu_debugfs_ring_init(adev, ring)) {
