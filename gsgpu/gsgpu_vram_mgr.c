@@ -1,11 +1,5 @@
 #include "gsgpu.h"
-
-struct gsgpu_vram_mgr {
-	struct drm_mm mm;
-	spinlock_t lock;
-	atomic64_t usage;
-	atomic64_t vis_usage;
-};
+#include "gsgpu_vram_mgr_helper.h"
 
 /**
  * gsgpu_vram_mgr_init - init VRAM manager and DRM MM
@@ -15,18 +9,17 @@ struct gsgpu_vram_mgr {
  *
  * Allocate and initialize the VRAM manager.
  */
-static int gsgpu_vram_mgr_init(struct ttm_mem_type_manager *man,
+int gsgpu_vram_mgr_init(lg_ttm_manager_t *man,
 				unsigned long p_size)
 {
 	struct gsgpu_vram_mgr *mgr;
 
-	mgr = kzalloc(sizeof(*mgr), GFP_KERNEL);
-	if (!mgr)
-		return -ENOMEM;
+	lg_vram_mgr_init_mgr(man, mgr);
 
+	lg_vram_mgr_init_man_func(man, p_size, &gsgpu_vram_mgr_func);
 	drm_mm_init(&mgr->mm, 0, p_size);
 	spin_lock_init(&mgr->lock);
-	man->priv = mgr;
+	lg_vram_mgr_init_drv_ptr_used(man, mgr);
 	return 0;
 }
 
@@ -38,9 +31,9 @@ static int gsgpu_vram_mgr_init(struct ttm_mem_type_manager *man,
  * Destroy and free the VRAM manager, returns -EBUSY if ranges are still
  * allocated inside it.
  */
-static int gsgpu_vram_mgr_fini(struct ttm_mem_type_manager *man)
+static int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man)
 {
-	struct gsgpu_vram_mgr *mgr = man->priv;
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
 
 	spin_lock(&mgr->lock);
 	drm_mm_takedown(&mgr->mm);
@@ -82,7 +75,7 @@ static u64 gsgpu_vram_mgr_vis_size(struct gsgpu_device *adev,
 u64 gsgpu_vram_mgr_bo_visible_size(struct gsgpu_bo *bo)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
-	struct ttm_mem_reg *mem = &bo->tbo.mem;
+	lg_ttm_mem_t *mem = &bo->tbo.mem;
 	struct drm_mm_node *nodes = mem->mm_node;
 	unsigned pages = mem->num_pages;
 	u64 usage;
@@ -109,13 +102,13 @@ u64 gsgpu_vram_mgr_bo_visible_size(struct gsgpu_bo *bo)
  *
  * Allocate VRAM for the given BO.
  */
-static int gsgpu_vram_mgr_new(struct ttm_mem_type_manager *man,
+static int gsgpu_vram_mgr_new(lg_ttm_manager_t *man,
 			       struct ttm_buffer_object *tbo,
 			       const struct ttm_place *place,
-			       struct ttm_mem_reg *mem)
+			       lg_ttm_mem_t *mem)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(man->bdev);
-	struct gsgpu_vram_mgr *mgr = man->priv;
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
+	struct gsgpu_device *adev = lg_vram_mgr_man_to_gsgpu(man, mgr);
 	struct drm_mm *mm = &mgr->mm;
 	struct drm_mm_node *nodes;
 	enum drm_mm_insert_mode mode;
@@ -208,11 +201,11 @@ error:
  *
  * Free the allocated VRAM again.
  */
-static void gsgpu_vram_mgr_del(struct ttm_mem_type_manager *man,
-				struct ttm_mem_reg *mem)
+static void gsgpu_vram_mgr_del(lg_ttm_manager_t *man,
+				lg_ttm_mem_t *mem)
 {
-	struct gsgpu_device *adev = gsgpu_ttm_adev(man->bdev);
-	struct gsgpu_vram_mgr *mgr = man->priv;
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
+	struct gsgpu_device *adev = lg_vram_mgr_man_to_gsgpu(man, mgr);
 	struct drm_mm_node *nodes = mem->mm_node;
 	uint64_t usage = 0, vis_usage = 0;
 	unsigned pages = mem->num_pages;
@@ -244,9 +237,9 @@ static void gsgpu_vram_mgr_del(struct ttm_mem_type_manager *man,
  *
  * Returns how many bytes are used in this domain.
  */
-uint64_t gsgpu_vram_mgr_usage(struct ttm_mem_type_manager *man)
+uint64_t gsgpu_vram_mgr_usage(lg_ttm_manager_t *man)
 {
-	struct gsgpu_vram_mgr *mgr = man->priv;
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
 
 	return atomic64_read(&mgr->usage);
 }
@@ -258,9 +251,9 @@ uint64_t gsgpu_vram_mgr_usage(struct ttm_mem_type_manager *man)
  *
  * Returns how many bytes are used in the visible part of VRAM
  */
-uint64_t gsgpu_vram_mgr_vis_usage(struct ttm_mem_type_manager *man)
+uint64_t gsgpu_vram_mgr_vis_usage(lg_ttm_manager_t *man)
 {
-	struct gsgpu_vram_mgr *mgr = man->priv;
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
 
 	return atomic64_read(&mgr->vis_usage);
 }
@@ -273,10 +266,10 @@ uint64_t gsgpu_vram_mgr_vis_usage(struct ttm_mem_type_manager *man)
  *
  * Dump the table content using printk.
  */
-static void gsgpu_vram_mgr_debug(struct ttm_mem_type_manager *man,
+static void gsgpu_vram_mgr_debug(lg_ttm_manager_t *man,
 				  struct drm_printer *printer)
 {
-	struct gsgpu_vram_mgr *mgr = man->priv;
+	struct gsgpu_vram_mgr *mgr = lg_man_to_vram_mgr(man);
 
 	spin_lock(&mgr->lock);
 	drm_mm_print(&mgr->mm, printer);
@@ -287,10 +280,6 @@ static void gsgpu_vram_mgr_debug(struct ttm_mem_type_manager *man,
 		   gsgpu_vram_mgr_vis_usage(man) >> 20);
 }
 
-const struct ttm_mem_type_manager_func gsgpu_vram_mgr_func = {
-	.init		= gsgpu_vram_mgr_init,
-	.takedown	= gsgpu_vram_mgr_fini,
-	.get_node	= gsgpu_vram_mgr_new,
-	.put_node	= gsgpu_vram_mgr_del,
-	.debug		= gsgpu_vram_mgr_debug
+const lg_ttm_mem_func_t gsgpu_vram_mgr_func = {
+	lg_vram_mgr_func_setting
 };

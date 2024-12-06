@@ -7,6 +7,7 @@
 #include <asm/dma.h>
 #include "gsgpu_trace.h"
 #include "gsgpu_helper.h"
+#include "gsgpu_gtt_mgr_helper.h"
 
 /**
  * DOC: gsgpu_object
@@ -343,14 +344,14 @@ void gsgpu_bo_free_kernel(struct gsgpu_bo **bo, u64 *gpu_addr,
 static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 					  unsigned long size, u32 domain)
 {
-	struct ttm_mem_type_manager *man = NULL;
+	lg_ttm_manager_t *man = NULL;
 
 	/*
 	 * If GTT is part of requested domains the check must succeed to
 	 * allow fall back to GTT
 	 */
 	if (domain & GSGPU_GEM_DOMAIN_GTT) {
-		man = &adev->mman.bdev.man[TTM_PL_TT];
+		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_TT);
 
 		if (size < (man->size << PAGE_SHIFT))
 			return true;
@@ -359,8 +360,7 @@ static bool gsgpu_bo_validate_size(struct gsgpu_device *adev,
 	}
 
 	if (domain & GSGPU_GEM_DOMAIN_VRAM) {
-		man = &adev->mman.bdev.man[TTM_PL_VRAM];
-
+		man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_VRAM);
 		if (size < (man->size << PAGE_SHIFT))
 			return true;
 		else
@@ -840,7 +840,7 @@ int gsgpu_bo_pin_restricted(struct gsgpu_bo *bo, u32 domain,
 		bo->pin_count++;
 
 		if (max_offset != 0) {
-			u64 domain_start = bo->tbo.bdev->man[mem_type].gpu_offset;
+			u64 domain_start = lg_bdev_to_gpu_offset(bo->tbo.bdev, mem_type);
 			WARN_ON_ONCE(max_offset <
 				     (gsgpu_bo_gpu_offset(bo) - domain_start));
 		}
@@ -1178,11 +1178,11 @@ int gsgpu_bo_get_metadata(struct gsgpu_bo *bo, void *buffer,
  */
 void gsgpu_bo_move_notify(struct ttm_buffer_object *bo,
 			   bool evict,
-			   struct ttm_mem_reg *new_mem)
+			   lg_ttm_mem_t *new_mem)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct gsgpu_bo *abo;
-	struct ttm_mem_reg *old_mem = &bo->mem;
+	lg_ttm_mem_t *old_mem = &bo->mem;
 
 	if (!gsgpu_bo_is_gsgpu_bo(bo))
 		return;

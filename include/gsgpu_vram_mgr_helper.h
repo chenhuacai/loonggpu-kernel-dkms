@@ -47,4 +47,34 @@ static inline struct gsgpu_device *lg_vram_mgr_man_to_gsgpu(lg_ttm_manager_t *ma
 						return -ENOMEM;
 #endif
 
+static inline int lg_vram_mgr_init(struct gsgpu_device *adev)
+{
+#if defined(LG_TTM_BO_INIT_MM)
+	return ttm_bo_init_mm(&adev->mman.bdev, TTM_PL_VRAM,
+			adev->gmc.real_vram_size >> PAGE_SHIFT);
+#else
+	return gsgpu_vram_mgr_init(&adev->mman.vram_mgr.manager,
+		adev->gmc.real_vram_size >> PAGE_SHIFT);
+#endif
+}
+
+static inline void lg_vram_mgr_init_man_func(lg_ttm_manager_t *man, u64 size, const lg_ttm_mem_func_t *func)
+{
+#if !defined(LG_TTM_BO_INIT_MM)
+	man->func = func;
+	ttm_resource_manager_init(man, size);
+#endif
+}
+
+static inline void lg_vram_mgr_init_drv_ptr_used(lg_ttm_manager_t *man, struct gsgpu_vram_mgr *mgr)
+{
+#if !defined(LG_TTM_BO_INIT_MM)
+	ttm_set_driver_manager(&container_of(mgr, struct gsgpu_device, mman.vram_mgr)->mman.bdev,
+				TTM_PL_VRAM, &mgr->manager);
+	ttm_resource_manager_set_used(man, true);
+#else
+	man->priv = mgr;
+#endif
+}
+
 #endif

@@ -240,7 +240,7 @@ int gsgpu_bo_get_metadata(struct gsgpu_bo *bo, void *buffer,
 			   uint64_t *flags);
 void gsgpu_bo_move_notify(struct ttm_buffer_object *bo,
 			   bool evict,
-			   struct ttm_mem_reg *new_mem);
+			   lg_ttm_mem_t *new_mem);
 int gsgpu_bo_fault_reserve_notify(struct ttm_buffer_object *bo);
 void gsgpu_bo_fence(struct gsgpu_bo *bo, struct dma_fence *fence,
 		     bool shared);

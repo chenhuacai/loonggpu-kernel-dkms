@@ -70,6 +70,7 @@ LG_CONFTEST_FUNCTION_COMPILE_TESTS += mmu_notifier_put
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += drm_gem_object_put
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += i2c_new_device
 LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_fbdev_mmap
+LG_CONFTEST_FUNCTION_COMPILE_TESTS += ttm_bo_init_mm
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_device_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_eu_reserve_buffers
@@ -91,3 +92,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_crtc_helper_funcs
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_get_vblank_timestamp
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_fb_helper_init_has_max_conn_count
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_prime_pages_to_sg
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_resource_manager

@@ -19,6 +19,7 @@
 #include "gsgpu_pm.h"
 #include "gsgpu_helper.h"
 #include "gsgpu_backlight.h"
+#include "gsgpu_gtt_mgr_helper.h"
 #include "gsgpu_dc_hdmi.h"
 #include "gsgpu_dc_crtc.h"
 
@@ -2084,8 +2085,7 @@ retry:
 				atomic_inc(&adev->vram_lost_counter);
 			}
 
-			r = gsgpu_gtt_mgr_recover(
-				&adev->mman.bdev.man[TTM_PL_TT]);
+			r = gsgpu_gtt_mgr_recover(lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_TT));
 			if (r)
 				goto out;
 

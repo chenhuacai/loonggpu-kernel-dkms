@@ -1,5 +1,6 @@
 #ifndef __GSGPU_TTM_HELPER_H__
 #define __GSGPU_TTM_HELPER_H__
+#include "gsgpu_ttm_resource_helper.h"
 
 #include "conftest.h"
 
@@ -22,5 +23,42 @@ struct gsgpu_device;
 
 extern int lg_gsgpu_ttm_global_init(struct gsgpu_device *adev);
 extern void lg_gsgpu_ttm_global_fini(struct gsgpu_device *adev);
+
+static inline void lg_init_mem_type_system(lg_ttm_manager_t *man)
+{
+#if !defined(LG_TTM_RESOURCE_MANAGER)
+	/* System memory */
+	man->flags = TTM_MEMTYPE_FLAG_MAPPABLE;
+	man->available_caching = TTM_PL_MASK_CACHING;
+	man->default_caching = TTM_PL_FLAG_CACHED;
+#endif
+}
+
+static inline void lg_init_mem_type_gtt(lg_ttm_manager_t *man,
+				const lg_ttm_mem_func_t *func,
+				u64 gart_start)
+{
+#if !defined(LG_TTM_RESOURCE_MANAGER)
+	/* GTT memory */
+	man->func = func;
+	man->gpu_offset = gart_start;
+	man->available_caching = TTM_PL_MASK_CACHING;
+	man->default_caching = TTM_PL_FLAG_CACHED;
+	man->flags = TTM_MEMTYPE_FLAG_MAPPABLE | TTM_MEMTYPE_FLAG_CMA;
+#endif
+}
+
+static inline void lg_init_mem_type_vram(lg_ttm_manager_t *man,
+					const lg_ttm_mem_func_t *func,
+					u64 vram_start)
+{
+#if !defined(LG_TTM_RESOURCE_MANAGER)
+	man->func = func;
+	man->gpu_offset = vram_start;
+	man->flags = TTM_MEMTYPE_FLAG_FIXED | TTM_MEMTYPE_FLAG_MAPPABLE;
+	man->available_caching = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
+	man->default_caching = TTM_PL_FLAG_WC;
+#endif
+}
 
 #endif /* __GSGPU_TTM_HELPER_H__ */

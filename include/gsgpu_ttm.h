@@ -5,9 +5,25 @@
 #include "gsgpu_ttm_helper.h"
 
 #include "gsgpu_dma_resv_helper.h"
+#include "gsgpu_ttm_resource_helper.h"
 
 #define GSGPU_GTT_MAX_TRANSFER_SIZE	512
 #define GSGPU_GTT_NUM_TRANSFER_WINDOWS	2
+uint64_t gsgpu_ttm_domain_start(struct gsgpu_device *adev, uint32_t type);
+struct gsgpu_vram_mgr {
+        lg_gsgpu_vram_mgr_man
+        struct drm_mm mm;
+        spinlock_t lock;
+        atomic64_t usage;
+        atomic64_t vis_usage;
+};
+
+struct gsgpu_gtt_mgr {
+        lg_gsgpu_gtt_mgr_man
+        struct drm_mm mm;
+        spinlock_t lock;
+        atomic64_t available;
+};
 
 struct gsgpu_mman {
 	struct ttm_bo_device		bdev;
@@ -30,24 +46,25 @@ struct gsgpu_mman {
 
 	/* members for compatible */
 	LG_GSGPU_MMAN_COMPAT_MEMBERS
+	LG_GSGPU_VRAM_GTT_MGR_COMPAT_MEMBERS
 };
 
 struct gsgpu_copy_mem {
 	struct ttm_buffer_object	*bo;
-	struct ttm_mem_reg		*mem;
+	lg_ttm_mem_t			*mem;
 	unsigned long			offset;
 };
 
-extern const struct ttm_mem_type_manager_func gsgpu_gtt_mgr_func;
-extern const struct ttm_mem_type_manager_func gsgpu_vram_mgr_func;
+extern const lg_ttm_mem_func_t gsgpu_gtt_mgr_func;
+extern const lg_ttm_mem_func_t gsgpu_vram_mgr_func;
 
-bool gsgpu_gtt_mgr_has_gart_addr(struct ttm_mem_reg *mem);
-uint64_t gsgpu_gtt_mgr_usage(struct ttm_mem_type_manager *man);
-int gsgpu_gtt_mgr_recover(struct ttm_mem_type_manager *man);
+bool gsgpu_gtt_mgr_has_gart_addr(lg_ttm_mem_t *mem);
+uint64_t gsgpu_gtt_mgr_usage(lg_ttm_manager_t *man);
+int gsgpu_gtt_mgr_recover(lg_ttm_manager_t *man);
 
 u64 gsgpu_vram_mgr_bo_visible_size(struct gsgpu_bo *bo);
-uint64_t gsgpu_vram_mgr_usage(struct ttm_mem_type_manager *man);
-uint64_t gsgpu_vram_mgr_vis_usage(struct ttm_mem_type_manager *man);
+uint64_t gsgpu_vram_mgr_usage(lg_ttm_manager_t *man);
+uint64_t gsgpu_vram_mgr_vis_usage(lg_ttm_manager_t *man);
 
 int gsgpu_ttm_init(struct gsgpu_device *adev);
 void gsgpu_ttm_late_init(struct gsgpu_device *adev);
@@ -89,6 +106,8 @@ bool gsgpu_ttm_tt_userptr_invalidated(struct ttm_tt *ttm,
 bool gsgpu_ttm_tt_userptr_needs_pages(struct ttm_tt *ttm);
 bool gsgpu_ttm_tt_is_readonly(struct ttm_tt *ttm);
 uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
-				 struct ttm_mem_reg *mem);
+				 lg_ttm_mem_t *mem);
+int gsgpu_vram_mgr_init(lg_ttm_manager_t *man, unsigned long p_size);
+int gsgpu_gtt_mgr_init(lg_ttm_manager_t *man, unsigned long p_size);
 
 #endif /* __GSGPU_TTM_H__ */

@@ -26,6 +26,8 @@
 
 #include "gsgpu_helper.h"
 #include "gsgpu_ttm_helper.h"
+#include "gsgpu_gtt_mgr_helper.h"
+#include "gsgpu_vram_mgr_helper.h"
 
 /**TODO
  *Need fixed this, mmap ops had access handler.
@@ -35,7 +37,7 @@
 #define mmMM_DATA          0x1
 
 static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
-			     struct ttm_mem_reg *mem, unsigned num_pages,
+			     lg_ttm_mem_t *mem, unsigned num_pages,
 			     uint64_t offset, unsigned window,
 			     struct gsgpu_ring *ring,
 			     uint64_t *addr);
@@ -60,7 +62,7 @@ static int gsgpu_invalidate_caches(struct ttm_bo_device *bdev, uint32_t flags)
  * initialized.
  */
 static int gsgpu_init_mem_type(struct ttm_bo_device *bdev, uint32_t type,
-				struct ttm_mem_type_manager *man)
+				lg_ttm_manager_t *man)
 {
 	struct gsgpu_device *adev;
 
@@ -69,26 +71,15 @@ static int gsgpu_init_mem_type(struct ttm_bo_device *bdev, uint32_t type,
 	switch (type) {
 	case TTM_PL_SYSTEM:
 		/* System memory */
-		man->flags = TTM_MEMTYPE_FLAG_MAPPABLE;
-		man->available_caching = TTM_PL_MASK_CACHING;
-		man->default_caching = TTM_PL_FLAG_CACHED;
+		lg_init_mem_type_system(man);
 		break;
 	case TTM_PL_TT:
 		/* GTT memory  */
-		man->func = &gsgpu_gtt_mgr_func;
-		man->gpu_offset = adev->gmc.gart_start;
-		man->available_caching = TTM_PL_MASK_CACHING;
-		man->default_caching = TTM_PL_FLAG_CACHED;
-		man->flags = TTM_MEMTYPE_FLAG_MAPPABLE | TTM_MEMTYPE_FLAG_CMA;
+		lg_init_mem_type_gtt(man, &gsgpu_gtt_mgr_func, adev->gmc.gart_start);
 		break;
 	case TTM_PL_VRAM:
 		/* "On-card" video ram */
-		man->func = &gsgpu_vram_mgr_func;
-		man->gpu_offset = adev->gmc.vram_start;
-		man->flags = TTM_MEMTYPE_FLAG_FIXED |
-			     TTM_MEMTYPE_FLAG_MAPPABLE;
-		man->available_caching = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
-		man->default_caching = TTM_PL_FLAG_WC;
+		lg_init_mem_type_vram(man, &gsgpu_vram_mgr_func, adev->gmc.vram_start);
 		break;
 	default:
 		DRM_ERROR("Unsupported memory type %u\n", (unsigned)type);
@@ -193,9 +184,9 @@ static int gsgpu_verify_access(struct ttm_buffer_object *bo, struct file *filp)
  * Assign the memory from new_mem to the memory of the buffer object bo.
  */
 static void gsgpu_move_null(struct ttm_buffer_object *bo,
-			     struct ttm_mem_reg *new_mem)
+			     lg_ttm_mem_t *new_mem)
 {
-	struct ttm_mem_reg *old_mem = &bo->mem;
+	lg_ttm_mem_t *old_mem = &bo->mem;
 
 	BUG_ON(old_mem->mm_node != NULL);
 	*old_mem = *new_mem;
@@ -212,13 +203,13 @@ static void gsgpu_move_null(struct ttm_buffer_object *bo,
  */
 static uint64_t gsgpu_mm_node_addr(struct ttm_buffer_object *bo,
 				    struct drm_mm_node *mm_node,
-				    struct ttm_mem_reg *mem)
+				    lg_ttm_mem_t *mem)
 {
 	uint64_t addr = 0;
 
 	if (mem->mem_type != TTM_PL_TT || gsgpu_gtt_mgr_has_gart_addr(mem)) {
 		addr = mm_node->start << PAGE_SHIFT;
-		addr += bo->bdev->man[mem->mem_type].gpu_offset;
+		addr += lg_bdev_to_gpu_offset(bo->bdev, mem->mem_type);
 	}
 	return addr;
 }
@@ -231,7 +222,7 @@ static uint64_t gsgpu_mm_node_addr(struct ttm_buffer_object *bo,
  * @offset: The offset that drm_mm_node is used for finding.
  *
  */
-static struct drm_mm_node *gsgpu_find_mm_node(struct ttm_mem_reg *mem,
+static struct drm_mm_node *gsgpu_find_mm_node(lg_ttm_mem_t *mem,
 					       unsigned long *offset)
 {
 	struct drm_mm_node *mm_node = mem->mm_node;
@@ -376,8 +367,8 @@ error:
  */
 static int gsgpu_move_blit(struct ttm_buffer_object *bo,
 			    bool evict, bool no_wait_gpu,
-			    struct ttm_mem_reg *new_mem,
-			    struct ttm_mem_reg *old_mem)
+			    lg_ttm_mem_t *new_mem,
+			    lg_ttm_mem_t *old_mem)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct gsgpu_copy_mem src, dst;
@@ -421,11 +412,11 @@ error:
  */
 static int gsgpu_move_vram_ram(struct ttm_buffer_object *bo, bool evict,
 				struct ttm_operation_ctx *ctx,
-				struct ttm_mem_reg *new_mem)
+				lg_ttm_mem_t *new_mem)
 {
 	struct gsgpu_device *adev;
-	struct ttm_mem_reg *old_mem = &bo->mem;
-	struct ttm_mem_reg tmp_mem;
+	lg_ttm_mem_t *old_mem = &bo->mem;
+	lg_ttm_mem_t tmp_mem;
 	struct ttm_place placements;
 	struct ttm_placement placement;
 	int r;
@@ -479,11 +470,11 @@ out_cleanup:
  */
 static int gsgpu_move_ram_vram(struct ttm_buffer_object *bo, bool evict,
 				struct ttm_operation_ctx *ctx,
-				struct ttm_mem_reg *new_mem)
+				lg_ttm_mem_t *new_mem)
 {
 	struct gsgpu_device *adev;
-	struct ttm_mem_reg *old_mem = &bo->mem;
-	struct ttm_mem_reg tmp_mem;
+	lg_ttm_mem_t *old_mem = &bo->mem;
+	lg_ttm_mem_t tmp_mem;
 	struct ttm_placement placement;
 	struct ttm_place placements;
 	int r;
@@ -528,11 +519,11 @@ out_cleanup:
  */
 static int gsgpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 			  struct ttm_operation_ctx *ctx,
-			  struct ttm_mem_reg *new_mem)
+			  lg_ttm_mem_t *new_mem)
 {
 	struct gsgpu_device *adev;
 	struct gsgpu_bo *abo;
-	struct ttm_mem_reg *old_mem = &bo->mem;
+	lg_ttm_mem_t *old_mem = &bo->mem;
 	int r;
 
 	/* Can't move a pinned BO */
@@ -596,9 +587,9 @@ memcpy:
  *
  * Called by ttm_mem_io_reserve() ultimately via ttm_bo_vm_fault()
  */
-static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, struct ttm_mem_reg *mem)
+static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, lg_ttm_mem_t *mem)
 {
-	struct ttm_mem_type_manager *man = &bdev->man[mem->mem_type];
+	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(bdev, mem->mem_type);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 	struct drm_mm_node *mm_node = mem->mm_node;
 
@@ -638,7 +629,7 @@ static int gsgpu_ttm_io_mem_reserve(struct ttm_bo_device *bdev, struct ttm_mem_r
 	return 0;
 }
 
-static void gsgpu_ttm_io_mem_free(struct ttm_bo_device *bdev, struct ttm_mem_reg *mem)
+static void gsgpu_ttm_io_mem_free(struct ttm_bo_device *bdev, lg_ttm_mem_t *mem)
 {
 }
 
@@ -885,7 +876,7 @@ int gsgpu_ttm_gart_bind(struct gsgpu_device *adev,
  * This handles binding GTT memory to the device address space.
  */
 static int gsgpu_ttm_backend_bind(struct ttm_tt *ttm,
-				   struct ttm_mem_reg *bo_mem)
+				   lg_ttm_mem_t *bo_mem)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(ttm->bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
@@ -931,7 +922,7 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->bdev);
 	struct ttm_operation_ctx ctx = { false, false };
 	struct gsgpu_ttm_tt *gtt = (void *)bo->ttm;
-	struct ttm_mem_reg tmp;
+	lg_ttm_mem_t tmp;
 	struct ttm_placement placement;
 	struct ttm_place placements;
 	uint64_t flags;
@@ -971,7 +962,7 @@ int gsgpu_ttm_alloc_gart(struct ttm_buffer_object *bo)
 	ttm_bo_mem_put(bo, &bo->mem);
 	bo->mem = tmp;
 	bo->offset = (bo->mem.start << PAGE_SHIFT) +
-		bo->bdev->man[bo->mem.mem_type].gpu_offset;
+		lg_bdev_to_gpu_offset(bo->bdev, bo->mem.mem_type);
 
 	return 0;
 }
@@ -1290,7 +1281,7 @@ bool gsgpu_ttm_tt_is_readonly(struct ttm_tt *ttm)
  * @mem: The memory registry backing this ttm_tt object
  */
 uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
-				 struct ttm_mem_reg *mem)
+				 lg_ttm_mem_t *mem)
 {
 	uint64_t flags = 0;
 
@@ -1576,8 +1567,7 @@ int gsgpu_ttm_init(struct gsgpu_device *adev)
 	adev->mman.bdev.no_retry = true;
 
 	/* Initialize VRAM pool with all of VRAM divided into pages */
-	r = ttm_bo_init_mm(&adev->mman.bdev, TTM_PL_VRAM,
-				adev->gmc.real_vram_size >> PAGE_SHIFT);
+	r = lg_vram_mgr_init(adev);
 	if (r) {
 		DRM_ERROR("Failed initializing VRAM heap.\n");
 		return r;
@@ -1633,7 +1623,7 @@ int gsgpu_ttm_init(struct gsgpu_device *adev)
 		gtt_size = (uint64_t)gsgpu_gtt_size << 20;
 
 	/* Initialize GTT memory pool */
-	r = ttm_bo_init_mm(&adev->mman.bdev, TTM_PL_TT, gtt_size >> PAGE_SHIFT);
+	r = lg_gtt_mgr_init(adev, gtt_size >> PAGE_SHIFT);
 	if (r) {
 		DRM_ERROR("Failed initializing GTT heap.\n");
 		return r;
@@ -1693,7 +1683,7 @@ void gsgpu_ttm_fini(struct gsgpu_device *adev)
  */
 void gsgpu_ttm_set_buffer_funcs_status(struct gsgpu_device *adev, bool enable)
 {
-	struct ttm_mem_type_manager *man = &adev->mman.bdev.man[TTM_PL_VRAM];
+	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(&adev->mman.bdev, TTM_PL_VRAM);
 	uint64_t size;
 	int r;
 
@@ -1748,7 +1738,7 @@ int gsgpu_mmap(struct file *filp, struct vm_area_struct *vma)
 }
 
 static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
-			     struct ttm_mem_reg *mem, unsigned num_pages,
+			     lg_ttm_mem_t *mem, unsigned num_pages,
 			     uint64_t offset, unsigned window,
 			     struct gsgpu_ring *ring,
 			     uint64_t *addr)
@@ -1982,7 +1972,7 @@ static int gsgpu_mm_dump_table(struct seq_file *m, void *data)
 	unsigned ttm_pl = *(int *)node->info_ent->data;
 	struct drm_device *dev = node->minor->dev;
 	struct gsgpu_device *adev = dev->dev_private;
-	struct ttm_mem_type_manager *man = &adev->mman.bdev.man[ttm_pl];
+	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(&adev->mman.bdev, ttm_pl);
 	struct drm_printer p = drm_seq_file_printer(m);
 
 	man->func->debug(man, &p);
@@ -2320,4 +2310,16 @@ static void gsgpu_ttm_debugfs_fini(struct gsgpu_device *adev)
 	for (i = 0; i < ARRAY_SIZE(ttm_debugfs_entries); i++)
 		debugfs_remove(adev->mman.debugfs_entries[i]);
 #endif
+}
+
+uint64_t gsgpu_ttm_domain_start(struct gsgpu_device *adev, uint32_t type)
+{
+	switch (type) {
+	case TTM_PL_TT:
+		return adev->gmc.gart_start;
+	case TTM_PL_VRAM:
+		return adev->gmc.vram_start;
+	}
+
+	return 0;
 }

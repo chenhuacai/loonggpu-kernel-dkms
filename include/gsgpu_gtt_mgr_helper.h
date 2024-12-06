@@ -72,4 +72,34 @@ static inline struct gsgpu_gtt_mgr *lg_man_to_gtt_mgr(lg_ttm_manager_t *man)
 					if (!mgr)                                \
 						return -ENOMEM;
 #endif
+
+static inline void lg_gtt_mgr_func_setting(lg_ttm_manager_t *man,
+                                           const lg_ttm_mem_func_t *gsgpu_gtt_mgr_func,
+					   unsigned long size)
+{
+#if !defined(LG_TTM_BO_INIT_MM)
+	man->use_tt = true;
+	man->func = gsgpu_gtt_mgr_func;
+	ttm_resource_manager_init(man, size);
+#endif
+}
+
+static inline void lg_gtt_mgr_init_set_man_and_used(lg_ttm_manager_t *man,
+					struct ttm_bo_device *bdev)
+{
+#if !defined(LG_TTM_BO_INIT_MM)
+	ttm_set_driver_manager(bdev, TTM_PL_TT, man);
+	ttm_resource_manager_set_used(man, true);
+#endif
+}
+
+static inline int lg_gtt_mgr_init(struct gsgpu_device *adev, uint64_t gtt_size)
+{
+#if defined(LG_TTM_BO_INIT_MM)
+	return ttm_bo_init_mm(&adev->mman.bdev, TTM_PL_TT, gtt_size);
+#else
+	return gsgpu_gtt_mgr_init(&adev->mman.gtt_mgr.manager, gtt_size);
+#endif
+}
+
 #endif /* __GSGPU_GTT_MGR_HELPER_H__ */
