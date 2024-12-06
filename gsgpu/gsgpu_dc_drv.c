@@ -2,7 +2,6 @@
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_vblank.h>
-#include <drm/drm_atomic_uapi.h>
 #include <drm/drm_dp_mst_helper.h>
 #include <drm/drm_fb_helper.h>
 #include <drm/drm_fourcc.h>
@@ -20,6 +19,9 @@
 #include "gsgpu_dc_hdmi.h"
 #include "bridge_phy.h"
 #include "gsgpu_helper.h"
+#if defined(DRM_DRM_ATOMIC_UAPI_H_PRESENT)
+#include <drm/drm_atomic_uapi.h>
+#endif
 
 extern bool gsgpu_resume;
 extern bool gsgpu_suspend;
