@@ -873,23 +873,6 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_CONNECTOR_FOR_EACH_POSSIBLE_ENCODER_HAS_I" "" "types"
         ;;
 
-        drm_bridge_funcs)
-            #
-            # Determine if the drm_bridge_funcs structure's attach() function has the flags argument.
-            #
-            # Changed by commit a25b988ff83f3ca0d8f5acf855fb1717c1c61a69 ("drm/bridge:
-            # Extend bridge API to disable connector creation") in v5.6-rc3.
-            #
-            CODE="
-            #include <drm/drm_bridge.h>
-            int conftest_bridge_phy_attach(struct drm_bridge_funcs *funcs,
-                                           struct drm_bridge *bridge,
-                                           enum drm_bridge_attach_flags flags) {
-                return funcs->attach(bridge, flags);
-            }"
-            compile_check_conftest "$CODE" "LG_DRM_BRIDGE_FUNCS_ATTACH_HAS_FLAGS_ATTR" "" "types"
-        ;;
-
         drm_bridge_attach)
             #
             # Determine if the drm_bridge_attach() function has the flags argument.

@@ -7,7 +7,7 @@
 #include <drm/drm_syncobj.h>
 #include <drm/drm_cache.h>
 #include <drm/drm_file.h>
-
+#include <drm/drm_bridge.h>
 #include "gsgpu.h"
 
 /*
@@ -272,4 +272,24 @@ static inline void lg_drm_gem_object_put(struct drm_gem_object *gobj)
 	drm_gem_object_put(gobj);
 #endif
 }
+
+static inline int lg_drm_bridge_attach(struct drm_encoder *encoder,
+					struct drm_bridge *bridge,
+					struct drm_bridge *previous,
+					int flags)
+{
+#if defined(LG_DRM_BRIDGE_ATTACH_HAS_FLAGS_ARG)
+	return drm_bridge_attach(encoder, bridge, previous, (enum drm_bridge_attach_flags)flags);
+#else
+	return drm_bridge_attach(encoder, bridge, previous);
+#endif
+}
+
+
+#if defined(LG_DRM_BRIDGE_ATTACH_HAS_FLAGS_ARG)
+#define lg_bridge_phy_attach_args struct drm_bridge *bridge, enum drm_bridge_attach_flags flags
+#else
+#define lg_bridge_phy_attach_args struct drm_bridge *bridge
+#endif
+
 #endif /* __GSGPU_HELPER_H__ */

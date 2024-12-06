@@ -81,5 +81,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_crtc_state_has_async_flip
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_gem_prime_export_has_dev_arg
 LG_CONFTEST_TYPE_COMPILE_TESTS += loongson_screen_state
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_connector_for_each_possible_encoder
-LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_funcs
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_attach
