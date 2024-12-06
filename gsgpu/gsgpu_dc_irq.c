@@ -1,3 +1,4 @@
+#include <drm/drm_vblank.h>
 #include "gsgpu.h"
 #include "gsgpu_dc_connector.h"
 #include "gsgpu_dc_crtc.h"

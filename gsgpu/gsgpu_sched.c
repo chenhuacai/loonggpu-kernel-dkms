@@ -1,5 +1,6 @@
 #include <linux/fdtable.h>
 #include <linux/pid.h>
+#include <linux/file.h>
 #include "gsgpu_drm.h"
 #include "gsgpu.h"
 #include "gsgpu_scheduler_helper.h"

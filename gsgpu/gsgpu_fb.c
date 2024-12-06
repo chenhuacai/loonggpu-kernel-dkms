@@ -7,6 +7,7 @@
 #include <drm/drm_fourcc.h>
 #include <drm/drm_crtc.h>
 #include <drm/drm_crtc_helper.h>
+#include <drm/gsgpu_drm.h>
 #include "gsgpu_drm.h"
 
 #include <drm/drm_fb_helper.h>

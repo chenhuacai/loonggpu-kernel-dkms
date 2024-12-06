@@ -2,6 +2,7 @@
 #define __GSGPU_HELPER_H__
 
 #include "gsgpu_drm.h"
+#include <linux/dma-buf.h>
 #include <linux/cpufreq.h>
 #include <drm/gpu_scheduler.h>
 #include <drm/drm_syncobj.h>
