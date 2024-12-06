@@ -1,4 +1,5 @@
 #include <drm/drm_atomic_helper.h>
+#include <linux/delay.h>
 #include <gsgpu.h>
 #include "gsgpu_helper.h"
 #include "gsgpu_dc.h"

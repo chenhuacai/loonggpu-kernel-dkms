@@ -1,3 +1,4 @@
+#include <linux/delay.h>
 #include "gsgpu.h"
 #include "gsgpu_dc.h"
 #include "gsgpu_dc_hdmi.h"
