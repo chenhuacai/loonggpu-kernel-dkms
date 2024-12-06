@@ -2,11 +2,6 @@
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_vblank.h>
-#if defined(LG_DRM_DISPLAY_DRM_DP_MST_HELPER_H)
-#include <drm/display/drm_dp_mst_helper.h>
-#else
-#include <drm/drm_dp_mst_helper.h>
-#endif
 #include <drm/drm_fb_helper.h>
 #include <drm/drm_fourcc.h>
 #include <drm/drm_edid.h>
@@ -25,6 +20,11 @@
 #include "gsgpu_helper.h"
 #if defined(DRM_DRM_ATOMIC_UAPI_H_PRESENT)
 #include <drm/drm_atomic_uapi.h>
+#endif
+#if defined(LG_DRM_DISPLAY_DRM_DP_MST_HELPER_H_PRESENT)
+#include <drm/display/drm_dp_mst_helper.h>
+#else
+#include <drm/drm_dp_mst_helper.h>
 #endif
 
 extern bool gsgpu_resume;

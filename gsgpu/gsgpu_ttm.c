@@ -50,7 +50,7 @@ static int gsgpu_map_buffer(struct ttm_buffer_object *bo,
 static int gsgpu_ttm_debugfs_init(struct gsgpu_device *adev);
 static void gsgpu_ttm_debugfs_fini(struct gsgpu_device *adev);
 
-static int gsgpu_invalidate_caches(lg_ttm_bo_device_arg, uint32_t flags)
+static int gsgpu_invalidate_caches(lg_ttm_device_t *bdev, uint32_t flags)
 {
 	return 0;
 }
@@ -66,7 +66,7 @@ static int gsgpu_invalidate_caches(lg_ttm_bo_device_arg, uint32_t flags)
  * This is called by ttm_bo_init_mm() when a buffer object is being
  * initialized.
  */
-static int gsgpu_init_mem_type(lg_ttm_bo_device_arg, uint32_t type,
+static int gsgpu_init_mem_type(lg_ttm_device_t *bdev, uint32_t type,
 				lg_ttm_manager_t *man)
 {
 	struct gsgpu_device *adev;
@@ -608,7 +608,7 @@ memcpy:
  *
  * Called by ttm_mem_io_reserve() ultimately via ttm_bo_vm_fault()
  */
-static int gsgpu_ttm_io_mem_reserve(lg_ttm_bo_device_arg, lg_ttm_mem_t *mem)
+static int gsgpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 {
 	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(bdev, mem->mem_type);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
@@ -655,7 +655,7 @@ static int gsgpu_ttm_io_mem_reserve(lg_ttm_bo_device_arg, lg_ttm_mem_t *mem)
 	return 0;
 }
 
-static void gsgpu_ttm_io_mem_free(lg_ttm_bo_device_arg, lg_ttm_mem_t *mem)
+static void gsgpu_ttm_io_mem_free(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 {
 }
 
@@ -819,7 +819,7 @@ void gsgpu_ttm_tt_mark_user_pages(struct ttm_tt *ttm)
  *
  * Called by gsgpu_ttm_backend_bind()
  **/
-static int gsgpu_ttm_tt_pin_userptr(lg_ttm_bo_device_arg, struct ttm_tt *ttm)
+static int gsgpu_ttm_tt_pin_userptr(lg_ttm_device_t *bdev, struct ttm_tt *ttm)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;
@@ -856,7 +856,7 @@ release_sg:
 /**
  * gsgpu_ttm_tt_unpin_userptr - Unpin and unmap userptr pages
  */
-static void gsgpu_ttm_tt_unpin_userptr(lg_ttm_bo_device_arg, struct ttm_tt *ttm)
+static void gsgpu_ttm_tt_unpin_userptr(lg_ttm_device_t *bdev, struct ttm_tt *ttm)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bdev);
 	struct gsgpu_ttm_tt *gtt = (void *)ttm;

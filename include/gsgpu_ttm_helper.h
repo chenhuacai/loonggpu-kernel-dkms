@@ -8,6 +8,12 @@ struct ttm_bo_global_ref;
 struct drm_global_reference;
 struct gsgpu_device;
 
+#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+typedef struct ttm_device lg_ttm_device_t;
+#else
+typedef struct ttm_bo_device lg_ttm_device_t;
+#endif
+
 #if defined(LG_TTM_BACKEND_FUNC)
 #define lg_define_ttm_backend_func static struct ttm_backend_func gsgpu_backend_func = { \
 							.bind = &gsgpu_ttm_backend_bind, \
@@ -23,7 +29,7 @@ struct gsgpu_device;
 #define lg_ttm_set_backend_func gtt->ttm.ttm.func = &gsgpu_backend_func;
 #else
 #define lg_define_ttm_backend_func
-#define lg_ttm_backend_func_arg struct ttm_bo_device *bdev, struct ttm_tt *ttm
+#define lg_ttm_backend_func_arg lg_ttm_device_t *bdev, struct ttm_tt *ttm
 #define lg_ttm_backend_func_get_bdev bdev
 #define lg_gsgpu_ttm_backend_unbind gsgpu_ttm_backend_unbind(bdev, ttm);
 #define lg_ttm_tt_destroy_common ttm_tt_destroy_common(bdev, ttm);
@@ -123,10 +129,10 @@ static inline int lg_ttm_tt_bind(struct ttm_buffer_object *bo, lg_ttm_mem_t *mem
 
 static inline void lg_ttm_bo_mem_put(struct ttm_buffer_object *bo, lg_ttm_mem_t *mem)
 {
-#if defined(LG_TTM_BO_MEM_PUT)
+#if defined(LG_TTM_BO_MEM_PUT) && defined(LG_DRM_TTM_TTM_BO_DRIVER_H_PRESENT)
 	ttm_bo_mem_put(bo, mem);
 #else
-	ttm_resource_free(bo, mem);
+	ttm_resource_free(bo, &mem);
 #endif
 }
 
@@ -173,7 +179,7 @@ static inline void lg_ttm_tt_set_populated(struct ttm_tt *ttm)
 }
 
 #if defined(LG_TTM_TT_POPULATE_HAS_BDEV)
-#define lg_ttm_tt_populate_arg struct ttm_bo_device *bdev, struct ttm_tt *ttm
+#define lg_ttm_tt_populate_arg lg_ttm_device_t *bdev, struct ttm_tt *ttm
 #else
 #define lg_ttm_tt_populate_arg struct ttm_tt *ttm
 #endif
@@ -201,7 +207,7 @@ static inline void lg_ttm_set_state_unbound(struct ttm_tt *ttm)
 #define lg_ttm_bo_driver_set_bind_unbind_destroy
 #endif
 
-static inline struct ttm_bo_global *lg_get_ttm_bo_glob(struct ttm_bo_device *bdev)
+static inline struct ttm_bo_global *lg_get_ttm_bo_glob(lg_ttm_device_t *bdev)
 {
 #if !defined(LG_TTM_BO_DEVICE_HAS_GLOB)
 	return &ttm_bo_glob;
