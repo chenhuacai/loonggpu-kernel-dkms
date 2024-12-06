@@ -1056,6 +1056,23 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_CRTC_STATE_HAS_ASYNC_FLIP" "" "types"
         ;;
 
+        drm_mode_config_funcs_has_output_pull_changed)
+            #
+            # Determine if the drm_mode_config_funcs has output_pull_changed member.
+            #
+            # Added by commit 446d0f4849b101bfc35c0d00835c3e3a4804616d ("
+            # drm: Remove struct drm_mode_config_funcs.output_poll_changed
+            # ") in v6.11-rc4
+            #
+            CODE="
+            #include <drm/drm_mode_config.h>
+            int conftest_drm_mode_config_funcs_has_output_pull_changed(void) {
+                return offsetof(struct drm_mode_config_funcs, output_pull_changed);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_MODE_CFG_FUNC_HAS_OUTPUT_PULL_CHANGED" "" "types"
+        ;;
+
         drm_need_swiotlb)
             #
             # Determine if the funcion drm_need_swiotlb() is present.

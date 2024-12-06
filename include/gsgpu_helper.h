@@ -1162,4 +1162,11 @@ static inline void lg_ttm_placement_set_num_busy(struct ttm_placement *placement
 	placement->num_busy_placement = num_busy_place;
 #endif
 }
+
+#if defined(LG_DRM_MODE_CFG_FUNC_HAS_OUTPUT_PULL_CHANGED)
+#define lg_drm_mode_cfg_func_set_output_pull_changed \
+        .output_pull_changed = drm_fb_helper_output_poll_changed,
+#else
+#define lg_drm_mode_cfg_func_set_output_pull_changed
+#endif
 #endif /* __GSGPU_HELPER_H__ */
