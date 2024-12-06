@@ -10,13 +10,15 @@
 #include "gsgpu_backlight.h"
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_dc_hdmi.h"
+#include "gsgpu_helper.h"
 
 static struct drm_encoder *best_encoder(struct drm_connector *connector)
 {
+	int i;
 	struct drm_encoder *encoder;
 
 	/* pick the first one */
-	lg_drm_connector_for_each_possible_encoder(connector, encoder)
+	lg_drm_connector_for_each_possible_encoder(connector, encoder, i)
 		return encoder;
 
 	return NULL;
