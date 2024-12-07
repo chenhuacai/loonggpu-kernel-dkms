@@ -1126,6 +1126,9 @@ bool check_vbios_info(void)
 
 	struct pci_dev *pdev = pci_get_device(0x0014, 0x7A25, NULL);
 
+	if (!pdev)
+		return false;
+
 	support = pci_enable_device(pdev);
 	if (support != 0) {
 		DRM_ERROR("Enable gsgpu device error!\n");
