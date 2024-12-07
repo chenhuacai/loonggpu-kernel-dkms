@@ -721,6 +721,7 @@ void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 		if (old_crtc_state->active && !new_crtc_state->active) {
 			if (drm_atomic_crtc_needs_modeset(new_crtc_state))
 				dc_crtc_enable(to_gsgpu_crtc(crtc), false);
+				gsgpu_hdmi_enable(adev, acrtc->crtc_id, false);
 		}
 
 		if (drm_atomic_crtc_needs_modeset(new_crtc_state)) {
@@ -787,8 +788,10 @@ void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 			break;
 		if (!new_crtc_state->active) {
 			dc_crtc_enable(acrtc, false);
+			gsgpu_hdmi_enable(adev, acrtc->crtc_id, false);
 		} else {
 			dc_crtc_enable(acrtc, true);
+			gsgpu_hdmi_enable(adev, acrtc->crtc_id, true);
 		}
 		gsgpu_dc_commit_planes(state, dev, crtc, &wait_for_vblank);
 	}
