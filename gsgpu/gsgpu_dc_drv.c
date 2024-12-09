@@ -1108,7 +1108,7 @@ static int dc_resume(void *handle)
 	struct drm_plane_state *old_plane_state, *new_plane_state;
 	struct drm_framebuffer *fb;
 	struct gsgpu_framebuffer *afb;
-	struct gsgpu_bo *abo = gem_to_gsgpu_bo(fb->obj[0]);
+	struct gsgpu_bo *abo;
 	void *kptr;
 	int i;
 	int r;
