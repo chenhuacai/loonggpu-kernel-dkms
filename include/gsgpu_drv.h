@@ -10,7 +10,7 @@
 
 #define DRIVER_NAME		"loonggpu"
 #define DRIVER_DESC		"Loongson LGxx GPU Driver"
-#define DRIVER_DATE		"20241207"
+#define DRIVER_DATE		"20241211"
 
 long gsgpu_drm_ioctl(struct file *filp,
 		      unsigned int cmd, unsigned long arg);
