@@ -91,6 +91,7 @@ int gsgpu_hdmi_resume(struct gsgpu_device *adev)
 
 	for (link = 0; link < 2; link++) {
 		dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), adev->dc->hdmi_ctrl_reg[link]);
+		dc_writel(adev, DC_HDMI_PHY_CTRL_REG + (link * 0x10), 0xf02);
 		if (adev->dc->hdmi_ctrl_reg[link] & HDMI_CTRL_AUDIO_ENABLE) {
 			dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), adev->dc->hdmi_ctrl_reg[link]);
 			dc_writel(adev, DC_HDMI_ZONEIDLE_REG + (link * 0x10), 0x00400040);
@@ -116,6 +117,7 @@ int gsgpu_hdmi_init(struct gsgpu_device *adev)
 	for (link = 0; link < 2; link++) {
 		/* enable hdmi */
 		dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), 0x287);
+		dc_writel(adev, DC_HDMI_PHY_CTRL_REG + (link * 0x10), 0xf02);
 
 		/* hdmi zone idle */
 		dc_writel(adev, DC_HDMI_ZONEIDLE_REG + (link * 0x10), 0x00400040);
