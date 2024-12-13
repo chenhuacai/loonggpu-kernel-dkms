@@ -1,6 +1,7 @@
 #ifndef __GSGPU_HDMI_H__
 #define __GSGPU_HDMI_H__
 
+int gsgpu_hdmi_audio_init(struct gsgpu_device *adev, u32 link);
 int gsgpu_hdmi_init(struct gsgpu_device *adev);
 void gsgpu_hdmi_suspend(struct gsgpu_device *adev);
 int gsgpu_hdmi_resume(struct gsgpu_device *adev);

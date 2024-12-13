@@ -638,6 +638,8 @@ int gsgpu_dc_crtc_init(struct gsgpu_device *adev,
 
 	adev->mode_info.crtcs[crtc_index] = acrtc;
 
+	gsgpu_hdmi_init(adev);
+
 	return 0;
 
 fail:
