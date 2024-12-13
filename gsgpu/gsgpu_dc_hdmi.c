@@ -88,7 +88,6 @@ void gsgpu_hdmi_suspend(struct gsgpu_device *adev)
 int gsgpu_hdmi_resume(struct gsgpu_device *adev)
 {
 	u32 link = 0;
-	u32 reg_val;
 
 	for (link = 0; link < 2; link++) {
 		dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), adev->dc->hdmi_ctrl_reg[link]);
@@ -97,10 +96,7 @@ int gsgpu_hdmi_resume(struct gsgpu_device *adev)
 
 			dc_writel(adev, DC_HDMI_AUDIO_NCFG_REG + (link * 0x10), 6272);
 			dc_writel(adev, DC_HDMI_AUDIO_CTSCFG_REG + (link * 0x10), 0x80000000);
-			dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), 0x11);
-			reg_val = dc_readl(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10));
-			reg_val |= 0x4;
-			dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), reg_val);
+			dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), 0x15);
 			dc_writel(adev, DC_HDMI_AUDIO_SAMPLE_REG + (link * 0x10), 0x1);
 		}
 	}
@@ -142,12 +138,8 @@ int gsgpu_hdmi_audio_init(struct gsgpu_device *adev, u32 link)
 
 	//Audio AIF
 	//enable AIF,set freq,and set CC = 1, CA = 0
-	dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), 0x11);
-
 	//Update AIF
-	val = dc_readl(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10));
-	val |= 0x4;
-	dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), val);
+	dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), 0x15);
 
 	//Audio Sample Packet
 	dc_writel(adev, DC_HDMI_AUDIO_SAMPLE_REG + (link * 0x10), 0x1);
