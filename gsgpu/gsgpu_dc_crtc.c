@@ -145,8 +145,13 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	u32 depth;
 	u32 link;
 	u32 value;
-	u32 stride_reg;
-	u32 temp;
+	u32 stride_reg, cur_stride_reg;
+	u32 dc_cfg, cur_dc_cfg;
+	u32 hdisplay, cur_hdisplay;
+	u32 hsync, cur_hsync;
+	u32 vdisplay, cur_vdisplay;
+	u32 vsync, cur_vsync;
+	u32 panel_cfg, cur_panel_cfg;
 
 	if (IS_ERR_OR_NULL(crtc) || IS_ERR_OR_NULL(timing))
 		return false;
@@ -163,97 +168,112 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	if (!memcmp(crtc->timing, timing, sizeof(struct dc_timing_info))) {
-		return true;
-	}
-
-	value = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, link));
-	dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), value & (~CRTC_CFG_ENABLE));
-	msleep(50);
-	value |= CRTC_CFG_RESET;
+	dc_cfg = CRTC_CFG_RESET;
 
 	switch (crtc->array_mode) {
 	case 0:
-		value &= CRTC_CFG_LINEAR;
+		dc_cfg &= CRTC_CFG_LINEAR;
 		if (adev->chip == dev_2k2000) {
-			value &= CRTC_CFG_TILE8_DISABLE;
-			value &= CRTC_CFG_ZIP_DISABLE;
+			dc_cfg &= CRTC_CFG_TILE8_DISABLE;
+			dc_cfg &= CRTC_CFG_ZIP_DISABLE;
 		}
 		stride_reg = timing->stride;
 		break;
 	case 2:
-		value |= CRTC_CFG_TILE4x4;
+		dc_cfg |= CRTC_CFG_TILE4x4;
 		if (adev->chip == dev_2k2000) {
-			value &= CRTC_CFG_TILE8_DISABLE;
-			value |= CRTC_CFG_ZIP_ENABLE;
+			dc_cfg &= CRTC_CFG_TILE8_DISABLE;
+			dc_cfg |= CRTC_CFG_ZIP_ENABLE;
 		}
 		stride_reg = timing->stride * 4;
 		break;
 	}
 
-	value &= ~CRTC_CFG_DMA_MASK;
+	dc_cfg &= ~CRTC_CFG_DMA_MASK;
 	if (timing->use_dma)
-		value |= timing->use_dma;
+		dc_cfg |= timing->use_dma;
 	else if (!(timing->hdisplay % 64))
-		value |= CRTC_CFG_DMA_256;
+		dc_cfg |= CRTC_CFG_DMA_256;
 	else if (!(timing->hdisplay % 32))
-		value |= CRTC_CFG_DMA_128;
+		dc_cfg |= CRTC_CFG_DMA_128;
 	else if (!(timing->hdisplay % 16))
-		value |= CRTC_CFG_DMA_64;
+		dc_cfg |= CRTC_CFG_DMA_64;
 	else if (!(timing->hdisplay % 8))
-		value |= CRTC_CFG_DMA_32;
+		dc_cfg |= CRTC_CFG_DMA_32;
 
-	value &= ((~CRTC_CFG_FORMAT_MASK) << 0);
+	dc_cfg &= ((~CRTC_CFG_FORMAT_MASK) << 0);
 	depth = timing->depth;
 	switch (depth) {
 	case 12:
-		value |= (DC_FB_FORMAT12 & CRTC_CFG_FORMAT_MASK);
+		dc_cfg |= (DC_FB_FORMAT12 & CRTC_CFG_FORMAT_MASK);
 		break;
 	case 15:
-		value |= (DC_FB_FORMAT15 & CRTC_CFG_FORMAT_MASK);
+		dc_cfg |= (DC_FB_FORMAT15 & CRTC_CFG_FORMAT_MASK);
 		break;
 	case 16:
-		value |= (DC_FB_FORMAT16 & CRTC_CFG_FORMAT_MASK);
+		dc_cfg |= (DC_FB_FORMAT16 & CRTC_CFG_FORMAT_MASK);
 		break;
 	case 32:
 	case 24:
 	default:
-		value |= (DC_FB_FORMAT32 & CRTC_CFG_FORMAT_MASK);
+		dc_cfg |= (DC_FB_FORMAT32 & CRTC_CFG_FORMAT_MASK);
 		break;
 	}
 
-	temp = value | CRTC_CFG_ENABLE;
+	dc_cfg = dc_cfg | CRTC_CFG_ENABLE;
 
+	hdisplay = ((timing->hdisplay & CRTC_HPIXEL_MASK) << CRTC_HPIXEL_SHIFT);
+	hdisplay |= ((timing->htotal & CRTC_HTOTAL_MASK) << CRTC_HTOTAL_SHIFT);
 
-	dc_writel(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link), stride_reg);
-	value = ((timing->hdisplay & CRTC_HPIXEL_MASK) << CRTC_HPIXEL_SHIFT);
-	value |= ((timing->htotal & CRTC_HTOTAL_MASK) << CRTC_HTOTAL_SHIFT);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link), value);
+	hsync = CRTC_HSYNC_POLSE;
+	hsync |= ((timing->hsync_start & CRTC_HSYNC_START_MASK) << CRTC_HSYNC_START_SHIFT);
+	hsync |= ((timing->hsync_end & CRTC_HSYNC_END_MASK) << CRTC_HSYNC_END_SHIFT);
 
-	value = CRTC_HSYNC_POLSE;
-	value |= ((timing->hsync_start & CRTC_HSYNC_START_MASK) << CRTC_HSYNC_START_SHIFT);
-	value |= ((timing->hsync_end & CRTC_HSYNC_END_MASK) << CRTC_HSYNC_END_SHIFT);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, link), value);
+	vdisplay = ((timing->vdisplay & CRTC_VPIXEL_MASK) << CRTC_VPIXEL_SHIFT);
+	vdisplay |= ((timing->vtotal & CRTC_VTOTAL_MASK) << CRTC_VTOTAL_SHIFT);
 
-	value = ((timing->vdisplay & CRTC_VPIXEL_MASK) << CRTC_VPIXEL_SHIFT);
-	value |= ((timing->vtotal & CRTC_VTOTAL_MASK) << CRTC_VTOTAL_SHIFT);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_VDISPLAY_REG, link), value);
+	vsync = CRTC_VSYNC_POLSE;
+	vsync |= ((timing->vsync_start  & CRTC_VSYNC_START_MASK) << CRTC_VSYNC_START_SHIFT);
+	vsync |= ((timing->vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
 
-	value = CRTC_VSYNC_POLSE;
-	value |= ((timing->vsync_start  & CRTC_VSYNC_START_MASK) << CRTC_VSYNC_START_SHIFT);
-	value |= ((timing->vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, link), value);
-
-	value = CRTC_PANCFG_BASE | CRTC_PANCFG_DE | CRTC_PANCFG_CLKEN |
+	panel_cfg = CRTC_PANCFG_BASE | CRTC_PANCFG_DE | CRTC_PANCFG_CLKEN |
 		CRTC_PANCFG_CLKPOL;
-	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, link), value);
+
+	cur_stride_reg = dc_readl(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link));
+	cur_hdisplay = dc_readl(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link));
+	cur_hsync = dc_readl(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, link));
+	cur_vdisplay = dc_readl(adev, CURRENT_REG(DC_CRTC_VDISPLAY_REG, link));
+	cur_vsync = dc_readl(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, link));
+	cur_panel_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, link));
+	cur_dc_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, link));
+
+	if (cur_stride_reg == stride_reg &&
+		cur_hdisplay == hdisplay &&
+		cur_hsync == hsync &&
+		cur_vdisplay == vdisplay &&
+		cur_vsync == vsync &&
+		cur_panel_cfg == panel_cfg &&
+		cur_dc_cfg == dc_cfg &&
+		crtc->timing->clock == timing->clock)
+		return false;
+
+	value = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, link));
+	dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), value & (~CRTC_CFG_ENABLE));
+	msleep(50);
+	dc_writel(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link), stride_reg);
+	dc_writel(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link), hdisplay);
+	dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, link), hsync);
+	dc_writel(adev, CURRENT_REG(DC_CRTC_VDISPLAY_REG, link), vdisplay);
+	dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, link), vsync);
+	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, link), panel_cfg);
 	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELTIM_REG, link), 0);
 
-	if (crtc->timing->clock != timing->clock)
-		dc_set_pll(crtc, timing->clock);
+	if (crtc->timing->clock != timing->clock) {
+		if (dc_set_pll(crtc, timing->clock))
+			crtc->timing->clock = timing->clock;
+	}
 
-	memcpy(crtc->timing, timing, sizeof(struct dc_timing_info));
-	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), temp);
+	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), dc_cfg);
 
 	return true;
 }
