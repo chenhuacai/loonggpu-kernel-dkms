@@ -411,7 +411,7 @@ static void gsgpu_dc_do_flip(struct drm_crtc *crtc,
 	struct gsgpu_device *adev = crtc->dev->dev_private;
 	lg_dma_resv_t *resv;
 	uint64_t crtc_array_mode, crtc_address;
-	int align = 8;
+	int align = 64;
 
 	/* Prepare wait for target vblank early - before the fence-waits */
 	target_vblank = target - (uint32_t)drm_crtc_vblank_count(crtc) +
@@ -480,8 +480,10 @@ static void gsgpu_dc_do_flip(struct drm_crtc *crtc,
 		else if (!(crtc->x % 8) && align >= 32)
 			align = 8;
 
-		WARN_ON(crtc->x % 8);
-		WARN_ON(fb->width % 8);
+		if (crtc->x % 8)
+			DRM_INFO("Flipping with unaligned screen x: %d\n", crtc->x);
+		if (fb->width % 8)
+			DRM_INFO("Flipping with unaligned fb width x: %d\n", fb->width);
 	}
 
 	switch (crtc_array_mode) {
@@ -583,7 +585,7 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 		struct drm_display_mode *mode = &pcrtc->mode;
 		struct gsgpu_bridge_phy *bridge = NULL;
 		struct drm_framebuffer *drm_fb;
-		int align = 8;
+		int align = 64;
 		uint64_t address;
 
 		struct gsgpu_framebuffer *afb =
@@ -627,7 +629,7 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 		mutex_lock(&dev->mode_config.fb_lock);
 		drm_for_each_fb(drm_fb, dev) {
 			struct gsgpu_framebuffer *lfb = to_gsgpu_framebuffer(drm_fb);
-			if (drm_fb->width < 480 || drm_fb->flags != 0)
+			if (drm_fb->width < 480 || !strcmp(drm_fb->comm, "fbcon"))
 				continue;
 			if (x != 0 && (lfb != afb) && dc_crtc->array_mode == 0) {
 				if (!(drm_fb->width % 64)) {
@@ -642,9 +644,8 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 				} else if (!(drm_fb->width % 8)) {
 					align = 8;
 					timing.use_dma = CRTC_CFG_DMA_32;
-				}
-
-				WARN_ON(drm_fb->width % 8);
+				} else
+					DRM_INFO("Setting with unaligned fb width x: %d\n", drm_fb->width);
 			}
 		}
 		mutex_unlock(&dev->mode_config.fb_lock);
@@ -664,9 +665,8 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 			} else if (!(x % 8) && align >= 8) {
 				align = 8;
 				timing.use_dma = CRTC_CFG_DMA_32;
-			}
-
-			WARN_ON(x % 8);
+			} else
+				DRM_INFO("Setting with unaligned screen x: %d\n", x);
 		}
 
 		dc_submit_timing_update(adev->dc, acrtc->crtc_id, &timing);
