@@ -466,19 +466,11 @@ static void gsgpu_dc_do_flip(struct drm_crtc *crtc,
 			align = 64;
 		else if (!(fb->width % 32))
 			align = 32;
-		else if (!(fb->width % 16))
-			align = 16;
-		else if (!(fb->width % 8))
-			align = 8;
 
 		if (!(crtc->x % 64) && align >= 64)
 			align = 64;
 		else if (!(crtc->x % 32) && align >= 32)
 			align = 32;
-		else if (!(crtc->x % 16) && align >= 32)
-			align = 16;
-		else if (!(crtc->x % 8) && align >= 32)
-			align = 8;
 
 		if (crtc->x % 8)
 			DRM_INFO("Flipping with unaligned screen x: %d\n", crtc->x);
@@ -638,12 +630,6 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 				} else if (!(drm_fb->width % 32)) {
 					align = 32;
 					timing.use_dma = CRTC_CFG_DMA_128;
-				} else if (!(drm_fb->width % 16)) {
-					align = 16;
-					timing.use_dma = CRTC_CFG_DMA_64;
-				} else if (!(drm_fb->width % 8)) {
-					align = 8;
-					timing.use_dma = CRTC_CFG_DMA_32;
 				} else
 					DRM_INFO("Setting with unaligned fb width x: %d\n", drm_fb->width);
 			}
@@ -659,12 +645,6 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 			} else if (!(x % 32) && align >= 32) {
 				align = 32;
 				timing.use_dma = CRTC_CFG_DMA_128;
-			} else if (!(x % 16) && align >= 16) {
-				align = 16;
-				timing.use_dma = CRTC_CFG_DMA_64;
-			} else if (!(x % 8) && align >= 8) {
-				align = 8;
-				timing.use_dma = CRTC_CFG_DMA_32;
 			} else
 				DRM_INFO("Setting with unaligned screen x: %d\n", x);
 		}
