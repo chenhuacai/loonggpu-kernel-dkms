@@ -649,12 +649,6 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 				DRM_INFO("Setting with unaligned screen x: %d\n", x);
 		}
 
-		dc_submit_timing_update(adev->dc, acrtc->crtc_id, &timing);
-
-		bridge = adev->mode_info.encoders[acrtc->crtc_id]->bridge;
-		if (bridge)
-			bridge_phy_mode_set(bridge, mode, NULL);
-
 		DRM_DEBUG_DRIVER("gsgpu crtc-%d hdisplay %d vdisplay %d x %d y %d cpp %d stride %d\n",
 				 acrtc->crtc_id, timing.hdisplay, timing.vdisplay,
 				 x, y, cpp, timing.stride);
@@ -674,6 +668,13 @@ static void gsgpu_dc_commit_planes(struct drm_atomic_state *state,
 		plane.primary.address.low_part = lower_32_bits(address);
 		plane.primary.address.high_part = upper_32_bits(address);
 		dc_submit_plane_update(adev->dc, acrtc->crtc_id, &plane);
+
+		dc_submit_timing_update(adev->dc, acrtc->crtc_id, &timing);
+
+		bridge = adev->mode_info.encoders[acrtc->crtc_id]->bridge;
+		if (bridge)
+			bridge_phy_mode_set(bridge, mode, NULL);
+
 	}
 }
 
