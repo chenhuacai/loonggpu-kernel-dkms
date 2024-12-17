@@ -13,6 +13,7 @@
 
 /* CRTC */
 #define DC_CRTC_CFG_REG			0x1240
+#define CRTC_CFG_MASK		0x131B97
 #define CRTC_CFG_FORMAT_MASK	0x7
 #define CRTC_CFG_FORMAT32	(1 << 2)
 #define CRTC_CFG_FORMAT16	(11 << 0)

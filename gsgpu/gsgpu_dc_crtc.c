@@ -246,6 +246,7 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	cur_vsync = dc_readl(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, link));
 	cur_panel_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, link));
 	cur_dc_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, link));
+	cur_dc_cfg &= CRTC_CFG_MASK;
 
 	if (cur_stride_reg == stride_reg &&
 		cur_hdisplay == hdisplay &&
@@ -258,8 +259,8 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 		return false;
 
 	value = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, link));
-	dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), value & (~CRTC_CFG_ENABLE));
-	msleep(50);
+	value &= CRTC_CFG_MASK;
+	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), value & (~CRTC_CFG_ENABLE));
 	dc_writel(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link), stride_reg);
 	dc_writel(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link), hdisplay);
 	dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, link), hsync);
@@ -274,7 +275,6 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	}
 
 	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), dc_cfg);
-
 	return true;
 }
 
@@ -294,6 +294,7 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		return false;
 
 	crtc_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id));
+	crtc_cfg &= CRTC_CFG_MASK;
 	if (enable && (crtc_cfg & CRTC_CFG_ENABLE))
 		return true;
 
@@ -315,7 +316,7 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
+		dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
 	} else {
 		crtc_cfg &= ~CRTC_CFG_ENABLE;
 		crtc_pan &= ~CRTC_PANCFG_DE;
@@ -324,7 +325,7 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		vsync_val &= ~CRTC_VSYNC_POLSE;
 
 		lg_loongson_screen_state(enable);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
+		dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);

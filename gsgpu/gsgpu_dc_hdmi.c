@@ -13,7 +13,7 @@ void hdmi_phy_pll_config(struct gsgpu_device *adev, int index, int clock)
 	if (adev->chip == dev_2k2000 && index == 1)
 		return;
 
-	dc_writel_check(adev, CURRENT_REG(DC_HDMI_PHY_PLLCFG_REG, index), 0x0);
+	dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_PLLCFG_REG, index), 0x0);
 
 	if (clock >= 170000)
 		val = (0x0 << 13) | (0x28 << 6) | (0x10 << 1) | (0 << 0);
@@ -24,10 +24,10 @@ void hdmi_phy_pll_config(struct gsgpu_device *adev, int index, int clock)
 	else if (clock >= 21250 && clock < 42500)
 		val = (0x3 << 13) | (0x28 << 6) | (0x2 << 1) | (0 << 0);
 
-	dc_writel_check(adev, CURRENT_REG(DC_HDMI_PHY_PLLCFG_REG, index), val);
+	dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_PLLCFG_REG, index), val);
 	mdelay(5);
 	val |= (1 << 0);
-	dc_writel_check(adev, CURRENT_REG(DC_HDMI_PHY_PLLCFG_REG, index), val);
+	dc_writel(adev, CURRENT_REG(DC_HDMI_PHY_PLLCFG_REG, index), val);
 
 	/* wait pll lock */
 	while (!(dc_readl(adev, CURRENT_REG(DC_HDMI_PHY_PLLCFG_REG, index)) & 0x10000)) {

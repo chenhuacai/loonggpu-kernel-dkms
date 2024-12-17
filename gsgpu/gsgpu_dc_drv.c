@@ -34,12 +34,16 @@ void dc_writel(struct gsgpu_device *adev, u32 reg, u32 val)
 
 void dc_writel_check(struct gsgpu_device *adev, u32 reg, u32 val)
 {
-	u32 val_reg, count = 10000;
+	u32 val_reg, count = 50;
 
 	writel(val, adev->loongson_dc_rmmio + reg);
 	do {
+		msleep(1);
 		val_reg = readl(adev->loongson_dc_rmmio + reg);
+		val_reg &= CRTC_CFG_MASK;
 	} while ((val_reg != val) && (count--));
+	if (val_reg != val)
+		DRM_INFO("GSGPU DC: write reg %x failed, target value is %x, but read-back value is %x\n", reg, val, val_reg);
 }
 
 u32 dc_readl_locked(struct gsgpu_device *adev, u32 reg)
