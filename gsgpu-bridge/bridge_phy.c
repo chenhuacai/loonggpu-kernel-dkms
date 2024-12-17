@@ -768,7 +768,7 @@ void gsgpu_bridge_resume(struct gsgpu_device *adev)
 	struct gsgpu_bridge_phy *phy = NULL;
 	int i;
 
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < adev->dc->links; i++) {
 		phy = adev->mode_info.encoders[i]->bridge;
 		if (phy) {
 			if (phy->cfg_funcs &&  phy->cfg_funcs->resume)
