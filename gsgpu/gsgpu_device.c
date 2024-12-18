@@ -2103,7 +2103,6 @@ retry:
 
 out:
 	if (!r) {
-		gsgpu_irq_gpu_reset_resume_helper(adev);
 		r = gsgpu_ib_ring_tests(adev);
 		if (r) {
 			dev_err(adev->dev, "ib ring test failed (%d).\n", r);
@@ -2208,6 +2207,10 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 	/*unlock kcd */
 	gsgpu_lgkcd_post_reset(adev);
 	adev->in_gpu_reset = 0;
+
+	if (!r)
+		adev->accel_working = true;
+
 	mutex_unlock(&adev->lock_reset);
 	return r;
 }
