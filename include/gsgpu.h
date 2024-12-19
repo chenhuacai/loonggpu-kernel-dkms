@@ -85,6 +85,8 @@ extern int gsgpu_using_ram;
 extern int gsgpu_panel_cfg_clk_pol;
 extern int gsgpu_panel_cfg_de_pol;
 
+#define GFX_RING_BUF_DWS	256
+#define XDMA_RING_BUF_DWS	256
 #define GSGPU_BYTES_PER_DW           4
 
 #define GSGPU_KB_SHIFT_BITS          10

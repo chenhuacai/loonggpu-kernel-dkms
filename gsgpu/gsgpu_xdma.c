@@ -763,7 +763,7 @@ static int xdma_sw_init(void *handle)
 		ring->ring_obj = NULL;
 
 		sprintf(ring->name, "xdma%d", i);
-		r = gsgpu_ring_init(adev, ring, 256,
+		r = gsgpu_ring_init(adev, ring, XDMA_RING_BUF_DWS,
 				     &adev->xdma.trap_irq,
 				     (i == 0) ?
 				     GSGPU_XDMA_IRQ_TRAP0 :

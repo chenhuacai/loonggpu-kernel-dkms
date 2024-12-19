@@ -211,7 +211,7 @@ static int gfx_sw_init(void *handle)
 		ring->ring_obj = NULL;
 		sprintf(ring->name, "gfx");
 
-		r = gsgpu_ring_init(adev, ring, 256, &adev->gfx.eop_irq,
+		r = gsgpu_ring_init(adev, ring, GFX_RING_BUF_DWS, &adev->gfx.eop_irq,
 				     GSGPU_CP_IRQ_GFX_EOP);
 		if (r)
 			return r;

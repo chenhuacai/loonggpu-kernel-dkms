@@ -724,6 +724,8 @@ struct drm_gsgpu_cs_chunk_data {
 /* Number of VRAM page faults on CPU access. */
 #define GSGPU_INFO_NUM_VRAM_CPU_PAGE_FAULTS	0x1E
 #define GSGPU_INFO_VRAM_LOST_COUNTER		0x1F
+/* Query the max number of IBs per gang per submission */
+#define GSGPU_INFO_MAX_IBS			0x20
 
 #define GSGPU_INFO_MMR_SE_INDEX_SHIFT	0
 #define GSGPU_INFO_MMR_SE_INDEX_MASK	0xff

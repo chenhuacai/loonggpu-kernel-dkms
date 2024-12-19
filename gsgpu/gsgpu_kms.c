@@ -159,6 +159,29 @@ static int gsgpu_firmware_info(struct drm_gsgpu_info_firmware *fw_info,
 	return 0;
 }
 
+/**
+ * gsgpu_ring_max_ibs - Return max IBs that fit in a single submission.
+ *
+ * @type: ring type for which to return the limit.
+ */
+static unsigned int gsgpu_ring_max_ibs(struct gsgpu_device *adev, enum gsgpu_ring_type type)
+{
+	struct gsgpu_ring	*ring;
+
+	switch (type) {
+	case GSGPU_RING_TYPE_GFX:
+		ring = &adev->gfx.gfx_ring[0];
+		break;
+	case GSGPU_RING_TYPE_XDMA:
+		ring = &adev->xdma.instance[0].ring;
+		break;
+	default:
+		return 50;
+	}
+
+	return (ring->max_dw - ring->funcs->emit_frame_size) / ring->funcs->emit_ib_size;
+}
+
 /*
  * Userspace get information ioctl
  */
@@ -499,6 +522,15 @@ static int gsgpu_info_ioctl(struct drm_device *dev, void *data, struct drm_file 
 	case GSGPU_INFO_VRAM_LOST_COUNTER:
 		ui32 = atomic_read(&adev->vram_lost_counter);
 		return copy_to_user(out, &ui32, min(size, 4u)) ? -EFAULT : 0;
+	case GSGPU_INFO_MAX_IBS: {
+		uint32_t max_ibs[GSGPU_HW_IP_NUM];
+
+		for (i = 0; i < GSGPU_HW_IP_NUM; ++i)
+			max_ibs[i] = gsgpu_ring_max_ibs(adev, i);
+
+		return copy_to_user(out, max_ibs,
+				    min((size_t)size, sizeof(max_ibs))) ? -EFAULT : 0;
+	}
 	default:
 		DRM_DEBUG_KMS("Invalid request %d\n", info->query);
 		return -EINVAL;
