@@ -236,8 +236,14 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	vsync |= ((timing->vsync_start  & CRTC_VSYNC_START_MASK) << CRTC_VSYNC_START_SHIFT);
 	vsync |= ((timing->vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
 
-	panel_cfg = CRTC_PANCFG_BASE | CRTC_PANCFG_DE | CRTC_PANCFG_CLKEN |
-		CRTC_PANCFG_CLKPOL;
+	panel_cfg = CRTC_PANCFG_BASE | CRTC_PANCFG_DE | CRTC_PANCFG_CLKEN;
+	if (gsgpu_panel_cfg_clk_pol != -1)
+		panel_cfg |= (gsgpu_panel_cfg_clk_pol & 1) << 9;
+	else
+		panel_cfg |= CRTC_PANCFG_CLKPOL;
+
+	if (gsgpu_panel_cfg_de_pol != -1)
+		panel_cfg |= (gsgpu_panel_cfg_de_pol & 1) << 1;
 
 	cur_stride_reg = dc_readl(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link));
 	cur_hdisplay = dc_readl(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link));

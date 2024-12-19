@@ -70,6 +70,8 @@ extern int gsgpu_vram_page_split;
 extern int gsgpu_job_hang_limit;
 extern int gsgpu_gpu_recovery;
 extern int gsgpu_using_ram;
+extern int gsgpu_panel_cfg_clk_pol;
+extern int gsgpu_panel_cfg_de_pol;
 
 #define GSGPU_BYTES_PER_DW           4
 

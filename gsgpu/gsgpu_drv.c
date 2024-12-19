@@ -43,8 +43,24 @@ int gsgpu_sched_hw_submission = 2;
 int gsgpu_job_hang_limit;
 int gsgpu_gpu_recovery = 1; /* auto */
 int gsgpu_using_ram; /* using system memory for gpu*/
-
 int gsgpu_lg100_support = 1;
+int gsgpu_panel_cfg_clk_pol = -1;
+int gsgpu_panel_cfg_de_pol = -1;
+
+/**
+ * DOC: panel_cfg_clk_pol (int)
+ * Panel config register clock pol. The default is 1.
+ */
+MODULE_PARM_DESC(panel_cfg_clk_pol, "Panel config register clock pol");
+module_param_named(panel_cfg_clk_pol, gsgpu_panel_cfg_clk_pol, int, 0600);
+
+/**
+ * DOC: panel_cfg_de_pol (int)
+ * Panel config register de pol. The default is 0.
+ */
+MODULE_PARM_DESC(panel_cfg_de_pol, "Panel config register de pol");
+module_param_named(panel_cfg_de_pol, gsgpu_panel_cfg_de_pol, int, 0600);
+
 MODULE_PARM_DESC(LG100_support, "LG100 support (1 = enabled (default), 0 = disabled");
 module_param_named(LG100_support, gsgpu_lg100_support, int, 0444);
 
