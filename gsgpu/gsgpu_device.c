@@ -160,8 +160,6 @@ void gsgpu_mm_wreg(struct gsgpu_device *adev, uint32_t reg, uint32_t v)
 {
 	trace_gsgpu_mm_wreg(adev->pdev->device, reg, v);
 
-	//if(reg!=0xf0) DRM_ERROR("write mmio [%x] %x\n", reg, v);
-
 	if ((reg) < adev->rmmio_size) {
 		writel(v, ((void __iomem *)adev->rmmio) + reg);
 	} else

@@ -379,7 +379,7 @@ int gsgpu_mode_dumb_mmap(struct drm_file *filp,
 int gsgpu_fence_slab_init(void);
 void gsgpu_fence_slab_fini(void);
 
-//GS Registers
+/* GS Registers */
 #define GSGPU_COMMAND				0x0
 #define GSGPU_STATUS				0x4
 #define GSGPU_ARGUMENT0				0x8
@@ -417,34 +417,34 @@ void gsgpu_fence_slab_fini(void);
 #define GSGPU_FW_WPTR				0xf4
 #define GSGPU_FW_CKSUM				0xf8
 
-//GS Commands
+/* GS Commands */
 #define GSCMD(cmd, subcmd)	(((cmd) & 0xFF)  | ((subcmd) & 0xFF) << 8)
 #define GSCMDi(cmd, subcmd, i)	(((cmd) & 0xFF)  | ((subcmd) & 0xFF) << 8 | ((i) & 0xF) << 16)
 
-#define GSCMD_HALT		0x00000000 // stop jobs in GPU, return
-#define GSCMD_PING_5A		0x00000001 // return 5a5a5a5a in status
-#define GSCMD_PING_A5		0x00000002 // return a5a5a5a5 in status
-#define GSCMD_LOOP_DRAM		0x00000003 // loop through DRAM
-#define GSCMD_LOOP_SSRV		0x00000004 // loop through SSRV
-#define GSCMD_START		0x00000005 // start processing command buffer
-#define GSCMD_STOP		0x00000006 // stop processing command buffer
-#define GSCMD_SYNC		0x00000007 // wait pipeline empty
-#define GSCMD_MMU		0x00000008 // mmu related op
-#define GSCMD_SETREG		0x00000009 // internal reg op
-#define GSCMD_PIPE		0x0000000A // op pipeline
-#define GSCMD_ZIP		0x0000000B // op zip
-#define GSCMD_PIPE_FLUSH	1 // op pipeline
+#define GSCMD_HALT		0x00000000 /* stop jobs in GPU, return */
+#define GSCMD_PING_5A		0x00000001 /* return 5a5a5a5a in status */
+#define GSCMD_PING_A5		0x00000002 /* return a5a5a5a5 in status */
+#define GSCMD_LOOP_DRAM		0x00000003 /* loop through DRAM */
+#define GSCMD_LOOP_SSRV		0x00000004 /* loop through SSRV */
+#define GSCMD_START		0x00000005 /* start processing command buffer */
+#define GSCMD_STOP		0x00000006 /*stop processing command buffer */
+#define GSCMD_SYNC		0x00000007 /* wait pipeline empty */
+#define GSCMD_MMU		0x00000008 /* mmu related op */
+#define GSCMD_SETREG		0x00000009 /* internal reg op */
+#define GSCMD_PIPE		0x0000000A /* op pipeline */
+#define GSCMD_ZIP		0x0000000B /* op zip */
+#define GSCMD_PIPE_FLUSH	1 /* op pipeline */
 #define GSCMD_FREQ		0x0000000C
 
 #define GSCMD_STS_NULL		0x00000000
-#define GSCMD_STS_BOOT		0xB007B007 // BOOT
-#define GSCMD_STS_DONE		0xD02ED02E // DONE
-#define GSCMD_STS_RUN		0xFFFF0000 // RUNING, lower 16bit can store total command count
+#define GSCMD_STS_BOOT		0xB007B007 /* BOOT */
+#define GSCMD_STS_DONE		0xD02ED02E /* DONE */
+#define GSCMD_STS_RUN		0xFFFF0000 /* RUNING, lower 16bit can store total command count */
 
 #define EC_CTRL_RUN		0x01
 #define EC_CTRL_STOP		0x00
 
-//GS Packets
+/* GS Packets */
 #define GSPKT(op, n)	(((op) & 0xFF) | ((n) & 0xFFFF) << 16)
 
 #define	GSPKT_NOP			0x80
@@ -470,7 +470,7 @@ void gsgpu_fence_slab_fini(void);
 #define GSPKT_WPOLL			0x86
 #define	GSPKT_READ			0x87
 
-//DRAW 0x89
+/* DRAW 0x89 */
 #define GSPKT_VM_BIND			0x8A
 
 #define GSPKT_XDMA_COPY			0xc0
@@ -1148,7 +1148,7 @@ struct gsgpu_device {
 	/* delayed work_func for deferring clockgating during resume */
 	struct delayed_work     late_init_work;
 
-	//zl prior virt
+	/* zl prior virt */
 	uint32_t			reg_val_offs;
 	/* firmware VRAM reservation */
 	struct gsgpu_fw_vram_usage fw_vram_usage;
@@ -1311,10 +1311,8 @@ gsgpu_get_xdma_instance(struct gsgpu_ring *ring)
 #define gsgpu_ring_get_wptr(r) ((r)->funcs->get_wptr((r)))
 #define gsgpu_ring_set_wptr(r) ((r)->funcs->set_wptr((r)))
 #define gsgpu_ring_emit_ib(r, ib, vmid, c) ((r)->funcs->emit_ib((r), (ib), (vmid), (c)))
-#define gsgpu_ring_emit_pipeline_sync(r) ((r)->funcs->emit_pipeline_sync((r)))
 #define gsgpu_ring_emit_vm_flush(r, vmid, addr) ((r)->funcs->emit_vm_flush((r), (vmid), (addr)))
 #define gsgpu_ring_emit_fence(r, addr, seq, flags) ((r)->funcs->emit_fence((r), (addr), (seq), (flags)))
-#define gsgpu_ring_emit_switch_buffer(r) ((r)->funcs->emit_switch_buffer((r)))
 #define gsgpu_ring_emit_cntxcntl(r, d) ((r)->funcs->emit_cntxcntl((r), (d)))
 #define gsgpu_ring_emit_rreg(r, d) ((r)->funcs->emit_rreg((r), (d)))
 #define gsgpu_ring_emit_wreg(r, d, v) ((r)->funcs->emit_wreg((r), (d), (v)))

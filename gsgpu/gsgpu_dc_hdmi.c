@@ -130,19 +130,19 @@ int gsgpu_hdmi_audio_init(struct gsgpu_device *adev, u32 link)
 	 * update in gsgpu_hdmi_enable() */
 	dc_writel(adev, DC_HDMI_CTRL_REG + (link * 0x10), 0x286 | (val & 0x1));
 
-	//Audio N
-	// 44.1KHz * 4, dynamic update N && CTS value
+	/* Audio N 
+	 * 44.1KHz * 4, dynamic update N && CTS value */
 	dc_writel(adev, DC_HDMI_AUDIO_NCFG_REG + (link * 0x10), 6272);
 
-	//Enable Send CTS
+	/* Enable Send CTS */
 	dc_writel(adev, DC_HDMI_AUDIO_CTSCFG_REG + (link * 0x10), 0x80000000);
 
-	//Audio AIF
-	//enable AIF,set freq,and set CC = 1, CA = 0
-	//Update AIF
+	/* Audio AIF
+	 * enable AIF,set freq,and set CC = 1, CA = 0
+	 * Update AIF */
 	dc_writel(adev, DC_HDMI_AUDIO_INFOFRAME_REG + (link * 0x10), 0x15);
 
-	//Audio Sample Packet
+	/* Audio Sample Packet */
 	dc_writel(adev, DC_HDMI_AUDIO_SAMPLE_REG + (link * 0x10), 0x1);
 
 	return 0;

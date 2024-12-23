@@ -156,10 +156,6 @@ static int gsgpufb_create_pinned_object(struct gsgpu_fbdev *rfbdev,
 		goto out_unref;
 	}
 
-	//for (i = 0; i < abo->tbo.ttm->num_pages; i++) {
-	//	pr_err("page[%d], 0x%lX\n", i, page_to_pfn(abo->tbo.ttm->pages[i]));
-	//}
-
 	*gobj_p = gobj;
 	return 0;
 out_unref:

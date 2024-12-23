@@ -10,8 +10,7 @@ long gsgpu_kms_compat_ioctl(struct file *filp, unsigned int cmd, unsigned long a
 	int ret;
 
 	if (nr < DRM_COMMAND_BASE)
-	//	return drm_compat_ioctl(filp, cmd, arg);
-	return 0;
+		return 0;
 
 	ret = gsgpu_drm_ioctl(filp, cmd, arg);
 

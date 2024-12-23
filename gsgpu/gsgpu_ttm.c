@@ -1447,15 +1447,7 @@ uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
 	if (mem && mem->mem_type != TTM_PL_SYSTEM)
 		flags |= GSGPU_PTE_PRESENT;
 
-	//if (mem && mem->mem_type == TTM_PL_TT) {
-	//	flags |= GSGPU_PTE_SYSTEM;
-
-	//	if (ttm->caching_state == tt_cached)
-	//		flags |= GSGPU_PTE_SNOOPED;
-	//}
-
 	flags |= adev->gart.gart_pte_flags;
-	//flags |= GSGPU_PTE_READABLE;
 
 	if (!gsgpu_ttm_tt_is_readonly(ttm))
 		flags |= GSGPU_PTE_WRITEABLE;

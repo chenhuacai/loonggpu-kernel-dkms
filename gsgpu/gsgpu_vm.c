@@ -624,9 +624,6 @@ int gsgpu_vm_flush(struct gsgpu_ring *ring, struct gsgpu_job *job, bool need_pip
 	if (!vm_flush_needed && !need_pipe_sync)
 		return 0;
 
-	// if (need_pipe_sync)
-	// 	gsgpu_ring_emit_pipeline_sync(ring);
-
 	if (pasid_mapping_needed)
 		gsgpu_gmc_emit_pasid_mapping(ring, job->vmid, job->pasid);
 
@@ -947,7 +944,7 @@ restart:
 
 		params.func = gsgpu_vm_cpu_set_ptes;
 	} else {
-		ndw = 512 * 8; //TODO
+		ndw = 512 * 8; /* TODO */
 		r = gsgpu_job_alloc_with_ib(ldev, ndw * GSGPU_BYTES_PER_DW, &job);
 		if (r)
 			return r;
@@ -986,7 +983,7 @@ restart:
 	if (vm->use_cpu_for_update) {
 		/* Flush HDP */
 		mb();
-		//TODO make sure cpu write pte is coherent
+		/* TODO make sure cpu write pte is coherent */
 	} else if (params.ib->length_dw == 0) {
 		gsgpu_job_free(job);
 	} else {

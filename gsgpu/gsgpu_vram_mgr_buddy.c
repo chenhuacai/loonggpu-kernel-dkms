@@ -157,7 +157,7 @@ int gsgpu_vram_mgr_new_buddy(struct ttm_resource_manager *man,
 	/* bail out quickly if there's likely not enough VRAM for this BO */
 
 	if (ttm_resource_manager_usage(man) > max_bytes) {
-		r = -ENOSPC; //-28/* No space left on device */
+		r = -ENOSPC; /* No space left on device */
 		goto error_fini;
 	}
 

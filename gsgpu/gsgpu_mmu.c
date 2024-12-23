@@ -150,8 +150,6 @@ static int mmu_set_pte_pde(struct gsgpu_device *adev, void *cpu_pt_addr,
 	 * 0 present
 	 *
 	 */
-	//value = addr & adev->vm_manager.dir_mask;
-	//value = addr & 0x000000FFFFFFF000ULL;
 	value = addr & 0xFFFFFFFFFFFFF000ULL;
 	value |= flags;
 
@@ -176,8 +174,6 @@ static uint64_t mmu_get_vm_pte_flags(struct gsgpu_device *adev,
 static void mmu_get_vm_pde(struct gsgpu_device *adev, int level,
 				uint64_t *addr, uint64_t *flags)
 {
-	//BUG_ON(*addr & ~adev->vm_manager.dir_mask);
-	//BUG_ON(*addr & 0xFFFFFF0000000FFFULL);
 }
 
 /**

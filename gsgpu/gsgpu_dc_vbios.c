@@ -1082,7 +1082,6 @@ bool dc_vbios_init(struct gsgpu_dc *dc)
 		header = dc->vbios->vbios_ptr;
 	}
 
-//TODO: Add vbios default when read bios failed.
 	ret = dc_vbios_create(dc->vbios);
 	if (ret == false) {
 		pr_err("%s %d failed \n", __func__, __LINE__);

@@ -447,10 +447,6 @@ static int gsgpu_info_ioctl(struct drm_device *dev, void *data, struct drm_file 
 		vm_size = adev->vm_manager.max_pfn * GSGPU_GPU_PAGE_SIZE;
 		vm_size -= GSGPU_VA_RESERVED_SIZE;
 
-		/* Older VCE FW versions are buggy and can handle only 40bits */
-		//if (adev->vce.fw_version < GSGPU_VCE_FW_53_45)
-		//	vm_size = min(vm_size, 1ULL << 40);
-
 		dev_info.virtual_address_offset = GSGPU_VA_RESERVED_SIZE;
 		dev_info.virtual_address_max =
 			min(vm_size, GSGPU_VA_HOLE_START);
@@ -471,7 +467,6 @@ static int gsgpu_info_ioctl(struct drm_device *dev, void *data, struct drm_file 
 		       sizeof(adev->gfx.cu_info.bitmap));
 		dev_info.vram_type = adev->gmc.vram_type;
 		dev_info.vram_bit_width = adev->gmc.vram_width;
-		//dev_info.vce_harvest_config = adev->vce.harvest_config;
 		dev_info.gc_double_offchip_lds_buf =
 			adev->gfx.config.double_offchip_lds_buf;
 
@@ -517,7 +512,7 @@ static int gsgpu_info_ioctl(struct drm_device *dev, void *data, struct drm_file 
 	}
 	case GSGPU_INFO_NUM_HANDLES:
 			return -EINVAL;
-	case GSGPU_INFO_SENSOR://pm
+	case GSGPU_INFO_SENSOR:
 		return -ENOENT;
 	case GSGPU_INFO_VRAM_LOST_COUNTER:
 		ui32 = atomic_read(&adev->vram_lost_counter);

@@ -36,18 +36,18 @@ struct header_resource {
 
 struct gpio_resource {
 	struct resource_object base;
-	u32 type; //bit Reuse
-	u32 level_reg_offset; // offset of DC
-	u32 level_reg_mask; // mask of reg
-	u32 dir_reg_offset; // offset of DC
-	u32 dir_reg_mask; //  mask of reg
+	u32 type; 		/* bit Reuse */
+	u32 level_reg_offset; 	/* offset of DC */
+	u32 level_reg_mask; 	/* mask of reg */
+	u32 dir_reg_offset; 	/* offset of DC */
+	u32 dir_reg_mask; 	/* mask of reg */
 };
 
 struct i2c_resource {
 	struct resource_object base;
 	u32 feature;
 	u16 id;
-	u8  speed; // KHZ
+	u8  speed; /* KHZ */
 };
 
 struct pwm_resource {
@@ -145,7 +145,7 @@ enum vbios_encoder_type {
 enum vbios_encoder_config {
 	ENCODER_TRANSPARENT = 0,
 	ENCODER_OS_CONFIG,
-	ENCODER_BIOS_CONFIG, //BIOS CONFIG ENCODER
+	ENCODER_BIOS_CONFIG,
 	ENCODER_TYPE_MAX = ENCODER_TRANSPARENT,
 };
 

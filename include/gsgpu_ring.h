@@ -118,7 +118,6 @@ struct gsgpu_ring_funcs {
 	/* note usage for clock and power gating */
 	void (*begin_use)(struct gsgpu_ring *ring);
 	void (*end_use)(struct gsgpu_ring *ring);
-	void (*emit_switch_buffer) (struct gsgpu_ring *ring);
 	void (*emit_cntxcntl) (struct gsgpu_ring *ring, uint32_t flags);
 	void (*emit_rreg)(struct gsgpu_ring *ring, uint32_t reg);
 	void (*emit_wreg)(struct gsgpu_ring *ring, uint32_t reg, uint32_t val);
@@ -210,7 +209,6 @@ static inline void gsgpu_ring_write(struct gsgpu_ring *ring, uint32_t v)
 {
 	if (ring->count_dw <= 0)
 		DRM_ERROR("gsgpu: writing more dwords to the ring than expected!\n");
-	//DRM_INFO("dw[0x%x]:%x\n", ring->wptr, v);
 	ring->ring[ring->wptr++ & ring->buf_mask] = v;
 	ring->wptr &= ring->ptr_mask;
 	ring->count_dw--;

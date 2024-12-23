@@ -832,19 +832,7 @@ static bool xdma_is_idle(void *handle)
 
 static int xdma_wait_for_idle(void *handle)
 {
-	unsigned i;
-	u32 tmp;
-	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
-
-	for (i = 0; i < adev->usec_timeout; i++) {
-		//TODO
-		tmp = 0;
-
-		if (!tmp)
-			return 0;
-		udelay(1);
-	}
-	return -ETIMEDOUT;
+	return 0;
 }
 
 static int xdma_set_trap_irq_state(struct gsgpu_device *adev,

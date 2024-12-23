@@ -337,10 +337,6 @@ static int gsgpu_vmid_grab_used(struct gsgpu_vm *vm,
 		if (updates && (!flushed || dma_fence_is_later(updates, flushed)))
 			needs_flush = true;
 
-		/* Concurrent flushes are only possible starting with Vega10 */
-		// if (needs_flush)
-		// 	continue;
-
 		/* Good, we can use this VMID. Remember this submission as
 		 * user of the VMID.
 		 */

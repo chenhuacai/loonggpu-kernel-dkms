@@ -189,8 +189,6 @@ int gsgpu_ib_schedule(struct gsgpu_ring *ring, unsigned num_ibs,
 		ring->funcs->insert_end(ring);
 
 	ring->current_ctx = fence_ctx;
-	//if (vm && ring->funcs->emit_switch_buffer)
-	//	gsgpu_ring_emit_switch_buffer(ring);
 	gsgpu_ring_commit(ring);
 	return 0;
 }

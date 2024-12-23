@@ -52,7 +52,6 @@ static int gfx_ring_test_ring(struct gsgpu_ring *ring)
 	}
 
 	if (i < adev->usec_timeout) {
-		//DRM_DEBUG("ring test on %d succeeded in %d usecs\n", ring->idx, i);
 		DRM_INFO("ring test on %d succeeded in %d usecs\n", ring->idx, i);
 	} else {
 		DRM_ERROR("gsgpu: ring %d test failed (0x%08X)\n",
@@ -146,12 +145,12 @@ static int gfx_gpu_early_init(struct gsgpu_device *adev)
 	adev->gfx.config.sc_hiz_tile_fifo_size = 0x30;
 	adev->gfx.config.sc_earlyz_tile_fifo_size = 0x130;
 
-	adev->gfx.config.mc_arb_ramcfg = 0;//RREG32(mmMC_ARB_RAMCFG);
+	adev->gfx.config.mc_arb_ramcfg = 0;
 
 	adev->gfx.config.num_tile_pipes = adev->gfx.config.max_tile_pipes;
 	adev->gfx.config.mem_max_burst_length_bytes = 256;
 
-	tmp = 0; //REG_GET_FIELD(mc_arb_ramcfg, MC_ARB_RAMCFG, NOOFCOLS);
+	tmp = 0;
 	adev->gfx.config.mem_row_size_in_kb = (4 * (1 << (8 + tmp))) / 1024;
 	if (adev->gfx.config.mem_row_size_in_kb > 4)
 		adev->gfx.config.mem_row_size_in_kb = 4;
@@ -164,13 +163,13 @@ static int gfx_gpu_early_init(struct gsgpu_device *adev)
 	switch (adev->gfx.config.mem_row_size_in_kb) {
 	case 1:
 	default:
-		gb_addr_config = 0;//REG_SET_FIELD(gb_addr_config, GB_ADDR_CONFIG, ROW_SIZE, 0);
+		gb_addr_config = 0;
 		break;
 	case 2:
-		gb_addr_config = 0;//REG_SET_FIELD(gb_addr_config, GB_ADDR_CONFIG, ROW_SIZE, 1);
+		gb_addr_config = 0;
 		break;
 	case 4:
-		gb_addr_config = 0;//REG_SET_FIELD(gb_addr_config, GB_ADDR_CONFIG, ROW_SIZE, 2);
+		gb_addr_config = 0;
 		break;
 	}
 	adev->gfx.config.gb_addr_config = gb_addr_config;
@@ -202,8 +201,6 @@ static int gfx_sw_init(void *handle)
 		return r;
 
 	adev->gfx.gfx_current_status = GSGPU_GFX_NORMAL_MODE;
-
-	//gfx_scratch_init(adev);
 
 	/* set up the gfx ring */
 	for (i = 0; i < adev->gfx.num_gfx_rings; i++) {
@@ -290,7 +287,7 @@ static void gfx_parse_ind_reg_list(int *register_list_format,
 static int gfx_cp_gfx_resume(struct gsgpu_device *adev)
 {
 	struct gsgpu_ring *ring;
-	u64 cb_addr;//, rptr_addr, wptr_gpu_addr;
+	u64 cb_addr;
 	int r = 0;
 
 	/*Flush pipeline*/
@@ -399,7 +396,6 @@ static uint64_t gfx_get_gpu_clock_counter(struct gsgpu_device *adev)
 {
 	uint64_t clock = 0;
 
-	//TODO
 	mutex_lock(&adev->gfx.gpu_clock_mutex);
 
 	DRM_DEBUG("%s Not impelet\n", __func__);
@@ -410,9 +406,9 @@ static uint64_t gfx_get_gpu_clock_counter(struct gsgpu_device *adev)
 
 static const struct gsgpu_gfx_funcs gfx_gfx_funcs = {
 	.get_gpu_clock_counter = &gfx_get_gpu_clock_counter,
-	.read_wave_data = NULL,//&gfx_read_wave_data,
-	.read_wave_sgprs = NULL,//&gfx_read_wave_sgprs,
-	.select_me_pipe_q = NULL//&gfx_select_me_pipe_q
+	.read_wave_data = NULL,
+	.read_wave_sgprs = NULL,
+	.select_me_pipe_q = NULL
 };
 
 static int gfx_early_init(void *handle)
