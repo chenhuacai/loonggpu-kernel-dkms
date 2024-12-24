@@ -410,15 +410,12 @@ int dc_crtc_get_scanoutpos(struct gsgpu_device *adev, int crtc_num,
 		return -EINVAL;
 	else {
 		reg_val = dc_readl(adev, DC_CRTC_DISPLAY_POS_REG + (0x10 * crtc_num));
-//		DRM_INFO("dc_crtc_get_scanoutpos reg_val 0x%x\n", reg_val);
 
 		v_blank_start = 0;
 		v_blank_end = 0;
 		h_position = (reg_val & 0xffff);
 		v_position = (reg_val >> 16);
 
-//		position = v_position | (h_position << 16);
-//		vbl = v_blank_start | (v_blank_end << 16);
 		position = 0;
 		vbl = 0;
 	}
