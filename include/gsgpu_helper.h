@@ -609,6 +609,12 @@ typedef struct ttm_global lg_ttm_global_t;
 typedef struct ttm_bo_global lg_ttm_global_t;
 #endif
 
+#if defined(LG_ATOMIC_CHECK_HAS_CRTC_STATE_ARG)
+typedef struct drm_crtc_state lg_atomic_check_state_arg;
+#else
+typedef struct drm_atomic_state lg_atomic_check_state_arg;
+#endif
+
 static inline lg_ttm_global_t *lg_get_ttm_bo_glob(lg_ttm_device_t *bdev)
 {
 #if !defined(LG_TTM_BO_DEVICE_HAS_GLOB)

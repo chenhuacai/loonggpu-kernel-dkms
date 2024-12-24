@@ -692,6 +692,25 @@ compile_test() {
            compile_check_conftest "$CODE" "LG_PWM_REQUEST" "" "types"
         ;;
 
+        atomic_check)
+           #
+           # Determine if atomic_check function has drm_crtc_state arg.
+           # commit msg: drm/atomic: Pass the full state to CRTC atomic_check
+           # commit id: 29b77ad7b9ca8c87152a1a9e8188970fb2a93df4.
+           # changed in v5.10-rc2
+           #
+           CODE="
+           #include <drm/drm_modeset_helper_vtables.h>
+           #include <drm/drm_crtc.h>
+           static const struct drm_crtc_helper_funcs *funcs;
+           typeof(*funcs->atomic_check) conftest_atomic_check;
+           int conftest_atomic_check(struct drm_crtc *crtc,
+                                      struct drm_crtc_state *state) {
+               return 0;
+           }"
+           compile_check_conftest "$CODE" "LG_ATOMIC_CHECK_HAS_CRTC_STATE_ARG" "" "types"
+        ;;
+
         mmu_notifier_ops_invalidate_range_start_has_range_arg)
             #
             # Determine if mmu_notifier_ops.invalidate_range_start takes (mn, range),
