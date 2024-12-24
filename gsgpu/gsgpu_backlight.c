@@ -145,8 +145,12 @@ static int gsgpu_backlight_hw_request_init(struct gsgpu_backlight *ls_bl)
 	int ret = 0;
 	bool pwm_enable_default;
 	struct pwm_state state;
+	struct gsgpu_device *adev = ls_bl->driver_private;
+	const char pwm_name[10];
 
-	//ls_bl->pwm = pwm_request(ls_bl->pwm_id, "Loongson_bl");
+	sprintf(pwm_name, "pwm%d", ls_bl->pwm_id);
+	ls_bl->pwm = lg_pwm_request(adev->ddev->dev, pwm_name, ls_bl->pwm_id, "Loongson_bl");
+
 	if (IS_ERR(ls_bl->pwm)) {
 		DRM_ERROR("Failed to get the pwm chip\n");
 		ls_bl->pwm = NULL;

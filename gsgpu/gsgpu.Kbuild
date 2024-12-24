@@ -179,3 +179,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_buddy_block_trim_has_start
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_mode_config_funcs_has_output_pull_changed
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_lastclose
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_fb_helper_single_add_all_connectors
+LG_CONFTEST_TYPE_COMPILE_TESTS += pwm_request

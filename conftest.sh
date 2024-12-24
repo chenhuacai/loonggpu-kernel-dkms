@@ -676,6 +676,22 @@ compile_test() {
            compile_check_conftest "$CODE" "LG_LOONGSON_SCREEN_STATE" "" "types"
         ;;
 
+        pwm_request)
+           #
+           # Determine if pwm_request function exist.
+           # commit msg: pwm: Delete deprecated functions pwm_request() and pwm_free()
+           # commit id: 0af4d704ba8e5ee632b6e65015ffe4d229c1a9a9.
+           # changed in v6.3-rc7
+           #
+           CODE="
+           #include <linux/pwm.h>
+           typeof(pwm_request) conftest_pwm_request;
+           struct pwm_device *conftest_pwm_request(int pwm, const char *label) {
+               return NULL;
+           }"
+           compile_check_conftest "$CODE" "LG_PWM_REQUEST" "" "types"
+        ;;
+
         mmu_notifier_ops_invalidate_range_start_has_range_arg)
             #
             # Determine if mmu_notifier_ops.invalidate_range_start takes (mn, range),

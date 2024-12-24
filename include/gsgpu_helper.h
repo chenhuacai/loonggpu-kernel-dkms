@@ -1067,6 +1067,17 @@ static inline int lg_pwm_apply_state(struct pwm_device *pwm,
 #endif
 }
 
+static inline struct pwm_device *lg_pwm_request(struct device *dev,
+						const char *pwm_name,
+						int pwm, const char *lable)
+{
+#if defined(LG_PWM_REQUEST)
+	return pwm_request(pwm, lable);
+#else
+	return pwm_get(dev, pwm_name);
+#endif
+}
+
 static inline unsigned long lg_get_man_size(lg_ttm_manager_t *man)
 {
 #if defined(LG_DRM_TTM_TTM_RESOURCE_H_PRESENT)
