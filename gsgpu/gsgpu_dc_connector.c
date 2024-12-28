@@ -235,7 +235,7 @@ static const struct drm_connector_funcs gsgpu_dc_connector_funcs = {
 	.destroy = gsgpu_dc_connector_destroy,
 	.atomic_duplicate_state = gsgpu_dc_connector_atomic_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
-	.late_register = gsgpu_backlight_register
+	.late_register = gsgpu_late_register
 };
 
 struct gsgpu_dc_connector *dc_connector_construct(struct gsgpu_dc *dc, struct connector_resource *resource)

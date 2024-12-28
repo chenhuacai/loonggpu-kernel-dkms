@@ -110,7 +110,7 @@ static const struct drm_connector_funcs bridge_phy_connector_funcs = {
 	.reset = drm_atomic_helper_connector_reset,
 	.atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
-	.late_register = gsgpu_backlight_register
+	.late_register = gsgpu_late_register
 };
 
 /**

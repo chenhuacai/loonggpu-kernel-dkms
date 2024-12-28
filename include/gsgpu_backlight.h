@@ -67,5 +67,5 @@ struct gsgpu_backlight {
 	} while (0)
 
 int gsgpu_backlight_register(struct drm_connector *connector);
-
+int gsgpu_late_register(struct drm_connector *connector);
 #endif /* __GSGPU_BACKLIGHT_H__ */
