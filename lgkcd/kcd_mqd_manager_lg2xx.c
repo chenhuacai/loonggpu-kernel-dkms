@@ -29,6 +29,16 @@
 #include "gsgpu_lgkcd.h"
 
 struct lg2xx_compute_mqd {
+	uint32_t cmd32;
+	uint32_t base_addr_lo;
+	uint32_t base_addr_hi;
+	uint32_t rd_ptr_lo;
+	uint32_t rd_ptr_hi;
+	uint32_t wr_ptr_lo;
+	uint32_t wr_ptr_hi;
+	uint32_t length;
+	uint32_t status;
+	uint32_t domain_id;
 };
 
 struct lg2xx_sdma_mqd {
@@ -72,6 +82,7 @@ static void init_mqd(struct mqd_manager *mm, void **mqd,
 	memset(m, 0, size);
 
 	/* Init mqd ... */
+	m->cmd32 = LG2XX_SCMD32(LG2XX_SCMD32_OP_MAP_QUEUE, 0);
 
 	*mqd = m;
 	if (gart_addr)
@@ -102,8 +113,15 @@ static void update_mqd(struct mqd_manager *mm, void *mqd,
 	m = get_mqd(mqd);
 
 	/* update mqd ... */
-
-	q->is_active = QUEUE_IS_ACTIVE(*q);
+	m->length = q->queue_size / 4;
+	m->base_addr_lo	= lower_32_bits((uint64_t)q->queue_address >> 8);
+	m->base_addr_hi	= upper_32_bits((uint64_t)q->queue_address >> 8);
+	m->rd_ptr_lo = lower_32_bits((uint64_t)q->read_ptr);
+	m->rd_ptr_hi = upper_32_bits((uint64_t)q->read_ptr);
+	m->wr_ptr_lo = lower_32_bits((uint64_t)q->write_ptr);
+	m->wr_ptr_hi = upper_32_bits((uint64_t)q->write_ptr);
+	m->domain_id = q->vmid;
+	m->status = q->is_active = QUEUE_IS_ACTIVE(*q);
 }
 
 static int get_wave_state(struct mqd_manager *mm, void *mqd,
@@ -112,32 +130,17 @@ static int get_wave_state(struct mqd_manager *mm, void *mqd,
 			  u32 *ctl_stack_used_size,
 			  u32 *save_area_used_size)
 {
-	struct lg2xx_compute_mqd *m;
 	struct kcd_context_save_area_header header;
 
-	m = get_mqd(mqd);
+	/* TODO: lg2xx firmware doesn't support context save and restore, so
+	 * set default here to user.
+	 * */
+	header.wave_state.control_stack_size = 0;
+	header.wave_state.wave_state_size = 0;
 
-	/* Control stack is written backwards, while workgroup context data
-	 * is written forwards. Both starts from m->cp_hqd_cntl_stack_size.
-	 * Current position is at m->cp_hqd_cntl_stack_offset and
-	 * m->cp_hqd_wg_state_offset, respectively.
-	 */
-	/*
-	*ctl_stack_used_size = 
-	*save_area_used_size = 
-	*/
+	header.wave_state.wave_state_offset = q->ctl_stack_size;
+	header.wave_state.control_stack_offset = q->ctl_stack_size;
 
-	/* Control stack is not copied to user mode for GFXv11 because
-	 * it's part of the context save area that is already
-	 * accessible to user mode
-	 */
-	header.wave_state.control_stack_size = *ctl_stack_used_size;
-	header.wave_state.wave_state_size = *save_area_used_size;
-
-	/*
-	header.wave_state.wave_state_offset = ;
-	header.wave_state.control_stack_offset = ;
-	*/
 	if (copy_to_user(ctl_stack, &header, sizeof(header.wave_state)))
 		return -EFAULT;
 
