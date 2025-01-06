@@ -54,7 +54,7 @@ static int kcd_resume(struct kcd_node *kcd);
 
 static void kcd_device_info_set_sdma_info(struct kcd_dev *kcd)
 {
-	kcd->device_info.num_sdma_queues_per_engine = 2;
+	kcd->device_info.num_sdma_queues_per_engine = 8;
 }
 
 static void kcd_device_info_set_event_interrupt_class(struct kcd_dev *kcd)

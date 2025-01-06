@@ -195,7 +195,7 @@ static int gfx_gpu_early_init(struct gsgpu_device *adev)
 
 	adev->gfx.mec.num_mec = 1;
 	adev->gfx.mec.num_pipe_per_mec = 1;
-	adev->gfx.mec.num_queue_per_pipe = 128;
+	adev->gfx.mec.num_queue_per_pipe = 8;
 
 	return 0;
 }

@@ -150,7 +150,8 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 	struct process_queue_node *pqn;
 	struct kernel_queue *kq;
 	enum kcd_queue_type type = properties->type;
-	unsigned int max_queues = 127; /* HWS limit */
+	unsigned int max_queues = dev->kcd->device_info.num_sdma_queues_per_engine +
+				get_pipes_per_mec(dev->dqm) * get_queues_per_pipe(dev->dqm);
 
 	q = NULL;
 	kq = NULL;
