@@ -50,6 +50,7 @@
 #include "gsgpu_job.h"
 #include "gsgpu_bo_list.h"
 #include "gsgpu_hw_sema.h"
+#include "gsgpu_lgkcd.h"
 
 #if defined(LG_DRM_DRM_PROBE_HELPER_H_PRESENT)
 #include <drm/drm_probe_helper.h>
@@ -103,6 +104,7 @@ extern int gsgpu_panel_cfg_de_pol;
 #define GSGPU_DEBUGFS_MAX_COMPONENTS		32
 #define GSGPUFB_CONN_LIMIT			4
 #define GSGPU_BIOS_NUM_SCRATCH			16
+#define GSGPU_MAX_COMPUTE_RINGS			1
 
 /* max number of IP instances */
 #define GSGPU_MAX_XDMA_INSTANCES		2
@@ -660,6 +662,22 @@ struct gsgpu_rlc {
 	bool is_rlc_v2_1;
 };
 
+#define GSGPU_MAX_COMPUTE_QUEUES KGD_MAX_QUEUES
+
+struct gsgpu_mec {
+	struct gsgpu_bo		*hpd_eop_obj;
+	u64			hpd_eop_gpu_addr;
+	struct gsgpu_bo		*mec_fw_obj;
+	u64			mec_fw_gpu_addr;
+	u32 			num_mec;
+	u32 			num_pipe_per_mec;
+	u32 			num_queue_per_pipe;
+	void			*mqd_backup[GSGPU_MAX_COMPUTE_RINGS + 1];
+
+	/* These are the resources for which amdgpu takes ownership */
+	DECLARE_BITMAP(queue_bitmap, GSGPU_MAX_COMPUTE_QUEUES);
+};
+
 /*
  * GFX configurations
  */
@@ -754,6 +772,7 @@ struct gsgpu_gfx {
 	struct mutex			gpu_clock_mutex;
 	struct gsgpu_gfx_config		config;
 	struct gsgpu_rlc		rlc;
+	struct gsgpu_mec		mec;
 	const struct firmware		*cp_fw;	/* CP firmware */
 	uint32_t			cp_fw_version;
 	uint32_t			cp_feature_version;
@@ -1132,6 +1151,9 @@ struct gsgpu_device {
 	/* xdma */
 	struct gsgpu_xdma		xdma;
 
+	/* KFD */
+	struct gsgpu_kcd_dev		kcd;
+
 	/* firmwares */
 	struct gsgpu_firmware		firmware;
 
@@ -1175,6 +1197,16 @@ struct gsgpu_device {
 	int cursor_crtc_id;
 	bool inited;
 };
+
+static inline struct gsgpu_device *drm_to_adev(struct drm_device *ddev)
+{
+	return ddev->dev_private;
+}
+
+static inline struct drm_device *adev_to_drm(struct gsgpu_device *adev)
+{
+	return adev->ddev;
+}
 
 static inline struct gsgpu_device *gsgpu_ttm_adev(
 		#if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)

@@ -25,6 +25,7 @@
 
 #include "gsgpu.h"
 #include "gsgpu_gfx.h"
+#include "gsgpu_shared.h"
 #include <linux/module.h>
 #include <linux/dma-buf.h>
 #include <uapi/linux/kcd_ioctl.h>
@@ -86,47 +87,18 @@ static void gsgpu_doorbell_get_kcd_info(struct gsgpu_device *adev,
 					 size_t *aperture_size,
 					 size_t *start_offset)
 {
-	/*
-	 * The first num_kernel_doorbells are used by gsgpu.
-	 * lgkcd takes whatever's left in the aperture.
-	 */
-	if (adev->enable_mes) {
-		/*
-		 * With MES enabled, we only need to initialize
-		 * the base address. The size and offset are
-		 * not initialized as GSGPU manages the whole
-		 * doorbell space.
-		 */
-		*aperture_base = adev->doorbell.base;
-		*aperture_size = 0;
-		*start_offset = 0;
-	} else if (adev->doorbell.size > adev->doorbell.num_kernel_doorbells *
-						sizeof(u32)) {
-		*aperture_base = adev->doorbell.base;
-		*aperture_size = adev->doorbell.size;
-		*start_offset = adev->doorbell.num_kernel_doorbells * sizeof(u32);
-	} else {
-		*aperture_base = 0;
-		*aperture_size = 0;
-		*start_offset = 0;
-	}
+	/* TODO */
+	*aperture_base = 0;
+	*aperture_size = 0;
+	*start_offset = 0;
 }
-
 
 static void gsgpu_lgkcd_reset_work(struct work_struct *work)
 {
 	struct gsgpu_device *adev = container_of(work, struct gsgpu_device,
 						  kcd.reset_work);
 
-	struct gsgpu_reset_context reset_context;
-
-	memset(&reset_context, 0, sizeof(reset_context));
-
-	reset_context.method = LOONGSON_RESET_METHOD_NONE;
-	reset_context.reset_req_dev = adev;
-	clear_bit(GSGPU_NEED_FULL_RESET, &reset_context.flags);
-
-	gsgpu_device_gpu_recover(adev, NULL, &reset_context);
+	gsgpu_device_gpu_recover(adev, NULL, false);
 }
 
 void gsgpu_lgkcd_device_init(struct gsgpu_device *adev)
@@ -145,17 +117,17 @@ void gsgpu_lgkcd_device_init(struct gsgpu_device *adev)
 			.num_queue_per_pipe = adev->gfx.mec.num_queue_per_pipe,
 			.gpuvm_size = min(adev->vm_manager.max_pfn
 					  << GSGPU_GPU_PAGE_SHIFT,
-					  GSGPU_GMC_HOLE_START),
-			.drm_render_minor = adev_to_drm(adev)->render->index,
-			.sdma_doorbell_idx = adev->doorbell_index.sdma_engine,
-			.enable_mes = adev->enable_mes,
+					  GSGPU_VA_HOLE_START),
+			.drm_render_minor = adev->ddev->render->index,
+			.sdma_doorbell_idx = 0, /* TODO */
+			.enable_mes = true,
 		};
 
 		/* this is going to have a few of the MSBs set that we need to
 		 * clear
 		 */
 		bitmap_complement(gpu_resources.cp_queue_bitmap,
-				  adev->gfx.mec_bitmap[0].queue_bitmap,
+				  adev->gfx.mec.queue_bitmap,
 				  KGD_MAX_QUEUES);
 
 		/* According to linux/bitmap.h we shouldn't use bitmap_clear if
@@ -180,12 +152,13 @@ void gsgpu_lgkcd_device_init(struct gsgpu_device *adev)
 		 * 12 bits of its address has to be outside the range
 		 * set for SDMA, VCN, and IH blocks.
 		 */
-		if (adev->asic_type >= CHIP_VEGA10) {
-			gpu_resources.non_cp_doorbells_start =
-					adev->doorbell_index.first_non_cp;
-			gpu_resources.non_cp_doorbells_end =
-					adev->doorbell_index.last_non_cp;
-		}
+		/* TODO */
+		// if (adev->asic_type >= CHIP_VEGA10) {
+		// 	gpu_resources.non_cp_doorbells_start =
+		// 			adev->doorbell_index.first_non_cp;
+		// 	gpu_resources.non_cp_doorbells_end =
+		// 			adev->doorbell_index.last_non_cp;
+		// }
 
 		adev->kcd.init_complete = kgd2kcd_device_init(adev->kcd.dev,
 							&gpu_resources);
@@ -250,9 +223,7 @@ int gsgpu_lgkcd_post_reset(struct gsgpu_device *adev)
 
 void gsgpu_lgkcd_gpu_reset(struct gsgpu_device *adev)
 {
-	if (gsgpu_device_should_recover_gpu(adev))
-		gsgpu_reset_domain_schedule(adev->reset_domain,
-					     &adev->kcd.reset_work);
+	gsgpu_device_gpu_recover(adev, NULL, false);
 }
 
 int gsgpu_lgkcd_alloc_gtt_mem(struct gsgpu_device *adev, size_t size,
@@ -271,10 +242,6 @@ int gsgpu_lgkcd_alloc_gtt_mem(struct gsgpu_device *adev, size_t size,
 	bp.flags = GSGPU_GEM_CREATE_CPU_GTT_USWC;
 	bp.type = ttm_bo_type_kernel;
 	bp.resv = NULL;
-	bp.bo_ptr_size = sizeof(struct gsgpu_bo);
-
-	if (cp_mqd_gfx9)
-		bp.flags |= GSGPU_GEM_CREATE_CP_MQD_GFX9;
 
 	r = gsgpu_bo_create(adev, &bp, &bo);
 	if (r) {
@@ -341,37 +308,13 @@ void gsgpu_lgkcd_free_gtt_mem(struct gsgpu_device *adev, void *mem_obj)
 int gsgpu_lgkcd_alloc_gws(struct gsgpu_device *adev, size_t size,
 				void **mem_obj)
 {
-	struct gsgpu_bo *bo = NULL;
-	struct gsgpu_bo_user *ubo;
-	struct gsgpu_bo_param bp;
-	int r;
-
-	memset(&bp, 0, sizeof(bp));
-	bp.size = size;
-	bp.byte_align = 1;
-	bp.domain = GSGPU_GEM_DOMAIN_GWS;
-	bp.flags = GSGPU_GEM_CREATE_NO_CPU_ACCESS;
-	bp.type = ttm_bo_type_device;
-	bp.resv = NULL;
-	bp.bo_ptr_size = sizeof(struct gsgpu_bo);
-
-	r = gsgpu_bo_create_user(adev, &bp, &ubo);
-	if (r) {
-		dev_err(adev->dev,
-			"failed to allocate gws BO for lgkcd (%d)\n", r);
-		return r;
-	}
-
-	bo = &ubo->bo;
-	*mem_obj = bo;
-	return 0;
+	/* TODO */
+	return -EINVAL;
 }
 
 void gsgpu_lgkcd_free_gws(struct gsgpu_device *adev, void *mem_obj)
 {
-	struct gsgpu_bo *bo = (struct gsgpu_bo *)mem_obj;
-
-	gsgpu_bo_unref(&bo);
+	/* TODO */
 }
 
 uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
@@ -379,10 +322,10 @@ uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 {
 	switch (type) {
 	case KGD_ENGINE_MEC1:
-		return adev->gfx.mec_fw_version;
+		return adev->gfx.cp_fw_version;
 
 	case KGD_ENGINE_SDMA1:
-		return adev->sdma.instance[0].fw_version;
+		return adev->xdma.instance[0].fw_version;
 
 	default:
 		return 0;
@@ -496,7 +439,7 @@ int gsgpu_lgkcd_get_dmabuf_info(struct gsgpu_device *adev, int dma_buf_fd,
 			*flags |= KCD_IOC_ALLOC_MEM_FLAGS_PUBLIC;
 	}
 	if (xcp_id)
-		*xcp_id = bo->xcp_id;
+		*xcp_id = 0;
 
 out_put:
 	dma_buf_put(dma_buf);
@@ -532,6 +475,7 @@ int gsgpu_lgkcd_submit_ib(struct gsgpu_device *adev,
 				uint32_t *ib_cmd, uint32_t ib_len)
 {
 	/* TODO */
+	return 0;
 }
 
 void gsgpu_lgkcd_set_compute_idle(struct gsgpu_device *adev, bool idle)
@@ -550,15 +494,8 @@ bool gsgpu_lgkcd_is_kcd_vmid(struct gsgpu_device *adev, u32 vmid)
 int gsgpu_lgkcd_flush_gpu_tlb_vmid(struct gsgpu_device *adev,
 				     uint16_t vmid)
 {
-	if (adev->family == GSGPU_FAMILY_AI) {
-		int i;
-
-		for_each_set_bit(i, adev->vmhubs_mask, GSGPU_MAX_VMHUBS)
-			gsgpu_gmc_flush_gpu_tlb(adev, vmid, i, 0);
-	} else {
-		gsgpu_gmc_flush_gpu_tlb(adev, vmid, GSGPU_GFXHUB(0), 0);
-	}
-
+	mb();
+	gsgpu_gmc_flush_gpu_tlb(adev, vmid);
 	return 0;
 }
 
@@ -567,13 +504,13 @@ int gsgpu_lgkcd_flush_gpu_tlb_pasid(struct gsgpu_device *adev,
 				      enum TLB_FLUSH_TYPE flush_type,
 				      uint32_t inst)
 {
-	bool all_hub = false;
-
-	if (adev->family == GSGPU_FAMILY_AI ||
-	    adev->family == GSGPU_FAMILY_RV)
-		all_hub = true;
-
-	return gsgpu_gmc_flush_gpu_tlb_pasid(adev, pasid, flush_type, all_hub, inst);
+	mb();
+	/* TODO */
+	gsgpu_gmc_flush_gpu_tlb(adev, 4);
+	gsgpu_gmc_flush_gpu_tlb(adev, 5);
+	gsgpu_gmc_flush_gpu_tlb(adev, 6);
+	gsgpu_gmc_flush_gpu_tlb(adev, 7);
+	return 0;
 }
 
 bool gsgpu_lgkcd_have_atomics_support(struct gsgpu_device *adev)
@@ -587,19 +524,11 @@ void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev)
 
 void gsgpu_lgkcd_ras_poison_consumption_handler(struct gsgpu_device *adev, bool reset)
 {
-	gsgpu_umc_poison_handler(adev, reset);
 }
 
 int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 					uint32_t *payload)
 {
-	int ret;
-
-	/* Device or IH ring is not ready so bail. */
-	ret = gsgpu_ih_wait_on_checkpoint_process_ts(adev, &adev->irq.ih);
-	if (ret)
-		return ret;
-
 	/* Send payload to fence KCD interrupts */
 	gsgpu_lgkcd_interrupt(adev, payload);
 
@@ -629,49 +558,5 @@ u64 gsgpu_lgkcd_xcp_memory_size(struct gsgpu_device *adev, int xcp_id)
 int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev, u32 doorbell_off,
 			    u32 inst)
 {
-	struct gsgpu_kiq *kiq = &adev->gfx.kiq[inst];
-	struct gsgpu_ring *kiq_ring = &kiq->ring;
-	struct gsgpu_ring_funcs *ring_funcs;
-	struct gsgpu_ring *ring;
-	int r = 0;
-
-	if (!kiq->pmf || !kiq->pmf->kiq_unmap_queues)
-		return -EINVAL;
-
-	ring_funcs = kzalloc(sizeof(*ring_funcs), GFP_KERNEL);
-	if (!ring_funcs)
-		return -ENOMEM;
-
-	ring = kzalloc(sizeof(*ring), GFP_KERNEL);
-	if (!ring) {
-		r = -ENOMEM;
-		goto free_ring_funcs;
-	}
-
-	ring_funcs->type = GSGPU_RING_TYPE_COMPUTE;
-	ring->doorbell_index = doorbell_off;
-	ring->funcs = ring_funcs;
-
-	spin_lock(&kiq->ring_lock);
-
-	if (gsgpu_ring_alloc(kiq_ring, kiq->pmf->unmap_queues_size)) {
-		spin_unlock(&kiq->ring_lock);
-		r = -ENOMEM;
-		goto free_ring;
-	}
-
-	kiq->pmf->kiq_unmap_queues(kiq_ring, ring, RESET_QUEUES, 0, 0);
-
-	if (kiq_ring->sched.ready && !adev->job_hang)
-		r = gsgpu_ring_test_helper(kiq_ring);
-
-	spin_unlock(&kiq->ring_lock);
-
-free_ring:
-	kfree(ring);
-
-free_ring_funcs:
-	kfree(ring_funcs);
-
-	return r;
+	return 0;
 }

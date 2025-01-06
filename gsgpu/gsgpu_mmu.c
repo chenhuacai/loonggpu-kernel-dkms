@@ -334,6 +334,7 @@ static inline int mmu_vm_manager_init(struct gsgpu_device *adev)
 	 * gsgpu graphics/compute will use VMIDs 1-7
 	 */
 	adev->vm_manager.id_mgr.num_ids = GSGPU_NUM_OF_VMIDS;
+	adev->vm_manager.first_kcd_vmid = GSGPU_NUM_OF_VMIDS;
 	gsgpu_vm_manager_init(adev);
 
 	/* base offset of vram pages */

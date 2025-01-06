@@ -68,5 +68,6 @@ struct gsgpu_ip_funcs {
 	int (*post_soft_reset)(void *handle);
 };
 
+extern const struct dma_buf_ops gsgpu_dmabuf_ops;
 
 #endif /* __GSGPU_SHARED_H__ */

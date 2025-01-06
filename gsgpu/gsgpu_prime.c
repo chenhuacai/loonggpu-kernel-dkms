@@ -1,12 +1,11 @@
 #include "gsgpu.h"
 #include "gsgpu_display.h"
+#include "gsgpu_shared.h"
 #include "gsgpu_drm.h"
 #include <linux/dma-buf.h>
 #include <linux/dma-fence-array.h>
 #include "gsgpu_helper.h"
 #include "gsgpu_bo_pin_helper.h"
-
-static const struct dma_buf_ops gsgpu_dmabuf_ops;
 
 /**
  * gsgpu_gem_prime_get_sg_table - &drm_driver.gem_prime_get_sg_table
@@ -329,7 +328,7 @@ static int gsgpu_gem_begin_cpu_access(struct dma_buf *dma_buf,
 	return ret;
 }
 
-static const struct dma_buf_ops gsgpu_dmabuf_ops = {
+const struct dma_buf_ops gsgpu_dmabuf_ops = {
 	.attach = gsgpu_gem_map_attach,
 	.detach = gsgpu_gem_map_detach,
 	.map_dma_buf = drm_gem_map_dma_buf,

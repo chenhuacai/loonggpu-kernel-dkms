@@ -226,6 +226,7 @@ struct gsgpu_vm {
 struct gsgpu_vm_manager {
 	/* Handling of VMIDs */
 	struct gsgpu_vmid_mgr			id_mgr;
+	unsigned int				first_kcd_vmid;
 
 	/* Handling of VM fences */
 	u64					fence_context;
