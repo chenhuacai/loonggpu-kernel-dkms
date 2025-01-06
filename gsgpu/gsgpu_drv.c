@@ -320,6 +320,7 @@ MODULE_PARM_DESC(no_system_mem_limit, "disable system memory limit (false = defa
 
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},
+	{0x0014, 0x7A35, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG200},
 	{0, 0, 0}
 };
 
@@ -707,6 +708,13 @@ static int __init gsgpu_init(void)
 			return -EINVAL;
 
 		filp_close(fw_file, NULL);
+
+		fw_file = filp_open("/lib/firmware/loonggpu/lg200_cp.bin",
+                                    O_RDONLY, 0600);
+                if (IS_ERR(fw_file))
+                        return -EINVAL;
+
+                filp_close(fw_file, NULL);
 	}
 
 	if (!check_vbios_info()) {

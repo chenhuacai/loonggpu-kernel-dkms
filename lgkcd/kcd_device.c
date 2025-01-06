@@ -87,7 +87,7 @@ struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev)
 	uint32_t gfx_target_version = 0;
 
 	switch (adev->family_type) {
-	case CHIP_LG100:
+	case CHIP_LG200:
 		gfx_target_version = 10000;
 		f2g = &gfx_lg2xx_kcd2kgd;
 		break;

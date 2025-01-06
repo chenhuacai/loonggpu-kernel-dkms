@@ -481,26 +481,6 @@ void gsgpu_fence_slab_fini(void);
 #define GSPKT_WPOLL			0x86
 #define	GSPKT_READ			0x87
 
-/* lg2xx compatible firmware command definitions */
-
-/* Immediate command mode */
-#define LG2XX_ICMD32(mop, sop, cfg)			(((mop) & 0xFF)  | ((sop) & 0xFF) << 8 | (cfg & 0xFFFF) << 16)
-
-/* Operation for maintaining CPIPE ring */
-#define LG2XX_ICMD32_MOP_CPIPE_CQ			3 /* main op code for CPIPE */
-#define LG2XX_ICMD32_SOP_CPIPE_SET_ADDRESS		1 /* sub op code to set ring address for CPIPE */
-#define LG2XX_ICMD32_SOP_CPIPE_SET_SIZE			2 /* sub op code to set ring size for CPIPE*/
-#define LG2XX_ICMD32_SOP_CPIPE_UNSET_ADDRESS		3 /* sub op code to unset ring address for CPIPE */
-
-/* Stream command mode */
-#define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)
-#define LG2XX_SCMD32_OP_NOP				0x00 /* no operation */
-#define LG2XX_SCMD32_OP_WB64				0x11 /* writeback operation */
-#define LG2XX_SCMD32_OP_MAP_PROCESS			0x83 /* map process */
-#define LG2XX_SCMD32_OP_MAP_QUEUE			0x84 /* map user queue, pass mqd (memory queue descriptor) to firmware */
-#define LG2XX_SCMD32_OP_UNMAP_QUEUE			0x85 /* unmap specified (by queue id) user queue */
-#define LG2XX_SCMD32_OP_DOORBELL			0x86 /* press doorbell for specified (by queue id) user queue */
-
 /* DRAW 0x89 */
 #define GSPKT_VM_BIND			0x8A
 
@@ -512,6 +492,78 @@ void gsgpu_fence_slab_fini(void);
 #define	READ_SRC_SEL(x)			((x) << 9)
 #define	WRITE_DST_SEL(x)		((x) << 8)
 #define	WRITE_WAIT			(1 << 15)
+
+/* lg2xx compatible firmware command definitions */
+/* Immediate command mode */
+#define LG2XX_ICMD32(mop, sop, cfg)			(((mop) & 0xFF)  | ((sop) & 0xFF) << 8 | (cfg & 0xFFFF) << 16)
+
+#define GSGPU_LG2XX_COMMAND				0x0
+#define GSGPU_LG2XX_STATUS				0x4
+#define GSGPU_LG2XX_ARGUMENT0				0x8
+#define GSGPU_LG2XX_ARGUMENT1				0xc
+#define GSGPU_LG2XX_RETURN0				0x10
+#define GSGPU_LG2XX_RETURN1				0x14
+#define GSGPU_LG2XX_GPIPE_CB_WPTR_OFFSET		0x18
+#define GSGPU_LG2XX_GPIPE_CB_RPTR_OFFSET		0x1c
+#define GSGPU_LG2XX_XDMA_CB_WPTR_OFFSET			0x20
+#define GSGPU_LG2XX_XDMA_CB_RPTR_OFFSET			0x24
+#define GSGPU_LG2XX_INT_CB_WPTR_OFFSET			0x28
+#define GSGPU_LG2XX_INT_CB_RPTR_OFFSET			0x2c
+#define GSGPU_LG2XX_BPIPE_CB_WPTR_OFFSET		0x30
+#define GSGPU_LG2XX_BPIPE_CB_RPTR_OFFSET		0x34
+#define GSGPU_LG2XX_CPIPE_CB_WPTR_OFFSET		0x38
+#define GSGPU_LG2XX_CPIPE_CB_RPTR_OFFSET		0x3c
+#define GSGPU_LG2XX_FW_VERSION_OFFSET			0x40
+
+#define LG2XX_ICMD32_MOP_GPIPE		0x00000001
+	#define LG2XX_ICMD32_SOP_GPIPE_BGQ	0x00000001
+	#define LG2XX_ICMD32_SOP_GPIPE_GQSZ	0x00000002
+	#define LG2XX_ICMD32_SOP_GPIPE_UBGQ	0x00000003
+#define LG2XX_ICMD32_MOP_BPIPE		0x00000002
+	#define LG2XX_ICMD32_SOP_BPIPE_BBQ	0x00000001
+	#define LG2XX_ICMD32_SOP_BPIPE_BQSZ	0x00000002
+	#define LG2XX_ICMD32_SOP_BPIPE_UBBQ	0x00000003
+#define LG2XX_ICMD32_MOP_CPIPE		0x00000003
+	#define LG2XX_ICMD32_SOP_CPIPE_BCQ	0x00000001
+	#define LG2XX_ICMD32_SOP_CPIPE_CQSZ	0x00000002
+	#define LG2XX_ICMD32_SOP_CPIPE_UBCQ	0x00000003
+#define LG2XX_ICMD32_MOP_XDMA		0x00000004
+	#define LG2XX_ICMD32_SOP_XDMA_BDQ	0x00000001
+	#define LG2XX_ICMD32_SOP_XDMA_DQSZ	0x00000002
+	#define LG2XX_ICMD32_SOP_XDMA_UBDQ	0x00000003
+#define LG2XX_ICMD32_MOP_SYNC		0x00000005
+	#define LG2XX_ICMD32_SOP_SYNC_GSYNC	0x00000001
+	#define LG2XX_ICMD32_SOP_SYNC_BSYNC	0x00000002
+	#define LG2XX_ICMD32_SOP_SYNC_CSYNC	0x00000003
+#define LG2XX_ICMD32_MOP_MMU		0x00000006
+	#define LG2XX_ICMD32_SOP_MMU_MMUEN	0x00000001
+	#define LG2XX_ICMD32_SOP_MMU_UDIR	0x00000002
+	#define LG2XX_ICMD32_SOP_MMU_USAFE	0x00000003
+	#define LG2XX_ICMD32_SOP_MMU_UPG	0x00000004
+	#define LG2XX_ICMD32_SOP_MMU_UEXP	0x00000005
+	#define LG2XX_ICMD32_SOP_MMU_FTLB	0x00000006
+	#define LG2XX_ICMD32_SOP_MMU_UVMADDR	0x00000007
+	#define LG2XX_ICMD32_SOP_MMU_UVMSZ	0x00000008
+#define LG2XX_ICMD32_MOP_ZIP		0x00000007
+	#define LG2XX_ICMD32_SOP_ZIP_ZEN	0x00000001
+	#define LG2XX_ICMD32_SOP_ZIP_ZDIS	0x00000002
+	#define LG2XX_ICMD32_SOP_ZIP_UTAGADDR	0x00000003
+	#define LG2XX_ICMD32_SOP_ZIP_UTAGMASK	0x00000004
+#define LG2XX_ICMD32_MOP_FREQ		0x00000008
+	#define LG2XX_ICMD32_SOP_FREQ_UFRQ	0x00000000
+#define LG2XX_ICMD32_MOP_EXC		0x00000009
+	#define LG2XX_ICMD32_SOP_EXC_BEQ	0x00000001
+	#define LG2XX_ICMD32_SOP_EXC_EQSZ	0x00000002
+	#define LG2XX_ICMD32_SOP_EXC_UBEQ	0x00000003
+
+/* Stream command mode */
+#define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)
+#define LG2XX_SCMD32_OP_NOP				0x00 /* no operation */
+#define LG2XX_SCMD32_OP_WB64				0x11 /* writeback operation */
+#define LG2XX_SCMD32_OP_MAP_PROCESS			0x90 /* map process */
+#define LG2XX_SCMD32_OP_MAP_QUEUE			0x92 /* map user queue, pass mqd (memory queue descriptor) to firmware */
+#define LG2XX_SCMD32_OP_UNMAP_QUEUE			0x93 /* unmap specified (by queue id) user queue */
+#define LG2XX_SCMD32_OP_DOORBELL			0x94 /* press doorbell for specified (by queue id) user queue */
 
 /*
  * IRQS.

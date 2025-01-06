@@ -144,7 +144,7 @@ static int pm_fill_map_queues_buffer(struct packet_manager *pm,
 int pm_init(struct packet_manager *pm, struct device_queue_manager *dqm)
 {
 	switch (dqm->dev->adev->family_type) {
-	case CHIP_LG100:
+	case CHIP_LG200:
 		pm->pmf = &kcd_lg2xx_pm_funcs;
 		break;
 	default:

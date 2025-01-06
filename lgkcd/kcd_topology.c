@@ -1582,7 +1582,7 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	kcd_fill_iolink_non_crat_info(dev);
 
 	switch (dev->gpu->adev->family_type) {
-	case CHIP_LG100:
+	case CHIP_LG200:
 		dev->node_props.capability |= 0;
 		break;
 	default:

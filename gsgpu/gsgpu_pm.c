@@ -172,7 +172,13 @@ static ssize_t gsgpu_set_gpu_clk(struct device *dev,
 		break;
 	}
 
-	gsgpu_cmd_exec(adev, GSCMD(GSCMD_FREQ, STATIC_FREQ), level, 0);
+	if (adev->family_type == CHIP_LG100)
+		gsgpu_cmd_exec(adev, GSCMD(GSCMD_FREQ, STATIC_FREQ), level, 0);
+	else if (adev->family_type == CHIP_LG200) {
+		gsgpu_cmd_exec(adev, GSCMD(LG2XX_ICMD32_MOP_FREQ, 
+				LG2XX_ICMD32_SOP_FREQ_UFRQ), level, 0);
+	} else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 
 	return count;
 }

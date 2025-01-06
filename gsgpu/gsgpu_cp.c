@@ -58,6 +58,9 @@ static int gsgpu_init_microcode(struct gsgpu_device *adev)
 	case CHIP_LG100:
 		chip_name = "lg100";
 		break;
+	case CHIP_LG200:
+		chip_name = "lg200";
+		break;
 	default:
 		BUG();
 	}
@@ -117,11 +120,20 @@ static void gsgpu_get_version(struct gsgpu_device *adev)
 	u8 fw_minor;
 	u8 fw_revision;
 
-	cp_fw_version = RREG32(GSGPU_FW_VERSION_OFFSET);
+	if (adev->family_type == CHIP_LG100) {
+		cp_fw_version = RREG32(GSGPU_FW_VERSION_OFFSET);
+		cp_feature_version = RREG32(GSGPU_HW_FEATURE_OFFSET);
+	}
+	else if ((adev->family_type == CHIP_LG200)) {
+		cp_fw_version = RREG32(GSGPU_LG2XX_FW_VERSION_OFFSET);
+		cp_feature_version = 0;
+	}
+	else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+
 	fw_major = (cp_fw_version >> MAJOR_SHIFT & MAJOR_MASK);
 	fw_minor = (cp_fw_version >> MINOR_SHIFT) & MINOR_MASK;
 	fw_revision = (cp_fw_version >> REVISION_SHIFT) & REVISION_MASK;
-	cp_feature_version = RREG32(GSGPU_HW_FEATURE_OFFSET);
 	hw_inf = RREG32(GSGPU_HWINF);
 	hw_inf &= HWINF_MASK;
 	hw_version = hw_inf;

@@ -13,6 +13,9 @@ static int xdma_set_pte_pde_test(struct gsgpu_ring *ring, long timeout);
 static int xdma_copy_pte_test(struct gsgpu_ring *ring, long timeout);
 static int xdma_fill_test(struct gsgpu_ring *ring, long timeout);
 
+static uint32_t xdma_cb_wptr_offset = 0;
+static uint32_t xdma_cb_rptr_offset = 0;
+
 /*
  * xDMA
  * GSGPU has an asynchronous DMA engine called xDMA.
@@ -49,7 +52,7 @@ static u64 xdma_ring_get_wptr(struct gsgpu_ring *ring)
 {
 	struct gsgpu_device *adev = ring->adev;
 
-	return RREG32(GSGPU_XDMA_CB_WPTR_OFFSET);
+	return RREG32(xdma_cb_wptr_offset);
 }
 
 /**
@@ -63,7 +66,7 @@ static void xdma_ring_set_wptr(struct gsgpu_ring *ring)
 {
 	struct gsgpu_device *adev = ring->adev;
 
-	WREG32(GSGPU_XDMA_CB_WPTR_OFFSET, lower_32_bits(ring->wptr));
+	WREG32(xdma_cb_wptr_offset, lower_32_bits(ring->wptr));
 }
 
 static void xdma_ring_insert_nop(struct gsgpu_ring *ring, u32 count)
@@ -165,20 +168,44 @@ static int xdma_gfx_resume(struct gsgpu_device *adev)
 	struct gsgpu_ring *ring;
 	int i;
 
+	switch (adev->family_type)
+	{
+	case CHIP_LG100:
+		xdma_cb_wptr_offset = GSGPU_XDMA_CB_WPTR_OFFSET;
+		xdma_cb_rptr_offset = GSGPU_XDMA_CB_RPTR_OFFSET;
+		break;
+	case CHIP_LG200:
+		xdma_cb_wptr_offset = GSGPU_LG2XX_XDMA_CB_WPTR_OFFSET;
+		xdma_cb_rptr_offset = GSGPU_LG2XX_XDMA_CB_RPTR_OFFSET;
+		break;
+	default:
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+		break;
+	}
+
 	for (i = 0; i < adev->xdma.num_instances; i++) {
 		ring = &adev->xdma.instance[i].ring;
 		gsgpu_ring_clear_ring(ring);
 
 		/* Initialize the ring buffer's read and write pointers */
 		ring->wptr = 0;
-		WREG32(GSGPU_XDMA_CB_WPTR_OFFSET, lower_32_bits(ring->wptr));
+		WREG32(xdma_cb_wptr_offset, lower_32_bits(ring->wptr));
 
 		/* set the RPTR */
-		WREG32(GSGPU_XDMA_CB_RPTR_OFFSET, 0);
-
-		WREG32(GSGPU_XDMA_CB_BASE_LO_OFFSET, lower_32_bits(ring->gpu_addr));
-		WREG32(GSGPU_XDMA_CB_BASE_HI_OFFSET, upper_32_bits(ring->gpu_addr));
-
+		WREG32(xdma_cb_rptr_offset, 0);
+		if (adev->family_type == CHIP_LG100) {
+			WREG32(GSGPU_XDMA_CB_BASE_LO_OFFSET, lower_32_bits(ring->gpu_addr));
+			WREG32(GSGPU_XDMA_CB_BASE_HI_OFFSET, upper_32_bits(ring->gpu_addr));
+		} else if (adev->family_type == CHIP_LG200) {
+			gsgpu_cmd_exec(adev,
+				GSCMD(LG2XX_ICMD32_MOP_XDMA,
+					LG2XX_ICMD32_SOP_XDMA_BDQ),
+				lower_32_bits(ring->gpu_addr), upper_32_bits(ring->gpu_addr));
+			gsgpu_cmd_exec(adev,
+				GSCMD(LG2XX_ICMD32_MOP_XDMA,
+					LG2XX_ICMD32_SOP_XDMA_DQSZ),
+				ring->ring_size / 4, 0);
+		}
 		ring->ready = true;
 	}
 
@@ -739,22 +766,24 @@ static int xdma_sw_init(void *handle)
 	struct gsgpu_ring *ring;
 	int r, i;
 	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
+	unsigned src_id_xdma = 0;
+
+	switch (adev->family_type)
+	{
+	case CHIP_LG100:
+		src_id_xdma = GSGPU_SRCID_XDMA_TRAP;
+		break;
+	case CHIP_LG200:
+		src_id_xdma = GSGPU_LG200_SRCID_XDMA;
+		break;
+	default:
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+		break;
+	}
 
 	/* XDMA trap event */
-	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, GSGPU_SRCID_XDMA_TRAP,
+	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, src_id_xdma,
 			      &adev->xdma.trap_irq);
-	if (r)
-		return r;
-
-	/* XDMA Privileged inst */
-	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, 241,
-			      &adev->xdma.illegal_inst_irq);
-	if (r)
-		return r;
-
-	/* XDMA Privileged inst */
-	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, GSGPU_SRCID_XDMA_SRBM_WRITE,
-			      &adev->xdma.illegal_inst_irq);
 	if (r)
 		return r;
 

@@ -1133,6 +1133,8 @@ bool check_vbios_info(void)
 	struct acpi_viat_table *viat;
 
 	struct pci_dev *pdev = pci_get_device(0x0014, 0x7A25, NULL);
+	if (!pdev)
+		pdev = pci_get_device(0x0014, 0x7A35, NULL);
 
 	if (!pdev)
 		return false;

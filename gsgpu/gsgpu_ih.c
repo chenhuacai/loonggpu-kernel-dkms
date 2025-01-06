@@ -4,6 +4,9 @@
 #include "gsgpu_irq.h"
 #include "gsgpu_lgkcd.h"
 
+static uint32_t int_cb_wptr_offset = 0;
+static uint32_t int_cb_rptr_offset = 0;
+
 static void gsgpu_ih_set_interrupt_funcs(struct gsgpu_device *adev);
 
 /**
@@ -47,23 +50,49 @@ static int gsgpu_ih_irq_init(struct gsgpu_device *adev)
 	int rb_bufsz;
 	u64 wptr_off;
 
+	switch (adev->family_type)
+	{
+	case CHIP_LG100:
+		int_cb_wptr_offset = GSGPU_INT_CB_WPTR_OFFSET;
+		int_cb_rptr_offset = GSGPU_INT_CB_RPTR_OFFSET;
+		break;
+	case CHIP_LG200:
+		int_cb_wptr_offset = GSGPU_LG2XX_INT_CB_WPTR_OFFSET;
+		int_cb_rptr_offset = GSGPU_LG2XX_INT_CB_RPTR_OFFSET;
+		break;
+	default:
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+		break;
+	}
+
 	/* disable irqs */
 	gsgpu_ih_disable_interrupts(adev);
 
 	rb_bufsz = adev->irq.ih.ring_size / 4;
-	WREG32(GSGPU_INT_CB_SIZE_OFFSET, rb_bufsz);
 
 	/* set the writeback address whether it's enabled or not */
 	if (adev->irq.ih.use_bus_addr)
 		wptr_off = adev->irq.ih.rb_dma_addr;
 	else
 		wptr_off = adev->wb.gpu_addr;
-	WREG32(GSGPU_INT_CB_BASE_LO_OFFSET, lower_32_bits(wptr_off));
-	WREG32(GSGPU_INT_CB_BASE_HI_OFFSET, upper_32_bits(wptr_off));
+	if (adev->family_type == CHIP_LG100) {
+		WREG32(GSGPU_INT_CB_SIZE_OFFSET, rb_bufsz);
+		WREG32(GSGPU_INT_CB_BASE_LO_OFFSET, lower_32_bits(wptr_off));
+		WREG32(GSGPU_INT_CB_BASE_HI_OFFSET, upper_32_bits(wptr_off));
+	} else if (adev->family_type == CHIP_LG200) {
+		gsgpu_cmd_exec(adev,
+			GSCMD(LG2XX_ICMD32_MOP_EXC,
+				LG2XX_ICMD32_SOP_EXC_BEQ),
+			lower_32_bits(wptr_off), upper_32_bits(wptr_off));
+		gsgpu_cmd_exec(adev,
+			GSCMD(LG2XX_ICMD32_MOP_EXC,
+				LG2XX_ICMD32_SOP_EXC_EQSZ),
+			rb_bufsz, 0);
+	}
 
 	/* set rptr, wptr to 0 */
-	WREG32(GSGPU_INT_CB_WPTR_OFFSET, 0);
-	WREG32(GSGPU_INT_CB_RPTR_OFFSET, 0);
+	WREG32(int_cb_wptr_offset, 0);
+	WREG32(int_cb_rptr_offset, 0);
 
 	pci_set_master(adev->pdev);
 
@@ -93,9 +122,9 @@ static u32 ih_func_get_wptr(struct gsgpu_device *adev)
 	u32 wptr;
 
 	if (adev->irq.ih.use_bus_addr)
-		wptr = le32_to_cpu(RREG32(GSGPU_INT_CB_WPTR_OFFSET));
+		wptr = le32_to_cpu(RREG32(int_cb_wptr_offset));
 	else
-		wptr = le32_to_cpu(RREG32(GSGPU_INT_CB_WPTR_OFFSET));
+		wptr = le32_to_cpu(RREG32(int_cb_wptr_offset));
 
 	return (wptr & adev->irq.ih.ptr_mask);
 }
@@ -149,7 +178,7 @@ static void ih_func_decode_iv(struct gsgpu_device *adev,
 
 static void ih_func_set_rptr(struct gsgpu_device *adev)
 {
-	WREG32(GSGPU_INT_CB_RPTR_OFFSET, adev->irq.ih.rptr);
+	WREG32(int_cb_rptr_offset, adev->irq.ih.rptr);
 }
 
 static int gsgpu_ih_early_init(void *handle)

@@ -8,6 +8,7 @@
 #define GFX8_NUM_GFX_RINGS     1
 
 MODULE_FIRMWARE("loonggpu/lg100_cp.bin");
+MODULE_FIRMWARE("loonggpu/lg200_cp.bin");
 
 static void gfx_set_ring_funcs(struct gsgpu_device *adev);
 static void gfx_set_irq_funcs(struct gsgpu_device *adev);

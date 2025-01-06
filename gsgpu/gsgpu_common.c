@@ -93,6 +93,7 @@ static bool gsgpu_need_full_reset(struct gsgpu_device *adev)
 {
 	switch (adev->family_type) {
 	case CHIP_LG100:
+	case CHIP_LG200:
 	default:
 		/* change this when we support soft reset */
 		return true;
@@ -200,6 +201,7 @@ int gsgpu_set_ip_blocks(struct gsgpu_device *adev)
 {
 	switch (adev->family_type) {
 	case CHIP_LG100:
+	case CHIP_LG200:
 		gsgpu_device_ip_block_add(adev, &gsgpu_common_ip_block);
 		gsgpu_device_ip_block_add(adev, &mmu_ip_block);
 		gsgpu_device_ip_block_add(adev, &zip_ip_block);

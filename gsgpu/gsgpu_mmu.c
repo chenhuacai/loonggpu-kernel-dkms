@@ -10,6 +10,8 @@
 static void mmu_set_gmc_funcs(struct gsgpu_device *adev);
 static void mmu_set_irq_funcs(struct gsgpu_device *adev);
 
+static uint32_t mmu_mop = 0;
+
 /**
  * mmu_vram_gtt_location  gmc locations ram info set
  *
@@ -104,7 +106,7 @@ static int mmu_mc_init(struct gsgpu_device *adev)
 static void mmu_flush_gpu_tlb(struct gsgpu_device *adev,
 					uint32_t vmid)
 {
-	gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_FLUSH), GSGPU_MMU_FLUSH_PKT(vmid, GSGPU_MMU_FLUSH_VMID), 0);
+	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_FLUSH), GSGPU_MMU_FLUSH_PKT(vmid, GSGPU_MMU_FLUSH_VMID), 0);
 }
 
 static uint64_t mmu_emit_flush_gpu_tlb(struct gsgpu_ring *ring,
@@ -199,24 +201,24 @@ static int mmu_gart_enable(struct gsgpu_device *adev)
 	if (r)
 		return r;
 
-	gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_SET_EXC), 3, 0);
-	gsgpu_cmd_exec(adev, GSCMDi(GSCMD_MMU, MMU_SET_PGD, 0), \
+	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_SET_EXC), 3, 0);
+	gsgpu_cmd_exec(adev, GSCMDi(mmu_mop, MMU_SET_PGD, 0), \
 			lower_32_bits(adev->gart.table_addr), upper_32_bits(adev->gart.table_addr));
 
-	gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_SET_SAFE), \
+	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_SET_SAFE), \
 			lower_32_bits(adev->dummy_page_addr), upper_32_bits(adev->dummy_page_addr));
 
-	gsgpu_cmd_exec(adev, GSCMDi(GSCMD_MMU, MMU_SET_DIR, 0),
+	gsgpu_cmd_exec(adev, GSCMDi(mmu_mop, MMU_SET_DIR, 0),
 			GSGPU_MMU_DIR_CTRL_256M_1LVL, 0);
 
 	for (i = 1; i < GSGPU_NUM_OF_VMIDS; i++) {
-		gsgpu_cmd_exec(adev, GSCMDi(GSCMD_MMU, MMU_SET_DIR, i),
+		gsgpu_cmd_exec(adev, GSCMDi(mmu_mop, MMU_SET_DIR, i),
 				GSGPU_MMU_DIR_CTRL_1T_3LVL, 0);
 	}
 
-	gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_ENABLE), MMU_ENABLE, ~1);
+	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_ENABLE), MMU_ENABLE, ~1);
 
-	gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_FLUSH), GSGPU_MMU_FLUSH_PKT(0, GSGPU_MMU_FLUSH_ALL), 0);
+	gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_FLUSH), GSGPU_MMU_FLUSH_PKT(0, GSGPU_MMU_FLUSH_ALL), 0);
 
 	DRM_INFO("PCIE GART of %uM enabled (table at 0x%016llX).\n",
 		 (unsigned)(adev->gmc.gart_size >> 20),
@@ -281,7 +283,23 @@ static int mmu_late_init(void *handle)
 static inline int mmu_irq_set(struct gsgpu_device *adev)
 {
 	int r;
+	unsigned src_id_mmu_page_fault = 0;
+	unsigned src_id_mmu_port_fault = 0;
 
+	switch (adev->family_type)
+	{
+	case CHIP_LG100:
+		src_id_mmu_page_fault = GSGPU_SRCID_GFX_PAGE_INV_FAULT;
+		src_id_mmu_port_fault = GSGPU_SRCID_GFX_MEM_PROT_FAULT;
+		break;
+	case CHIP_LG200:
+		src_id_mmu_page_fault = GSGPU_LG200_SRCID_MMU_PAGE_FAULT;
+		src_id_mmu_port_fault = GSGPU_LG200_SRCID_MMU_PORT_FAULT;
+		break;
+	default:
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+		break;
+	}
 	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, GSGPU_SRCID_GFX_PAGE_INV_FAULT, &adev->gmc.vm_fault);
 	if (r)
 		return r;
@@ -350,6 +368,19 @@ static int mmu_sw_init(void *handle)
 {
 	int r;
 	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
+
+	switch (adev->family_type)
+	{
+	case CHIP_LG100:
+		mmu_mop = GSCMD_MMU;
+		break;
+	case CHIP_LG200:
+		mmu_mop = LG2XX_ICMD32_MOP_MMU;
+		break;
+	default:
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+		break;
+	}
 
 	r = mmu_irq_set(adev);
 	if (r)
@@ -474,10 +505,10 @@ static int mmu_vm_fault_interrupt_state(struct gsgpu_device *adev,
 {
 	switch (state) {
 	case GSGPU_IRQ_STATE_DISABLE:
-		gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_SET_EXC), 0, ~1);
+		gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_SET_EXC), 0, ~1);
 		break;
 	case GSGPU_IRQ_STATE_ENABLE:
-		gsgpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_SET_EXC), 1, ~1);
+		gsgpu_cmd_exec(adev, GSCMD(mmu_mop, MMU_SET_EXC), 1, ~1);
 		break;
 	default:
 		break;

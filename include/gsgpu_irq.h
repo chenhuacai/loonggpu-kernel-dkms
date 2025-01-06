@@ -14,7 +14,12 @@
 #define GSGPU_SRCID_CP_PRIV_REG_FAULT                  0x000000b8  /* 184 */
 #define GSGPU_SRCID_CP_PRIV_INSTR_FAULT                0x000000b9  /* 185 */
 #define GSGPU_SRCID_XDMA_TRAP          	               0x000000e0  /* 224 */
-#define GSGPU_SRCID_XDMA_SRBM_WRITE                    0x000000f7  /* 247 */
+
+/* LG200 srcid */
+#define GSGPU_LG200_SRCID_MMU_PAGE_FAULT 0x20
+#define GSGPU_LG200_SRCID_MMU_PORT_FAULT 0x21
+#define GSGPU_LG200_SRCID_CPIPE 0x22
+#define GSGPU_LG200_SRCID_XDMA 0x23
 
 struct gsgpu_device;
 struct gsgpu_iv_entry;
