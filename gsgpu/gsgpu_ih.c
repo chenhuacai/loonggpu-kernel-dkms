@@ -134,16 +134,30 @@ static bool ih_func_prescreen_iv(struct gsgpu_device *adev)
 	u32 ring_index = adev->irq.ih.rptr;
 	u16 pasid;
 
-	switch (le32_to_cpu(adev->irq.ih.ring[ring_index]) & 0xff) {
-	case GSGPU_SRCID_GFX_PAGE_INV_FAULT:
-	case GSGPU_SRCID_GFX_MEM_PROT_FAULT:
-		pasid = le32_to_cpu(adev->irq.ih.ring[ring_index + 2]) >> 16;
-		if (!pasid || gsgpu_vm_pasid_fault_credit(adev, pasid))
+	if (adev->family_type == CHIP_LG100) {
+		switch (le32_to_cpu(adev->irq.ih.ring[ring_index]) & 0xff) {
+		case GSGPU_SRCID_GFX_PAGE_INV_FAULT:
+		case GSGPU_SRCID_GFX_MEM_PROT_FAULT:
+			pasid = le32_to_cpu(adev->irq.ih.ring[ring_index + 2]) >> 16;
+			if (!pasid || gsgpu_vm_pasid_fault_credit(adev, pasid))
+				return true;
+			break;
+		default:
 			return true;
-		break;
-	default:
-		/* Not a VM fault */
-		return true;
+		}
+	} else if (adev->family_type == CHIP_LG200) {
+		switch (le32_to_cpu(adev->irq.ih.ring[ring_index]) & 0xff) {
+		case GSGPU_LG200_SRCID_MMU_PAGE_FAULT:
+		case GSGPU_LG200_SRCID_MMU_PORT_FAULT:
+			pasid = le32_to_cpu(adev->irq.ih.ring[ring_index + 2]) >> 16;
+			if (!pasid || gsgpu_vm_pasid_fault_credit(adev, pasid))
+				return true;
+			break;
+		default:
+			return true;
+		}
+	} else {
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 	}
 
 	adev->irq.ih.rptr += 4;

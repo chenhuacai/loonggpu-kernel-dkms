@@ -20,6 +20,7 @@
 #define GSGPU_LG200_SRCID_MMU_PORT_FAULT 0x21
 #define GSGPU_LG200_SRCID_CPIPE 0x22
 #define GSGPU_LG200_SRCID_XDMA 0x23
+#define GSGPU_LG200_SRCID_CP_END_OF_PIPE 0x01
 
 struct gsgpu_device;
 struct gsgpu_iv_entry;
