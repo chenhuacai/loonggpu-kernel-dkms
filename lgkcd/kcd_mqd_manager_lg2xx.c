@@ -27,22 +27,7 @@
 #include "kcd_priv.h"
 #include "kcd_mqd_manager.h"
 #include "gsgpu_lgkcd.h"
-
-struct lg2xx_compute_mqd {
-	uint32_t cmd32;
-	uint32_t base_addr_lo;
-	uint32_t base_addr_hi;
-	uint32_t rd_ptr_lo;
-	uint32_t rd_ptr_hi;
-	uint32_t wr_ptr_lo;
-	uint32_t wr_ptr_hi;
-	uint32_t length;
-	uint32_t status;
-	uint32_t domain_id;
-};
-
-struct lg2xx_sdma_mqd {
-};
+#include "kcd_mqd_manager_lg2xx.h"
 
 static inline struct lg2xx_compute_mqd *get_mqd(void *mqd)
 {
@@ -82,7 +67,6 @@ static void init_mqd(struct mqd_manager *mm, void **mqd,
 	memset(m, 0, size);
 
 	/* Init mqd ... */
-	m->cmd32 = LG2XX_SCMD32(LG2XX_SCMD32_OP_MAP_QUEUE, 0);
 
 	*mqd = m;
 	if (gart_addr)

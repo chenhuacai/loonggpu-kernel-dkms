@@ -34,8 +34,25 @@ static inline void inc_wptr(unsigned int *wptr, unsigned int increment_bytes,
 	unsigned int temp = *wptr + increment_bytes / sizeof(uint32_t);
 
 	WARN((temp * sizeof(uint32_t)) > buffer_size_bytes,
-	     "Runlist IB overflow");
+	     "buffer overflow");
 	*wptr = temp;
+}
+
+static void pm_calc_map_queues_size(struct packet_manager *pm,
+				unsigned int *buf_size)
+{
+	unsigned int process_count, queue_count;
+	unsigned int map_queue_size;
+
+	process_count = pm->dqm->processes_count;
+	queue_count = pm->dqm->active_queue_count;
+	map_queue_size = pm->pmf->map_queues_size;
+
+	/* calculate map-queues buffer allocation size */
+	*buf_size = (process_count * pm->pmf->map_process_size +
+		     queue_count * map_queue_size) / 4;
+
+	pr_info("Map queues buf size %d\n", *buf_size);
 }
 
 static void pm_calc_rlib_size(struct packet_manager *pm,
@@ -118,51 +135,38 @@ out:
 	return retval;
 }
 
-static int pm_create_runlist_ib(struct packet_manager *pm,
+static int pm_fill_map_queues_buffer(struct packet_manager *pm,
 				struct list_head *queues,
-				uint64_t *rl_gpu_addr,
-				size_t *rl_size_bytes)
+				uint32_t *rl_buffer,
+				uint32_t rl_buffer_size,
+				uint32_t *wptr)
 {
-	unsigned int alloc_size_bytes;
-	unsigned int *rl_buffer, rl_wptr, i;
+
+	unsigned int rl_wptr, i;
 	int retval, processes_mapped;
 	struct device_process_node *cur;
 	struct qcm_process_device *qpd;
 	struct queue *q;
 	struct kernel_queue *kq;
-	bool is_over_subscription;
 
 	rl_wptr = retval = processes_mapped = 0;
-
-	retval = pm_allocate_runlist_ib(pm, &rl_buffer, rl_gpu_addr,
-				&alloc_size_bytes, &is_over_subscription);
-	if (retval)
-		return retval;
-
-	*rl_size_bytes = alloc_size_bytes;
-	pm->ib_size_bytes = alloc_size_bytes;
-
-	pr_debug("Building runlist ib process count: %d queues count %d\n",
+	pr_debug("Building map queues buffer: process count: %d queues count %d\n",
 		pm->dqm->processes_count, pm->dqm->active_queue_count);
 
-	/* build the run list ib packet */
+	/* build packet for each process */
 	list_for_each_entry(cur, queues, list) {
 		qpd = cur->qpd;
-		/* build map process packet */
-		if (processes_mapped >= pm->dqm->processes_count) {
-			pr_debug("Not enough space left in runlist IB\n");
-			pm_release_ib(pm);
-			return -ENOMEM;
-		}
 
+		/* build process info packet */
 		retval = pm->pmf->map_process(pm, &rl_buffer[rl_wptr], qpd);
 		if (retval)
 			return retval;
 
 		processes_mapped++;
 		inc_wptr(&rl_wptr, pm->pmf->map_process_size,
-				alloc_size_bytes);
+				rl_buffer_size);
 
+		/* build packet for each kernel queue of process */
 		list_for_each_entry(kq, &qpd->priv_queue_list, list) {
 			if (!kq->queue->properties.is_active)
 				continue;
@@ -170,6 +174,7 @@ static int pm_create_runlist_ib(struct packet_manager *pm,
 			pr_debug("static_queue, mapping kernel q %d, is debug status %d\n",
 				kq->queue->queue, qpd->is_debug);
 
+			/* build map queue packet */
 			retval = pm->pmf->map_queues(pm,
 						&rl_buffer[rl_wptr],
 						kq->queue,
@@ -179,9 +184,10 @@ static int pm_create_runlist_ib(struct packet_manager *pm,
 
 			inc_wptr(&rl_wptr,
 				pm->pmf->map_queues_size,
-				alloc_size_bytes);
+				rl_buffer_size);
 		}
 
+		/* build packet for each user queue of process */
 		list_for_each_entry(q, &qpd->queues_list, list) {
 			if (!q->properties.is_active)
 				continue;
@@ -189,6 +195,7 @@ static int pm_create_runlist_ib(struct packet_manager *pm,
 			pr_debug("static_queue, mapping user queue %d, is debug status %d\n",
 				q->queue, qpd->is_debug);
 
+			/* build map queue packet */
 			retval = pm->pmf->map_queues(pm,
 						&rl_buffer[rl_wptr],
 						q,
@@ -199,11 +206,46 @@ static int pm_create_runlist_ib(struct packet_manager *pm,
 
 			inc_wptr(&rl_wptr,
 				pm->pmf->map_queues_size,
-				alloc_size_bytes);
+				rl_buffer_size);
 		}
 	}
 
-	pr_debug("Finished map process and queues to runlist\n");
+	pr_debug("Finished map process and queues to buffer\n");
+
+	for (i = 0; i < rl_buffer_size / sizeof(uint32_t); i++)
+		pr_debug("0x%2X ", rl_buffer[i]);
+	pr_debug("\n");
+
+	*wptr = rl_wptr;
+
+	return retval;
+}
+
+static int pm_create_runlist_ib(struct packet_manager *pm,
+				struct list_head *queues,
+				uint64_t *rl_gpu_addr,
+				size_t *rl_size_bytes)
+{
+	unsigned int alloc_size_bytes;
+	unsigned int *rl_buffer, rl_wptr, i;
+	int retval;
+	bool is_over_subscription;
+
+	rl_wptr = retval = 0;
+
+	retval = pm_allocate_runlist_ib(pm, &rl_buffer, rl_gpu_addr,
+				&alloc_size_bytes, &is_over_subscription);
+	if (retval)
+		return retval;
+
+	*rl_size_bytes = alloc_size_bytes;
+	pm->ib_size_bytes = alloc_size_bytes;
+
+	retval = pm_fill_map_queues_buffer(pm, queues, rl_buffer,
+						alloc_size_bytes,
+						&rl_wptr);
+	if (retval)
+		return retval;
 
 	if (is_over_subscription) {
 		if (!pm->is_over_subscription)
@@ -277,6 +319,36 @@ int pm_send_set_resources(struct packet_manager *pm,
 		kq_rollback_packet(pm->priv_queue);
 
 out:
+	mutex_unlock(&pm->lock);
+
+	return retval;
+}
+
+int pm_send_direct(struct packet_manager *pm, struct list_head *dqm_queues)
+{
+	unsigned int packet_size_4bytes, rl_wptr;
+	unsigned int *rl_buffer;
+	int retval;
+
+	pm_calc_map_queues_size(pm, &packet_size_4bytes);
+
+	mutex_lock(&pm->lock);
+	retval = kq_acquire_packet_buffer(pm->priv_queue,
+					packet_size_4bytes, &rl_buffer);
+	if (retval) {
+		mutex_unlock(&pm->lock);
+		return retval;
+	}
+
+	retval = pm_fill_map_queues_buffer(pm, dqm_queues, rl_buffer,
+						packet_size_4bytes * 4,
+						&rl_wptr);
+	if (retval) {
+		kq_rollback_packet(pm->priv_queue);
+		mutex_unlock(&pm->lock);
+		return retval;
+	}
+	kq_submit_packet(pm->priv_queue);
 	mutex_unlock(&pm->lock);
 
 	return retval;

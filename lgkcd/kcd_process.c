@@ -1148,11 +1148,13 @@ static void kcd_process_destroy_delayed(struct rcu_head *rcu)
 
 static void kcd_process_notifier_release_internal(struct kcd_process *p)
 {
+	void *mm;
+
 	cancel_delayed_work_sync(&p->eviction_work);
 	cancel_delayed_work_sync(&p->restore_work);
 
 	/* Indicate to other users that MM is no longer valid */
-	void *mm = p->mm;
+	mm = p->mm;
 	p->mm = NULL;
 	kcd_dbg_trap_disable(p);
 
