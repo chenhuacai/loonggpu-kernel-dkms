@@ -567,9 +567,9 @@ struct queue {
 };
 
 enum KCD_MQD_TYPE {
-	KCD_MQD_TYPE_HIQ = 0,		/* for hiq */
-	KCD_MQD_TYPE_CP,		/* for cp queues and diq */
+	KCD_MQD_TYPE_CP = 0,		/* for cp queues and diq */
 	KCD_MQD_TYPE_SDMA,		/* for sdma queues */
+	KCD_MQD_TYPE_HIQ,		/* for hiq */
 	KCD_MQD_TYPE_DIQ,		/* for diq */
 	KCD_MQD_TYPE_MAX
 };

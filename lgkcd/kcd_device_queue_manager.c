@@ -318,7 +318,7 @@ static int create_queue_nocpsch(struct device_queue_manager *dqm,
 				     qd->ctl_stack_size);
 	else
 		mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
-					&q->gart_mqd_addr, &q->properties);
+					&q->gart_mqd_addr, &q->properties, q->process->pasid);
 
 	if (q->properties.is_active) {
 		if (!dqm->sched_running) {
@@ -1437,7 +1437,7 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 				     qd->ctl_stack_size);
 	else
 		mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
-					&q->gart_mqd_addr, &q->properties);
+					&q->gart_mqd_addr, &q->properties, q->process->pasid);
 
 	list_add(&q->list, &qpd->queues_list);
 	qpd->queue_count++;

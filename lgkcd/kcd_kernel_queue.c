@@ -121,7 +121,8 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 	kq->mqd_mgr->init_mqd(kq->mqd_mgr, &kq->queue->mqd,
 					kq->queue->mqd_mem_obj,
 					&kq->queue->gart_mqd_addr,
-					&kq->queue->properties);
+					&kq->queue->properties,
+					kq->queue->process->pasid);
 	/* assign HIQ to HQD */
 	if (type == KCD_QUEUE_TYPE_HIQ) {
 		pr_debug("Assigning hiq to hqd\n");

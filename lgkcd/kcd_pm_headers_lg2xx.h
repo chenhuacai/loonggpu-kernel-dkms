@@ -35,7 +35,7 @@ struct pm_map_process {
 
 struct pm_map_queues {
 	uint32_t cmd32;
-	struct lg2xx_compute_mqd mqd;
+	struct lg2xx_mqd mqd;
 };
 
 struct pm_query_status {
@@ -48,7 +48,8 @@ struct pm_query_status {
 
 struct pm_unmap_queues {
 	uint32_t	cmd32;
-	uint32_t	queue_id;
+	uint32_t	filter_type;
+	uint32_t	data;
 };
 
 #endif

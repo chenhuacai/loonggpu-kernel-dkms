@@ -25,7 +25,7 @@
 #ifndef KCD_MQD_MANAGER_LG2XX_H_
 #define KCD_MQD_MANAGER_LG2XX_H_
 
-struct lg2xx_compute_mqd {
+struct lg2xx_mqd {
 	uint32_t base_addr_lo;
 	uint32_t base_addr_hi;
 	uint32_t rd_ptr_lo;
@@ -34,10 +34,9 @@ struct lg2xx_compute_mqd {
 	uint32_t wr_ptr_hi;
 	uint32_t length;
 	uint32_t status;
-	uint32_t domain_id;
-};
-
-struct lg2xx_sdma_mqd {
+	uint32_t pasid;
+	uint32_t queue_id;
+	uint32_t queue_type;
 };
 
 #endif /* KCD_MQD_MANAGER_LG2XX_H_ */

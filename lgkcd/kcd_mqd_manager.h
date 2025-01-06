@@ -73,7 +73,8 @@ struct mqd_manager {
 
 	void	(*init_mqd)(struct mqd_manager *mm, void **mqd,
 			struct kcd_mem_obj *mqd_mem_obj, uint64_t *gart_addr,
-			struct queue_properties *q);
+			struct queue_properties *q,
+			uint32_t pasid);
 
 	int	(*load_mqd)(struct mqd_manager *mm, void *mqd,
 				uint32_t pipe_id, uint32_t queue_id,

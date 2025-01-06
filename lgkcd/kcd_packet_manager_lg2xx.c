@@ -75,7 +75,7 @@ static int pm_map_queues(struct packet_manager *pm, uint32_t *buffer,
 	packet = (struct pm_map_queues *)buffer;
 
 	packet->cmd32 = LG2XX_SCMD32(LG2XX_SCMD32_OP_MAP_QUEUE, 0);
-	packet->mqd = *((struct lg2xx_compute_mqd *)q->mqd);
+	packet->mqd = *((struct lg2xx_mqd *)q->mqd);
 
 	return 0;
 }
@@ -98,12 +98,13 @@ static int pm_unmap_queues(struct packet_manager *pm, uint32_t *buffer,
 	memset(buffer, 0, sizeof(struct pm_unmap_queues));
 
 	packet->cmd32 = LG2XX_SCMD32(LG2XX_SCMD32_OP_UNMAP_QUEUE, 0);
+	packet->filter_type = filter;
 
 	switch (filter) {
 	case KCD_UNMAP_QUEUES_FILTER_BY_PASID:
+		packet->data = filter_param;
 		break;
 	case KCD_UNMAP_QUEUES_FILTER_ALL_QUEUES:
-		packet->queue_id = -1; /* unmap all queues */
 		break;
 	case KCD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES:
 		break;

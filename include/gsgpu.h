@@ -496,10 +496,10 @@ void gsgpu_fence_slab_fini(void);
 #define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)
 #define LG2XX_SCMD32_OP_NOP				0x00 /* no operation */
 #define LG2XX_SCMD32_OP_WB64				0x11 /* writeback operation */
-#define LG2XX_SCMD32_OP_MAP_QUEUE			0x83 /* map user queue, pass mqd (memory queue descriptor) to firmware */
-#define LG2XX_SCMD32_OP_UNMAP_QUEUE			0x84 /* unmap specified (by queue id) user queue */
-#define LG2XX_SCMD32_OP_DOORBELL			0x85 /* press doorbell for specified (by queue id) user queue */
-#define LG2XX_SCMD32_OP_MAP_PROCESS			0x86 /* map process */
+#define LG2XX_SCMD32_OP_MAP_PROCESS			0x83 /* map process */
+#define LG2XX_SCMD32_OP_MAP_QUEUE			0x84 /* map user queue, pass mqd (memory queue descriptor) to firmware */
+#define LG2XX_SCMD32_OP_UNMAP_QUEUE			0x85 /* unmap specified (by queue id) user queue */
+#define LG2XX_SCMD32_OP_DOORBELL			0x86 /* press doorbell for specified (by queue id) user queue */
 
 /* DRAW 0x89 */
 #define GSPKT_VM_BIND			0x8A
