@@ -26,6 +26,9 @@ struct gsgpu_bo_list_entry;
 /* PTBs (Page Table Blocks) need to be aligned to 32K */
 #define GSGPU_VM_PTB_ALIGN_SIZE   32768
 
+/* Reserve 8MB VRAM for page tables */
+#define GSGPU_VM_RESERVED_VRAM		(8ULL << 20)
+
 #define GSGPU_PTE_PRESENT	(1ULL << 0)
 #define GSGPU_PTE_HUGEPAGE	(1ULL << 1)
 #define GSGPU_PTE_EXCEPTION	(1ULL << 2)
@@ -215,6 +218,12 @@ struct gsgpu_vm {
 
 	/* Limit non-retry fault storms */
 	unsigned int		fault_credit;
+
+	/* Points to the KCD process VM info */
+	struct lgkcd_process_info *process_info;
+
+	/* List node in amdkfd_process_info.vm_list_head */
+	struct list_head	vm_list_node;
 
 	/* Valid while the PD is reserved or fenced */
 	uint64_t		pd_phys_addr;

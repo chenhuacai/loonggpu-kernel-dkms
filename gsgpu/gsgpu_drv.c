@@ -232,6 +232,14 @@ MODULE_PARM_DESC(gsgpu_using_ram, "Gpu uses memory instead vram"
 module_param_named(gsgpu_using_ram, gsgpu_using_ram, uint, 0444);
 
 
+/**
+ * DOC: no_system_mem_limit(bool)
+ * Disable system memory limit, to support multiple process shared memory
+ */
+bool no_system_mem_limit;
+module_param(no_system_mem_limit, bool, 0644);
+MODULE_PARM_DESC(no_system_mem_limit, "disable system memory limit (false = default)");
+
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},
 	{0, 0, 0}

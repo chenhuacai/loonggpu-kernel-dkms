@@ -73,6 +73,7 @@ struct gsgpu_gmc {
 	struct gsgpu_vm_fault_info 	*vm_fault_info;
 
 	const struct gsgpu_gmc_funcs	*gmc_funcs;
+	bool is_app_apu;
 };
 
 /**

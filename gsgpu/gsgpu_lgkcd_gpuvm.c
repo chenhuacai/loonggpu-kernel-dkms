@@ -28,12 +28,11 @@
 #include <drm/ttm/ttm_tt.h>
 
 #include "gsgpu_object.h"
-#include "gsgpu_gem.h"
 #include "gsgpu_vm.h"
 #include "gsgpu_lgkcd.h"
-#include "gsgpu_dma_buf.h"
+#include "gsgpu_shared.h"
 #include <uapi/linux/kcd_ioctl.h>
-#include "kcd_priv.h"
+// #include "kcd_priv.h"
 #include "kcd_smi_events.h"
 
 /* Userptr restore delay, just long enough to allow consecutive VM
@@ -93,8 +92,9 @@ static bool kcd_mem_is_attached(struct gsgpu_vm *avm,
  */
 static bool reuse_dmamap(struct gsgpu_device *adev, struct gsgpu_device *bo_adev)
 {
-	return (adev->ram_is_direct_mapped && bo_adev->ram_is_direct_mapped) ||
-			(adev->dev->iommu_group == bo_adev->dev->iommu_group);
+	return false;
+	// return (adev->ram_is_direct_mapped && bo_adev->ram_is_direct_mapped) ||
+	// 		(adev->dev->iommu_group == bo_adev->dev->iommu_group);
 }
 
 /* Set memory usage limits. Current, limits are
@@ -115,7 +115,8 @@ void gsgpu_lgkcd_gpuvm_init_mem_limits(void)
 
 	spin_lock_init(&kcd_mem_limit.mem_limit_lock);
 	kcd_mem_limit.max_system_mem_limit = mem - (mem >> 4);
-	kcd_mem_limit.max_ttm_mem_limit = ttm_tt_pages_limit() << PAGE_SHIFT;
+	kcd_mem_limit.max_ttm_mem_limit = min(GSGPU_DEFAULT_GTT_SIZE_MB << 20,
+			       (uint64_t)si.totalram * si.mem_unit * 3/4);
 	pr_debug("Kernel memory limit %lluM, TTM limit %lluM\n",
 		(kcd_mem_limit.max_system_mem_limit >> 20),
 		(kcd_mem_limit.max_ttm_mem_limit >> 20));
@@ -281,7 +282,7 @@ void gsgpu_lgkcd_release_notify(struct gsgpu_bo *bo)
 	u64 size = gsgpu_bo_size(bo);
 
 	gsgpu_lgkcd_unreserve_mem_limit(adev, size, alloc_flags,
-					  bo->xcp_id);
+					  0);
 
 	kfree(bo->kcd_bo);
 }
@@ -301,19 +302,14 @@ create_dmamap_sg_bo(struct gsgpu_device *adev,
 {
 	struct drm_gem_object *gem_obj;
 	int ret;
-	uint64_t flags = 0;
 
 	ret = gsgpu_bo_reserve(mem->bo, false);
 	if (ret)
 		return ret;
 
-	if (mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR)
-		flags |= mem->bo->flags & (GSGPU_GEM_CREATE_COHERENT |
-					GSGPU_GEM_CREATE_UNCACHED);
-
-	ret = gsgpu_gem_object_create(adev, mem->bo->tbo.base.size, 1,
-			GSGPU_GEM_DOMAIN_CPU, GSGPU_GEM_CREATE_PREEMPTIBLE | flags,
-			ttm_bo_type_sg, mem->bo->tbo.base.resv, &gem_obj, 0);
+	ret = gsgpu_gem_object_create(adev, mem->bo->gem_base.size, 1,
+			GSGPU_GEM_DOMAIN_CPU, 0,
+			ttm_bo_type_sg, mem->bo->tbo.resv, &gem_obj);
 
 	gsgpu_bo_unreserve(mem->bo);
 
@@ -337,20 +333,84 @@ create_dmamap_sg_bo(struct gsgpu_device *adev,
  * NOTE: Must be called with BO reserved i.e. bo->tbo.resv->lock held.
  */
 static int gsgpu_lgkcd_remove_eviction_fence(struct gsgpu_bo *bo,
-					struct gsgpu_lgkcd_fence *ef)
+					struct gsgpu_lgkcd_fence *ef,
+					struct gsgpu_lgkcd_fence ***ef_list,
+					unsigned int *ef_count)
 {
-	struct dma_fence *replacement;
+	struct reservation_object *resv = bo->tbo.resv;
+	struct reservation_object_list *old, *new;
+	unsigned int i, j, k;
 
-	if (!ef)
+	if (!ef && !ef_list)
 		return -EINVAL;
 
-	/* TODO: Instead of block before we should use the fence of the page
-	 * table update and TLB flush here directly.
+	if (ef_list) {
+		*ef_list = NULL;
+		*ef_count = 0;
+	}
+
+	old = reservation_object_get_list(resv);
+	if (!old)
+		return 0;
+
+	new = kmalloc(offsetof(typeof(*new), shared[old->shared_max]),
+		      GFP_KERNEL);
+	if (!new)
+		return -ENOMEM;
+
+	/* Go through all the shared fences in the resevation object and sort
+	 * the interesting ones to the end of the list.
 	 */
-	replacement = dma_fence_get_stub();
-	dma_resv_replace_fences(bo->tbo.base.resv, ef->base.context,
-				replacement, DMA_RESV_USAGE_BOOKKEEP);
-	dma_fence_put(replacement);
+	for (i = 0, j = old->shared_count, k = 0; i < old->shared_count; ++i) {
+		struct dma_fence *f;
+
+		f = rcu_dereference_protected(old->shared[i],
+					      reservation_object_held(resv));
+
+		if ((ef && f->context == ef->base.context) ||
+		    (!ef && to_gsgpu_lgkcd_fence(f)))
+			RCU_INIT_POINTER(new->shared[--j], f);
+		else
+			RCU_INIT_POINTER(new->shared[k++], f);
+	}
+	new->shared_max = old->shared_max;
+	new->shared_count = k;
+
+	if (!ef) {
+		unsigned int count = old->shared_count - j;
+
+		/* Alloc memory for count number of eviction fence pointers.
+		 * Fill the ef_list array and ef_count
+		 */
+		*ef_list = kcalloc(count, sizeof(**ef_list), GFP_KERNEL);
+		*ef_count = count;
+
+		if (!*ef_list) {
+			kfree(new);
+			return -ENOMEM;
+		}
+	}
+
+	/* Install the new fence list, seqcount provides the barriers */
+	preempt_disable();
+	write_seqcount_begin(&resv->seq);
+	RCU_INIT_POINTER(resv->fence, new);
+	write_seqcount_end(&resv->seq);
+	preempt_enable();
+
+	/* Drop the references to the removed fences or move them to ef_list */
+	for (i = j, k = 0; i < old->shared_count; ++i) {
+		struct dma_fence *f;
+
+		f = rcu_dereference_protected(new->shared[i],
+					      reservation_object_held(resv));
+		if (!ef)
+			(*ef_list)[k++] = to_gsgpu_lgkcd_fence(f);
+		else
+			dma_fence_put(f);
+	}
+	kfree_rcu(old, rcu);
+
 	return 0;
 }
 
@@ -367,7 +427,8 @@ int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo)
 	while (root->parent)
 		root = root->parent;
 
-	vm_bo = root->vm_bo;
+	vm_bo = list_first_entry(&bo->va, struct gsgpu_vm_bo_base,
+					  bo_list);
 	if (!vm_bo)
 		return 0;
 
@@ -382,12 +443,42 @@ int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo)
 	ef = container_of(dma_fence_get(&info->eviction_fence->base),
 			struct gsgpu_lgkcd_fence, base);
 
-	BUG_ON(!dma_resv_trylock(bo->tbo.base.resv));
-	ret = gsgpu_lgkcd_remove_eviction_fence(bo, ef);
-	dma_resv_unlock(bo->tbo.base.resv);
+	BUG_ON(gsgpu_bo_reserve(bo, false));
+	ret = gsgpu_lgkcd_remove_eviction_fence(bo, ef, NULL, NULL);
+	gsgpu_bo_unreserve(bo);
 
 	dma_fence_put(&ef->base);
 	return ret;
+}
+
+/* gsgpu_lgkcd_add_eviction_fence - Adds eviction fence(s) back into BO's
+ *  reservation object.
+ *
+ * @bo: [IN] Add eviction fences to this BO
+ * @ef_list: [IN] List of eviction fences to be added
+ * @ef_count: [IN] Number of fences in ef_list.
+ *
+ * NOTE: Must call gsgpu_lgkcd_add_eviction_fence before calling this
+ *  function.
+ */
+static void gsgpu_lgkcd_add_eviction_fence(struct gsgpu_bo *bo,
+				struct gsgpu_lgkcd_fence **ef_list,
+				unsigned int ef_count)
+{
+	int i;
+
+	if (!ef_list || !ef_count)
+		return;
+
+	for (i = 0; i < ef_count; i++) {
+		gsgpu_bo_fence(bo, &ef_list[i]->base, true);
+		/* Re-adding the fence takes an additional reference. Drop that
+		 * reference.
+		 */
+		dma_fence_put(&ef_list[i]->base);
+	}
+
+	kfree(ef_list);
 }
 
 static int gsgpu_lgkcd_bo_validate(struct gsgpu_bo *bo, uint32_t domain,
@@ -405,8 +496,18 @@ static int gsgpu_lgkcd_bo_validate(struct gsgpu_bo *bo, uint32_t domain,
 	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 	if (ret)
 		goto validate_fail;
-	if (wait)
-		gsgpu_bo_sync_wait(bo, GSGPU_FENCE_OWNER_KCD, false);
+	if (wait) {
+		struct gsgpu_lgkcd_fence **ef_list;
+		unsigned int ef_count;
+
+		ret = gsgpu_lgkcd_remove_eviction_fence(bo, NULL, &ef_list,
+							  &ef_count);
+		if (ret)
+			goto validate_fail;
+
+		ttm_bo_wait(&bo->tbo, false, false);
+		gsgpu_lgkcd_add_eviction_fence(bo, ef_list, ef_count);
+	}
 
 validate_fail:
 	return ret;
@@ -426,7 +527,7 @@ static int gsgpu_lgkcd_validate_vm_bo(void *_unused, struct gsgpu_bo *bo)
  */
 static int vm_validate_pt_pd_bos(struct gsgpu_vm *vm)
 {
-	struct gsgpu_bo *pd = vm->root.bo;
+	struct gsgpu_bo *pd = vm->root.base.bo;
 	struct gsgpu_device *adev = gsgpu_ttm_adev(pd->tbo.bdev);
 	int ret;
 
@@ -436,22 +537,47 @@ static int vm_validate_pt_pd_bos(struct gsgpu_vm *vm)
 		return ret;
 	}
 
-	vm->pd_phys_addr = gsgpu_gmc_pd_addr(vm->root.bo);
+	vm->pd_phys_addr = gsgpu_bo_gpu_offset(vm->root.base.bo);
+
+	if (vm->use_cpu_for_update) {
+		ret = gsgpu_bo_kmap(pd, NULL);
+		if (ret) {
+			pr_err("gsgpu: failed to kmap PD, ret=%d\n", ret);
+			return ret;
+		}
+	}
 
 	return 0;
 }
 
+static int sync_vm_fence(struct gsgpu_device *adev, struct gsgpu_sync *sync,
+			 struct dma_fence *f)
+{
+	int ret = gsgpu_sync_fence(adev, sync, f, false);
+
+	/* Sync objects can't handle multiple GPUs (contexts) updating
+	 * sync->last_vm_update. Fortunately we don't need it for
+	 * KCD's purposes, so we can just drop that fence.
+	 */
+	if (sync->last_vm_update) {
+		dma_fence_put(sync->last_vm_update);
+		sync->last_vm_update = NULL;
+	}
+
+	return ret;
+}
+
 static int vm_update_pds(struct gsgpu_vm *vm, struct gsgpu_sync *sync)
 {
-	struct gsgpu_bo *pd = vm->root.bo;
+	struct gsgpu_bo *pd = vm->root.base.bo;
 	struct gsgpu_device *adev = gsgpu_ttm_adev(pd->tbo.bdev);
 	int ret;
 
-	ret = gsgpu_vm_update_pdes(adev, vm, false);
+	ret = gsgpu_vm_update_directories(adev, vm);
 	if (ret)
 		return ret;
 
-	return gsgpu_sync_fence(sync, vm->last_update);
+	return sync_vm_fence(adev, sync, vm->last_update);
 }
 
 static uint64_t get_pte_flags(struct gsgpu_device *adev, struct kgd_mem *mem)
@@ -464,7 +590,7 @@ static uint64_t get_pte_flags(struct gsgpu_device *adev, struct kgd_mem *mem)
 	if (mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE)
 		mapping_flags |= GSGPU_VM_PAGE_EXECUTABLE;
 
-	return gsgpu_gem_va_map_flags(adev, mapping_flags);
+	return gsgpu_gmc_get_pte_flags(adev, mapping_flags);
 }
 
 /**
@@ -1844,7 +1970,8 @@ int gsgpu_lgkcd_gpuvm_free_memory_of_gpu(
 	 * attached
 	 */
 	gsgpu_lgkcd_remove_eviction_fence(mem->bo,
-					process_info->eviction_fence);
+					process_info->eviction_fence,
+					NULL, NULL);
 	pr_debug("Release VA 0x%llx - 0x%llx\n", mem->va,
 		mem->va + bo_size * (1 + mem->aql_queue));
 
@@ -2076,7 +2203,8 @@ int gsgpu_lgkcd_gpuvm_unmap_memory_from_gpu(
 	    !gsgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm) &&
 	    !mem->bo->tbo.pin_count)
 		gsgpu_lgkcd_remove_eviction_fence(mem->bo,
-						process_info->eviction_fence);
+						process_info->eviction_fence,
+						NULL, NULL);
 
 unreserve_out:
 	unreserve_bo_and_vms(&ctx, false, false);
@@ -2133,7 +2261,7 @@ int gsgpu_lgkcd_map_gtt_bo_to_gart(struct gsgpu_device *adev, struct gsgpu_bo *b
 	}
 
 	gsgpu_lgkcd_remove_eviction_fence(
-		bo, bo->vm_bo->vm->process_info->eviction_fence);
+		bo, bo->vm_bo->vm->process_info->eviction_fence, NULL, NULL);
 
 	gsgpu_bo_unreserve(bo);
 
@@ -2195,7 +2323,7 @@ int gsgpu_lgkcd_gpuvm_map_gtt_bo_to_kernel(struct kgd_mem *mem,
 	}
 
 	gsgpu_lgkcd_remove_eviction_fence(
-		bo, mem->process_info->eviction_fence);
+		bo, mem->process_info->eviction_fence, NULL, NULL);
 
 	if (size)
 		*size = gsgpu_bo_size(bo);
@@ -2341,7 +2469,7 @@ out:
  * restore, where we get updated page addresses. This function only
  * ensures that GPU access to the BO is stopped.
  */
-int gsgpu_lgkcd_evict_userptr(struct mmu_interval_notifier *mni,
+int gsgpu_lgkcd_evict_userptr(void *mni,
 				unsigned long cur_seq, struct kgd_mem *mem)
 {
 	struct lgkcd_process_info *process_info = mem->process_info;
@@ -2955,7 +3083,7 @@ int gsgpu_lgkcd_remove_gws_from_process(void *info, void *mem)
 		return ret;
 	}
 	gsgpu_lgkcd_remove_eviction_fence(gws_bo,
-			process_info->eviction_fence);
+			process_info->eviction_fence, NULL, NULL);
 	gsgpu_bo_unreserve(gws_bo);
 	gsgpu_sync_free(&kgd_mem->sync);
 	gsgpu_bo_unref(&gws_bo);
