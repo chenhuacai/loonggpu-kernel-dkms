@@ -870,9 +870,6 @@ struct gsgpu_gfx {
 	struct gsgpu_ring		gfx_ring[GSGPU_MAX_GFX_RINGS];
 	unsigned			num_gfx_rings;
 	struct gsgpu_irq_src		eop_irq;
-	struct gsgpu_irq_src		priv_reg_irq;
-	struct gsgpu_irq_src		priv_inst_irq;
-	struct gsgpu_irq_src		cp_ecc_error_irq;
 
 	/* gfx status */
 	uint32_t			gfx_current_status;

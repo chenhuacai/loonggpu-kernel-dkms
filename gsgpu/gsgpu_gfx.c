@@ -250,18 +250,6 @@ static int gfx_sw_init(void *handle)
 	if (r)
 		return r;
 
-	/* Privileged reg */
-	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, GSGPU_SRCID_CP_PRIV_REG_FAULT,
-			      &adev->gfx.priv_reg_irq);
-	if (r)
-		return r;
-
-	/* Privileged inst */
-	r = gsgpu_irq_add_id(adev, GSGPU_IH_CLIENTID_LEGACY, GSGPU_SRCID_CP_PRIV_INSTR_FAULT,
-			      &adev->gfx.priv_inst_irq);
-	if (r)
-		return r;
-
 	adev->gfx.gfx_current_status = GSGPU_GFX_NORMAL_MODE;
 
 	/* set up the gfx ring */
@@ -431,11 +419,6 @@ static int gfx_hw_init(void *handle)
 
 static int gfx_hw_fini(void *handle)
 {
-	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
-
-	gsgpu_irq_put(adev, &adev->gfx.priv_reg_irq, 0);
-	gsgpu_irq_put(adev, &adev->gfx.priv_inst_irq, 0);
-
 	return 0;
 }
 
@@ -514,17 +497,6 @@ static int gfx_early_init(void *handle)
 
 static int gfx_late_init(void *handle)
 {
-	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
-	int r;
-
-	r = gsgpu_irq_get(adev, &adev->gfx.priv_reg_irq, 0);
-	if (r)
-		return r;
-
-	r = gsgpu_irq_get(adev, &adev->gfx.priv_inst_irq, 0);
-	if (r)
-		return r;
-
 	return 0;
 }
 
@@ -630,18 +602,6 @@ static void gfx_ring_emit_vm_flush(struct gsgpu_ring *ring,
 	gsgpu_gmc_emit_flush_gpu_tlb(ring, vmid, pd_addr);
 }
 
-static void gfx_ring_emit_rreg(struct gsgpu_ring *ring, uint32_t reg)
-{
-	struct gsgpu_device *adev = ring->adev;
-
-	gsgpu_ring_write(ring, GSPKT(GSPKT_READ, 3) | READ_SRC_SEL(0) | WRITE_DST_SEL(1) | WRITE_WAIT);
-	gsgpu_ring_write(ring, reg);
-	gsgpu_ring_write(ring, lower_32_bits(adev->wb.gpu_addr +
-				adev->reg_val_offs * 4));
-	gsgpu_ring_write(ring, upper_32_bits(adev->wb.gpu_addr +
-				adev->reg_val_offs * 4));
-}
-
 static void gfx_ring_emit_wreg(struct gsgpu_ring *ring, uint32_t reg,
 				  uint32_t val)
 {
@@ -659,24 +619,6 @@ static void gfx_ring_emit_wreg(struct gsgpu_ring *ring, uint32_t reg,
 static void gfx_set_gfx_eop_interrupt_state(struct gsgpu_device *adev,
 						 enum gsgpu_interrupt_state state)
 {
-}
-
-static int gfx_set_priv_reg_fault_state(struct gsgpu_device *adev,
-					     struct gsgpu_irq_src *source,
-					     unsigned type,
-					     enum gsgpu_interrupt_state state)
-{
-
-	return 0;
-}
-
-static int gfx_set_priv_inst_fault_state(struct gsgpu_device *adev,
-					      struct gsgpu_irq_src *source,
-					      unsigned type,
-					      enum gsgpu_interrupt_state state)
-{
-
-	return 0;
 }
 
 static int gfx_set_eop_interrupt_state(struct gsgpu_device *adev,
@@ -708,24 +650,6 @@ static int gfx_eop_irq(struct gsgpu_device *adev,
 	case 2:
 		break;
 	}
-	return 0;
-}
-
-static int gfx_priv_reg_irq(struct gsgpu_device *adev,
-				 struct gsgpu_irq_src *source,
-				 struct gsgpu_iv_entry *entry)
-{
-	DRM_ERROR("Illegal register access in command stream\n");
-	schedule_work(&adev->reset_work);
-	return 0;
-}
-
-static int gfx_priv_inst_irq(struct gsgpu_device *adev,
-				  struct gsgpu_irq_src *source,
-				  struct gsgpu_iv_entry *entry)
-{
-	DRM_ERROR("Illegal instruction in command stream\n");
-	schedule_work(&adev->reset_work);
 	return 0;
 }
 
@@ -795,26 +719,10 @@ static const struct gsgpu_irq_src_funcs gfx_eop_irq_funcs = {
 	.process = gfx_eop_irq,
 };
 
-static const struct gsgpu_irq_src_funcs gfx_priv_reg_irq_funcs = {
-	.set = gfx_set_priv_reg_fault_state,
-	.process = gfx_priv_reg_irq,
-};
-
-static const struct gsgpu_irq_src_funcs gfx_priv_inst_irq_funcs = {
-	.set = gfx_set_priv_inst_fault_state,
-	.process = gfx_priv_inst_irq,
-};
-
 static void gfx_set_irq_funcs(struct gsgpu_device *adev)
 {
 	adev->gfx.eop_irq.num_types = GSGPU_CP_IRQ_LAST;
 	adev->gfx.eop_irq.funcs = &gfx_eop_irq_funcs;
-
-	adev->gfx.priv_reg_irq.num_types = 1;
-	adev->gfx.priv_reg_irq.funcs = &gfx_priv_reg_irq_funcs;
-
-	adev->gfx.priv_inst_irq.num_types = 1;
-	adev->gfx.priv_inst_irq.funcs = &gfx_priv_inst_irq_funcs;
 }
 
 const struct gsgpu_ip_block_version gfx_ip_block = {
