@@ -5,6 +5,7 @@
  */
 enum gsgpu_family_type {
 	CHIP_LG100 = 0,
+	CHIP_LG200,
 };
 
 #endif /*__GSGPU_FAMILY_TYPE_H__ */

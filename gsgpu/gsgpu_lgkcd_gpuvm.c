@@ -33,6 +33,7 @@
 #include "gsgpu_shared.h"
 #include "kcd_ioctl.h"
 #include "../lgkcd/kcd_smi_events.h"
+#include "gsgpu_helper.h"
 
 /* Userptr restore delay, just long enough to allow consecutive VM
  * changes to accumulate
@@ -890,7 +891,7 @@ kcd_mem_dmaunmap_attachment(struct kgd_mem *mem,
 static int kcd_mem_export_dmabuf(struct kgd_mem *mem)
 {
 	if (!mem->dmabuf) {
-		struct dma_buf *ret = gsgpu_gem_prime_export(
+		struct dma_buf *ret = lg_gsgpu_gem_prime_export(
 			adev_to_drm(gsgpu_ttm_adev(mem->bo->tbo.bdev)),
 			&mem->bo->gem_base,
 			mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?

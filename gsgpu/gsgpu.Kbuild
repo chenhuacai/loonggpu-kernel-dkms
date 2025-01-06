@@ -8,13 +8,16 @@
 
 include $(src)/gsgpu/gsgpu-sources.Kbuild
 include $(src)/gsgpu-bridge/gsgpu-bridge.Kbuild
+include $(src)/lgkcd/lgkcd.Kbuild
 
 GSGPU_OBJECTS = $(patsubst %.c,%.o,$(GSGPU_SOURCES))
 GSGPU_BRIDGE_OBJECTS = $(patsubst %.c,%.o,$(GSGPU_BRIDGE_SOURCES))
+LGKCD_OBJECTS = $(patsubst %.c,%.o,$(LGKCD_SOURCES))
 
 obj-m += loonggpu.o
 loonggpu-y := $(GSGPU_OBJECTS)
 loonggpu-y += $(GSGPU_BRIDGE_OBJECTS)
+loonggpu-y += $(LGKCD_OBJECTS)
 
 GSGPU_KO = gsgpu/loonggpu.ko
 
@@ -56,6 +59,7 @@ $(obj)/$(GSGPU_INTERFACE): $(addprefix $(obj)/,$(GSGPU_OBJECTS))
 #
 LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_OBJECTS)
 LG_OBJECTS_DEPEND_ON_CONFTEST += $(GSGPU_BRIDGE_OBJECTS)
+LG_OBJECTS_DEPEND_ON_CONFTEST += $(LGKCD_OBJECTS)
 
 LG_CONFTEST_TYPE_COMPILE_TESTS += mm_struct_has_mmap_lock
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_prime_flag_present

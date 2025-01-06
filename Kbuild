@@ -72,6 +72,7 @@ EXTRA_CFLAGS += -I$(src)/
 EXTRA_CFLAGS += -I$(src)/include
 EXTRA_CFLAGS += -I$(src)/common/inc
 EXTRA_CFLAGS += -I$(src)/gsgpu-bridge/
+EXTRA_CFLAGS += -I$(src)/lgkcd/
 EXTRA_CFLAGS += -Wall $(DEFINES) $(INCLUDES) -Wno-cast-qual -Wno-error -Wno-format-extra-args
 EXTRA_CFLAGS += -D__KERNEL__ -DMODULE -DNVRM
 EXTRA_CFLAGS += -DLG_VERSION_STRING=\"2024.01.16\"

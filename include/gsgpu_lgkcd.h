@@ -37,6 +37,7 @@
 #include "gsgpu_sync.h"
 #include "gsgpu_vm.h"
 
+#define CONFIG_VDD_LOONGSON	1
 #define MAX_XCP 1
 
 extern uint64_t gsgpu_lgkcd_total_mem_size;

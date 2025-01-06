@@ -2126,7 +2126,7 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 		break;
 
 	default:
-		WARN(1, "Unexpected ASIC family %u",
+		pr_info("Unexpected ASIC family %u",
 			     dev->adev->family_type);
 		goto out_free;
 	}

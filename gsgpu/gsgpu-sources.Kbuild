@@ -59,3 +59,7 @@ GSGPU_SOURCES += gsgpu/gsgpu_zip.c
 GSGPU_SOURCES += gsgpu/gsgpu_zip_meta.c
 GSGPU_SOURCES += gsgpu/gsgpu_ttm_helper.c
 GSGPU_SOURCES += gsgpu/gsgpu_helper.c
+GSGPU_SOURCES += gsgpu/gsgpu_lgkcd.c
+GSGPU_SOURCES += gsgpu/gsgpu_lgkcd_fence.c
+GSGPU_SOURCES += gsgpu/gsgpu_lgkcd_gfx_lg2xx.c
+GSGPU_SOURCES += gsgpu/gsgpu_lgkcd_gpuvm.c
