@@ -20,8 +20,8 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-#include "amdgpu.h"
-#include "amdgpu_amdkfd.h"
+#include "gsgpu.h"
+#include "gsgpu_lgkcd.h"
 #include "cikd.h"
 #include "cik_sdma.h"
 #include "gfx_v7_0.h"
@@ -45,7 +45,7 @@ enum {
 	MAX_WATCH_ADDRESSES = 4
 };
 
-static void lock_srbm(struct amdgpu_device *adev, uint32_t mec, uint32_t pipe,
+static void lock_srbm(struct gsgpu_device *adev, uint32_t mec, uint32_t pipe,
 			uint32_t queue, uint32_t vmid)
 {
 	uint32_t value = PIPEID(pipe) | MEID(mec) | VMID(vmid) | QUEUEID(queue);
@@ -54,13 +54,13 @@ static void lock_srbm(struct amdgpu_device *adev, uint32_t mec, uint32_t pipe,
 	WREG32(mmSRBM_GFX_CNTL, value);
 }
 
-static void unlock_srbm(struct amdgpu_device *adev)
+static void unlock_srbm(struct gsgpu_device *adev)
 {
 	WREG32(mmSRBM_GFX_CNTL, 0);
 	mutex_unlock(&adev->srbm_mutex);
 }
 
-static void acquire_queue(struct amdgpu_device *adev, uint32_t pipe_id,
+static void acquire_queue(struct gsgpu_device *adev, uint32_t pipe_id,
 				uint32_t queue_id)
 {
 	uint32_t mec = (pipe_id / adev->gfx.mec.num_pipe_per_mec) + 1;
@@ -69,12 +69,12 @@ static void acquire_queue(struct amdgpu_device *adev, uint32_t pipe_id,
 	lock_srbm(adev, mec, pipe, queue_id, 0);
 }
 
-static void release_queue(struct amdgpu_device *adev)
+static void release_queue(struct gsgpu_device *adev)
 {
 	unlock_srbm(adev);
 }
 
-static void kgd_program_sh_mem_settings(struct amdgpu_device *adev, uint32_t vmid,
+static void kgd_program_sh_mem_settings(struct gsgpu_device *adev, uint32_t vmid,
 					uint32_t sh_mem_config,
 					uint32_t sh_mem_ape1_base,
 					uint32_t sh_mem_ape1_limit,
@@ -90,7 +90,7 @@ static void kgd_program_sh_mem_settings(struct amdgpu_device *adev, uint32_t vmi
 	unlock_srbm(adev);
 }
 
-static int kgd_set_pasid_vmid_mapping(struct amdgpu_device *adev, u32 pasid,
+static int kgd_set_pasid_vmid_mapping(struct gsgpu_device *adev, u32 pasid,
 					unsigned int vmid, uint32_t inst)
 {
 	/*
@@ -114,7 +114,7 @@ static int kgd_set_pasid_vmid_mapping(struct amdgpu_device *adev, u32 pasid,
 	return 0;
 }
 
-static int kgd_init_interrupts(struct amdgpu_device *adev, uint32_t pipe_id,
+static int kgd_init_interrupts(struct gsgpu_device *adev, uint32_t pipe_id,
 				uint32_t inst)
 {
 	uint32_t mec;
@@ -138,7 +138,7 @@ static inline uint32_t get_sdma_rlc_reg_offset(struct cik_sdma_rlc_registers *m)
 	uint32_t retval;
 
 	retval = m->sdma_engine_id * SDMA1_REGISTER_OFFSET +
-			m->sdma_queue_id * KFD_CIK_SDMA_QUEUE_OFFSET;
+			m->sdma_queue_id * KCD_CIK_SDMA_QUEUE_OFFSET;
 
 	pr_debug("RLC register offset for SDMA%d RLC%d: 0x%x\n",
 			m->sdma_engine_id, m->sdma_queue_id, retval);
@@ -156,7 +156,7 @@ static inline struct cik_sdma_rlc_registers *get_sdma_mqd(void *mqd)
 	return (struct cik_sdma_rlc_registers *)mqd;
 }
 
-static int kgd_hqd_load(struct amdgpu_device *adev, void *mqd,
+static int kgd_hqd_load(struct gsgpu_device *adev, void *mqd,
 			uint32_t pipe_id, uint32_t queue_id,
 			uint32_t __user *wptr, uint32_t wptr_shift,
 			uint32_t wptr_mask, struct mm_struct *mm, uint32_t inst)
@@ -201,7 +201,7 @@ static int kgd_hqd_load(struct amdgpu_device *adev, void *mqd,
 	return 0;
 }
 
-static int kgd_hqd_dump(struct amdgpu_device *adev,
+static int kgd_hqd_dump(struct gsgpu_device *adev,
 			uint32_t pipe_id, uint32_t queue_id,
 			uint32_t (**dump)[2], uint32_t *n_regs, uint32_t inst)
 {
@@ -236,7 +236,7 @@ static int kgd_hqd_dump(struct amdgpu_device *adev,
 	return 0;
 }
 
-static int kgd_hqd_sdma_load(struct amdgpu_device *adev, void *mqd,
+static int kgd_hqd_sdma_load(struct gsgpu_device *adev, void *mqd,
 			     uint32_t __user *wptr, struct mm_struct *mm)
 {
 	struct cik_sdma_rlc_registers *m;
@@ -291,12 +291,12 @@ static int kgd_hqd_sdma_load(struct amdgpu_device *adev, void *mqd,
 	return 0;
 }
 
-static int kgd_hqd_sdma_dump(struct amdgpu_device *adev,
+static int kgd_hqd_sdma_dump(struct gsgpu_device *adev,
 			     uint32_t engine_id, uint32_t queue_id,
 			     uint32_t (**dump)[2], uint32_t *n_regs)
 {
 	uint32_t sdma_offset = engine_id * SDMA1_REGISTER_OFFSET +
-		queue_id * KFD_CIK_SDMA_QUEUE_OFFSET;
+		queue_id * KCD_CIK_SDMA_QUEUE_OFFSET;
 	uint32_t i = 0, reg;
 #undef HQD_N_REGS
 #define HQD_N_REGS (19+4)
@@ -317,7 +317,7 @@ static int kgd_hqd_sdma_dump(struct amdgpu_device *adev,
 	return 0;
 }
 
-static bool kgd_hqd_is_occupied(struct amdgpu_device *adev,
+static bool kgd_hqd_is_occupied(struct gsgpu_device *adev,
 				uint64_t queue_address, uint32_t pipe_id,
 				uint32_t queue_id, uint32_t inst)
 {
@@ -339,7 +339,7 @@ static bool kgd_hqd_is_occupied(struct amdgpu_device *adev,
 	return retval;
 }
 
-static bool kgd_hqd_sdma_is_occupied(struct amdgpu_device *adev, void *mqd)
+static bool kgd_hqd_sdma_is_occupied(struct gsgpu_device *adev, void *mqd)
 {
 	struct cik_sdma_rlc_registers *m;
 	uint32_t sdma_rlc_reg_offset;
@@ -356,8 +356,8 @@ static bool kgd_hqd_sdma_is_occupied(struct amdgpu_device *adev, void *mqd)
 	return false;
 }
 
-static int kgd_hqd_destroy(struct amdgpu_device *adev, void *mqd,
-				enum kfd_preempt_type reset_type,
+static int kgd_hqd_destroy(struct gsgpu_device *adev, void *mqd,
+				enum kcd_preempt_type reset_type,
 				unsigned int utimeout, uint32_t pipe_id,
 				uint32_t queue_id, uint32_t inst)
 {
@@ -366,17 +366,17 @@ static int kgd_hqd_destroy(struct amdgpu_device *adev, void *mqd,
 	unsigned long flags, end_jiffies;
 	int retry;
 
-	if (amdgpu_in_reset(adev))
+	if (gsgpu_in_reset(adev))
 		return -EIO;
 
 	acquire_queue(adev, pipe_id, queue_id);
 	WREG32(mmCP_HQD_PQ_DOORBELL_CONTROL, 0);
 
 	switch (reset_type) {
-	case KFD_PREEMPT_TYPE_WAVEFRONT_DRAIN:
+	case KCD_PREEMPT_TYPE_WAVEFRONT_DRAIN:
 		type = DRAIN_PIPE;
 		break;
-	case KFD_PREEMPT_TYPE_WAVEFRONT_RESET:
+	case KCD_PREEMPT_TYPE_WAVEFRONT_RESET:
 		type = RESET_WAVES;
 		break;
 	default:
@@ -457,7 +457,7 @@ loop:
 	return 0;
 }
 
-static int kgd_hqd_sdma_destroy(struct amdgpu_device *adev, void *mqd,
+static int kgd_hqd_sdma_destroy(struct gsgpu_device *adev, void *mqd,
 				unsigned int utimeout)
 {
 	struct cik_sdma_rlc_registers *m;
@@ -493,7 +493,7 @@ static int kgd_hqd_sdma_destroy(struct amdgpu_device *adev, void *mqd,
 	return 0;
 }
 
-static int kgd_wave_control_execute(struct amdgpu_device *adev,
+static int kgd_wave_control_execute(struct gsgpu_device *adev,
 					uint32_t gfx_index_val,
 					uint32_t sq_cmd, uint32_t inst)
 {
@@ -517,7 +517,7 @@ static int kgd_wave_control_execute(struct amdgpu_device *adev,
 	return 0;
 }
 
-static bool get_atc_vmid_pasid_mapping_info(struct amdgpu_device *adev,
+static bool get_atc_vmid_pasid_mapping_info(struct gsgpu_device *adev,
 					uint8_t vmid, uint16_t *p_pasid)
 {
 	uint32_t value;
@@ -528,7 +528,7 @@ static bool get_atc_vmid_pasid_mapping_info(struct amdgpu_device *adev,
 	return !!(value & ATC_VMID0_PASID_MAPPING__VALID_MASK);
 }
 
-static void set_scratch_backing_va(struct amdgpu_device *adev,
+static void set_scratch_backing_va(struct gsgpu_device *adev,
 					uint64_t va, uint32_t vmid)
 {
 	lock_srbm(adev, 0, 0, 0, vmid);
@@ -536,10 +536,10 @@ static void set_scratch_backing_va(struct amdgpu_device *adev,
 	unlock_srbm(adev);
 }
 
-static void set_vm_context_page_table_base(struct amdgpu_device *adev,
+static void set_vm_context_page_table_base(struct gsgpu_device *adev,
 			uint32_t vmid, uint64_t page_table_base)
 {
-	if (!amdgpu_amdkfd_is_kfd_vmid(adev, vmid)) {
+	if (!gsgpu_lgkcd_is_kcd_vmid(adev, vmid)) {
 		pr_err("trying to set page table base for wrong VMID\n");
 		return;
 	}
@@ -550,18 +550,18 @@ static void set_vm_context_page_table_base(struct amdgpu_device *adev,
  /**
   * read_vmid_from_vmfault_reg - read vmid from register
   *
-  * adev: amdgpu_device pointer
+  * adev: gsgpu_device pointer
   * @vmid: vmid pointer
   * read vmid from register (CIK).
   */
-static uint32_t read_vmid_from_vmfault_reg(struct amdgpu_device *adev)
+static uint32_t read_vmid_from_vmfault_reg(struct gsgpu_device *adev)
 {
 	uint32_t status = RREG32(mmVM_CONTEXT1_PROTECTION_FAULT_STATUS);
 
 	return REG_GET_FIELD(status, VM_CONTEXT1_PROTECTION_FAULT_STATUS, VMID);
 }
 
-const struct kfd2kgd_calls gfx_v7_kfd2kgd = {
+const struct kcd2kgd_calls gfx_v7_kcd2kgd = {
 	.program_sh_mem_settings = kgd_program_sh_mem_settings,
 	.set_pasid_vmid_mapping = kgd_set_pasid_vmid_mapping,
 	.init_interrupts = kgd_init_interrupts,

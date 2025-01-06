@@ -13,7 +13,7 @@
 /* some special values for the owner field */
 #define GSGPU_FENCE_OWNER_UNDEFINED	((void *)0ul)
 #define GSGPU_FENCE_OWNER_VM		((void *)1ul)
-#define GSGPU_FENCE_OWNER_KFD		((void *)2ul)
+#define GSGPU_FENCE_OWNER_KCD		((void *)2ul)
 
 #define GSGPU_FENCE_FLAG_64BIT         (1 << 0)
 #define GSGPU_FENCE_FLAG_INT           (1 << 1)

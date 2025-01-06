@@ -21,88 +21,88 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-#include "amdgpu_amdkfd.h"
-#include "amd_pcie.h"
-#include "amd_shared.h"
+#include "gsgpu_lgkcd.h"
+#include "loongson_pcie.h"
+#include "loongson_shared.h"
 
-#include "amdgpu.h"
-#include "amdgpu_gfx.h"
-#include "amdgpu_dma_buf.h"
+#include "gsgpu.h"
+#include "gsgpu_gfx.h"
+#include "gsgpu_dma_buf.h"
 #include <linux/module.h>
 #include <linux/dma-buf.h>
-#include "amdgpu_xgmi.h"
-#include <uapi/linux/kfd_ioctl.h>
-#include "amdgpu_ras.h"
-#include "amdgpu_umc.h"
-#include "amdgpu_reset.h"
+#include "gsgpu_xgmi.h"
+#include <uapi/linux/kcd_ioctl.h>
+#include "gsgpu_ras.h"
+#include "gsgpu_umc.h"
+#include "gsgpu_reset.h"
 
 /* Total memory size in system memory and all GPU VRAM. Used to
  * estimate worst case amount of memory to reserve for page tables
  */
-uint64_t amdgpu_amdkfd_total_mem_size;
+uint64_t gsgpu_lgkcd_total_mem_size;
 
-static bool kfd_initialized;
+static bool kcd_initialized;
 
-int amdgpu_amdkfd_init(void)
+int gsgpu_lgkcd_init(void)
 {
 	struct sysinfo si;
 	int ret;
 
 	si_meminfo(&si);
-	amdgpu_amdkfd_total_mem_size = si.freeram - si.freehigh;
-	amdgpu_amdkfd_total_mem_size *= si.mem_unit;
+	gsgpu_lgkcd_total_mem_size = si.freeram - si.freehigh;
+	gsgpu_lgkcd_total_mem_size *= si.mem_unit;
 
-	ret = kgd2kfd_init();
-	kfd_initialized = !ret;
+	ret = kgd2kcd_init();
+	kcd_initialized = !ret;
 
 	return ret;
 }
 
-void amdgpu_amdkfd_fini(void)
+void gsgpu_lgkcd_fini(void)
 {
-	if (kfd_initialized) {
-		kgd2kfd_exit();
-		kfd_initialized = false;
+	if (kcd_initialized) {
+		kgd2kcd_exit();
+		kcd_initialized = false;
 	}
 }
 
-void amdgpu_amdkfd_device_probe(struct amdgpu_device *adev)
+void gsgpu_lgkcd_device_probe(struct gsgpu_device *adev)
 {
-	bool vf = amdgpu_sriov_vf(adev);
+	bool vf = gsgpu_sriov_vf(adev);
 
-	if (!kfd_initialized)
+	if (!kcd_initialized)
 		return;
 
-	adev->kfd.dev = kgd2kfd_probe(adev, vf);
+	adev->kcd.dev = kgd2kcd_probe(adev, vf);
 }
 
 /**
- * amdgpu_doorbell_get_kfd_info - Report doorbell configuration required to
- *                                setup amdkfd
+ * gsgpu_doorbell_get_kcd_info - Report doorbell configuration required to
+ *                                setup lgkcd
  *
- * @adev: amdgpu_device pointer
+ * @adev: gsgpu_device pointer
  * @aperture_base: output returning doorbell aperture base physical address
  * @aperture_size: output returning doorbell aperture size in bytes
- * @start_offset: output returning # of doorbell bytes reserved for amdgpu.
+ * @start_offset: output returning # of doorbell bytes reserved for gsgpu.
  *
- * amdgpu and amdkfd share the doorbell aperture. amdgpu sets it up,
- * takes doorbells required for its own rings and reports the setup to amdkfd.
- * amdgpu reserved doorbells are at the start of the doorbell aperture.
+ * gsgpu and lgkcd share the doorbell aperture. gsgpu sets it up,
+ * takes doorbells required for its own rings and reports the setup to lgkcd.
+ * gsgpu reserved doorbells are at the start of the doorbell aperture.
  */
-static void amdgpu_doorbell_get_kfd_info(struct amdgpu_device *adev,
+static void gsgpu_doorbell_get_kcd_info(struct gsgpu_device *adev,
 					 phys_addr_t *aperture_base,
 					 size_t *aperture_size,
 					 size_t *start_offset)
 {
 	/*
-	 * The first num_kernel_doorbells are used by amdgpu.
-	 * amdkfd takes whatever's left in the aperture.
+	 * The first num_kernel_doorbells are used by gsgpu.
+	 * lgkcd takes whatever's left in the aperture.
 	 */
 	if (adev->enable_mes) {
 		/*
 		 * With MES enabled, we only need to initialize
 		 * the base address. The size and offset are
-		 * not initialized as AMDGPU manages the whole
+		 * not initialized as GSGPU manages the whole
 		 * doorbell space.
 		 */
 		*aperture_base = adev->doorbell.base;
@@ -121,39 +121,39 @@ static void amdgpu_doorbell_get_kfd_info(struct amdgpu_device *adev,
 }
 
 
-static void amdgpu_amdkfd_reset_work(struct work_struct *work)
+static void gsgpu_lgkcd_reset_work(struct work_struct *work)
 {
-	struct amdgpu_device *adev = container_of(work, struct amdgpu_device,
-						  kfd.reset_work);
+	struct gsgpu_device *adev = container_of(work, struct gsgpu_device,
+						  kcd.reset_work);
 
-	struct amdgpu_reset_context reset_context;
+	struct gsgpu_reset_context reset_context;
 
 	memset(&reset_context, 0, sizeof(reset_context));
 
-	reset_context.method = AMD_RESET_METHOD_NONE;
+	reset_context.method = LOONGSON_RESET_METHOD_NONE;
 	reset_context.reset_req_dev = adev;
-	clear_bit(AMDGPU_NEED_FULL_RESET, &reset_context.flags);
+	clear_bit(GSGPU_NEED_FULL_RESET, &reset_context.flags);
 
-	amdgpu_device_gpu_recover(adev, NULL, &reset_context);
+	gsgpu_device_gpu_recover(adev, NULL, &reset_context);
 }
 
-void amdgpu_amdkfd_device_init(struct amdgpu_device *adev)
+void gsgpu_lgkcd_device_init(struct gsgpu_device *adev)
 {
 	int i;
 	int last_valid_bit;
 
-	amdgpu_amdkfd_gpuvm_init_mem_limits();
+	gsgpu_lgkcd_gpuvm_init_mem_limits();
 
-	if (adev->kfd.dev) {
-		struct kgd2kfd_shared_resources gpu_resources = {
+	if (adev->kcd.dev) {
+		struct kgd2kcd_shared_resources gpu_resources = {
 			.compute_vmid_bitmap =
-				((1 << AMDGPU_NUM_VMID) - 1) -
-				((1 << adev->vm_manager.first_kfd_vmid) - 1),
+				((1 << GSGPU_NUM_VMID) - 1) -
+				((1 << adev->vm_manager.first_kcd_vmid) - 1),
 			.num_pipe_per_mec = adev->gfx.mec.num_pipe_per_mec,
 			.num_queue_per_pipe = adev->gfx.mec.num_queue_per_pipe,
 			.gpuvm_size = min(adev->vm_manager.max_pfn
-					  << AMDGPU_GPU_PAGE_SHIFT,
-					  AMDGPU_GMC_HOLE_START),
+					  << GSGPU_GPU_PAGE_SHIFT,
+					  GSGPU_GMC_HOLE_START),
 			.drm_render_minor = adev_to_drm(adev)->render->index,
 			.sdma_doorbell_idx = adev->doorbell_index.sdma_engine,
 			.enable_mes = adev->enable_mes,
@@ -175,7 +175,7 @@ void amdgpu_amdkfd_device_init(struct amdgpu_device *adev)
 		for (i = last_valid_bit; i < KGD_MAX_QUEUES; ++i)
 			clear_bit(i, gpu_resources.cp_queue_bitmap);
 
-		amdgpu_doorbell_get_kfd_info(adev,
+		gsgpu_doorbell_get_kcd_info(adev,
 				&gpu_resources.doorbell_physical_address,
 				&gpu_resources.doorbell_aperture_size,
 				&gpu_resources.doorbell_start_offset);
@@ -195,178 +195,178 @@ void amdgpu_amdkfd_device_init(struct amdgpu_device *adev)
 					adev->doorbell_index.last_non_cp;
 		}
 
-		adev->kfd.init_complete = kgd2kfd_device_init(adev->kfd.dev,
+		adev->kcd.init_complete = kgd2kcd_device_init(adev->kcd.dev,
 							&gpu_resources);
 
-		amdgpu_amdkfd_total_mem_size += adev->gmc.real_vram_size;
+		gsgpu_lgkcd_total_mem_size += adev->gmc.real_vram_size;
 
-		INIT_WORK(&adev->kfd.reset_work, amdgpu_amdkfd_reset_work);
+		INIT_WORK(&adev->kcd.reset_work, gsgpu_lgkcd_reset_work);
 	}
 }
 
-void amdgpu_amdkfd_device_fini_sw(struct amdgpu_device *adev)
+void gsgpu_lgkcd_device_fini_sw(struct gsgpu_device *adev)
 {
-	if (adev->kfd.dev) {
-		kgd2kfd_device_exit(adev->kfd.dev);
-		adev->kfd.dev = NULL;
-		amdgpu_amdkfd_total_mem_size -= adev->gmc.real_vram_size;
+	if (adev->kcd.dev) {
+		kgd2kcd_device_exit(adev->kcd.dev);
+		adev->kcd.dev = NULL;
+		gsgpu_lgkcd_total_mem_size -= adev->gmc.real_vram_size;
 	}
 }
 
-void amdgpu_amdkfd_interrupt(struct amdgpu_device *adev,
+void gsgpu_lgkcd_interrupt(struct gsgpu_device *adev,
 		const void *ih_ring_entry)
 {
-	if (adev->kfd.dev)
-		kgd2kfd_interrupt(adev->kfd.dev, ih_ring_entry);
+	if (adev->kcd.dev)
+		kgd2kcd_interrupt(adev->kcd.dev, ih_ring_entry);
 }
 
-void amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool run_pm)
+void gsgpu_lgkcd_suspend(struct gsgpu_device *adev, bool run_pm)
 {
-	if (adev->kfd.dev)
-		kgd2kfd_suspend(adev->kfd.dev, run_pm);
+	if (adev->kcd.dev)
+		kgd2kcd_suspend(adev->kcd.dev, run_pm);
 }
 
-int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool run_pm)
+int gsgpu_lgkcd_resume(struct gsgpu_device *adev, bool run_pm)
 {
 	int r = 0;
 
-	if (adev->kfd.dev)
-		r = kgd2kfd_resume(adev->kfd.dev, run_pm);
+	if (adev->kcd.dev)
+		r = kgd2kcd_resume(adev->kcd.dev, run_pm);
 
 	return r;
 }
 
-int amdgpu_amdkfd_pre_reset(struct amdgpu_device *adev)
+int gsgpu_lgkcd_pre_reset(struct gsgpu_device *adev)
 {
 	int r = 0;
 
-	if (adev->kfd.dev)
-		r = kgd2kfd_pre_reset(adev->kfd.dev);
+	if (adev->kcd.dev)
+		r = kgd2kcd_pre_reset(adev->kcd.dev);
 
 	return r;
 }
 
-int amdgpu_amdkfd_post_reset(struct amdgpu_device *adev)
+int gsgpu_lgkcd_post_reset(struct gsgpu_device *adev)
 {
 	int r = 0;
 
-	if (adev->kfd.dev)
-		r = kgd2kfd_post_reset(adev->kfd.dev);
+	if (adev->kcd.dev)
+		r = kgd2kcd_post_reset(adev->kcd.dev);
 
 	return r;
 }
 
-void amdgpu_amdkfd_gpu_reset(struct amdgpu_device *adev)
+void gsgpu_lgkcd_gpu_reset(struct gsgpu_device *adev)
 {
-	if (amdgpu_device_should_recover_gpu(adev))
-		amdgpu_reset_domain_schedule(adev->reset_domain,
-					     &adev->kfd.reset_work);
+	if (gsgpu_device_should_recover_gpu(adev))
+		gsgpu_reset_domain_schedule(adev->reset_domain,
+					     &adev->kcd.reset_work);
 }
 
-int amdgpu_amdkfd_alloc_gtt_mem(struct amdgpu_device *adev, size_t size,
+int gsgpu_lgkcd_alloc_gtt_mem(struct gsgpu_device *adev, size_t size,
 				void **mem_obj, uint64_t *gpu_addr,
 				void **cpu_ptr, bool cp_mqd_gfx9)
 {
-	struct amdgpu_bo *bo = NULL;
-	struct amdgpu_bo_param bp;
+	struct gsgpu_bo *bo = NULL;
+	struct gsgpu_bo_param bp;
 	int r;
 	void *cpu_ptr_tmp = NULL;
 
 	memset(&bp, 0, sizeof(bp));
 	bp.size = size;
 	bp.byte_align = PAGE_SIZE;
-	bp.domain = AMDGPU_GEM_DOMAIN_GTT;
-	bp.flags = AMDGPU_GEM_CREATE_CPU_GTT_USWC;
+	bp.domain = GSGPU_GEM_DOMAIN_GTT;
+	bp.flags = GSGPU_GEM_CREATE_CPU_GTT_USWC;
 	bp.type = ttm_bo_type_kernel;
 	bp.resv = NULL;
-	bp.bo_ptr_size = sizeof(struct amdgpu_bo);
+	bp.bo_ptr_size = sizeof(struct gsgpu_bo);
 
 	if (cp_mqd_gfx9)
-		bp.flags |= AMDGPU_GEM_CREATE_CP_MQD_GFX9;
+		bp.flags |= GSGPU_GEM_CREATE_CP_MQD_GFX9;
 
-	r = amdgpu_bo_create(adev, &bp, &bo);
+	r = gsgpu_bo_create(adev, &bp, &bo);
 	if (r) {
 		dev_err(adev->dev,
-			"failed to allocate BO for amdkfd (%d)\n", r);
+			"failed to allocate BO for lgkcd (%d)\n", r);
 		return r;
 	}
 
 	/* map the buffer */
-	r = amdgpu_bo_reserve(bo, true);
+	r = gsgpu_bo_reserve(bo, true);
 	if (r) {
-		dev_err(adev->dev, "(%d) failed to reserve bo for amdkfd\n", r);
+		dev_err(adev->dev, "(%d) failed to reserve bo for lgkcd\n", r);
 		goto allocate_mem_reserve_bo_failed;
 	}
 
-	r = amdgpu_bo_pin(bo, AMDGPU_GEM_DOMAIN_GTT);
+	r = gsgpu_bo_pin(bo, GSGPU_GEM_DOMAIN_GTT);
 	if (r) {
-		dev_err(adev->dev, "(%d) failed to pin bo for amdkfd\n", r);
+		dev_err(adev->dev, "(%d) failed to pin bo for lgkcd\n", r);
 		goto allocate_mem_pin_bo_failed;
 	}
 
-	r = amdgpu_ttm_alloc_gart(&bo->tbo);
+	r = gsgpu_ttm_alloc_gart(&bo->tbo);
 	if (r) {
 		dev_err(adev->dev, "%p bind failed\n", bo);
 		goto allocate_mem_kmap_bo_failed;
 	}
 
-	r = amdgpu_bo_kmap(bo, &cpu_ptr_tmp);
+	r = gsgpu_bo_kmap(bo, &cpu_ptr_tmp);
 	if (r) {
 		dev_err(adev->dev,
-			"(%d) failed to map bo to kernel for amdkfd\n", r);
+			"(%d) failed to map bo to kernel for lgkcd\n", r);
 		goto allocate_mem_kmap_bo_failed;
 	}
 
 	*mem_obj = bo;
-	*gpu_addr = amdgpu_bo_gpu_offset(bo);
+	*gpu_addr = gsgpu_bo_gpu_offset(bo);
 	*cpu_ptr = cpu_ptr_tmp;
 
-	amdgpu_bo_unreserve(bo);
+	gsgpu_bo_unreserve(bo);
 
 	return 0;
 
 allocate_mem_kmap_bo_failed:
-	amdgpu_bo_unpin(bo);
+	gsgpu_bo_unpin(bo);
 allocate_mem_pin_bo_failed:
-	amdgpu_bo_unreserve(bo);
+	gsgpu_bo_unreserve(bo);
 allocate_mem_reserve_bo_failed:
-	amdgpu_bo_unref(&bo);
+	gsgpu_bo_unref(&bo);
 
 	return r;
 }
 
-void amdgpu_amdkfd_free_gtt_mem(struct amdgpu_device *adev, void *mem_obj)
+void gsgpu_lgkcd_free_gtt_mem(struct gsgpu_device *adev, void *mem_obj)
 {
-	struct amdgpu_bo *bo = (struct amdgpu_bo *) mem_obj;
+	struct gsgpu_bo *bo = (struct gsgpu_bo *) mem_obj;
 
-	amdgpu_bo_reserve(bo, true);
-	amdgpu_bo_kunmap(bo);
-	amdgpu_bo_unpin(bo);
-	amdgpu_bo_unreserve(bo);
-	amdgpu_bo_unref(&(bo));
+	gsgpu_bo_reserve(bo, true);
+	gsgpu_bo_kunmap(bo);
+	gsgpu_bo_unpin(bo);
+	gsgpu_bo_unreserve(bo);
+	gsgpu_bo_unref(&(bo));
 }
 
-int amdgpu_amdkfd_alloc_gws(struct amdgpu_device *adev, size_t size,
+int gsgpu_lgkcd_alloc_gws(struct gsgpu_device *adev, size_t size,
 				void **mem_obj)
 {
-	struct amdgpu_bo *bo = NULL;
-	struct amdgpu_bo_user *ubo;
-	struct amdgpu_bo_param bp;
+	struct gsgpu_bo *bo = NULL;
+	struct gsgpu_bo_user *ubo;
+	struct gsgpu_bo_param bp;
 	int r;
 
 	memset(&bp, 0, sizeof(bp));
 	bp.size = size;
 	bp.byte_align = 1;
-	bp.domain = AMDGPU_GEM_DOMAIN_GWS;
-	bp.flags = AMDGPU_GEM_CREATE_NO_CPU_ACCESS;
+	bp.domain = GSGPU_GEM_DOMAIN_GWS;
+	bp.flags = GSGPU_GEM_CREATE_NO_CPU_ACCESS;
 	bp.type = ttm_bo_type_device;
 	bp.resv = NULL;
-	bp.bo_ptr_size = sizeof(struct amdgpu_bo);
+	bp.bo_ptr_size = sizeof(struct gsgpu_bo);
 
-	r = amdgpu_bo_create_user(adev, &bp, &ubo);
+	r = gsgpu_bo_create_user(adev, &bp, &ubo);
 	if (r) {
 		dev_err(adev->dev,
-			"failed to allocate gws BO for amdkfd (%d)\n", r);
+			"failed to allocate gws BO for lgkcd (%d)\n", r);
 		return r;
 	}
 
@@ -375,14 +375,14 @@ int amdgpu_amdkfd_alloc_gws(struct amdgpu_device *adev, size_t size,
 	return 0;
 }
 
-void amdgpu_amdkfd_free_gws(struct amdgpu_device *adev, void *mem_obj)
+void gsgpu_lgkcd_free_gws(struct gsgpu_device *adev, void *mem_obj)
 {
-	struct amdgpu_bo *bo = (struct amdgpu_bo *)mem_obj;
+	struct gsgpu_bo *bo = (struct gsgpu_bo *)mem_obj;
 
-	amdgpu_bo_unref(&bo);
+	gsgpu_bo_unref(&bo);
 }
 
-uint32_t amdgpu_amdkfd_get_fw_version(struct amdgpu_device *adev,
+uint32_t gsgpu_lgkcd_get_fw_version(struct gsgpu_device *adev,
 				      enum kgd_engine_type type)
 {
 	switch (type) {
@@ -417,19 +417,19 @@ uint32_t amdgpu_amdkfd_get_fw_version(struct amdgpu_device *adev,
 	return 0;
 }
 
-void amdgpu_amdkfd_get_local_mem_info(struct amdgpu_device *adev,
-				      struct kfd_local_mem_info *mem_info,
-				      struct amdgpu_xcp *xcp)
+void gsgpu_lgkcd_get_local_mem_info(struct gsgpu_device *adev,
+				      struct kcd_local_mem_info *mem_info,
+				      struct gsgpu_xcp *xcp)
 {
 	memset(mem_info, 0, sizeof(*mem_info));
 
 	if (xcp) {
 		if (adev->gmc.real_vram_size == adev->gmc.visible_vram_size)
 			mem_info->local_mem_size_public =
-					KFD_XCP_MEMORY_SIZE(adev, xcp->id);
+					KCD_XCP_MEMORY_SIZE(adev, xcp->id);
 		else
 			mem_info->local_mem_size_private =
-					KFD_XCP_MEMORY_SIZE(adev, xcp->id);
+					KCD_XCP_MEMORY_SIZE(adev, xcp->id);
 	} else {
 		mem_info->local_mem_size_public = adev->gmc.visible_vram_size;
 		mem_info->local_mem_size_private = adev->gmc.real_vram_size -
@@ -443,33 +443,33 @@ void amdgpu_amdkfd_get_local_mem_info(struct amdgpu_device *adev,
 			mem_info->local_mem_size_private);
 
 	if (adev->pm.dpm_enabled) {
-		if (amdgpu_emu_mode == 1)
+		if (gsgpu_emu_mode == 1)
 			mem_info->mem_clk_max = 0;
 		else
-			mem_info->mem_clk_max = amdgpu_dpm_get_mclk(adev, false) / 100;
+			mem_info->mem_clk_max = gsgpu_dpm_get_mclk(adev, false) / 100;
 	} else
 		mem_info->mem_clk_max = 100;
 }
 
-uint64_t amdgpu_amdkfd_get_gpu_clock_counter(struct amdgpu_device *adev)
+uint64_t gsgpu_lgkcd_get_gpu_clock_counter(struct gsgpu_device *adev)
 {
 	if (adev->gfx.funcs->get_gpu_clock_counter)
 		return adev->gfx.funcs->get_gpu_clock_counter(adev);
 	return 0;
 }
 
-uint32_t amdgpu_amdkfd_get_max_engine_clock_in_mhz(struct amdgpu_device *adev)
+uint32_t gsgpu_lgkcd_get_max_engine_clock_in_mhz(struct gsgpu_device *adev)
 {
 	/* the sclk is in quantas of 10kHz */
 	if (adev->pm.dpm_enabled)
-		return amdgpu_dpm_get_sclk(adev, false) / 100;
+		return gsgpu_dpm_get_sclk(adev, false) / 100;
 	else
 		return 100;
 }
 
-void amdgpu_amdkfd_get_cu_info(struct amdgpu_device *adev, struct kfd_cu_info *cu_info)
+void gsgpu_lgkcd_get_cu_info(struct gsgpu_device *adev, struct kcd_cu_info *cu_info)
 {
-	struct amdgpu_cu_info acu_info = adev->gfx.cu_info;
+	struct gsgpu_cu_info acu_info = adev->gfx.cu_info;
 
 	memset(cu_info, 0, sizeof(*cu_info));
 	if (sizeof(cu_info->cu_bitmap) != sizeof(acu_info.bitmap))
@@ -489,15 +489,15 @@ void amdgpu_amdkfd_get_cu_info(struct amdgpu_device *adev, struct kfd_cu_info *c
 	cu_info->lds_size = acu_info.lds_size;
 }
 
-int amdgpu_amdkfd_get_dmabuf_info(struct amdgpu_device *adev, int dma_buf_fd,
-				  struct amdgpu_device **dmabuf_adev,
+int gsgpu_lgkcd_get_dmabuf_info(struct gsgpu_device *adev, int dma_buf_fd,
+				  struct gsgpu_device **dmabuf_adev,
 				  uint64_t *bo_size, void *metadata_buffer,
 				  size_t buffer_size, uint32_t *metadata_size,
 				  uint32_t *flags, int8_t *xcp_id)
 {
 	struct dma_buf *dma_buf;
 	struct drm_gem_object *obj;
-	struct amdgpu_bo *bo;
+	struct gsgpu_bo *bo;
 	uint64_t metadata_flags;
 	int r = -EINVAL;
 
@@ -505,7 +505,7 @@ int amdgpu_amdkfd_get_dmabuf_info(struct amdgpu_device *adev, int dma_buf_fd,
 	if (IS_ERR(dma_buf))
 		return PTR_ERR(dma_buf);
 
-	if (dma_buf->ops != &amdgpu_dmabuf_ops)
+	if (dma_buf->ops != &gsgpu_dmabuf_ops)
 		/* Can't handle non-graphics buffers */
 		goto out_put;
 
@@ -515,9 +515,9 @@ int amdgpu_amdkfd_get_dmabuf_info(struct amdgpu_device *adev, int dma_buf_fd,
 		goto out_put;
 
 	adev = drm_to_adev(obj->dev);
-	bo = gem_to_amdgpu_bo(obj);
-	if (!(bo->preferred_domains & (AMDGPU_GEM_DOMAIN_VRAM |
-				    AMDGPU_GEM_DOMAIN_GTT)))
+	bo = gem_to_gsgpu_bo(obj);
+	if (!(bo->preferred_domains & (GSGPU_GEM_DOMAIN_VRAM |
+				    GSGPU_GEM_DOMAIN_GTT)))
 		/* Only VRAM and GTT BOs are supported */
 		goto out_put;
 
@@ -525,17 +525,17 @@ int amdgpu_amdkfd_get_dmabuf_info(struct amdgpu_device *adev, int dma_buf_fd,
 	if (dmabuf_adev)
 		*dmabuf_adev = adev;
 	if (bo_size)
-		*bo_size = amdgpu_bo_size(bo);
+		*bo_size = gsgpu_bo_size(bo);
 	if (metadata_buffer)
-		r = amdgpu_bo_get_metadata(bo, metadata_buffer, buffer_size,
+		r = gsgpu_bo_get_metadata(bo, metadata_buffer, buffer_size,
 					   metadata_size, &metadata_flags);
 	if (flags) {
-		*flags = (bo->preferred_domains & AMDGPU_GEM_DOMAIN_VRAM) ?
-				KFD_IOC_ALLOC_MEM_FLAGS_VRAM
-				: KFD_IOC_ALLOC_MEM_FLAGS_GTT;
+		*flags = (bo->preferred_domains & GSGPU_GEM_DOMAIN_VRAM) ?
+				KCD_IOC_ALLOC_MEM_FLAGS_VRAM
+				: KCD_IOC_ALLOC_MEM_FLAGS_GTT;
 
-		if (bo->flags & AMDGPU_GEM_CREATE_CPU_ACCESS_REQUIRED)
-			*flags |= KFD_IOC_ALLOC_MEM_FLAGS_PUBLIC;
+		if (bo->flags & GSGPU_GEM_CREATE_CPU_ACCESS_REQUIRED)
+			*flags |= KCD_IOC_ALLOC_MEM_FLAGS_PUBLIC;
 	}
 	if (xcp_id)
 		*xcp_id = bo->xcp_id;
@@ -545,15 +545,15 @@ out_put:
 	return r;
 }
 
-uint8_t amdgpu_amdkfd_get_xgmi_hops_count(struct amdgpu_device *dst,
-					  struct amdgpu_device *src)
+uint8_t gsgpu_lgkcd_get_xgmi_hops_count(struct gsgpu_device *dst,
+					  struct gsgpu_device *src)
 {
-	struct amdgpu_device *peer_adev = src;
-	struct amdgpu_device *adev = dst;
-	int ret = amdgpu_xgmi_get_hops_count(adev, peer_adev);
+	struct gsgpu_device *peer_adev = src;
+	struct gsgpu_device *adev = dst;
+	int ret = gsgpu_xgmi_get_hops_count(adev, peer_adev);
 
 	if (ret < 0) {
-		DRM_ERROR("amdgpu: failed to get  xgmi hops count between node %d and %d. ret = %d\n",
+		DRM_ERROR("gsgpu: failed to get  xgmi hops count between node %d and %d. ret = %d\n",
 			adev->gmc.xgmi.physical_node_id,
 			peer_adev->gmc.xgmi.physical_node_id, ret);
 		ret = 0;
@@ -561,11 +561,11 @@ uint8_t amdgpu_amdkfd_get_xgmi_hops_count(struct amdgpu_device *dst,
 	return  (uint8_t)ret;
 }
 
-int amdgpu_amdkfd_get_xgmi_bandwidth_mbytes(struct amdgpu_device *dst,
-					    struct amdgpu_device *src,
+int gsgpu_lgkcd_get_xgmi_bandwidth_mbytes(struct gsgpu_device *dst,
+					    struct gsgpu_device *src,
 					    bool is_min)
 {
-	struct amdgpu_device *adev = dst, *peer_adev;
+	struct gsgpu_device *adev = dst, *peer_adev;
 	int num_links;
 
 	if (adev->asic_type != CHIP_ALDEBARAN)
@@ -575,9 +575,9 @@ int amdgpu_amdkfd_get_xgmi_bandwidth_mbytes(struct amdgpu_device *dst,
 		peer_adev = src;
 
 	/* num links returns 0 for indirect peers since indirect route is unknown. */
-	num_links = is_min ? 1 : amdgpu_xgmi_get_num_links(adev, peer_adev);
+	num_links = is_min ? 1 : gsgpu_xgmi_get_num_links(adev, peer_adev);
 	if (num_links < 0) {
-		DRM_ERROR("amdgpu: failed to get xgmi num links between node %d and %d. ret = %d\n",
+		DRM_ERROR("gsgpu: failed to get xgmi num links between node %d and %d. ret = %d\n",
 			adev->gmc.xgmi.physical_node_id,
 			peer_adev->gmc.xgmi.physical_node_id, num_links);
 		num_links = 0;
@@ -587,7 +587,7 @@ int amdgpu_amdkfd_get_xgmi_bandwidth_mbytes(struct amdgpu_device *dst,
 	return (num_links * 16 * 25000)/BITS_PER_BYTE;
 }
 
-int amdgpu_amdkfd_get_pcie_bandwidth_mbytes(struct amdgpu_device *adev, bool is_min)
+int gsgpu_lgkcd_get_pcie_bandwidth_mbytes(struct gsgpu_device *adev, bool is_min)
 {
 	int num_lanes_shift = (is_min ? ffs(adev->pm.pcie_mlw_mask) :
 							fls(adev->pm.pcie_mlw_mask)) - 1;
@@ -644,14 +644,14 @@ int amdgpu_amdkfd_get_pcie_bandwidth_mbytes(struct amdgpu_device *adev, bool is_
 	return (num_lanes_factor * gen_speed_mbits_factor)/BITS_PER_BYTE;
 }
 
-int amdgpu_amdkfd_submit_ib(struct amdgpu_device *adev,
+int gsgpu_lgkcd_submit_ib(struct gsgpu_device *adev,
 				enum kgd_engine_type engine,
 				uint32_t vmid, uint64_t gpu_addr,
 				uint32_t *ib_cmd, uint32_t ib_len)
 {
-	struct amdgpu_job *job;
-	struct amdgpu_ib *ib;
-	struct amdgpu_ring *ring;
+	struct gsgpu_job *job;
+	struct gsgpu_ib *ib;
+	struct gsgpu_ring *ring;
 	struct dma_fence *f = NULL;
 	int ret;
 
@@ -671,12 +671,12 @@ int amdgpu_amdkfd_submit_ib(struct amdgpu_device *adev,
 		goto err;
 	}
 
-	ret = amdgpu_job_alloc(adev, NULL, NULL, NULL, 1, &job);
+	ret = gsgpu_job_alloc(adev, NULL, NULL, NULL, 1, &job);
 	if (ret)
 		goto err;
 
 	ib = &job->ibs[0];
-	memset(ib, 0, sizeof(struct amdgpu_ib));
+	memset(ib, 0, sizeof(struct gsgpu_ib));
 
 	ib->gpu_addr = gpu_addr;
 	ib->ptr = ib_cmd;
@@ -685,10 +685,10 @@ int amdgpu_amdkfd_submit_ib(struct amdgpu_device *adev,
 	job->vmid = vmid;
 	job->num_ibs = 1;
 
-	ret = amdgpu_ib_schedule(ring, 1, ib, job, &f);
+	ret = gsgpu_ib_schedule(ring, 1, ib, job, &f);
 
 	if (ret) {
-		DRM_ERROR("amdgpu: failed to schedule IB.\n");
+		DRM_ERROR("gsgpu: failed to schedule IB.\n");
 		goto err_ib_sched;
 	}
 
@@ -697,94 +697,94 @@ int amdgpu_amdkfd_submit_ib(struct amdgpu_device *adev,
 	ret = dma_fence_wait(f, false);
 
 err_ib_sched:
-	amdgpu_job_free(job);
+	gsgpu_job_free(job);
 err:
 	return ret;
 }
 
-void amdgpu_amdkfd_set_compute_idle(struct amdgpu_device *adev, bool idle)
+void gsgpu_lgkcd_set_compute_idle(struct gsgpu_device *adev, bool idle)
 {
 	/* Temporary workaround to fix issues observed in some
 	 * compute applications when GFXOFF is enabled on GFX11.
 	 */
 	if (IP_VERSION_MAJ(adev->ip_versions[GC_HWIP][0]) == 11) {
 		pr_debug("GFXOFF is %s\n", idle ? "enabled" : "disabled");
-		amdgpu_gfx_off_ctrl(adev, idle);
+		gsgpu_gfx_off_ctrl(adev, idle);
 	}
-	amdgpu_dpm_switch_power_profile(adev,
+	gsgpu_dpm_switch_power_profile(adev,
 					PP_SMC_POWER_PROFILE_COMPUTE,
 					!idle);
 }
 
-bool amdgpu_amdkfd_is_kfd_vmid(struct amdgpu_device *adev, u32 vmid)
+bool gsgpu_lgkcd_is_kcd_vmid(struct gsgpu_device *adev, u32 vmid)
 {
-	if (adev->kfd.dev)
-		return vmid >= adev->vm_manager.first_kfd_vmid;
+	if (adev->kcd.dev)
+		return vmid >= adev->vm_manager.first_kcd_vmid;
 
 	return false;
 }
 
-int amdgpu_amdkfd_flush_gpu_tlb_vmid(struct amdgpu_device *adev,
+int gsgpu_lgkcd_flush_gpu_tlb_vmid(struct gsgpu_device *adev,
 				     uint16_t vmid)
 {
-	if (adev->family == AMDGPU_FAMILY_AI) {
+	if (adev->family == GSGPU_FAMILY_AI) {
 		int i;
 
-		for_each_set_bit(i, adev->vmhubs_mask, AMDGPU_MAX_VMHUBS)
-			amdgpu_gmc_flush_gpu_tlb(adev, vmid, i, 0);
+		for_each_set_bit(i, adev->vmhubs_mask, GSGPU_MAX_VMHUBS)
+			gsgpu_gmc_flush_gpu_tlb(adev, vmid, i, 0);
 	} else {
-		amdgpu_gmc_flush_gpu_tlb(adev, vmid, AMDGPU_GFXHUB(0), 0);
+		gsgpu_gmc_flush_gpu_tlb(adev, vmid, GSGPU_GFXHUB(0), 0);
 	}
 
 	return 0;
 }
 
-int amdgpu_amdkfd_flush_gpu_tlb_pasid(struct amdgpu_device *adev,
+int gsgpu_lgkcd_flush_gpu_tlb_pasid(struct gsgpu_device *adev,
 				      uint16_t pasid,
 				      enum TLB_FLUSH_TYPE flush_type,
 				      uint32_t inst)
 {
 	bool all_hub = false;
 
-	if (adev->family == AMDGPU_FAMILY_AI ||
-	    adev->family == AMDGPU_FAMILY_RV)
+	if (adev->family == GSGPU_FAMILY_AI ||
+	    adev->family == GSGPU_FAMILY_RV)
 		all_hub = true;
 
-	return amdgpu_gmc_flush_gpu_tlb_pasid(adev, pasid, flush_type, all_hub, inst);
+	return gsgpu_gmc_flush_gpu_tlb_pasid(adev, pasid, flush_type, all_hub, inst);
 }
 
-bool amdgpu_amdkfd_have_atomics_support(struct amdgpu_device *adev)
+bool gsgpu_lgkcd_have_atomics_support(struct gsgpu_device *adev)
 {
 	return adev->have_atomics_support;
 }
 
-void amdgpu_amdkfd_debug_mem_fence(struct amdgpu_device *adev)
+void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev)
 {
-	amdgpu_device_flush_hdp(adev, NULL);
+	gsgpu_device_flush_hdp(adev, NULL);
 }
 
-void amdgpu_amdkfd_ras_poison_consumption_handler(struct amdgpu_device *adev, bool reset)
+void gsgpu_lgkcd_ras_poison_consumption_handler(struct gsgpu_device *adev, bool reset)
 {
-	amdgpu_umc_poison_handler(adev, reset);
+	gsgpu_umc_poison_handler(adev, reset);
 }
 
-int amdgpu_amdkfd_send_close_event_drain_irq(struct amdgpu_device *adev,
+int gsgpu_lgkcd_send_close_event_drain_irq(struct gsgpu_device *adev,
 					uint32_t *payload)
 {
 	int ret;
 
 	/* Device or IH ring is not ready so bail. */
-	ret = amdgpu_ih_wait_on_checkpoint_process_ts(adev, &adev->irq.ih);
+	ret = gsgpu_ih_wait_on_checkpoint_process_ts(adev, &adev->irq.ih);
 	if (ret)
 		return ret;
 
-	/* Send payload to fence KFD interrupts */
-	amdgpu_amdkfd_interrupt(adev, payload);
+	/* Send payload to fence KCD interrupts */
+	gsgpu_lgkcd_interrupt(adev, payload);
 
 	return 0;
 }
 
-bool amdgpu_amdkfd_ras_query_utcl2_poison_status(struct amdgpu_device *adev)
+bool gsgpu_lgkcd_ras_query_utcl2_poison_status(struct gsgpu_device *adev)
 {
 	if (adev->gfx.ras && adev->gfx.ras->query_utcl2_poison_status)
 		return adev->gfx.ras->query_utcl2_poison_status(adev);
@@ -792,21 +792,21 @@ bool amdgpu_amdkfd_ras_query_utcl2_poison_status(struct amdgpu_device *adev)
 		return false;
 }
 
-int amdgpu_amdkfd_check_and_lock_kfd(struct amdgpu_device *adev)
+int gsgpu_lgkcd_check_and_lock_kcd(struct gsgpu_device *adev)
 {
-	return kgd2kfd_check_and_lock_kfd();
+	return kgd2kcd_check_and_lock_kcd();
 }
 
-void amdgpu_amdkfd_unlock_kfd(struct amdgpu_device *adev)
+void gsgpu_lgkcd_unlock_kcd(struct gsgpu_device *adev)
 {
-	kgd2kfd_unlock_kfd();
+	kgd2kcd_unlock_kcd();
 }
 
 
-u64 amdgpu_amdkfd_xcp_memory_size(struct amdgpu_device *adev, int xcp_id)
+u64 gsgpu_lgkcd_xcp_memory_size(struct gsgpu_device *adev, int xcp_id)
 {
 	u64 tmp;
-	s8 mem_id = KFD_XCP_MEM_ID(adev, xcp_id);
+	s8 mem_id = KCD_XCP_MEM_ID(adev, xcp_id);
 
 	if (adev->gmc.num_mem_partitions && xcp_id >= 0 && mem_id >= 0) {
 		tmp = adev->gmc.mem_partitions[mem_id].size;
@@ -817,13 +817,13 @@ u64 amdgpu_amdkfd_xcp_memory_size(struct amdgpu_device *adev, int xcp_id)
 	}
 }
 
-int amdgpu_amdkfd_unmap_hiq(struct amdgpu_device *adev, u32 doorbell_off,
+int gsgpu_lgkcd_unmap_hiq(struct gsgpu_device *adev, u32 doorbell_off,
 			    u32 inst)
 {
-	struct amdgpu_kiq *kiq = &adev->gfx.kiq[inst];
-	struct amdgpu_ring *kiq_ring = &kiq->ring;
-	struct amdgpu_ring_funcs *ring_funcs;
-	struct amdgpu_ring *ring;
+	struct gsgpu_kiq *kiq = &adev->gfx.kiq[inst];
+	struct gsgpu_ring *kiq_ring = &kiq->ring;
+	struct gsgpu_ring_funcs *ring_funcs;
+	struct gsgpu_ring *ring;
 	int r = 0;
 
 	if (!kiq->pmf || !kiq->pmf->kiq_unmap_queues)
@@ -839,13 +839,13 @@ int amdgpu_amdkfd_unmap_hiq(struct amdgpu_device *adev, u32 doorbell_off,
 		goto free_ring_funcs;
 	}
 
-	ring_funcs->type = AMDGPU_RING_TYPE_COMPUTE;
+	ring_funcs->type = GSGPU_RING_TYPE_COMPUTE;
 	ring->doorbell_index = doorbell_off;
 	ring->funcs = ring_funcs;
 
 	spin_lock(&kiq->ring_lock);
 
-	if (amdgpu_ring_alloc(kiq_ring, kiq->pmf->unmap_queues_size)) {
+	if (gsgpu_ring_alloc(kiq_ring, kiq->pmf->unmap_queues_size)) {
 		spin_unlock(&kiq->ring_lock);
 		r = -ENOMEM;
 		goto free_ring;
@@ -854,7 +854,7 @@ int amdgpu_amdkfd_unmap_hiq(struct amdgpu_device *adev, u32 doorbell_off,
 	kiq->pmf->kiq_unmap_queues(kiq_ring, ring, RESET_QUEUES, 0, 0);
 
 	if (kiq_ring->sched.ready && !adev->job_hang)
-		r = amdgpu_ring_test_helper(kiq_ring);
+		r = gsgpu_ring_test_helper(kiq_ring);
 
 	spin_unlock(&kiq->ring_lock);
 
