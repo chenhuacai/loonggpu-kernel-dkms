@@ -575,6 +575,11 @@ void gsgpu_fence_slab_fini(void);
 #define LG2XX_SCMD32_OP_UNMAP_QUEUE			0x93 /* unmap specified (by queue id) user queue */
 #define LG2XX_SCMD32_OP_DOORBELL			0x94 /* press doorbell for specified (by queue id) user queue */
 
+/* INT CFG */
+#define LG2XX_INT_CLEAR	0x80000000
+#define LG2XX_INT_AFULL	0x20000000
+#define LG2XX_INT_ACK1  0x40000000
+
 /*
  * IRQS.
  */

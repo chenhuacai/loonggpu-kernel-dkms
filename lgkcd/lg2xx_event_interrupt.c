@@ -26,7 +26,16 @@
 #include "kcd_smi_events.h"
 
 struct lg2xx_ih_ring_entry {
-	uint32_t source_id;
+	union {
+		struct {
+			uint32_t source_id : 8;
+			uint32_t pasid : 16;
+			uint32_t reversed : 4;
+			uint32_t vmid : 4;
+		} bitfields0;
+		uint32_t data0;
+	};
+
 	uint32_t data1; /* event id*/
 	uint32_t data2; /* pasid */
 	uint32_t data3;
@@ -40,7 +49,7 @@ static bool lg2xx_event_interrupt_isr(struct kcd_node *dev,
 	const struct lg2xx_ih_ring_entry *ihre =
 			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
 
-	return ihre->source_id == GSGPU_LG200_SRCID_CPIPE;
+	return ihre->bitfields0.source_id == GSGPU_LG200_SRCID_CPIPE;
 }
 
 static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
@@ -48,10 +57,10 @@ static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
 {
 	const struct lg2xx_ih_ring_entry *ihre =
 			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
-	uint32_t context_id = ihre->data1 & 0xfffffff;
-	uint32_t pasid = ihre->data2 & 0xfffffff;
+	uint32_t context_id = ihre->data2 & 0xfffffff;
+	uint32_t pasid = (ihre->data0 >> 8) & 0xffff;
 
-	if (ihre->source_id == GSGPU_LG200_SRCID_CPIPE)
+	if (ihre->bitfields0.source_id == GSGPU_LG200_SRCID_CPIPE)
 		kcd_signal_event_interrupt(pasid, context_id, 28);
 }
 

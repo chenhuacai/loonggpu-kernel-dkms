@@ -238,7 +238,7 @@ static int gfx_sw_init(void *handle)
 		src_id_cp_end_of_pipe = GSGPU_SRCID_CP_END_OF_PIPE;
 		break;
 	case CHIP_LG200:
-		src_id_cp_end_of_pipe = GSGPU_LG200_SRCID_CP_END_OF_PIPE;
+		src_id_cp_end_of_pipe = GSGPU_LG200_SRCID_CP_END_OF_GPIPE;
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);

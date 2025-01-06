@@ -129,38 +129,78 @@ static u32 ih_func_get_wptr(struct gsgpu_device *adev)
 	return (wptr & adev->irq.ih.ptr_mask);
 }
 
+static u32 lg2xx_ih_get_rptr(struct gsgpu_device *adev)
+{
+	return ((le32_to_cpu(RREG32(GSGPU_HOST_INT)) >> 16) & 0xfff) * 4;
+}
+
+static void lg2xx_ih_set_rptr(struct gsgpu_device *adev)
+{
+	u32 int_reg;
+
+	int_reg = RREG32(GSGPU_HOST_INT);
+	WREG32(GSGPU_HOST_INT, int_reg | LG2XX_INT_ACK1);
+}
+
+static u32 lg2xx_ih_func_get_wptr(struct gsgpu_device *adev)
+{
+	u32 int_reg;
+	u32 rptr, wptr;
+
+	int_reg = le32_to_cpu(RREG32(GSGPU_HOST_INT));
+
+	if (int_reg & LG2XX_INT_AFULL) {
+		rptr = (int_reg>>16) & 0xfff;
+		wptr = int_reg & 0xfff;
+		DRM_ERROR("%s: interrupt overflow, rptr = %d, wptr = %d\n", __func__,rptr, wptr);
+
+		WREG32(LG2XX_INT_CLEAR, int_reg | LG2XX_INT_CLEAR);
+		wptr = gsgpu_ih_get_wptr(adev);
+		adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
+	} else
+		wptr = (int_reg & 0xfff) * 4;
+
+	return wptr;
+}
+
 static bool ih_func_prescreen_iv(struct gsgpu_device *adev)
 {
 	u32 ring_index = adev->irq.ih.rptr;
 	u16 pasid;
 
-	if (adev->family_type == CHIP_LG100) {
-		switch (le32_to_cpu(adev->irq.ih.ring[ring_index]) & 0xff) {
-		case GSGPU_SRCID_GFX_PAGE_INV_FAULT:
-		case GSGPU_SRCID_GFX_MEM_PROT_FAULT:
-			pasid = le32_to_cpu(adev->irq.ih.ring[ring_index + 2]) >> 16;
-			if (!pasid || gsgpu_vm_pasid_fault_credit(adev, pasid))
-				return true;
-			break;
-		default:
+	switch (le32_to_cpu(adev->irq.ih.ring[ring_index]) & 0xff) {
+	case GSGPU_SRCID_GFX_PAGE_INV_FAULT:
+	case GSGPU_SRCID_GFX_MEM_PROT_FAULT:
+		pasid = le32_to_cpu(adev->irq.ih.ring[ring_index + 2]) >> 16;
+		if (!pasid || gsgpu_vm_pasid_fault_credit(adev, pasid))
 			return true;
-		}
-	} else if (adev->family_type == CHIP_LG200) {
-		switch (le32_to_cpu(adev->irq.ih.ring[ring_index]) & 0xff) {
-		case GSGPU_LG200_SRCID_MMU_PAGE_FAULT:
-		case GSGPU_LG200_SRCID_MMU_PORT_FAULT:
-			pasid = le32_to_cpu(adev->irq.ih.ring[ring_index + 2]) >> 16;
-			if (!pasid || gsgpu_vm_pasid_fault_credit(adev, pasid))
-				return true;
-			break;
-		default:
-			return true;
-		}
-	} else {
-		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+		break;
+	default:
+		return true;
 	}
 
 	adev->irq.ih.rptr += 4;
+	return false;
+}
+
+static bool lg2xx_ih_func_prescreen_iv(struct gsgpu_device *adev)
+{
+	u32 ring_index = adev->irq.ih.rptr;
+	u16 pasid;
+
+	switch (le32_to_cpu(adev->irq.ih.ring[ring_index]) & 0xff) {
+	case GSGPU_LG200_SRCID_MMU_PAGE_FAULT:
+	case GSGPU_LG200_SRCID_MMU_PORT_FAULT:
+		pasid = le32_to_cpu(adev->irq.ih.ring[ring_index + 2]) >> 16;
+		if (!pasid || gsgpu_vm_pasid_fault_credit(adev, pasid))
+			return true;
+		break;
+	default:
+		return true;
+	}
+
+	lg2xx_ih_set_rptr(adev);
+	adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
 	return false;
 }
 
@@ -190,10 +230,43 @@ static void ih_func_decode_iv(struct gsgpu_device *adev,
 	adev->irq.ih.rptr += 4;
 }
 
+static void lg2xx_ih_func_decode_iv(struct gsgpu_device *adev,
+				 struct gsgpu_iv_entry *entry)
+{
+	/* wptr/rptr are in bytes! */
+	u32 ring_index = adev->irq.ih.rptr;
+	uint32_t dw[4];
+
+	dw[0] = le32_to_cpu(adev->irq.ih.ring[ring_index + 0]);
+	dw[1] = le32_to_cpu(adev->irq.ih.ring[ring_index + 1]);
+	dw[2] = le32_to_cpu(adev->irq.ih.ring[ring_index + 2]);
+	dw[3] = le32_to_cpu(adev->irq.ih.ring[ring_index + 3]);
+
+	DRM_DEBUG("ih_func_decode_iv dw0 %x dw1 %x dw2 %x dw3 %x \n", dw[0], dw[1], dw[2], dw[3]);
+
+	entry->client_id = GSGPU_IH_CLIENTID_LEGACY;
+	entry->src_id = dw[0] & 0xff;          // 0 - 7
+	entry->pasid = (dw[0] >> 8) & 0xffff;  // 8 - 23
+	                                       // 24 - 27 reversed
+	entry->vmid = (dw[0] >> 28) & 0xf;     // 28 - 31
+
+	/* dw[1] : Hardware restrictions are not available */
+
+	entry->src_data[0] = dw[2];
+	entry->src_data[1] = dw[3];
+	entry->ring_id = 0;
+
+	lg2xx_ih_set_rptr(adev);
+	adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
+}
+
 static void ih_func_set_rptr(struct gsgpu_device *adev)
 {
 	WREG32(int_cb_rptr_offset, adev->irq.ih.rptr);
 }
+
+static void lg2xx_ih_func_set_rptr(struct gsgpu_device *adev)
+{}
 
 static int gsgpu_ih_early_init(void *handle)
 {
@@ -209,7 +282,13 @@ static int gsgpu_ih_sw_init(void *handle)
 	int r;
 	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
 
-	r = gsgpu_ih_ring_init(adev, 4 * 1024, true);
+	if (adev->family_type == CHIP_LG100)
+		r = gsgpu_ih_ring_init(adev, 4 * 1024, true);
+	else if (adev->family_type == CHIP_LG200) 
+		r = gsgpu_ih_ring_init(adev, 16 * 4096, true);
+	else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+
 	if (r)
 		return r;
 
@@ -300,10 +379,30 @@ static const struct gsgpu_ih_funcs gsgpu_ih_funcs = {
 	.set_rptr = ih_func_set_rptr
 };
 
+static const struct gsgpu_ih_funcs gsgpu_ih_lg2xx_funcs = {
+	.get_wptr = lg2xx_ih_func_get_wptr,
+	.prescreen_iv = lg2xx_ih_func_prescreen_iv,
+	.decode_iv = lg2xx_ih_func_decode_iv,
+	.set_rptr = lg2xx_ih_func_set_rptr
+};
+
 static void gsgpu_ih_set_interrupt_funcs(struct gsgpu_device *adev)
 {
-	if (adev->irq.ih_funcs == NULL)
+	if (adev->irq.ih_funcs != NULL)
+		return ;
+
+	switch (adev->family_type)
+	{
+	case CHIP_LG100:
 		adev->irq.ih_funcs = &gsgpu_ih_funcs;
+		break;
+	case CHIP_LG200:
+		adev->irq.ih_funcs = &gsgpu_ih_lg2xx_funcs;
+		break;
+	default:
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+		break;
+	}
 }
 
 const struct gsgpu_ip_block_version gsgpu_ih_ip_block = {
@@ -438,8 +537,13 @@ int gsgpu_ih_process(struct gsgpu_device *adev)
 	if (!adev->irq.ih.enabled || adev->shutdown)
 		return IRQ_NONE;
 
-	if (!adev->irq.msi_enabled)
-		WREG32(GSGPU_HOST_INT, 0);
+	if (adev->family_type == CHIP_LG100) {
+		if (!adev->irq.msi_enabled)
+			WREG32(GSGPU_HOST_INT, 0);
+	} else if (adev->family_type == CHIP_LG200) {
+		;
+	} else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 
 	wptr = gsgpu_ih_get_wptr(adev);
 
