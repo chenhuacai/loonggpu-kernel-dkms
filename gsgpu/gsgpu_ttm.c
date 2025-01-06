@@ -141,13 +141,13 @@ static void gsgpu_evict_flags(struct ttm_buffer_object *bo,
 		return;
 	}
 
+	abo = ttm_to_gsgpu_bo(bo);
 	if (abo->flags & GSGPU_GEM_CREATE_DISCARDABLE) {
 		placement->num_placement = 0;
 		placement->num_busy_placement = 0;
 		return;
 	}
 
-	abo = ttm_to_gsgpu_bo(bo);
 	switch (lg_tbo_to_mem(bo)->mem_type) {
 	case TTM_PL_VRAM:
 		if (!adev->mman.buffer_funcs_enabled) {
