@@ -1819,8 +1819,8 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	if (KCD_IS_SVM_API_SUPPORTED(dev->gpu->adev))
 		dev->node_props.capability |= VDD_CAP_SVMAPI_SUPPORTED;
 
-	if (dev->gpu->adev->gmc.is_app_apu)
-		dev->node_props.capability |= VDD_CAP_FLAGS_COHERENTHOSTACCESS;
+	if (dev->gpu->adev->gmc.is_app_apu || dev->gpu->adev->gmc.is_virtual_apu)
+		dev->node_props.capability |= VDD_CAP_VDD_PROFILE_FULL;
 
 	kcd_debug_print_topology();
 

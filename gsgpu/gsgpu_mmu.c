@@ -51,6 +51,7 @@ static int mmu_mc_init(struct gsgpu_device *adev)
 	/* size in MB on gpu ram*/
 	adev->gmc.mc_vram_size = 256 * 1024ULL * 1024ULL;
 	adev->gmc.real_vram_size = 256 * 1024ULL * 1024ULL;
+	adev->gmc.is_virtual_apu = !!gsgpu_virtual_apu;
 
 	/*TODO 	pci_resource_start(adev->pdev, 0)
 	 * 		pci_resource_len(adev->pdev, 0)
@@ -109,6 +110,20 @@ static void mmu_flush_gpu_tlb(struct gsgpu_device *adev,
 	else if (adev->family_type == CHIP_LG200)
 		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_FTLB), 
 			GSGPU_MMU_FLUSH_PKT(vmid, GSGPU_MMU_FLUSH_VMID), 0);
+	else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
+}
+
+
+static void mmu_flush_gpu_retry(struct gsgpu_device *adev,
+					uint32_t vmid, u32 port)
+{
+	if (adev->family_type == CHIP_LG100) 
+		;
+	else if (adev->family_type == CHIP_LG200)
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_RETRY),
+				port << 16 | vmid << 8,
+				0);
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 }
@@ -236,7 +251,8 @@ static int mmu_gart_enable(struct gsgpu_device *adev)
 					GSGPU_MMU_DIR_CTRL_1T_3LVL, 0);
 		}
 
-		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_MMUEN), MMU_ENABLE, ~1);
+		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_MMUEN), MMU_ENABLE | 
+			      (gsgpu_noretry ? GSGPU_LG2XX_MMU_EN_FAULT : 0), ~1);
 		gsgpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_FTLB), 
 				GSGPU_MMU_FLUSH_PKT(0, GSGPU_MMU_FLUSH_ALL), 0);
 	}
@@ -247,6 +263,7 @@ static int mmu_gart_enable(struct gsgpu_device *adev)
 		 (unsigned)(adev->gmc.gart_size >> 20),
 		 (unsigned long long)adev->gart.table_addr);
 	adev->gart.ready = true;
+	adev->gmc.noretry = gsgpu_noretry;
 	return 0;
 }
 
@@ -563,6 +580,9 @@ static int mmu_process_interrupt(struct gsgpu_device *adev,
 	if (printk_ratelimit()) {
 		struct gsgpu_task_info task_info;
 
+		if (!gsgpu_noretry && entry->vmid >= 4)
+			return 0;
+	
 		gsgpu_vm_get_task_info(adev, entry->pasid, &task_info);
 
 		dev_err(adev->dev, "GPU fault detected: %d  vmid %d pasid %d for process %s pid %d thread %s pid %d\n",
@@ -622,7 +642,8 @@ static const struct gsgpu_gmc_funcs mmu_gmc_funcs = {
 	.emit_pasid_mapping = mmu_emit_pasid_mapping,
 	.set_pte_pde = mmu_set_pte_pde,
 	.get_vm_pte_flags = mmu_get_vm_pte_flags,
-	.get_vm_pde = mmu_get_vm_pde
+	.get_vm_pde = mmu_get_vm_pde,
+	.flush_gpu_retry = mmu_flush_gpu_retry
 };
 
 static const struct gsgpu_irq_src_funcs mmu_irq_funcs = {

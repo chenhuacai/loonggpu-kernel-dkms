@@ -8,6 +8,7 @@
 #include "gsgpu_gmc.h"
 #include "gsgpu_lgkcd.h"
 #include "gsgpu_helper.h"
+#include "kcd_svm.h"
 #include "gsgpu_gtt_mgr_helper.h"
 
 /**
@@ -1097,7 +1098,7 @@ static int gsgpu_vm_update_ptes(struct gsgpu_pte_update_params *params,
  * Returns:
  * 0 for success, -EINVAL for failure.
  */
-static int gsgpu_vm_bo_update_mapping(struct gsgpu_device *ldev,
+int gsgpu_vm_bo_update_mapping(struct gsgpu_device *ldev,
 				       struct dma_fence *exclusive,
 				       dma_addr_t *pages_addr,
 				       struct gsgpu_vm *vm,
@@ -2617,4 +2618,49 @@ void gsgpu_vm_set_task_info(struct gsgpu_vm *vm)
 			get_task_comm(vm->task_info.process_name, current->group_leader);
 		}
 	}
+}
+
+/**
+ * gsgpu_vm_handle_fault - graceful handling of VM faults.
+ * @adev: gsgpu device pointer
+ * @pasid: PASID of the VM
+ * @vmid: VMID, only used for LG2XX.
+ * @node_id: Node_id received in IH cookie. Only applicable for
+ *           LG2XX.
+ * @addr: Address of the fault
+ * @write_fault: true is write fault, false is read fault
+ *
+ * Try to gracefully handle a VM fault. Return true if the fault was handled and
+ * shouldn't be reported any more.
+ */
+int gsgpu_vm_handle_fault(struct gsgpu_device *adev, u32 pasid,
+			    u32 vmid, u32 node_id, uint64_t addr,
+			    u32 fault_domain)
+{
+	bool is_compute_context = false;
+	struct gsgpu_bo *root;
+	struct gsgpu_vm *vm;
+	spin_lock(&adev->vm_manager.pasid_lock);
+	vm = idr_find(&adev->vm_manager.pasid_idr, pasid);
+	if (vm) {
+		root = gsgpu_bo_ref(vm->root.base.bo);
+		is_compute_context = vm->is_compute_context;
+	} else {
+		root = NULL;
+	}
+	spin_unlock(&adev->vm_manager.pasid_lock);
+
+	if (!root)
+		return false;
+
+	addr /= GSGPU_GPU_PAGE_SIZE;
+	if (is_compute_context && !svm_range_restore_pages(adev, pasid, vmid,
+	    node_id, addr, true)) {
+		gsgpu_bo_unref(&root);
+		gsgpu_gmc_flush_gpu_retry(adev, vmid, fault_domain);
+		return true;
+	}
+
+	gsgpu_bo_unref(&root);
+	return false;
 }

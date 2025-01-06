@@ -32,7 +32,6 @@
 #include <linux/mutex.h>
 #include <linux/sched/mm.h>
 #include <linux/hmm.h>
-#include "kcd_priv.h"
 #include "kcd_svm.h"
 
 enum MIGRATION_COPY_DIR {

@@ -286,7 +286,8 @@ int gsgpu_gem_create_ioctl(struct drm_device *dev, void *data,
 		      GSGPU_GEM_CREATE_VRAM_CLEARED |
 		      GSGPU_GEM_CREATE_VM_ALWAYS_VALID |
 		      GSGPU_GEM_CREATE_EXPLICIT_SYNC |
-		      GSGPU_GEM_CREATE_COMPRESSED_MASK))
+		      GSGPU_GEM_CREATE_COMPRESSED_MASK |
+		      GSGPU_GEM_CREATE_DISCARDABLE))
 
 		return -EINVAL;
 

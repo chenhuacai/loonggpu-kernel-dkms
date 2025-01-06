@@ -1057,6 +1057,19 @@ void kcd_cleanup_processes(void)
 	mmu_notifier_synchronize();
 }
 
+bool kcd_process_xnack_mode(struct kcd_process *p, bool supported)
+{
+	int i;
+
+	for (i = 0; i < p->n_pdds; i++) {
+		struct kcd_node *dev = p->pdds[i]->dev;
+		if (dev->kcd->noretry)
+			return false;
+	}
+
+	return true;
+}
+
 /*
  * On return the kcd_process is fully operational and will be freed when the
  * mm is released
@@ -1097,6 +1110,9 @@ static struct kcd_process *create_process(const struct task_struct *thread)
 	err = kcd_init_apertures(process);
 	if (err != 0)
 		goto err_init_apertures;
+
+	/* Check XNACK support after PDDs are created in kfd_init_apertures */
+	process->xnack_enabled = kcd_process_xnack_mode(process, false);
 
 	err = svm_range_list_init(process);
 	if (err)

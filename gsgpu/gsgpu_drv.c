@@ -49,6 +49,8 @@ int gsgpu_sched_hw_submission = 2;
 int gsgpu_job_hang_limit;
 int gsgpu_gpu_recovery = 1; /* auto */
 int gsgpu_using_ram; /* using system memory for gpu*/
+int gsgpu_noretry = -1;
+int gsgpu_virtual_apu = 0;
 int gsgpu_lg100_support = 1;
 int gsgpu_panel_cfg_clk_pol = -1;
 int gsgpu_panel_cfg_de_pol = -1;
@@ -317,6 +319,23 @@ MODULE_PARM_DESC(cwsr_enable, "CWSR enable (0 = Off, 1 = On (Default))");
 bool no_system_mem_limit;
 module_param(no_system_mem_limit, bool, 0644);
 MODULE_PARM_DESC(no_system_mem_limit, "disable system memory limit (false = default)");
+
+/**
+ * DOC: gsgpu_virtual_apu (int)
+ * If set to 1 (enabled), will use virtual apu system.
+ */
+MODULE_PARM_DESC(virtual_apu, "virtual apu system(1 = enable, 0 = disable).");
+module_param_named(virtual_apu, gsgpu_virtual_apu, uint, 0444);
+
+/**
+ * DOC: noretry (int)
+ * Disable XNACK retry in the SQ by default on LG200 hardware. On ASICs that
+ * do not support per-process XNACK this also disables retry page faults.
+ * (0 = retry enabled, 1 = retry disabled, -1 auto (default))
+ */
+MODULE_PARM_DESC(noretry,
+	"Disable retry faults (0 = retry enabled, 1 = retry disabled, -1 auto (default))");
+module_param_named(noretry, gsgpu_noretry, int, 0644);
 
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},

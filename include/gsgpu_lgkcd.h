@@ -302,6 +302,9 @@ int gsgpu_lgkcd_gpuvm_export_ipc_obj(struct gsgpu_device *adev, void *vm,
 				       struct kcd_ipc_obj **ipc_obj,
 				       uint32_t flags,
 				       uint32_t *restore_handle);
+int gsgpu_lgkcd_gpuvm_fault(struct gsgpu_device *adev, u32 pasid,
+			    u32 vmid, u32 node_id, uint64_t addr,
+			    u32 fault_domain);
 void gsgpu_lgkcd_debug_mem_fence(struct gsgpu_device *adev);
 int gsgpu_lgkcd_reserve_mem_limit(struct gsgpu_device *adev,
 		uint64_t size, u32 alloc_flag);
@@ -381,7 +384,7 @@ static inline void kgd2kcd_exit(void)
 }
 
 static inline
-struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev);
+struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev)
 {
 	return NULL;
 }

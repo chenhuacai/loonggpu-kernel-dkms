@@ -2823,6 +2823,17 @@ ttm_reserve_fail:
 	return ret;
 }
 
+int gsgpu_lgkcd_gpuvm_fault(struct gsgpu_device *adev, u32 pasid,
+			    u32 vmid, u32 node_id, uint64_t addr,
+			    u32 fault_domain)
+{
+	if (gsgpu_noretry)
+		return 0;
+	
+	return gsgpu_vm_handle_fault(adev, pasid, vmid, node_id,
+			addr, fault_domain);
+}
+
 #if defined(CONFIG_DEBUG_FS)
 
 int kcd_debugfs_kcd_mem_limits(struct seq_file *m, void *data)

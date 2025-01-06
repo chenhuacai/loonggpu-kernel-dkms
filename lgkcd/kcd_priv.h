@@ -51,7 +51,7 @@
 
 #define IP_VERSION(mj, mn, rv) (((mj) << 16) | ((mn) << 8) | (rv))
 
-#define KCD_MAX_RING_ENTRY_SIZE	8
+#define KCD_MAX_RING_ENTRY_SIZE	4
 
 #define KCD_SYSFS_FILE_MODE 0444
 
@@ -736,6 +736,8 @@ struct kcd_process {
 	/* shared virtual memory registered by this process */
 	struct svm_range_list svms;
 
+	bool xnack_enabled;
+
 	/* Use for delayed freeing of kcd_process structure */
 	struct rcu_head	rcu;
 };
@@ -859,8 +861,7 @@ struct kcd_node *kcd_device_by_pci_dev(const struct pci_dev *pdev);
 static inline bool kcd_irq_is_from_node(struct kcd_node *node, uint32_t node_id,
 					uint32_t vmid)
 {
-	return (node->interrupt_bitmap & (1 << node_id)) != 0 &&
-	       (node->compute_vmid_bitmap & (1 << vmid)) != 0;
+	return true;
 }
 static inline struct kcd_node *kcd_node_by_irq_ids(struct gsgpu_device *adev,
 					uint32_t node_id, uint32_t vmid) {

@@ -34,7 +34,7 @@
 #include <linux/hmm.h>
 #include <linux/interval_tree.h>
 #include "gsgpu.h"
-#include "kcd_priv.h"
+#include "../lgkcd/kcd_priv.h"
 
 #define SVM_RANGE_VRAM_DOMAIN (1UL << 0)
 #define SVM_ADEV_PGMAP_OWNER(adev)\

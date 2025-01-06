@@ -83,6 +83,8 @@ extern int gsgpu_vram_page_split;
 extern int gsgpu_job_hang_limit;
 extern int gsgpu_gpu_recovery;
 extern int gsgpu_using_ram;
+extern int gsgpu_noretry;
+extern int gsgpu_virtual_apu;
 extern int gsgpu_panel_cfg_clk_pol;
 extern int gsgpu_panel_cfg_de_pol;
 
@@ -545,6 +547,7 @@ void gsgpu_fence_slab_fini(void);
 	#define LG2XX_ICMD32_SOP_MMU_FTLB	0x00000006
 	#define LG2XX_ICMD32_SOP_MMU_UVMADDR	0x00000007
 	#define LG2XX_ICMD32_SOP_MMU_UVMSZ	0x00000008
+	#define LG2XX_ICMD32_SOP_MMU_RETRY	0x00000009
 #define LG2XX_ICMD32_MOP_ZIP		0x00000007
 	#define LG2XX_ICMD32_SOP_ZIP_ZEN	0x00000001
 	#define LG2XX_ICMD32_SOP_ZIP_ZDIS	0x00000002
@@ -1421,6 +1424,7 @@ gsgpu_get_xdma_instance(struct gsgpu_ring *ring)
 #define gsgpu_asic_read_register(adev, se, sh, offset, v) ((adev)->asic_funcs->read_register((adev), (se), (sh), (offset), (v)))
 #define gsgpu_asic_need_full_reset(adev) ((adev)->asic_funcs->need_full_reset((adev)))
 #define gsgpu_gmc_flush_gpu_tlb(adev, vmid) ((adev)->gmc.gmc_funcs->flush_gpu_tlb((adev), (vmid)))
+#define gsgpu_gmc_flush_gpu_retry(adev, vmid, port) ((adev)->gmc.gmc_funcs->flush_gpu_retry((adev), (vmid), (port)))
 #define gsgpu_gmc_emit_flush_gpu_tlb(r, vmid, addr) ((r)->adev->gmc.gmc_funcs->emit_flush_gpu_tlb((r), (vmid), (addr)))
 #define gsgpu_gmc_emit_pasid_mapping(r, vmid, pasid) ((r)->adev->gmc.gmc_funcs->emit_pasid_mapping((r), (vmid), (pasid)))
 #define gsgpu_gmc_set_pte_pde(adev, pt, idx, addr, flags) ((adev)->gmc.gmc_funcs->set_pte_pde((adev), (pt), (idx), (addr), (flags)))

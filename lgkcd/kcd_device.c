@@ -70,7 +70,7 @@ static void kcd_device_info_init(struct kcd_dev *kcd,
 	kcd->device_info.mqd_size_aligned = MQD_SIZE_ALIGNED;
 	kcd->device_info.gfx_target_version = gfx_target_version;
 
-	kcd->device_info.ih_ring_entry_size = 8 * sizeof(uint32_t);
+	kcd->device_info.ih_ring_entry_size = 4 * sizeof(uint32_t);
 
 	kcd_device_info_set_sdma_info(kcd);
 
@@ -243,7 +243,7 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 		goto kcd_gtt_sa_init_error;
 	}
 
-	kcd->noretry = 0;
+	kcd->noretry = kcd->adev->gmc.noretry;
 
 	dev_info(kcd_device, "Total number of KCD nodes to be created: %d\n",
 				kcd->num_nodes);

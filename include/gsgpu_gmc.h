@@ -32,6 +32,8 @@ struct gsgpu_gmc_funcs {
 	/* get the pde for a given mc addr */
 	void (*get_vm_pde)(struct gsgpu_device *adev, int level,
 			   u64 *dst, u64 *flags);
+	void (*flush_gpu_retry)(struct gsgpu_device *adev,
+			      uint32_t vmid, u32 port);
 };
 
 struct gsgpu_vm_fault_info {
@@ -75,6 +77,8 @@ struct gsgpu_gmc {
 
 	const struct gsgpu_gmc_funcs	*gmc_funcs;
 	bool is_app_apu;
+	bool is_virtual_apu;
+	int noretry;
 };
 
 /**

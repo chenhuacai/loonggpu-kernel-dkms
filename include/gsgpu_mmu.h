@@ -43,6 +43,7 @@
 #define GSGPU_MMU_FLUSH_PKT(vmid, all) \
 			     ((vmid << GSGPU_MMU_FLUSH_DOMAIN_SHIFT) | (all) | GSGPU_MMU_FLUSH_EN)
 
+#define GSGPU_LG2XX_MMU_EN_FAULT	0x7fff0000
 
 extern const struct gsgpu_ip_block_version mmu_ip_block;
 

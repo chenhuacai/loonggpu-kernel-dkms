@@ -49,7 +49,8 @@ static bool lg2xx_event_interrupt_isr(struct kcd_node *dev,
 	const struct lg2xx_ih_ring_entry *ihre =
 			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
 
-	return ihre->bitfields0.source_id == GSGPU_LG200_SRCID_CPIPE;
+	return ihre->bitfields0.source_id == GSGPU_LG200_SRCID_CPIPE ||
+	       (!dev->kcd->noretry && ihre->bitfields0.source_id == GSGPU_LG200_SRCID_MMU_PAGE_FAULT);
 }
 
 static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
@@ -62,6 +63,14 @@ static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
 
 	if (ihre->bitfields0.source_id == GSGPU_LG200_SRCID_CPIPE)
 		kcd_signal_event_interrupt(pasid, context_id, 28);
+	else if (ihre->bitfields0.source_id == GSGPU_LG200_SRCID_MMU_PAGE_FAULT) {
+		uint32_t vmid = (ihre->data2 >> 8) & 0xff;
+		uint32_t pasid = (ihre->data2 >> 16) & 0xffff;
+
+		gsgpu_lgkcd_gpuvm_fault(dev->adev, pasid, vmid, 0,
+			(uint64_t)(ihre->data3 & 0xffff) << 32 | ihre->data1,
+			ihre->data3 >> 28);
+	}
 }
 
 const struct kcd_event_interrupt_class event_interrupt_class_lg2xx = {

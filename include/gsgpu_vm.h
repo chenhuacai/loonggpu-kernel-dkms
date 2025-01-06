@@ -289,6 +289,13 @@ void gsgpu_vm_release_compute(struct gsgpu_device *adev, struct gsgpu_vm *vm);
 int gsgpu_vm_init(struct gsgpu_device *adev, struct gsgpu_vm *vm,
 		   int vm_context, unsigned int pasid);
 void gsgpu_vm_fini(struct gsgpu_device *adev, struct gsgpu_vm *vm);
+int gsgpu_vm_bo_update_mapping(struct gsgpu_device *ldev,
+				       struct dma_fence *exclusive,
+				       dma_addr_t *pages_addr,
+				       struct gsgpu_vm *vm,
+				       u64 start, u64 last,
+				       u64 flags, u64 addr,
+				       struct dma_fence **fence);
 bool gsgpu_vm_pasid_fault_credit(struct gsgpu_device *adev,
 				  unsigned int pasid);
 void gsgpu_vm_get_pd_bo(struct gsgpu_vm *vm,
@@ -351,5 +358,9 @@ void gsgpu_vm_get_task_info(struct gsgpu_device *adev, unsigned int pasid,
 			 struct gsgpu_task_info *task_info);
 
 void gsgpu_vm_set_task_info(struct gsgpu_vm *vm);
+
+int gsgpu_vm_handle_fault(struct gsgpu_device *adev, u32 pasid,
+			    u32 vmid, u32 node_id, uint64_t addr,
+			    u32 fault_domain);
 
 #endif /* __GSGPU_VM_H__ */

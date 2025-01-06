@@ -64,36 +64,43 @@ svm_migrate_gart_map(struct gsgpu_ring *ring, uint64_t npages,
 	num_dw = ALIGN(adev->mman.buffer_funcs->copy_num_dw, 8);
 	num_bytes = npages * 8;
 
-	r = gsgpu_job_alloc_with_ib(adev, &adev->mman.high_pr,
-				     GSGPU_FENCE_OWNER_UNDEFINED,
-				     num_dw * 4 + num_bytes,
-				     GSGPU_IB_POOL_DELAYED,
-				     &job);
+	r = gsgpu_job_alloc_with_ib(adev,
+				    num_dw * 4 + num_bytes,
+				    &job);
 	if (r)
 		return r;
 
 	src_addr = num_dw * 4;
 	src_addr += job->ibs[0].gpu_addr;
 
-	dst_addr = gsgpu_bo_gpu_offset(adev->gart.bo);
+	dst_addr = adev->gart.table_addr;
 	gsgpu_emit_copy_buffer(adev, &job->ibs[0], src_addr,
-				dst_addr, num_bytes, false);
+				dst_addr, num_bytes);
 
 	gsgpu_ring_pad_ib(ring, &job->ibs[0]);
 	WARN_ON(job->ibs[0].length_dw > num_dw);
 
-	pte_flags = GSGPU_PTE_VALID | GSGPU_PTE_READABLE;
-	pte_flags |= GSGPU_PTE_SYSTEM | GSGPU_PTE_SNOOPED;
+	pte_flags = GSGPU_PTE_PRESENT;
 	if (!(flags & KCD_IOCTL_SVM_FLAG_GPU_RO))
 		pte_flags |= GSGPU_PTE_WRITEABLE;
-	pte_flags |= adev->gart.gart_pte_flags;
 
 	cpu_addr = &job->ibs[0].ptr[num_dw];
 
-	gsgpu_gart_map(adev, 0, npages, addr, pte_flags, cpu_addr);
-	fence = gsgpu_job_submit(job);
+	r = gsgpu_gart_map(adev, 0, npages, addr, pte_flags, cpu_addr);
+	if (r)
+		goto error_free;
+
+	r = gsgpu_job_submit(job, &adev->mman.entity,
+			      GSGPU_FENCE_OWNER_UNDEFINED, &fence);
+	if (r)
+		goto error_free;
+
 	dma_fence_put(fence);
 
+	return r;
+
+error_free:
+	gsgpu_job_free(job);
 	return r;
 }
 
@@ -153,7 +160,7 @@ svm_migrate_copy_memory_gart(struct gsgpu_device *adev, dma_addr_t *sys,
 		}
 
 		r = gsgpu_copy_buffer(ring, gart_s, gart_d, size * PAGE_SIZE,
-				       NULL, &next, false, true, false);
+				       NULL, &next, false, true);
 		if (r) {
 			dev_err(adev->dev, "fail %d to copy memory\n", r);
 			goto out_unlock;
@@ -690,7 +697,7 @@ svm_migrate_vma_to_ram(struct kcd_node *node, struct svm_range *prange,
 	migrate.end = end;
 	migrate.pgmap_owner = SVM_ADEV_PGMAP_OWNER(adev);
 
-	migrate.flags = MIGRATE_VMA_SELECT_DEVICE_COHERENT;
+	migrate.flags = MIGRATE_VMA_SELECT_DEVICE_PRIVATE;
 
 	buf = kvcalloc(npages,
 		       2 * sizeof(*migrate.src) + sizeof(uint64_t) + sizeof(dma_addr_t),
@@ -1008,10 +1015,13 @@ int kgd2kcd_init_zone_device(struct gsgpu_device *adev)
 	 * should remove reserved size
 	 */
 	size = ALIGN(adev->gmc.real_vram_size, 2ULL << 20);
+	res = devm_request_free_mem_region(adev->dev, &iomem_resource, size);
+	if (IS_ERR(res))
+		return -ENOMEM;
 
-	pgmap->range.start = adev->gmc.aper_base;
-	pgmap->range.end = adev->gmc.aper_base + adev->gmc.aper_size - 1;
-	pgmap->type = MEMORY_DEVICE_COHERENT;
+	pgmap->range.start = res->start;
+	pgmap->range.end = res->start + size - 1;
+	pgmap->type = MEMORY_DEVICE_PRIVATE;
 
 	pgmap->nr_range = 1;
 	pgmap->ops = &svm_migrate_pgmap_ops;

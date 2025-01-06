@@ -448,6 +448,7 @@ static int gsgpu_bo_do_create(struct gsgpu_device *adev,
 		bp->domain;
 	bo->allowed_domains = bo->preferred_domains;
 	if (bp->type != ttm_bo_type_kernel &&
+	    !(bp->flags & GSGPU_GEM_CREATE_DISCARDABLE) &&
 	    bo->allowed_domains == GSGPU_GEM_DOMAIN_VRAM)
 		bo->allowed_domains |= GSGPU_GEM_DOMAIN_GTT;
 

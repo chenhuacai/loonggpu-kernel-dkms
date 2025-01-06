@@ -138,6 +138,8 @@ extern "C" {
  */
 #define GSGPU_GEM_CREATE_PREEMPTIBLE		(1 << 12)
 
+#define GSGPU_GEM_CREATE_DISCARDABLE		(1 << 13)
+
 struct drm_gsgpu_gem_create_in  {
 	/** the requested memory size */
 	__u64 bo_size;

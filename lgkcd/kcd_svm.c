@@ -30,7 +30,7 @@
 #include "gsgpu_sync.h"
 #include "gsgpu_object.h"
 #include "gsgpu_vm.h"
-#include "gsgpu_hmm.h"
+#include "gsgpu_vm_it.h"
 #include "gsgpu.h"
 #include "kcd_priv.h"
 #include "kcd_svm.h"
@@ -56,16 +56,18 @@
 	do { if (0) svm_range_debug_dump(svms); } while (0)
 #endif
 
+void __attribute__((weak)) gsgpu_gmc_filter_faults_remove(struct gsgpu_device *adev, uint64_t addr,
+				     uint16_t pasid)
+{
+	pr_info("%s is unimplemented \r\n", __FUNCTION__);
+}
+
+
 /* Giant svm range split into smaller ranges based on this, it is decided using
  * minimum of all dGPU/APU 1/32 VRAM size, between 2MB to 1GB and alignment to
  * power of 2MB.
  */
 static uint64_t max_svm_range_pages;
-
-struct criu_svm_metadata {
-	struct list_head list;
-	struct kcd_criu_svm_range_priv_data data;
-};
 
 static void svm_range_evict_svm_bo_worker(struct work_struct *work);
 static bool
@@ -524,10 +526,10 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 {
 	struct gsgpu_bo_param bp;
 	struct svm_range_bo *svm_bo;
-	struct gsgpu_bo_user *ubo;
 	struct gsgpu_bo *bo;
 	struct kcd_process *p;
 	struct mm_struct *mm;
+	struct ttm_operation_ctx ctx = { false, false };
 	int r;
 
 	p = container_of(prange->svms, struct kcd_process, svms);
@@ -565,19 +567,15 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	bp.flags |= GSGPU_GEM_CREATE_DISCARDABLE;
 	bp.type = ttm_bo_type_device;
 	bp.resv = NULL;
-	if (node->xcp)
-		bp.xcp_id_plus1 = node->xcp->id + 1;
 
-	r = gsgpu_bo_create_user(node->adev, &bp, &ubo);
+	r = gsgpu_bo_create(node->adev, &bp, &bo);
 	if (r) {
 		pr_debug("failed %d to create bo\n", r);
 		goto create_bo_failed;
 	}
-	bo = &ubo->bo;
 
-	pr_debug("alloc bo at offset 0x%lx size 0x%lx on partition %d\n",
-		 bo->tbo.resource->start << PAGE_SHIFT, bp.size,
-		 bp.xcp_id_plus1 - 1);
+	pr_debug("alloc bo at offset 0x%lx size 0x%lx on partition 0\n",
+		 bo->tbo.resource->start << PAGE_SHIFT, bp.size);
 
 	r = gsgpu_bo_reserve(bo, true);
 	if (r) {
@@ -586,7 +584,7 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	}
 
 	if (clear) {
-		r = gsgpu_bo_sync_wait(bo, GSGPU_FENCE_OWNER_KCD, false);
+		r = ttm_bo_wait_ctx(&bo->tbo, &ctx);
 		if (r) {
 			pr_debug("failed %d to sync bo\n", r);
 			gsgpu_bo_unreserve(bo);
@@ -1182,32 +1180,9 @@ static uint64_t
 svm_range_get_pte_flags(struct kcd_node *node,
 			struct svm_range *prange, int domain)
 {
-	struct kcd_node *bo_node;
 	uint32_t flags = prange->flags;
 	uint32_t mapping_flags = 0;
 	uint64_t pte_flags;
-	bool snoop = (domain != SVM_RANGE_VRAM_DOMAIN);
-	bool coherent = flags & KCD_IOCTL_SVM_FLAG_COHERENT;
-	bool uncached = false; /*flags & KCD_IOCTL_SVM_FLAG_UNCACHED;*/
-	unsigned int mtype_local;
-
-	if (domain == SVM_RANGE_VRAM_DOMAIN)
-		bo_node = prange->svm_bo->node;
-
-	if (domain == SVM_RANGE_VRAM_DOMAIN) {
-		if (bo_node == node) {
-			mapping_flags |= coherent ?
-				GSGPU_VM_MTYPE_CC : GSGPU_VM_MTYPE_RW;
-		} else {
-			mapping_flags |= coherent ?
-				GSGPU_VM_MTYPE_UC : GSGPU_VM_MTYPE_NC;
-			if (svm_nodes_in_same_hive(node, bo_node))
-				snoop = true;
-		}
-	} else {
-		mapping_flags |= coherent ?
-			GSGPU_VM_MTYPE_UC : GSGPU_VM_MTYPE_NC;
-	}
 
 	mapping_flags |= GSGPU_VM_PAGE_READABLE | GSGPU_VM_PAGE_WRITEABLE;
 
@@ -1216,11 +1191,9 @@ svm_range_get_pte_flags(struct kcd_node *node,
 	if (flags & KCD_IOCTL_SVM_FLAG_GPU_EXEC)
 		mapping_flags |= GSGPU_VM_PAGE_EXECUTABLE;
 
-	pte_flags = GSGPU_PTE_VALID;
-	pte_flags |= (domain == SVM_RANGE_VRAM_DOMAIN) ? 0 : GSGPU_PTE_SYSTEM;
-	pte_flags |= snoop ? GSGPU_PTE_SNOOPED : 0;
+	pte_flags = GSGPU_PTE_PRESENT;
 
-	pte_flags |= gsgpu_gem_va_map_flags(node->adev, mapping_flags);
+	pte_flags |= gsgpu_gmc_get_pte_flags(node->adev, mapping_flags);
 	return pte_flags;
 }
 
@@ -1232,10 +1205,8 @@ svm_range_unmap_from_gpu(struct gsgpu_device *adev, struct gsgpu_vm *vm,
 	uint64_t init_pte_value = 0;
 
 	pr_debug("[0x%llx 0x%llx]\n", start, last);
-
-	return gsgpu_vm_update_range(adev, vm, false, true, true, NULL, start,
-				      last, init_pte_value, 0, 0, NULL, NULL,
-				      fence);
+	return gsgpu_vm_bo_update_mapping(adev, NULL, NULL, vm, 
+					  start, last, init_pte_value, 0, fence);
 }
 
 static int
@@ -1313,6 +1284,11 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 	pr_debug("svms 0x%p [0x%lx 0x%lx] readonly %d\n", prange->svms,
 		 last_start, last_start + npages - 1, readonly);
 
+	r = gsgpu_vm_alloc_pts(adev, vm, last_start << PAGE_SHIFT,
+			       npages * PAGE_SIZE);
+	if (r)
+		return r;
+
 	for (i = offset; i < offset + npages; i++) {
 		last_domain = dma_addr[i] & SVM_RANGE_VRAM_DOMAIN;
 		dma_addr[i] &= ~SVM_RANGE_VRAM_DOMAIN;
@@ -1340,12 +1316,11 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 		 * different memory partition based on fpfn/lpfn, we should use
 		 * same vm_manager.vram_base_offset regardless memory partition.
 		 */
-		r = gsgpu_vm_update_range(adev, vm, false, false, flush_tlb, NULL,
+		r = gsgpu_vm_bo_update_mapping(adev, NULL, dma_addr, vm,
 					   last_start, prange->start + i,
 					   pte_flags,
 					   (last_start - prange->start) << PAGE_SHIFT,
-					   bo_adev ? bo_adev->vm_manager.vram_base_offset : 0,
-					   NULL, dma_addr, &vm->last_update);
+					   &vm->last_update);
 
 		for (j = last_start - prange->start; j <= i; j++)
 			dma_addr[j] |= last_domain;
@@ -1357,7 +1332,7 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 		last_start = prange->start + i + 1;
 	}
 
-	r = gsgpu_vm_update_pdes(adev, vm, false);
+	r = gsgpu_vm_update_directories(adev, vm);
 	if (r) {
 		pr_debug("failed %d to update directories 0x%lx\n", r,
 			 prange->start);
@@ -1932,14 +1907,10 @@ void svm_range_set_max_pages(struct gsgpu_device *adev)
 	uint64_t max_pages;
 	uint64_t pages, _pages;
 	uint64_t min_pages = 0;
-	int i, id;
+	int i;
 
 	for (i = 0; i < adev->kcd.dev->num_nodes; i++) {
-		if (adev->kcd.dev->nodes[i]->xcp)
-			id = adev->kcd.dev->nodes[i]->xcp->id;
-		else
-			id = -1;
-		pages = gsgpu_lgkcd_real_memory_size(adev, id) >> 17;
+		pages = gsgpu_lgkcd_real_memory_size(adev) >> 17;
 		pages = clamp(pages, 1ULL << 9, 1ULL << 18);
 		pages = rounddown_pow_of_two(pages);
 		min_pages = min_not_zero(min_pages, pages);
@@ -2204,7 +2175,7 @@ restart:
 			continue;
 
 		pr_debug("drain retry fault gpu %d svms %p\n", i, svms);
-
+		/*
 		gsgpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
 				pdd->dev->adev->irq.retry_cam_enabled ?
 				&pdd->dev->adev->irq.ih :
@@ -2213,6 +2184,7 @@ restart:
 		if (pdd->dev->adev->irq.retry_cam_enabled)
 			gsgpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
 				&pdd->dev->adev->irq.ih_soft);
+		*/
 
 
 		pr_debug("drain retry fault gpu %d svms 0x%p done\n", i, svms);
@@ -2518,6 +2490,75 @@ svm_range_from_addr(struct svm_range_list *svms, unsigned long addr,
 	return NULL;
 }
 
+/* svm_range_best_restore_location - decide the best fault restore location
+ * @prange: svm range structure
+ * @adev: the GPU on which vm fault happened
+ *
+ * This is only called when xnack is on, to decide the best location to restore
+ * the range mapping after GPU vm fault. Caller uses the best location to do
+ * migration if actual loc is not best location, then update GPU page table
+ * mapping to the best location.
+ *
+ * If the preferred loc is accessible by faulting GPU, use preferred loc.
+ * If vm fault gpu idx is on range ACCESSIBLE bitmap, best_loc is vm fault gpu
+ * If vm fault gpu idx is on range ACCESSIBLE_IN_PLACE bitmap, then
+ *    if range actual loc is cpu, best_loc is cpu
+ *    if vm fault gpu is on xgmi same hive of range actual loc gpu, best_loc is
+ *    range actual loc.
+ * Otherwise, GPU no access, best_loc is -1.
+ *
+ * Return:
+ * -1 means vm fault GPU no access
+ * 0 for CPU or GPU id
+ */
+static int32_t
+svm_range_best_restore_location(struct svm_range *prange,
+				struct kcd_node *node,
+				int32_t *gpuidx)
+{
+	struct kcd_node *bo_node, *preferred_node;
+	struct kcd_process *p;
+	uint32_t gpuid;
+	int r;
+
+	p = container_of(prange->svms, struct kcd_process, svms);
+
+	r = kcd_process_gpuid_from_node(p, node, &gpuid, gpuidx);
+	if (r < 0) {
+		pr_debug("failed to get gpuid from kgd\n");
+		return -1;
+	}
+
+	if (node->adev->gmc.is_app_apu)
+		return 0;
+
+	if (prange->preferred_loc == gpuid ||
+	    prange->preferred_loc == KCD_IOCTL_SVM_LOCATION_SYSMEM) {
+		return prange->preferred_loc;
+	} else if (prange->preferred_loc != KCD_IOCTL_SVM_LOCATION_UNDEFINED) {
+		preferred_node = svm_range_get_node_by_id(prange, prange->preferred_loc);
+		if (preferred_node && svm_nodes_in_same_hive(node, preferred_node))
+			return prange->preferred_loc;
+		/* fall through */
+	}
+
+	if (test_bit(*gpuidx, prange->bitmap_access))
+		return gpuid;
+
+	if (test_bit(*gpuidx, prange->bitmap_aip)) {
+		if (!prange->actual_loc)
+			return 0;
+
+		bo_node = svm_range_get_node_by_id(prange, prange->actual_loc);
+		if (bo_node && svm_nodes_in_same_hive(node, bo_node))
+			return prange->actual_loc;
+		else
+			return 0;
+	}
+
+	return -1;
+}
+
 static int
 svm_range_get_range_boundaries(struct kcd_process *p, int64_t addr,
 			       unsigned long *start, unsigned long *last,
@@ -2576,7 +2617,6 @@ svm_range_check_vm_userptr(struct kcd_process *p, uint64_t start, uint64_t last,
 			   uint64_t *bo_s, uint64_t *bo_l)
 {
 	struct gsgpu_bo_va_mapping *mapping;
-	struct interval_tree_node *node;
 	struct gsgpu_bo *bo = NULL;
 	unsigned long userptr;
 	uint32_t i;
@@ -2589,22 +2629,21 @@ svm_range_check_vm_userptr(struct kcd_process *p, uint64_t start, uint64_t last,
 			continue;
 
 		vm = drm_priv_to_vm(p->pdds[i]->drm_priv);
-		r = gsgpu_bo_reserve(vm->root.bo, false);
+		r = gsgpu_bo_reserve(vm->root.base.bo, false);
 		if (r)
 			return r;
 
 		/* Check userptr by searching entire vm->va interval tree */
-		node = interval_tree_iter_first(&vm->va, 0, ~0ULL);
-		while (node) {
-			mapping = container_of((struct rb_node *)node,
-					       struct gsgpu_bo_va_mapping, rb);
+		mapping = gsgpu_vm_it_iter_first(&vm->va, 0, ~0ULL);
+		while (mapping) {
+
 			bo = mapping->bo_va->base.bo;
 
 			if (!gsgpu_ttm_tt_affect_userptr(bo->tbo.ttm,
 							 start << PAGE_SHIFT,
 							 last << PAGE_SHIFT,
 							 &userptr)) {
-				node = interval_tree_iter_next(node, 0, ~0ULL);
+				mapping = gsgpu_vm_it_iter_next(mapping, 0, ~0ULL);
 				continue;
 			}
 
@@ -2614,10 +2653,10 @@ svm_range_check_vm_userptr(struct kcd_process *p, uint64_t start, uint64_t last,
 				*bo_s = userptr >> PAGE_SHIFT;
 				*bo_l = *bo_s + bo->tbo.ttm->num_pages - 1;
 			}
-			gsgpu_bo_unreserve(vm->root.bo);
+			gsgpu_bo_unreserve(vm->root.base.bo);
 			return -EADDRINUSE;
 		}
-		gsgpu_bo_unreserve(vm->root.bo);
+		gsgpu_bo_unreserve(vm->root.base.bo);
 	}
 	return 0;
 }
@@ -2664,7 +2703,7 @@ svm_range *svm_range_create_unregistered_range(struct kcd_node *node,
 		return NULL;
 	}
 
-	if (is_heap_stack)
+	if (is_heap_stack || node->adev->gmc.is_virtual_apu)
 		prange->preferred_loc = KCD_IOCTL_SVM_LOCATION_SYSMEM;
 
 	svm_range_add_to_svms(prange);
@@ -2876,6 +2915,18 @@ retry_write_locked:
 		goto out_unlock_range;
 	}
 
+	best_loc = svm_range_best_restore_location(prange, node, &gpuidx);
+	if (best_loc == -1) {
+		pr_debug("svms %p failed get best restore loc [0x%lx 0x%lx]\n",
+			 svms, prange->start, prange->last);
+		r = -EACCES;
+		goto out_unlock_range;
+	}
+
+	pr_debug("svms %p [0x%lx 0x%lx] best restore 0x%x, actual loc 0x%x\n",
+		 svms, prange->start, prange->last, best_loc,
+		 prange->actual_loc);
+
 	kcd_smi_event_page_fault_start(node, p->lead_thread->pid, addr,
 				       write_fault, timestamp);
 
@@ -3038,7 +3089,6 @@ int svm_range_list_init(struct kcd_process *p)
 	INIT_DELAYED_WORK(&svms->restore_work, svm_range_restore_work);
 	INIT_WORK(&svms->deferred_list_work, svm_range_deferred_list_work);
 	INIT_LIST_HEAD(&svms->deferred_range_list);
-	INIT_LIST_HEAD(&svms->criu_svm_metadata_list);
 	spin_lock_init(&svms->deferred_list_lock);
 
 	for (i = 0; i < p->n_pdds; i++)
@@ -3073,7 +3123,6 @@ svm_range_check_vm(struct kcd_process *p, uint64_t start, uint64_t last,
 		   uint64_t *bo_s, uint64_t *bo_l)
 {
 	struct gsgpu_bo_va_mapping *mapping;
-	struct interval_tree_node *node;
 	uint32_t i;
 	int r;
 
@@ -3084,24 +3133,23 @@ svm_range_check_vm(struct kcd_process *p, uint64_t start, uint64_t last,
 			continue;
 
 		vm = drm_priv_to_vm(p->pdds[i]->drm_priv);
-		r = gsgpu_bo_reserve(vm->root.bo, false);
+		r = gsgpu_bo_reserve(vm->root.base.bo, false);
 		if (r)
 			return r;
 
-		node = interval_tree_iter_first(&vm->va, start, last);
-		if (node) {
+		mapping = gsgpu_vm_it_iter_first(&vm->va, start, last);
+		if (mapping) {
 			pr_debug("range [0x%llx 0x%llx] already TTM mapped\n",
 				 start, last);
-			mapping = container_of((struct rb_node *)node,
-					       struct gsgpu_bo_va_mapping, rb);
+
 			if (bo_s && bo_l) {
 				*bo_s = mapping->start;
 				*bo_l = mapping->last;
 			}
-			gsgpu_bo_unreserve(vm->root.bo);
+			gsgpu_bo_unreserve(vm->root.base.bo);
 			return -EADDRINUSE;
 		}
-		gsgpu_bo_unreserve(vm->root.bo);
+		gsgpu_bo_unreserve(vm->root.base.bo);
 	}
 
 	return 0;
@@ -3696,8 +3744,7 @@ int svm_range_get_info(struct kcd_process *p, uint32_t *num_svm_ranges,
 		accessibility_size = sizeof(struct kcd_ioctl_svm_attribute) *
 			nattr_accessibility * num_devices;
 
-		total_size = sizeof(struct kcd_criu_svm_range_priv_data) +
-			common_attr_size + accessibility_size;
+		total_size = common_attr_size + accessibility_size;
 
 		*svm_priv_data_size = *num_svm_ranges * total_size;
 	}
