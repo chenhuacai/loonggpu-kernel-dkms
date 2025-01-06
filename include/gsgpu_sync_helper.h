@@ -14,10 +14,10 @@ static bool gsgpu_sync_test_fence(struct gsgpu_device *adev,
         if (fence_owner == GSGPU_FENCE_OWNER_UNDEFINED)
                 return true;
 
-        /* We only want to trigger KFD eviction fences on
-         * evict or move jobs. Skip KFD fences otherwise.
+        /* We only want to trigger KCD eviction fences on
+         * evict or move jobs. Skip KCD fences otherwise.
          */
-        if (fence_owner == GSGPU_FENCE_OWNER_KFD &&
+        if (fence_owner == GSGPU_FENCE_OWNER_KCD &&
             owner != GSGPU_FENCE_OWNER_UNDEFINED)
                 return false;
 
@@ -96,11 +96,11 @@ static inline int lg_gsgpu_sync_resv(struct gsgpu_device *adev,
         for (i = 0; i < flist->shared_count; ++i) {
                 f = rcu_dereference_protected(flist->shared[i],
                                               lg_dma_resv_held(resv));
-                /* We only want to trigger KFD eviction fences on
-                 * evict or move jobs. Skip KFD fences otherwise.
+                /* We only want to trigger KCD eviction fences on
+                 * evict or move jobs. Skip KCD fences otherwise.
                  */
                 fence_owner = gsgpu_sync_get_owner(f);
-                if (fence_owner == GSGPU_FENCE_OWNER_KFD &&
+                if (fence_owner == GSGPU_FENCE_OWNER_KCD &&
                     owner != GSGPU_FENCE_OWNER_UNDEFINED)
                         continue;
 

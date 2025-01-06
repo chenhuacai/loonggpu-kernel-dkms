@@ -1315,7 +1315,7 @@ static int process_sync_pds_resv(struct lgkcd_process_info *process_info,
 			    vm_list_node) {
 		struct gsgpu_bo *pd = peer_vm->root.base.bo;
 
-		ret = gsgpu_sync_resv(gsgpu_ttm_adev(pd->tbo.bdev), sync, pd->tbo.resv,
+		ret = gsgpu_sync_resv(gsgpu_ttm_adev(pd->tbo.bdev), sync, pd->tbo.resv, GSGPU_SYNC_ALWAYS,
 				       GSGPU_FENCE_OWNER_KCD, false);
 		if (ret)
 			return ret;

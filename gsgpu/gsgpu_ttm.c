@@ -687,6 +687,23 @@ memcpy:
 	return 0;
 }
 
+struct gsgpu_ttm_tt {
+#if defined(LG_TTM_DMA_TT)
+	struct ttm_dma_tt	ttm;
+#else
+	struct ttm_tt		ttm;
+#endif
+	u64			offset;
+	uint64_t		userptr;
+	struct task_struct	*usertask;
+	uint32_t		userflags;
+	spinlock_t              guptasklock;
+	struct list_head        guptasks;
+	atomic_t		mmu_invalidations;
+	uint32_t		last_set_pages;
+	bool                    is_share_sg;
+};
+
 int gsgpu_ttm_tt_get_userptr(const struct ttm_buffer_object *tbo,
 		uint64_t *user_addr)
 {
@@ -784,23 +801,6 @@ static unsigned long gsgpu_ttm_io_mem_pfn(struct ttm_buffer_object *bo,
 struct gsgpu_ttm_gup_task_list {
 	struct list_head	list;
 	struct task_struct	*task;
-};
-
-struct gsgpu_ttm_tt {
-#if defined(LG_TTM_DMA_TT)
-	struct ttm_dma_tt	ttm;
-#else
-	struct ttm_tt		ttm;
-#endif
-	u64			offset;
-	uint64_t		userptr;
-	struct task_struct	*usertask;
-	uint32_t		userflags;
-	spinlock_t              guptasklock;
-	struct list_head        guptasks;
-	atomic_t		mmu_invalidations;
-	uint32_t		last_set_pages;
-	bool                    is_share_sg;
 };
 
 static inline struct ttm_tt *lg_gsgputtm_to_ttm(struct gsgpu_ttm_tt *gtt)
