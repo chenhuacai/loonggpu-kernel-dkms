@@ -465,6 +465,7 @@ long gsgpu_drm_ioctl(struct file *filp,
  */
 static struct pci_device_id loongson_vga_pci_devices[] = {
 	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a36)},
+	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a46)},
 	{0, 0, 0, 0, 0, 0, 0},
 };
 
@@ -702,15 +703,14 @@ static int __init gsgpu_init(void)
 		if (!gsgpu_lg100_support)
 			return -EINVAL;
 
-		fw_file = filp_open("/lib/firmware/loonggpu/lg100_cp.bin",
-				    O_RDONLY, 0600);
-		if (IS_ERR(fw_file))
-			return -EINVAL;
+		if (pdev->device == 0x7a36) {
+                        fw_file = filp_open("/lib/firmware/loonggpu/lg100_cp.bin",
+                                       O_RDONLY, 0600);
+                } else if (pdev->device == 0x7a46) {
+                        fw_file = filp_open("/lib/firmware/loonggpu/lg200_cp.bin",
+                                       O_RDONLY, 0600);
+                }
 
-		filp_close(fw_file, NULL);
-
-		fw_file = filp_open("/lib/firmware/loonggpu/lg200_cp.bin",
-                                    O_RDONLY, 0600);
                 if (IS_ERR(fw_file))
                         return -EINVAL;
 
