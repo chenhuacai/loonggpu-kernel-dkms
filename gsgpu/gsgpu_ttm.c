@@ -1488,6 +1488,7 @@ uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
 static bool gsgpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 					    const struct ttm_place *place)
 {
+	struct gsgpu_bo *gbo = ttm_to_gsgpu_bo(bo);
 	struct reservation_object_list *flist;
 	struct dma_fence *f;
 	int i;
@@ -1508,6 +1509,9 @@ static bool gsgpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 
 	if (!gsgpu_bo_is_gsgpu_bo(bo))
                 return ttm_bo_eviction_valuable(bo, place);
+
+	if (gbo->flags & GSGPU_GEM_CREATE_PREEMPTIBLE)
+		return false;
 
         /* Swapout? */
         if (lg_tbo_to_mem(bo)->mem_type == TTM_PL_SYSTEM)

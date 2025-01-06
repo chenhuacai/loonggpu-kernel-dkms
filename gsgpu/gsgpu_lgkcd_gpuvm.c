@@ -755,6 +755,7 @@ kcd_mem_attach_dmabuf(struct gsgpu_device *adev, struct kgd_mem *mem,
 		return PTR_ERR(gobj);
 
 	*bo = gem_to_gsgpu_bo(gobj);
+	(*bo)->flags |= GSGPU_GEM_CREATE_PREEMPTIBLE;
 
 	return 0;
 }
@@ -1604,7 +1605,7 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 	} else {
 		domain = GSGPU_GEM_DOMAIN_GTT;
 		alloc_domain = GSGPU_GEM_DOMAIN_CPU;
-		alloc_flags = 0;
+		alloc_flags = GSGPU_GEM_CREATE_PREEMPTIBLE;
 
 		if (flags & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 			if (!offset || !*offset)

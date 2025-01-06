@@ -133,6 +133,11 @@ extern "C" {
 /* Flag that BO is compressed bit 9-11 */
 #define GSGPU_GEM_CREATE_COMPRESSED_MASK	(0x7ull << 9)
 
+/* Flag that BO will be used only in preemptible context, which does
+ * not require GTT memory accounting
+ */
+#define GSGPU_GEM_CREATE_PREEMPTIBLE		(1 << 12)
+
 struct drm_gsgpu_gem_create_in  {
 	/** the requested memory size */
 	__u64 bo_size;
