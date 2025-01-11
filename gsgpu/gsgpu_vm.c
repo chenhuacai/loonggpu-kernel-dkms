@@ -1323,7 +1323,7 @@ static int gsgpu_vm_bo_split_mapping(struct gsgpu_device *ldev,
 		} else if (cursor.node) {
 			addr = cursor.start;
 			addr += ldev->vm_manager.vram_base_offset;
-			max_entries = cursor.size * GSGPU_GPU_PAGES_IN_CPU_PAGE;
+			max_entries = cursor.size / GSGPU_GPU_PAGE_SIZE;
 			dma_addr = NULL;
 		} else {
 			addr = 0;
@@ -1335,7 +1335,7 @@ static int gsgpu_vm_bo_split_mapping(struct gsgpu_device *ldev,
 		if (r)
 			return r;
 
-		gsgpu_res_next(&cursor, last - start + 1);
+		gsgpu_res_next(&cursor, (last - start + 1 ) * GSGPU_GPU_PAGE_SIZE);
 
 		pfn += (last - start + 1) / GSGPU_GPU_PAGES_IN_CPU_PAGE;
 
