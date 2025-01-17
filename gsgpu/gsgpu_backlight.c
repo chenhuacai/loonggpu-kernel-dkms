@@ -78,9 +78,6 @@ static int gsgpu_backlight_update(struct backlight_device *bd)
 		  bd->props.power == FB_BLANK_UNBLANK ? "open" : "close",
 		  ls_bl->level, bd->props.brightness);
 
-	if (ls_bl->hw_enabled != (bd->props.power == FB_BLANK_UNBLANK))
-		ls_bl->power(ls_bl, bd->props.power == FB_BLANK_UNBLANK);
-
 	if (ls_bl->level != bd->props.brightness) {
 		ls_bl->level = bd->props.brightness;
 		ls_bl->set_brightness(ls_bl, ls_bl->level);
