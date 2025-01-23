@@ -516,6 +516,25 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_STOP_PRESENT" "" "functions"
         ;;
 
+        ttm_bo_populate)
+            #
+            # Determine if the ttm_bo_populate() function is present.
+            #
+            # commit id: fc5d96670eb2540d2572a14351e82ffe45d5ac11
+            # commit msg: drm/ttm: Move swapped objects off the manager's LRU list
+            # in v6.13-rc1
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo.h>
+            typeof(ttm_bo_populate) conftest_ttm_bo_populate;
+            int conftest_ttm_bo_populate(struct ttm_buffer_object *bo,
+                                         struct ttm_operation_ctx *ctx) {
+                return 0;
+            }"
+
+            compile_check_conftest "$CODE" "LG_TTM_BO_POPULATE" "" "type"
+        ;;
+
         drm_sched_job_cleanup)
             #
             # Determine if the drm_sched_job_cleanup() function is present.

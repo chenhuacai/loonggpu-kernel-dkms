@@ -159,7 +159,11 @@ static inline int lg_ttm_tt_bind(struct ttm_buffer_object *bo, lg_ttm_mem_t *mem
 	return ttm_tt_bind(bo->ttm, mem, ctx);
 #else
 	int r;
+#if defined(LG_TTM_BO_POPULATE)
+	r = ttm_bo_populate(bo, ctx);
+#else
 	r = ttm_tt_populate(bo->bdev, bo->ttm, ctx);
+#endif
 	if (r)
 		return r;
 	r = gsgpu_ttm_backend_bind(bo->bdev, bo->ttm, mem);
