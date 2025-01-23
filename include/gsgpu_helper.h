@@ -19,6 +19,9 @@
 #endif
 #include <linux/pwm.h>
 #include "gsgpu.h"
+#if defined(LG_LINUX_APERTURE_H_PRESENT)
+#include <linux/aperture.h>
+#endif
 #include <linux/vgaarb.h>
 #include <linux/console.h>
 #if defined(LG_DRM_DRM_APERTURE_H_PRESENT)
@@ -838,9 +841,13 @@ static int lg_kick_out_firmware_fb(struct pci_dev *pdev, struct drm_driver *drv)
 	kfree(ap);
 
 	return 0;
-#else
+#elif defined(LG_DRM_DRM_APERTURE_H_PRESENT)
 	drm_aperture_remove_conflicting_framebuffers(pci_resource_start(pdev, 2),
 						pci_resource_len(pdev, 2), drv);
+	return 0;
+#else
+	aperture_remove_conflicting_devices(pci_resource_start(pdev, 2),
+					pci_resource_len(pdev, 2), drv->name);
 	return 0;
 #endif
 }
