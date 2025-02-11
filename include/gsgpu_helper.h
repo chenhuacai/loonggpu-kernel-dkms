@@ -1173,7 +1173,7 @@ static inline void lg_ttm_placement_set_busy_place(struct ttm_placement *placeme
                                                    struct ttm_place *busy_place,
                                                    int num_busy_place)
 {
-#if defined(LG_TTM_PLACEMENT_HAS_BUSY_PLACE)
+#if defined(LG_TTM_PLACEMENT_HAS_BUSY_PLACEMENT)
 	placement->num_busy_placement = num_busy_place;
 	placement->busy_placement = busy_place;
 #endif
@@ -1182,7 +1182,7 @@ static inline void lg_ttm_placement_set_busy_place(struct ttm_placement *placeme
 static inline void lg_ttm_placement_set_num_busy(struct ttm_placement *placement,
                                                    int num_busy_place)
 {
-#if defined(LG_TTM_PLACEMENT_HAS_BUSY_PLACE)
+#if defined(LG_TTM_PLACEMENT_HAS_BUSY_PLACEMENT)
 	placement->num_busy_placement = num_busy_place;
 #endif
 }
