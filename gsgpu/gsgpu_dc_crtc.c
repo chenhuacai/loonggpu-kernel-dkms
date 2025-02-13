@@ -313,6 +313,11 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	hsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id));
 	vsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id));
 
+	ls_bl = adev->mode_info.backlights[crtc_id];
+	if (ls_bl) {
+		lg_loongson_screen_state(enable);
+	}
+
 	if (enable) {
 		crtc_cfg |= CRTC_CFG_ENABLE;
 		crtc_pan |= CRTC_PANCFG_DE;
@@ -320,7 +325,6 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		hsync_val |= CRTC_HSYNC_POLSE;
 		vsync_val |= CRTC_VSYNC_POLSE;
 
-		lg_loongson_screen_state(enable);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
@@ -332,14 +336,12 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		hsync_val &= ~CRTC_HSYNC_POLSE;
 		vsync_val &= ~CRTC_VSYNC_POLSE;
 
-		lg_loongson_screen_state(enable);
 		dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
 	}
 
-	ls_bl = adev->mode_info.backlights[crtc_id];
 	if (ls_bl && ls_bl->power)
 		ls_bl->power(ls_bl, enable);
 
