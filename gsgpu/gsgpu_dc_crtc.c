@@ -293,6 +293,7 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
 	u32 crtc_id;
+	int i;
 
 	if (IS_ERR_OR_NULL(acrtc))
 		return false;
@@ -313,10 +314,6 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	hsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id));
 	vsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id));
 
-	ls_bl = adev->mode_info.backlights[crtc_id];
-	if (ls_bl) {
-		lg_loongson_screen_state(enable);
-	}
 
 	if (enable) {
 		crtc_cfg |= CRTC_CFG_ENABLE;
@@ -342,6 +339,18 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
 	}
 
+	for (i = 0; i < DC_DVO_MAXLINK; i++) {
+		crtc_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, i));
+		crtc_cfg &= CRTC_CFG_MASK;
+		if (crtc_cfg & CRTC_CFG_ENABLE) {
+			lg_loongson_screen_state(true);
+			break;
+		}
+	}
+	if (i == DC_DVO_MAXLINK)
+		lg_loongson_screen_state(false);
+
+	ls_bl = adev->mode_info.backlights[crtc_id];
 	if (ls_bl && ls_bl->power)
 		ls_bl->power(ls_bl, enable);
 
