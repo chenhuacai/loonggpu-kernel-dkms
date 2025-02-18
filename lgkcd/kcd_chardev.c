@@ -1339,30 +1339,41 @@ static int kcd_ioctl_submit_queue(struct file *filep, struct kcd_process *p, voi
 	struct device_queue_manager *dqm;
 	struct kcd_node *dev;
 	struct process_queue_manager *pqm = &p->pqm;
+	int ret = 0;
 
 	dqm = NULL;
 
+	mutex_lock(&p->mutex);
 	q = pqm_get_user_queue(pqm, args->queue_id);
 	if (!q) {
 		pr_err("Queue id does not match any known queue\n");
-		return -EINVAL;
+		ret = -EINVAL;
+		goto err_unlock;
 	}
 
 	dev = q->device;
-	if (WARN_ON(!dev))
-		return -ENODEV;
+	if (WARN_ON(!dev)) {
+		ret = -ENODEV;
+		goto err_unlock;
+	}
 
 	pdd = kcd_get_process_device_data(dev, pqm->process);
 	if (!pdd) {
 		pr_err("Process device data doesn't exist\n");
-		return -1;
+		ret = -1;
+		goto err_unlock;
 	}
 
 	dqm = q->device->dqm;
 	if (dqm)
-		return dqm->ops.submit_queue(dqm, &pdd->qpd, q);
+		ret = dqm->ops.submit_queue(dqm, &pdd->qpd, q);
 
-	return -1;
+	mutex_unlock(&p->mutex);
+	return ret;
+
+err_unlock:
+	mutex_unlock(&p->mutex);
+	return ret;
 }
 
 #define LGKCD_IOCTL_DEF(ioctl, _func, _flags) \
