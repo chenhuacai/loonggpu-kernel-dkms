@@ -277,7 +277,7 @@ static void dc_global_reg_config(struct gsgpu_device *adev, uint32_t *dc_global_
 	if (flag == 1) {
 		dc_global_reg_save[0] = dc_readl(adev, gdc_reg->global_reg.intr);
 		dc_writel(adev, gdc_reg->global_reg.intr, 0xffff);
-		printk("[2K3000] intr 0x%x\n", dc_readl(adev, gdc_reg->global_reg.intr));
+		DRM_INFO("[2K3000] intr 0x%x\n", dc_readl(adev, gdc_reg->global_reg.intr));
 	} else if (flag == 0) {
 		/* restore global reg value */
 		dc_writel(adev, gdc_reg->global_reg.intr, dc_global_reg_save[0]);
@@ -299,10 +299,10 @@ static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
 	tmds_clk_ratio = ((phy_clk < high_phy_clk) ? 0 : 1);
 	tmds_clk_ratio = 0;
 
-	printk( "[2K3000] PhyClk %d Mhz\n", phy_clk);
-  	printk( "[2K3000] Multiplier %d\n", mpllcfg.multiplier);
-  	printk( "[2K3000] TxClkDiv %d\n", mpllcfg.tx_clkdiv);
-	printk( "[2K3000] TxRate %d\n", mpllcfg.tx_rate);
+	DRM_INFO( "[2K3000] PhyClk %d Mhz\n", phy_clk);
+	DRM_INFO( "[2K3000] Multiplier %d\n", mpllcfg.multiplier);
+	DRM_INFO( "[2K3000] TxClkDiv %d\n", mpllcfg.tx_clkdiv);
+	DRM_INFO( "[2K3000] TxRate %d\n", mpllcfg.tx_rate);
 
 	/* dc global reg config save
 	 *
@@ -332,7 +332,7 @@ static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
 
 	/* wait sram boot done */
 	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0xf << 4)) != 0);
-	printk("hdmi phy boot up done...\n");
+	DRM_INFO("hdmi phy boot up done...\n");
 	hdmi_phy_cr_access(adev, 1, 0x1f, 0x4000);
 	hdmi_phy_cr_access(adev, 1, mpllcfg.multiplier << 8, 0x4001);
 	hdmi_phy_cr_access(adev, 1, (tx_clkdiv << 12) | 0x800, 0x4002);
@@ -366,7 +366,7 @@ static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
 	msleep(10);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0);
-	printk("hdmi mpll config done......\n");
+	DRM_INFO("hdmi mpll config done......\n");
 
 	/* dc global reg config restore */
 	dc_global_reg_config(adev, dc_global_reg_save, 0);
@@ -416,11 +416,11 @@ static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
 					mpllcfg.multiplier = multiplier;
 					mpllcfg.tx_clkdiv = tx_clkdiv;
 					mpllcfg.tx_rate   = tx_rate;
-					printk("for pixclock = %d mhz, found: multiplier = %d, "
+					DRM_INFO("for pixclock = %d mhz, found: multiplier = %d, "
 							"tx_clkdiv = %d, tx_rate = %d, precision = %d / %d.\n", pixclock_mhz,
 							multiplier, tx_clkdiv, tx_rate, precision+1, PCLK_PRECISION_INDICATOR);
 					if (j > 1) {
-						printk("Warning: PIX clock precision degraded to %d / %d\n", precision_req, PCLK_PRECISION_INDICATOR);
+						DRM_INFO("Warning: PIX clock precision degraded to %d / %d\n", precision_req, PCLK_PRECISION_INDICATOR);
 					}
 
 					return 1;
@@ -436,7 +436,7 @@ void ls2k3000_hdmi_pll_set(struct gsgpu_dc_crtc *crtc, int intf, int clock)
 	if (ls2k3000_calc_phy_clk((unsigned int)(clock))) {
   		configmpll(crtc, intf);
 	} else {
-		printk("\n\nError: Fail to find a proper PLL configuration.\n\n");
+		DRM_INFO("\n\nError: Fail to find a proper PLL configuration.\n\n");
 	}
 }
 

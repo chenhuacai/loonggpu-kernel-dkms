@@ -78,19 +78,27 @@ struct dc_hdmi_reg_v1 {
 struct dc_hdmi_reg_v2 {
 	u32 zoneidle;
 	u32 ctrl;
-	u32 avi_cont0;
-	u32 avi_cont1;
-	u32 avi_cont2;
-	u32 avi_cont3;
-	u32 avi_ctrl;
-	u32 vsi_cfg;
 	u32 audio_buf;
 	u32 audio_ncfg;
 	u32 audio_ctscfg;
 	u32 audio_ctscalcfg;
 	u32 audio_infoframe;
 	u32 audio_sample;
-
+	u32 timing0;
+	u32 timing1;
+	u32 timing2;
+	u32 timing3;
+	u32 timing4;
+	u32 irq;
+	u32 irq_en;
+	u32 avi_infoframe0;
+	u32 avi_infoframe1;
+	u32 avi_infoframe2;
+	u32 avi_infoframe3;
+	u32 avi_ctrl;
+	u32 vendor_specific_infoframe;
+	u32 i2c0;
+	u32 i2c1;
 	u32 phy_cfg0;
 	u32 phy_cfg1;
 	u32 phy_cfg2;

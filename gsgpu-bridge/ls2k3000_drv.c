@@ -101,6 +101,13 @@ int internal_bridge_ls2k3000_register(struct gsgpu_dc_bridge *dc_bridge)
 	ls2k3000_phy->cfg_funcs = &ls2k3000_cfg_funcs;
 	ls2k3000_phy->hpd_funcs = &ls2k3000_hpd_funcs;
 
+	/* TODO:
+	 * Use VBIOS config */
+	if (dc_bridge->display_pipe_index == 0)
+		ls2k3000_phy->connector_type = DRM_MODE_CONNECTOR_DisplayPort;
+	if (dc_bridge->display_pipe_index == 1)
+		ls2k3000_phy->connector_type = DRM_MODE_CONNECTOR_HDMIA;
+
 	dc_bridge->internal_bp = ls2k3000_phy;
 	DRM_DEBUG_DRIVER("internal bridge phy register success!\n");
 
@@ -114,6 +121,13 @@ int bridge_phy_ls2k3000_init(struct gsgpu_dc_bridge *dc_bridge)
         ls2k3000_phy = bridge_phy_alloc(dc_bridge);
 	ls2k3000_phy->cfg_funcs = &ls2k3000_cfg_funcs;
 	ls2k3000_phy->hpd_funcs = &ls2k3000_hpd_funcs;
+
+	/* TODO:
+	 * Use VBIOS config */
+	if (dc_bridge->display_pipe_index == 0)
+		ls2k3000_phy->connector_type = DRM_MODE_CONNECTOR_DisplayPort;
+	if (dc_bridge->display_pipe_index == 1)
+		ls2k3000_phy->connector_type = DRM_MODE_CONNECTOR_HDMIA;
 
 	return bridge_phy_init(ls2k3000_phy);
 }
