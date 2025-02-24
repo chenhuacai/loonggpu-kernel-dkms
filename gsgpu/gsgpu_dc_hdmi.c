@@ -491,7 +491,7 @@ int ls2k3000_hdmi_audio_init(struct gsgpu_dc_crtc *crtc, int intf)
 	/* Audio Sample Packet */
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_sample, 0x1);
 
-	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].avi_ctrl);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].avi_ctrl, val | 0x5);
 	return 0;
 }
