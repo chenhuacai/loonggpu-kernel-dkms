@@ -709,6 +709,19 @@ struct gsgpu_dc_bridge
 	dc_bridge->gpio_placement = connector_res->gpio_placement;
 	dc_bridge->irq_gpio = connector_res->irq_gpio;
 
+	switch (dc_bridge->encoder_obj) {
+		case ENCODER_CHIP_ID_EDP_NCS8805:
+		case ENCODER_CHIP_ID_EDP_LT9721:
+		case ENCODER_CHIP_ID_EDP_LT6711:
+		case ENCODER_CHIP_ID_LVDS_LT8619:
+		case ENCODER_CHIP_ID_DP_LT8718:
+			dc->link_info[link].encoder->has_ext_encoder = true;
+			break;
+		default:
+			dc->link_info[link].encoder->has_ext_encoder = false;
+			break;
+	}
+
 	DRM_INFO("Encoder Parse: #0x%02x-%s type:%s hotplug:%s.\n",
 		 dc_bridge->encoder_obj, dc_bridge->chip_name,
 		 encoder_type_to_str(encoder_res->type),
