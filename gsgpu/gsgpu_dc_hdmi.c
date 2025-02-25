@@ -442,15 +442,59 @@ void ls2k3000_hdmi_pll_set(struct gsgpu_dc_crtc *crtc, int intf, int clock)
 
 bool ls2k3000_hdmi_enable(struct gsgpu_dc_crtc *crtc, int intf, bool enable)
 {
+	u32 hdmi_ctrl, phy_cfg0;
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	if (IS_ERR_OR_NULL(adev))
+		return false;
+
+	if (intf >= MAX_DC_INTERFACES)
+		return false;
+
+	phy_cfg0 = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0);
+	if (enable && (phy_cfg0 & (0x1 << 29)))
+		return true;
+
+	if (!enable && (!(phy_cfg0 & (0x1 << 29))))
+		return true;
+
+	if (enable) {
+		phy_cfg0 |= (0x1 << 29);
+		hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+		hdmi_ctrl |= HDMI_CTRL_ENABLE;
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, hdmi_ctrl);
+	} else {
+		hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+		hdmi_ctrl &= ~HDMI_CTRL_ENABLE;
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, hdmi_ctrl);
+		phy_cfg0 &= ~(0x1 << 29);
+	}
+
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, phy_cfg0);
+
 	return true;
 }
 
 void ls2k3000_hdmi_suspend(struct gsgpu_dc_crtc *crtc, int intf)
 {
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	crtc->hdmi_ctrl[intf] = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
 }
 
 int ls2k3000_hdmi_resume(struct gsgpu_dc_crtc *crtc, int intf)
 {
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, crtc->hdmi_ctrl[intf]);
+	if (crtc->hdmi_ctrl[intf] & HDMI_CTRL_AUDIO_ENABLE) {
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].zoneidle, 0x00400040);
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ncfg, 6272);
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ctscfg, 0x80000000);
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_infoframe, 0x15);
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_sample, 0x1);
+	}
+
 	return 0;
 }
 
