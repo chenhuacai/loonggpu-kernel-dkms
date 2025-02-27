@@ -263,6 +263,7 @@ static int gsgpu_dc_i2c_init(struct gsgpu_device *adev,
 {
 	struct gsgpu_dc_i2c *i2c;
 	struct i2c_client *ddc_client;
+	struct gsgpu_dc_crtc *dc_crtc;
 	int ret = 0;
 	int value = 0;
 	const struct i2c_board_info ddc_info = {
@@ -292,9 +293,8 @@ static int gsgpu_dc_i2c_init(struct gsgpu_device *adev,
 	init_completion(&i2c->cmd_complete);
 
 	/* use dc i2c */
-	value = dc_readl(adev, gdc_reg->hdmi_reg_v1[link_index].ctrl);
-	value |= (1 << 8);
-	dc_writel(adev, gdc_reg->hdmi_reg_v1[link_index].ctrl, value);
+	dc_crtc = adev->dc->link_info[link_index].crtc;
+	dc_interface_i2c_set(dc_crtc, 0);
 
 	/* config PRER and interrupt */
 	dc_writeb(dc_readb(DC_I2C_CTR_REG) & ~0x80, DC_I2C_CTR_REG);
@@ -338,6 +338,7 @@ static int gsgpu_dc_gpio_init(struct gsgpu_device *adev,
 {
 	struct gsgpu_dc_i2c *i2c;
 	struct i2c_client *ddc_client;
+	struct gsgpu_dc_crtc *dc_crtc;
 	struct i2c_algo_bit_data *i2c_algo_data;
 	int ret = 0;
 	int value = 0;
@@ -379,9 +380,8 @@ static int gsgpu_dc_gpio_init(struct gsgpu_device *adev,
 	i2c_algo_data->timeout = usecs_to_jiffies(2200);
 
 	/* use dc gpio */
-	value = dc_readl(adev, gdc_reg->hdmi_reg_v1[link_index].ctrl);
-	value &= ~(1 << 8);
-	dc_writel(adev, gdc_reg->hdmi_reg_v1[link_index].ctrl, value);
+	dc_crtc = adev->dc->link_info[link_index].crtc;
+	dc_interface_i2c_set(dc_crtc, 1);
 
 	ret = i2c_bit_add_numbered_bus(&i2c->adapter);
 	if (ret)

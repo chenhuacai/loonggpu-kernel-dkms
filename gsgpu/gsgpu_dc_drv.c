@@ -1396,15 +1396,6 @@ static int dc_sw_init(void *handle)
 
 	adev->mode_info.num_crtc = adev->dc->links;
 	DRM_INFO("GSGPU DC construct links:%d", adev->dc->links);
-	if (dc_initialize_drm_device(adev)) {
-		DRM_ERROR("Failed to initialize sw for display support.\n");
-		goto error;
-	}
-	if (dc_irq_sw_init(adev)) {
-		DRM_ERROR("Failed to initialize IRQ support.\n");
-		goto error;
-	}
-
 	DRM_DEBUG_DRIVER("GSGPU DC sw init success!\n");
 
 	return 0;
@@ -1430,6 +1421,15 @@ static int dc_hw_init(void *handle)
 		adev->dc->hw_ops = &ls2k2000_dc_hw_ops;
 	else if (adev->chip == dev_2k3000)
 		adev->dc->hw_ops = &ls2k3000_dc_hw_ops;
+
+	if (dc_initialize_drm_device(adev)) {
+		DRM_ERROR("Failed to initialize sw for display support.\n");
+		goto error;
+	}
+	if (dc_irq_sw_init(adev)) {
+		DRM_ERROR("Failed to initialize IRQ support.\n");
+		goto error;
+	}
 
 	for (i = 0; i < adev->dc->links; i++) {
 		dc_interface_init(adev->dc->link_info[i].crtc);
