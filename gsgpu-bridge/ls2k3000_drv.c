@@ -7,19 +7,27 @@
 static enum drm_connector_status ls2k3000_get_connect_status(struct gsgpu_bridge_phy *phy)
 {
 	struct gsgpu_device *adev = phy->adev;
+	struct gsgpu_dc_crtc *crtc = adev->dc->link_info[phy->connector->index].crtc;
 	enum drm_connector_status status = connector_status_disconnected;
-	u32 reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
+	u32 reg_val;
+	int i;
 
-	switch (phy->connector->index) {
-	case 0:
-		break;
-	case 1:
-		if (reg_val & 0x1)
-			status = connector_status_connected;
-
-		break;
+	for (i = 0; i < crtc->interfaces; i++) {
+		crtc->intf[i].connected = false;
+		switch (crtc->intf[i].type) {
+		case INTERFACE_HDMI:
+			reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
+			if (reg_val & 0x1) {
+				status = connector_status_connected;
+				crtc->intf[i].connected = true;
+			}
+			break;
+		case INTERFACE_DP:
+		case INTERFACE_EDP:
+			/* TODO: Don't connect dp, after dp is ok, fix me...*/
+			break;
+		}
 	}
-
 	return status;
 }
 

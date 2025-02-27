@@ -1538,8 +1538,10 @@ static int dc_resume(void *handle)
 
 	gsgpu_dc_meta_enable(adev, true);
 	dc_irq_hw_init(adev);
-	list_for_each_entry(dc_crtc, &dc->crtc_list, node) {
+	for (i = 0; i < dc->links; i++) {
+		dc_crtc = dc->link_info[i].crtc;
 		dc_interface_resume(dc_crtc);
+		dc_interface_i2c_set(dc_crtc, adev->i2c[i]->gpio_i2c);
 	}
 	gsgpu_bridge_resume(adev);
 

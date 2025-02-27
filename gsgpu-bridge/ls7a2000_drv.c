@@ -8,22 +8,27 @@
 static enum drm_connector_status ls7a2000_get_connect_status(struct gsgpu_bridge_phy *phy)
 {
 	struct gsgpu_device *adev = phy->adev;
+	struct gsgpu_dc_crtc *crtc = adev->dc->link_info[phy->connector->index].crtc;
 	enum drm_connector_status status = connector_status_disconnected;
 	u32 reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
 
+	crtc->intf[0].connected = false;
 	switch (phy->connector->index) {
 	case 0:
 		if (adev->vga_hpd_status == connector_status_unknown)
 			status = connector_status_unknown;
 
-		if (reg_val & 0x1)
+		if (reg_val & 0x1) {
 			status = connector_status_connected;
-		else if (status != adev->vga_hpd_status)
+			crtc->intf[0].connected = true;
+		} else if (status != adev->vga_hpd_status)
 			status = connector_status_connected;
 		break;
 	case 1:
-		if (reg_val & 0x2)
+		if (reg_val & 0x2) {
 			status = connector_status_connected;
+			crtc->intf[0].connected = true;
+		}
 		break;
 	}
 

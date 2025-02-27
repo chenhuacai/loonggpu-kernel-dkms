@@ -37,6 +37,7 @@ struct gsgpu_dc_i2c {
 	struct completion cmd_complete;
 	void __iomem *reg_base;
 	u32 data, clock;
+	bool	gpio_i2c;
 };
 
 int gsgpu_i2c_init(struct gsgpu_device *adev, uint32_t link_index);

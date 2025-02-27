@@ -322,6 +322,7 @@ static int gsgpu_dc_i2c_init(struct gsgpu_device *adev,
 	}
 
 	i2c->ddc_client = ddc_client;
+	i2c->gpio_i2c = false;
 	adev->i2c[link_index] = i2c;
 
 out_free:
@@ -399,6 +400,7 @@ static int gsgpu_dc_gpio_init(struct gsgpu_device *adev,
 
 	i2c->ddc_client = ddc_client;
 	i2c->adev = adev;
+	i2c->gpio_i2c = true;
 	adev->i2c[link_index] = i2c;
 
 	return ret;

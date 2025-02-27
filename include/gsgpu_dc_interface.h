@@ -12,6 +12,7 @@ enum dc_interface_type {
 struct dc_interface {
 	u32 type;
 	u32 index;
+	bool connected;
 };
 
 #include "gsgpu_dc_crtc.h"
