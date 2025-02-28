@@ -147,6 +147,7 @@ void dc_interface_i2c_set(struct gsgpu_dc_crtc *crtc, bool use_gpio_i2c)
 	for (i = 0; i < crtc->interfaces; i++) {
 		switch (crtc->intf[i].type) {
 		case INTERFACE_HDMI:
+		case INTERFACE_DVO:
 			dc->hw_ops->hdmi_i2c_set(crtc, crtc->intf[i].index, use_gpio_i2c);
 			break;
 		}
