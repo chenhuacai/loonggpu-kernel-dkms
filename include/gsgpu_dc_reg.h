@@ -11,6 +11,8 @@ struct dc_global_reg {
 	u32 gpio_cfg_off;
 	u32 gpio_in_off;
 	u32 gpio_out_off;
+	u32 intr_1;
+	u32 intr_en;
 };
 
 struct dc_crtc_reg {
@@ -105,12 +107,86 @@ struct dc_hdmi_reg_v2 {
 	u32 phy_mon0;
 };
 
+struct dc_dp_reg {
+       u32 link_cfg0;
+       u32 link_cfg1;
+       u32 link_cfg2;
+       u32 link_cfg3;
+       u32 link_cfg4;
+       u32 link_cfg5;
+       u32 link_cfg6;
+       u32 link_monitor0;
+       u32 link_monitor1;
+       u32 link_monitor2;
+       u32 link_monitor3;
+       u32 link_monitor4;
+       u32 link_monitor5;
+       u32 link_monitor6;
+       u32 link_monitor7;
+       u32 link_monitor8;
+       u32 link_monitor9;
+       u32 link_monitor10;
+       u32 link_monitor11;
+       u32 link_monitor12;
+       u32 link_monitor13;
+       u32 link_monitor14;
+       u32 link_monitor15;
+       u32 aux_channel0;
+       u32 aux_channel1;
+       u32 aux_channel2;
+       u32 aux_channel3;
+       u32 aux_channel4;
+       u32 aux_channel5;
+       u32 aux_channel6;
+       u32 aux_channel7;
+       u32 aux_channel8;
+       u32 aux_monitor0;
+       u32 aux_monitor1;
+       u32 aux_monitor2;
+       u32 aux_monitor3;
+       u32 aux_monitor4;
+       u32 aux_monitor5;
+       u32 aux_monitor6;
+       u32 hpd_status;
+       u32 hpd_enable;
+       u32 sdp_cfg0;
+       u32 sdp_cfg1;
+       u32 sdp_cfg2;
+       u32 sdp_cfg3;
+       u32 sdp_cfg4;
+       u32 sdp_cfg5;
+       u32 sdp_cfg6;
+       u32 sdp_cfg7;
+       u32 sdp_cfg8;
+       u32 sdp_cfg9;
+       u32 sdp_cfg10;
+       u32 sdp_cfg11;
+       u32 sdp_cfg12;
+       u32 sdp_cfg13;
+
+       u32 phy_cfg0;
+       u32 phy_cfg1;
+       u32 phy_cfg2;
+       u32 phy_cfg3;
+       u32 phy_cfg4;
+       u32 phy_cfg5;
+       u32 phy_cfg6;
+       u32 phy_cfg7;
+       u32 phy_cfg8;
+       u32 phy_cfg12;
+
+       u32 phy_monitor0;
+       u32 phy_monitor1;
+       u32 phy_monitor2;
+};
+
 struct dc_reg {
 	struct dc_global_reg global_reg;
 	struct dc_crtc_reg crtc_reg[DC_DVO_MAXLINK];
 	struct dc_cursor_reg cursor_reg[DC_DVO_MAXLINK];
 	struct dc_hdmi_reg_v1 hdmi_reg_v1[MAX_DC_INTERFACES];
 	struct dc_hdmi_reg_v2 hdmi_reg_v2[MAX_DC_INTERFACES];
+	struct dc_dp_reg dp_reg[DC_DVO_MAXLINK];
 };
 
 extern struct dc_reg *gdc_reg;
