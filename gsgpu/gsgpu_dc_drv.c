@@ -372,7 +372,7 @@ static void gsgpu_output_poll_changed(struct drm_device *dev)
 
 static const struct drm_mode_config_funcs gsgpu_dc_mode_funcs = {
 	.fb_create = gsgpu_display_user_framebuffer_create,
-	lg_drm_mode_cfg_func_set_output_pull_changed
+	lg_drm_mode_cfg_func_set_output_poll_changed
 	.atomic_check = drm_atomic_helper_check,
 	.atomic_commit = gsgpu_dc_atomic_commit,
 };

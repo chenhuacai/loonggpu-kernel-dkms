@@ -1194,11 +1194,11 @@ static inline void lg_ttm_placement_set_num_busy(struct ttm_placement *placement
 #endif
 }
 
-#if defined(LG_DRM_MODE_CFG_FUNC_HAS_OUTPUT_PULL_CHANGED)
-#define lg_drm_mode_cfg_func_set_output_pull_changed \
-        .output_pull_changed = drm_fb_helper_output_poll_changed,
+#if defined(LG_DRM_MODE_CFG_FUNC_HAS_OUTPUT_POLL_CHANGED)
+#define lg_drm_mode_cfg_func_set_output_poll_changed \
+        .output_poll_changed = drm_fb_helper_output_poll_changed,
 #else
-#define lg_drm_mode_cfg_func_set_output_pull_changed
+#define lg_drm_mode_cfg_func_set_output_poll_changed
 #endif
 
 #if defined(LG_DRM_DRIVER_HAS_LASTCLOSE)
