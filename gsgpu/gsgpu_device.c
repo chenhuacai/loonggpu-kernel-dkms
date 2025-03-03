@@ -29,9 +29,6 @@
 
 #define GSGPU_RESUME_MS		2000
 
-bool gsgpu_suspend;
-bool gsgpu_resume;
-
 static const char *gsgpu_family_name[] = {
 	"LG100",
 };
@@ -1617,7 +1614,6 @@ int gsgpu_device_suspend(struct drm_device *dev, bool suspend, bool fbcon)
 	if (dev->switch_power_state == DRM_SWITCH_POWER_OFF)
 		return 0;
 
-	gsgpu_suspend = true;
 	drm_kms_helper_poll_disable(dev);
 
 	if (fbcon)
@@ -1626,10 +1622,8 @@ int gsgpu_device_suspend(struct drm_device *dev, bool suspend, bool fbcon)
 	r = gsgpu_device_ip_suspend_phase1(adev);
 
 	r = mutex_lock_interruptible(&dev->filelist_mutex);
-	if (r) {
-		gsgpu_suspend = false;
+	if (r)
 		return r;
-	}
 
 	list_for_each_entry(file, &dev->filelist, lhead) {
 		spin_lock(&file->table_lock);
@@ -1663,7 +1657,6 @@ int gsgpu_device_suspend(struct drm_device *dev, bool suspend, bool fbcon)
 			DRM_ERROR("gsgpu asic reset failed\n");
 	}
 
-	gsgpu_suspend = false;
 	return 0;
 }
 
@@ -1730,23 +1723,20 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 		spin_unlock(&file->table_lock);
 	}
 
-	gsgpu_resume = true;
 	mutex_unlock(&dev->filelist_mutex);
 
 	r = gsgpu_device_ip_resume(adev);
 	if (r) {
 		DRM_ERROR("gsgpu_device_ip_resume failed (%d).\n", r);
-		gsgpu_resume = false;
 		return r;
 	}
 	gsgpu_fence_driver_resume(adev);
 
 
 	r = gsgpu_device_ip_late_init(adev);
-	if (r) {
-		gsgpu_resume = false;
+	if (r)
 		return r;
-	}
+
 	/* Make sure IB tests flushed */
 	flush_delayed_work(&adev->late_init_work);
 
@@ -1780,8 +1770,6 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 #ifdef CONFIG_PM
 	dev->dev->power.disable_depth--;
 #endif
-	gsgpu_resume = false;
-
 	return 0;
 }
 

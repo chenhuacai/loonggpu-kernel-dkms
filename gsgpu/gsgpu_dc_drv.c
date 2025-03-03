@@ -27,8 +27,6 @@
 #include <drm/drm_dp_mst_helper.h>
 #endif
 
-extern bool gsgpu_resume;
-extern bool gsgpu_suspend;
 static const struct gsgpu_display_funcs dc_display_funcs = {
 	.vblank_get_counter = dc_vblank_get_counter,
 	.page_flip_get_scanoutpos = dc_crtc_get_scanoutpos,
@@ -782,8 +780,6 @@ static void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 	/* update planes when needed per crtc */
 	for_each_new_crtc_in_state(state, crtc, new_crtc_state, j) {
 		struct gsgpu_crtc *acrtc = to_gsgpu_crtc(crtc);
-		if (gsgpu_resume | gsgpu_suspend)
-			break;
 		if (!new_crtc_state->active) {
 			dc_crtc_enable(acrtc, false);
 			gsgpu_hdmi_enable(adev, acrtc->crtc_id, false);
