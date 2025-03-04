@@ -48,7 +48,7 @@ static void check_hdmi_support_audio(struct gsgpu_device *adev, struct drm_conne
 		DRM_DEBUG("This monitor supports audio and turns on hdmi audio. \n");
 	} else {
 		val = dc_readl(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index));
-		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index), 0x288 | (val & 1));
+		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index), 0x28A | (val & 1));
 		DRM_DEBUG("This monitor does not support audio and turns off hdmi audio. \n");
 	}
 }
