@@ -702,6 +702,7 @@ static void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 	unsigned long flags;
 	bool wait_for_vblank = true;
 	int crtc_disable_count = 0;
+	bool has_active_crtc = false;
 
 	/*
 	 * We evade vblanks and pflips on crtc that
@@ -784,11 +785,14 @@ static void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 			dc_crtc_enable(acrtc, false);
 			gsgpu_hdmi_enable(adev, acrtc->crtc_id, false);
 		} else {
+			has_active_crtc = true;
 			dc_crtc_enable(acrtc, true);
 			gsgpu_hdmi_enable(adev, acrtc->crtc_id, true);
 		}
 		gsgpu_dc_commit_planes(state, dev, crtc, &wait_for_vblank);
 	}
+
+	lg_loongson_screen_state(has_active_crtc);
 
 	/*
 	 * send vblank event on all events not handled in flip and
