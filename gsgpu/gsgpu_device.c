@@ -1751,7 +1751,7 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 		if (ls_bl && ls_bl->enable)
 			ls_bl->enable(ls_bl);
 		acrtc = adev->mode_info.crtcs[i];
-		dc_crtc_enable(acrtc, false);
+		dc_crtc_enable(acrtc, true);
 	}
 
 	/*
