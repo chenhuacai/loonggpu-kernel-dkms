@@ -235,9 +235,11 @@ static inline uint64_t lg_gsgpu_ttm_alloc_gart_get_bo_offset(struct gsgpu_device
 #endif
 
 #if defined(LG_TTM_RANGE_MGR_NODE) && defined(LG_DRM_TTM_TTM_RANGE_MANAGER_H_PRESENT)
-	#define lg_alloc_gtt_node gtt_node = kzalloc(struct_size(gtt_node, mm_nodes, 1), GFP_KERNEL);
+	#define lg_alloc_gtt_node(gtt_node)\
+	gtt_node = kzalloc(struct_size(gtt_node, mm_nodes, 1), GFP_KERNEL);
 #else
-	#define lg_alloc_gtt_node gtt_node = kzalloc(sizeof(*gtt_node), GFP_KERNEL);
+	#define lg_alloc_gtt_node(gtt_node)\
+	gtt_node = kzalloc(sizeof(*gtt_node), GFP_KERNEL);
 #endif
 
 

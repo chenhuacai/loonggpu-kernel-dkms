@@ -1314,14 +1314,19 @@ int gsgpu_device_init(struct gsgpu_device *adev,
 			  gsgpu_device_ip_late_init_func_handler);
 
 	/* pci get dc revision */
-	pci_read_config_byte(adev->loongson_dc, 0x8, &adev->dc_revision);
+	adev->dc_revision = adev->loongson_dc->revision;
 	DRM_DEBUG_DRIVER("GSGPU dc revision id 0x%x\n", adev->dc_revision);
-	if (adev->dc_revision == 0x10) {
-		adev->chip = dev_2k2000;
-		DRM_INFO("Set 2K2000 device in gsgpu driver\n");
-	} else if (adev->dc_revision < 0x10) {
-		adev->chip = dev_7a2000;
-		DRM_INFO("Set 7A2000 device in gsgpu driver\n");
+	if (adev->loongson_dc->device == 0x7a36) {
+		if (adev->dc_revision == 0x10) {
+			adev->chip = dev_2k2000;
+			DRM_INFO("Set 2K2000 device in gsgpu driver\n");
+		} else if (adev->dc_revision < 0x10) {
+			adev->chip = dev_7a2000;
+			DRM_INFO("Set 7A2000 device in gsgpu driver\n");
+		}
+	} else if (adev->loongson_dc->device == 0x7a46) {
+		adev->chip = dev_2k3000;
+		DRM_INFO("Set 2K3000 device in gsgpu driver\n");
 	}
 
 	adev->rmmio_base = pci_resource_start(adev->pdev, 0);
@@ -1563,7 +1568,7 @@ static int gsgpu_zip_gem_bo_evict(int id, void *ptr, void *data)
 	struct gsgpu_bo *bo = gem_to_gsgpu_bo(gobj);
 	int r, i;
 	struct ttm_operation_ctx ctx = { false, false };
-	struct gsgpu_res_cursor cursor;
+	struct gsgpu_res_cursor __maybe_unused cursor;
 	unsigned domain;
 
 	domain = gsgpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
@@ -1683,21 +1688,24 @@ int gsgpu_device_suspend(struct drm_device *dev, bool suspend, bool fbcon)
 int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 {
 	struct gsgpu_device *adev = dev->dev_private;
+	struct gsgpu_dc *dc = adev->dc;
 	int r = 0;
 	int i;
 	struct drm_file *file;
 	struct gsgpu_backlight *ls_bl;
 	struct gsgpu_crtc *acrtc;
+	struct gsgpu_dc_crtc *dc_crtc;
 
 	if (dev->switch_power_state == DRM_SWITCH_POWER_OFF)
 		return 0;
 
 	for (i = 0; i < 2; i++) {
+		dc_crtc = adev->dc->link_info[i].crtc;
 		ls_bl = adev->mode_info.backlights[i];
 		if (ls_bl && ls_bl->disable)
 			ls_bl->disable(ls_bl);
 		acrtc = adev->mode_info.crtcs[i];
-		dc_crtc_enable(acrtc, false);
+		dc->hw_ops->crtc_enable(dc_crtc, false);
 	}
 
 	if (resume) {
@@ -1760,11 +1768,12 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 	drm_kms_helper_poll_enable(dev);
 
 	for (i = 0; i < 2; i++) {
+		dc_crtc = adev->dc->link_info[i].crtc;
 		ls_bl = adev->mode_info.backlights[i];
 		if (ls_bl && ls_bl->enable)
 			ls_bl->enable(ls_bl);
 		acrtc = adev->mode_info.crtcs[i];
-		dc_crtc_enable(acrtc, true);
+		dc->hw_ops->crtc_enable(dc_crtc, true);
 	}
 
 	/*

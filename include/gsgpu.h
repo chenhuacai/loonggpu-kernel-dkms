@@ -140,7 +140,8 @@ extern const char *gsgpu_family_name[];
 
 enum gsgpu_chip {
 	dev_7a2000,
-	dev_2k2000
+	dev_2k2000,
+	dev_2k3000
 };
 
 enum gsgpu_cp_irq {

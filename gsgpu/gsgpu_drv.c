@@ -519,10 +519,16 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	dc_rmmio_size = pci_resource_len(pdev, 0);
 	dc_rmmio = pci_iomap(pdev, 0, dc_rmmio_size);
 
+	if (pdev->device == 0x7a36) {
+		gdc_reg = &ls7a2000_dc_reg;
+	} else if (pdev->device == 0x7a46) {
+		gdc_reg = &ls2k3000_dc_reg;
+	}
+
 	for (i = 0; i < 2; i++) {
-		crtc_cfg = readl(dc_rmmio + DC_CRTC_CFG_REG + (i * 0x10));
+		crtc_cfg = readl(dc_rmmio + gdc_reg->crtc_reg[i].cfg);
 		crtc_cfg &= ~CRTC_CFG_ENABLE;
-		writel(crtc_cfg, dc_rmmio + DC_CRTC_CFG_REG + (i * 0x10));
+		writel(crtc_cfg, dc_rmmio + gdc_reg->crtc_reg[i].cfg);
 	}
 
 	/* Get rid of things like offb */

@@ -25,12 +25,12 @@ static void gsgpu_vga_set_state(struct gsgpu_device *adev, bool state)
 	u32 i;
 
 	for (i = 0; i < adev->mode_info.num_crtc; i++) {
-		conf_reg = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, i));
+		conf_reg = dc_readl(adev, CURRENT_REG(dc_reg_data[DI_REG_INCREASE], dc_reg_data[DI_CRTC_CFG_REG], i));
 		if (state)
 			conf_reg |= CRTC_CFG_ENABLE;
 		else
 			conf_reg &= ~CRTC_CFG_ENABLE;
-		dc_writel(adev, CURRENT_REG(DC_CRTC_CFG_REG, i), conf_reg);
+		dc_writel(adev, CURRENT_REG(dc_reg_data[DI_REG_INCREASE], dc_reg_data[DI_CRTC_CFG_REG], i), conf_reg);
 	}
 */
 }

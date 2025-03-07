@@ -27,9 +27,11 @@ static struct drm_encoder *best_encoder(struct drm_connector *connector)
 static void check_hdmi_support_audio(struct gsgpu_device *adev, struct drm_connector *connector, struct edid *edid)
 {
 	u8 *ext_edid = NULL;
+	struct gsgpu_dc_crtc *dc_crtc;
 	bool audio_support;
 	u32 val;
 
+	dc_crtc = adev->dc->link_info[connector->index].crtc;
 	if (!edid->extensions) {
 		DRM_DEBUG("This monitor does not support audio. \n");
 		return;
@@ -44,11 +46,11 @@ static void check_hdmi_support_audio(struct gsgpu_device *adev, struct drm_conne
 	audio_support = ext_edid[131] & HDMI_EDID_AUDIO_STATUS ? true : false;
 
 	if (ext_edid && audio_support) {
-		gsgpu_hdmi_audio_init(adev, connector->index);
+		dc_interface_audio_init(dc_crtc);
 		DRM_DEBUG("This monitor supports audio and turns on hdmi audio. \n");
 	} else {
-		val = dc_readl(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index));
-		dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, connector->index), 0x28A | (val & 1));
+		val = dc_readl(adev, gdc_reg->hdmi_reg_v1[connector->index].ctrl);
+		dc_writel(adev, gdc_reg->hdmi_reg_v1[connector->index].ctrl, 0x288 | (val & 1));
 		DRM_DEBUG("This monitor does not support audio and turns off hdmi audio. \n");
 	}
 }
@@ -112,7 +114,7 @@ gsgpu_2k2000_detect(struct drm_connector *connector)
 {
 	struct gsgpu_device *adev = connector->dev->dev_private;
 	enum drm_connector_status status = connector_status_disconnected;
-	u32 reg_val = dc_readl(adev, DC_HDMI_HOTPLUG_STATUS);
+	u32 reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
 
 	switch (connector->index) {
 	case 0:
@@ -135,7 +137,7 @@ gsgpu_7a2000_detect(struct drm_connector *connector)
 {
 	struct gsgpu_device *adev = connector->dev->dev_private;
 	enum drm_connector_status status = connector_status_disconnected;
-	u32 reg_val = dc_readl(adev, DC_HDMI_HOTPLUG_STATUS);
+	u32 reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
 
 	switch (connector->index) {
 	case 0:

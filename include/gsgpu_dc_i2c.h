@@ -1,10 +1,6 @@
 #ifndef __DC_I2C_H__
 #define __DC_I2C_H__
 
-#define DC_I2C_ADDR 0x1f00
-#define DC_GPIO_CFG_OFFSET 0x1660
-#define DC_GPIO_IN_OFFSET 0x1650
-#define DC_GPIO_OUT_OFFSET 0x1650
 #define DC_I2C_TON 10
 
 #define DC_I2C_PRER_LO_REG	0x0

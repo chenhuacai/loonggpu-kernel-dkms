@@ -55,7 +55,7 @@ void gsgpu_irq_disable_all(struct gsgpu_device *adev)
 		for (j = 0; j < GSGPU_MAX_IRQ_SRC_ID; ++j) {
 			struct gsgpu_irq_src *src = adev->irq.client[i].sources[j];
 
-			if (!src || !src->funcs->set || !src->num_types)
+			if (!src || !src->funcs || !src->funcs->set || !src->num_types)
 				continue;
 
 			for (k = 0; k < src->num_types; ++k) {
@@ -104,8 +104,8 @@ static irqreturn_t gsgpu_dc_irq_handler(int irq, void *arg)
 
 	base = (unsigned long)(adev->loongson_dc_rmmio_base);
 
-	int_reg = dc_readl(adev, DC_INT_REG);
-	dc_writel(adev, DC_INT_REG, int_reg);
+	int_reg = dc_readl(adev, gdc_reg->global_reg.intr);
+	dc_writel(adev, gdc_reg->global_reg.intr, int_reg);
 	entry.client_id = SOC15_IH_CLIENTID_DCE;
 
 	int_reg &= 0xffff;
@@ -342,7 +342,8 @@ void gsgpu_irq_dispatch(struct gsgpu_device *adev,
 		return;
 	}
 
-	r = src->funcs->process(adev, src, entry);
+	if (src->funcs && src->funcs->process)
+		r = src->funcs->process(adev, src, entry);
 	if (r)
 		DRM_ERROR("error processing interrupt (%d)\n", r);
 }
@@ -362,6 +363,9 @@ int gsgpu_irq_update(struct gsgpu_device *adev,
 	unsigned long irqflags;
 	enum gsgpu_interrupt_state state;
 	int r;
+
+	if (!src->funcs)
+		return -EINVAL;
 
 	spin_lock_irqsave(&adev->irq.lock, irqflags);
 
@@ -425,7 +429,7 @@ int gsgpu_irq_get(struct gsgpu_device *adev, struct gsgpu_irq_src *src,
 	if (type >= src->num_types)
 		return -EINVAL;
 
-	if (!src->enabled_types || !src->funcs->set)
+	if (!src->enabled_types || !src->funcs || !src->funcs->set)
 		return -EINVAL;
 
 	if (atomic_inc_return(&src->enabled_types[type]) == 1)
@@ -455,7 +459,7 @@ int gsgpu_irq_put(struct gsgpu_device *adev, struct gsgpu_irq_src *src,
 	if (type >= src->num_types)
 		return -EINVAL;
 
-	if (!src->enabled_types || !src->funcs->set)
+	if (!src->enabled_types || !src->funcs || !src->funcs->set)
 		return -EINVAL;
 
 	if (atomic_dec_and_test(&src->enabled_types[type]))
@@ -486,7 +490,7 @@ bool gsgpu_irq_enabled(struct gsgpu_device *adev, struct gsgpu_irq_src *src,
 	if (type >= src->num_types)
 		return false;
 
-	if (!src->enabled_types || !src->funcs->set)
+	if (!src->enabled_types || !src->funcs || !src->funcs->set)
 		return false;
 
 	return !!atomic_read(&src->enabled_types[type]);

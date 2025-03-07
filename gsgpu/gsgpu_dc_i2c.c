@@ -17,12 +17,12 @@ static void dc_gpio_set_dir(struct gsgpu_device *adev,
 {
 	u32 temp;
 
-	temp = dc_readl_locked(adev, DC_GPIO_CFG_OFFSET);
+	temp = dc_readl_locked(adev, gdc_reg->global_reg.gpio_cfg_off);
 	if (input)
 		temp |= 1UL << pin;
 	else
 		temp &= ~(1UL << pin);
-	dc_writel_locked(adev, DC_GPIO_CFG_OFFSET, temp);
+	dc_writel_locked(adev, gdc_reg->global_reg.gpio_cfg_off, temp);
 }
 
 static void dc_gpio_set_val(struct gsgpu_device *adev,
@@ -30,12 +30,12 @@ static void dc_gpio_set_val(struct gsgpu_device *adev,
 {
 	u32 temp;
 
-	temp = dc_readl_locked(adev, DC_GPIO_OUT_OFFSET);
+	temp = dc_readl_locked(adev, gdc_reg->global_reg.gpio_out_off);
 	if (high)
 		temp |= 1UL << pin;
 	else
 		temp &= ~(1UL << pin);
-	dc_writel_locked(adev, DC_GPIO_OUT_OFFSET, temp);
+	dc_writel_locked(adev, gdc_reg->global_reg.gpio_out_off, temp);
 }
 
 static void gsgpu_gpio_set_data(void *i2c, int value)
@@ -73,7 +73,7 @@ static int gsgpu_gpio_get_data(void *i2c)
 	struct gsgpu_device *adev = li2c->adev;
 	unsigned int pin = li2c->data;
 
-	val = dc_readl_locked(adev, DC_GPIO_IN_OFFSET);
+	val = dc_readl_locked(adev, gdc_reg->global_reg.gpio_in_off);
 
 	return (val >> pin) & 1;
 }
@@ -85,7 +85,7 @@ static int gsgpu_gpio_get_clock(void *i2c)
 	struct gsgpu_device *adev = li2c->adev;
 	unsigned int pin = li2c->clock;
 
-	val = dc_readl_locked(adev, DC_GPIO_IN_OFFSET);
+	val = dc_readl_locked(adev, gdc_reg->global_reg.gpio_in_off);
 
 	return (val >> pin) & 1;
 }
@@ -287,15 +287,15 @@ static int gsgpu_dc_i2c_init(struct gsgpu_device *adev,
 	i2c->adapter.nr = -1;
 	i2c->adapter.retries = 5;
 	i2c->adapter.timeout = msecs_to_jiffies(100);
-	i2c->reg_base = adev->loongson_dc_rmmio + DC_I2C_ADDR + link_index*0x10;
+	i2c->reg_base = adev->loongson_dc_rmmio + gdc_reg->global_reg.i2c_addr + link_index*0x10;
 	snprintf(i2c->adapter.name, sizeof(i2c->adapter.name), "DC-I2C:%d", link_index);
 
 	init_completion(&i2c->cmd_complete);
 
 	/* use dc i2c */
-	value = dc_readl(adev, CURRENT_REG(DC_HDMI_CTRL_REG, link_index));
+	value = dc_readl(adev, gdc_reg->hdmi_reg_v1[link_index].ctrl);
 	value |= (1 << 8);
-	dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, link_index), value);
+	dc_writel(adev, gdc_reg->hdmi_reg_v1[link_index].ctrl, value);
 
 	/* config PRER and interrupt */
 	dc_writeb(dc_readb(DC_I2C_CTR_REG) & ~0x80, DC_I2C_CTR_REG);
@@ -304,9 +304,9 @@ static int gsgpu_dc_i2c_init(struct gsgpu_device *adev,
 	dc_writeb(dc_readb(DC_I2C_CTR_REG) | 0xc0, DC_I2C_CTR_REG);
 
 	/* enable i2c interrupt */
-	value = dc_readl(adev, DC_INT_REG);
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
 	value |= (1 << (link_index + 27));
-	dc_writel(adev, DC_INT_REG, value);
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
 
 	i2c_set_adapdata(&i2c->adapter, i2c);
 	ret = i2c_add_adapter(&i2c->adapter);
@@ -380,9 +380,9 @@ static int gsgpu_dc_gpio_init(struct gsgpu_device *adev,
 	i2c_algo_data->timeout = usecs_to_jiffies(2200);
 
 	/* use dc gpio */
-	value = dc_readl(adev, CURRENT_REG(DC_HDMI_CTRL_REG, link_index));
+	value = dc_readl(adev, gdc_reg->hdmi_reg_v1[link_index].ctrl);
 	value &= ~(1 << 8);
-	dc_writel(adev, CURRENT_REG(DC_HDMI_CTRL_REG, link_index), value);
+	dc_writel(adev, gdc_reg->hdmi_reg_v1[link_index].ctrl, value);
 
 	ret = i2c_bit_add_numbered_bus(&i2c->adapter);
 	if (ret)

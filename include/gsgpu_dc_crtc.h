@@ -2,6 +2,10 @@
 #define __DC_CRTC_H__
 
 #include "gsgpu_dc.h"
+#include "gsgpu_dc_interface.h"
+
+#define MAX_DC_INTERFACES	6
+#define MAX_DC_HDMI	2
 
 struct gsgpu_dc_crtc {
 	struct crtc_resource *resource;
@@ -9,6 +13,10 @@ struct gsgpu_dc_crtc {
 	struct list_head node;
 	struct dc_timing_info *timing;
 	int array_mode;
+	unsigned int cursor;
+	struct dc_interface intf[MAX_DC_INTERFACES];
+	unsigned int interfaces;
+	unsigned int hdmi_ctrl[MAX_DC_HDMI];
 };
 
 enum fb_color_format {
@@ -39,11 +47,16 @@ u32 dc_vblank_get_counter(struct gsgpu_device *adev, int crtc_num);
 int dc_crtc_get_scanoutpos(struct gsgpu_device *adev, int crtc_num, u32 *vbl, u32 *position);
 
 void dc_crtc_destroy(struct gsgpu_dc_crtc *crtc);
-bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable);
+bool dc_crtc_enable(struct gsgpu_dc_crtc *crtc, bool enable);
 bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timing);
-bool dc_crtc_vblank_enable(struct gsgpu_dc_crtc *crtc, bool enable);
 u32 dc_crtc_get_vblank_counter(struct gsgpu_dc_crtc *crtc);
-bool dc_crtc_vblank_ack(struct gsgpu_dc_crtc *crtc);
-
-bool dc_set_pll(struct gsgpu_dc_crtc *crtc, u32 clock);
+enum drm_mode_status ls7a2000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *crtc,
+				const struct drm_display_mode *mode);
+enum drm_mode_status ls2k2000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *crtc,
+				const struct drm_display_mode *mode);
+enum drm_mode_status ls2k3000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *crtc,
+				const struct drm_display_mode *mode);
+void ls2k2000_dc_crtc_cfg_adjust(u32 array_mode, u32 *crtc_cfg);
+bool ls7a2000_dc_pll_set(struct gsgpu_dc_crtc *crtc, u32 clock);
+bool ls2k3000_dc_pll_set(struct gsgpu_dc_crtc *crtc, u32 clock);
 #endif /* __DC_CRTC_H__ */

@@ -1545,7 +1545,7 @@ static int gsgpu_ttm_access_memory(struct ttm_buffer_object *bo,
 	struct gsgpu_bo *abo = ttm_to_gsgpu_bo(bo);
 	struct gsgpu_device *adev = gsgpu_ttm_adev(abo->tbo.bdev);
 	struct drm_mm_node *nodes;
-	struct gsgpu_res_cursor cursor;
+	struct gsgpu_res_cursor __maybe_unused cursor;
 	uint32_t value = 0;
 	int ret = 0;
 	uint64_t pos;

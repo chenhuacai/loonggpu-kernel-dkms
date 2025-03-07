@@ -1177,7 +1177,7 @@ static inline void lg_define_sched_rq_priority_macro(void)
 }
 
 static inline void lg_ttm_placement_set_busy_place(struct ttm_placement *placement,
-                                                   struct ttm_place *busy_place,
+                                                   const struct ttm_place *busy_place,
                                                    int num_busy_place)
 {
 #if defined(LG_TTM_PLACEMENT_HAS_BUSY_PLACEMENT)

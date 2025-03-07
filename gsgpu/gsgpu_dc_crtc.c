@@ -55,7 +55,7 @@ static void dc_io_wreg(void *base, u32 offset, u32 val)
 	writel(val, base + offset);
 }
 
-static bool config_pll(struct gsgpu_device *adev, u32 clock, unsigned long pll_reg)
+static bool ls7a2000_pix_pll_set(struct gsgpu_device *adev, u32 clock, unsigned long pll_reg)
 {
 	u32 val;
 	u32 count = 0;
@@ -120,7 +120,7 @@ static bool config_pll(struct gsgpu_device *adev, u32 clock, unsigned long pll_r
 	return true;
 }
 
-bool dc_set_pll(struct gsgpu_dc_crtc *crtc, u32 clock)
+bool ls7a2000_dc_pll_set(struct gsgpu_dc_crtc *crtc, u32 clock)
 {
 	struct gsgpu_device *adev = crtc->dc->adev;
 	u32 link;
@@ -132,23 +132,46 @@ bool dc_set_pll(struct gsgpu_dc_crtc *crtc, u32 clock)
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	gsgpu_hdmi_enable(adev, link, false);
-	if (config_pll(adev, clock, CURRENT_REG(DC_IO_PIX_PLL, link)) == false)
+	dc_interface_enable(crtc, false);
+	if (ls7a2000_pix_pll_set(adev, clock, 0x10 * link + DC_IO_PIX_PLL) == false)
 		return false;
 
-	hdmi_phy_pll_config(adev, link, clock);
-	gsgpu_hdmi_enable(adev, link, true);
+	dc_interface_pll_set(crtc, clock);
+	dc_interface_enable(crtc, true);
 	return true;
+}
+
+bool ls2k3000_dc_pll_set(struct gsgpu_dc_crtc *crtc, u32 clock)
+{
+	return true;
+}
+
+void ls2k2000_dc_crtc_cfg_adjust(u32 array_mode, u32 *crtc_cfg)
+{
+	switch (array_mode) {
+	case 0:
+		*crtc_cfg &= CRTC_CFG_TILE8_DISABLE;
+		*crtc_cfg &= CRTC_CFG_ZIP_DISABLE;
+		break;
+	case 2:
+		*crtc_cfg |= CRTC_CFG_TILE4x4;
+		*crtc_cfg &= CRTC_CFG_TILE8_DISABLE;
+		*crtc_cfg |= CRTC_CFG_ZIP_ENABLE;
+		break;
+	default:
+		break;
+	}
 }
 
 bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timing)
 {
 	struct gsgpu_device *adev = crtc->dc->adev;
+	struct gsgpu_dc *dc = adev->dc;
 	u32 depth;
 	u32 link;
 	u32 value;
 	u32 stride_reg, cur_stride_reg;
-	u32 dc_cfg, cur_dc_cfg;
+	u32 crtc_cfg, cur_crtc_cfg;
 	u32 hdisplay, cur_hdisplay;
 	u32 hsync, cur_hsync;
 	u32 vdisplay, cur_vdisplay;
@@ -170,59 +193,54 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	dc_cfg = CRTC_CFG_RESET;
+	crtc_cfg = CRTC_CFG_RESET;
 
 	switch (crtc->array_mode) {
 	case 0:
-		dc_cfg &= CRTC_CFG_LINEAR;
-		if (adev->chip == dev_2k2000) {
-			dc_cfg &= CRTC_CFG_TILE8_DISABLE;
-			dc_cfg &= CRTC_CFG_ZIP_DISABLE;
-		}
+		crtc_cfg &= CRTC_CFG_LINEAR;
 		stride_reg = timing->stride;
 		break;
 	case 2:
-		dc_cfg |= CRTC_CFG_TILE4x4;
-		if (adev->chip == dev_2k2000) {
-			dc_cfg &= CRTC_CFG_TILE8_DISABLE;
-			dc_cfg |= CRTC_CFG_ZIP_ENABLE;
-		}
+		crtc_cfg |= CRTC_CFG_TILE4x4;
 		stride_reg = timing->stride * 4;
 		break;
 	}
 
-	dc_cfg &= ~CRTC_CFG_DMA_MASK;
-	if (timing->use_dma)
-		dc_cfg |= timing->use_dma;
-	else if (!(timing->hdisplay % 64))
-		dc_cfg |= CRTC_CFG_DMA_256;
-	else if (!(timing->hdisplay % 32))
-		dc_cfg |= CRTC_CFG_DMA_128;
-	else if (!(timing->hdisplay % 16))
-		dc_cfg |= CRTC_CFG_DMA_64;
-	else if (!(timing->hdisplay % 8))
-		dc_cfg |= CRTC_CFG_DMA_32;
+	if (dc->hw_ops->crtc_cfg_adjust)
+		dc->hw_ops->crtc_cfg_adjust(crtc->array_mode, &crtc_cfg);
 
-	dc_cfg &= ((~CRTC_CFG_FORMAT_MASK) << 0);
+	crtc_cfg &= ~CRTC_CFG_DMA_MASK;
+	if (timing->use_dma)
+		crtc_cfg |= timing->use_dma;
+	else if (!(timing->hdisplay % 64))
+		crtc_cfg |= CRTC_CFG_DMA_256;
+	else if (!(timing->hdisplay % 32))
+		crtc_cfg |= CRTC_CFG_DMA_128;
+	else if (!(timing->hdisplay % 16))
+		crtc_cfg |= CRTC_CFG_DMA_64;
+	else if (!(timing->hdisplay % 8))
+		crtc_cfg |= CRTC_CFG_DMA_32;
+
+	crtc_cfg &= ((~CRTC_CFG_FORMAT_MASK) << 0);
 	depth = timing->depth;
 	switch (depth) {
 	case 12:
-		dc_cfg |= (DC_FB_FORMAT12 & CRTC_CFG_FORMAT_MASK);
+		crtc_cfg |= (DC_FB_FORMAT12 & CRTC_CFG_FORMAT_MASK);
 		break;
 	case 15:
-		dc_cfg |= (DC_FB_FORMAT15 & CRTC_CFG_FORMAT_MASK);
+		crtc_cfg |= (DC_FB_FORMAT15 & CRTC_CFG_FORMAT_MASK);
 		break;
 	case 16:
-		dc_cfg |= (DC_FB_FORMAT16 & CRTC_CFG_FORMAT_MASK);
+		crtc_cfg |= (DC_FB_FORMAT16 & CRTC_CFG_FORMAT_MASK);
 		break;
 	case 32:
 	case 24:
 	default:
-		dc_cfg |= (DC_FB_FORMAT32 & CRTC_CFG_FORMAT_MASK);
+		crtc_cfg |= (DC_FB_FORMAT32 & CRTC_CFG_FORMAT_MASK);
 		break;
 	}
 
-	dc_cfg = dc_cfg | CRTC_CFG_ENABLE;
+	crtc_cfg = crtc_cfg | CRTC_CFG_ENABLE;
 
 	hdisplay = ((timing->hdisplay & CRTC_HPIXEL_MASK) << CRTC_HPIXEL_SHIFT);
 	hdisplay |= ((timing->htotal & CRTC_HTOTAL_MASK) << CRTC_HTOTAL_SHIFT);
@@ -247,14 +265,14 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 	if (gsgpu_panel_cfg_de_pol != -1)
 		panel_cfg |= (gsgpu_panel_cfg_de_pol & 1) << 1;
 
-	cur_stride_reg = dc_readl(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link));
-	cur_hdisplay = dc_readl(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link));
-	cur_hsync = dc_readl(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, link));
-	cur_vdisplay = dc_readl(adev, CURRENT_REG(DC_CRTC_VDISPLAY_REG, link));
-	cur_vsync = dc_readl(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, link));
-	cur_panel_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, link));
-	cur_dc_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, link));
-	cur_dc_cfg &= CRTC_CFG_MASK;
+	cur_stride_reg = dc_readl(adev, gdc_reg->crtc_reg[link].stride);
+	cur_hdisplay = dc_readl(adev, gdc_reg->crtc_reg[link].hdisplay);
+	cur_hsync = dc_readl(adev, gdc_reg->crtc_reg[link].hsync);
+	cur_vdisplay = dc_readl(adev, gdc_reg->crtc_reg[link].vdisplay);
+	cur_vsync = dc_readl(adev, gdc_reg->crtc_reg[link].vsync);
+	cur_panel_cfg = dc_readl(adev, gdc_reg->crtc_reg[link].panelcfg);
+	cur_crtc_cfg = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
+	cur_crtc_cfg &= CRTC_CFG_MASK;
 
 	if (cur_stride_reg == stride_reg &&
 		cur_hdisplay == hdisplay &&
@@ -262,46 +280,46 @@ bool dc_crtc_timing_set(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timin
 		cur_vdisplay == vdisplay &&
 		cur_vsync == vsync &&
 		cur_panel_cfg == panel_cfg &&
-		cur_dc_cfg == dc_cfg &&
+		cur_crtc_cfg == crtc_cfg &&
 		crtc->timing->clock == timing->clock)
 		return false;
 
-	value = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, link));
+	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
 	value &= CRTC_CFG_MASK;
-	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), value & (~CRTC_CFG_ENABLE));
-	dc_writel(adev, CURRENT_REG(DC_CRTC_STRIDE_REG, link), stride_reg);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_HDISPLAY_REG, link), hdisplay);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, link), hsync);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_VDISPLAY_REG, link), vdisplay);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, link), vsync);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, link), panel_cfg);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_PANELTIM_REG, link), 0);
+	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, value & (~CRTC_CFG_ENABLE));
+	dc_writel(adev, gdc_reg->crtc_reg[link].stride, stride_reg);
+	dc_writel(adev, gdc_reg->crtc_reg[link].hdisplay, hdisplay);
+	dc_writel(adev, gdc_reg->crtc_reg[link].hsync, hsync);
+	dc_writel(adev, gdc_reg->crtc_reg[link].vdisplay, vdisplay);
+	dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
+	dc_writel(adev, gdc_reg->crtc_reg[link].panelcfg, panel_cfg);
+	dc_writel(adev, gdc_reg->crtc_reg[link].paneltim, 0);
 
 	if (crtc->timing->clock != timing->clock) {
-		if (dc_set_pll(crtc, timing->clock))
+		if (dc->hw_ops->dc_pll_set(crtc, timing->clock))
 			crtc->timing->clock = timing->clock;
 	}
 
-	dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, link), dc_cfg);
+	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
 	return true;
 }
 
-bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
+bool dc_crtc_enable(struct gsgpu_dc_crtc *dc_crtc, bool enable)
 {
-	struct gsgpu_device *adev = acrtc->base.dev->dev_private;
+	struct gsgpu_device *adev = dc_crtc->dc->adev;
 	struct gsgpu_backlight *ls_bl;
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
 	u32 crtc_id;
 
-	if (IS_ERR_OR_NULL(acrtc))
+	if (IS_ERR_OR_NULL(dc_crtc))
 		return false;
 
-	crtc_id = acrtc->crtc_id;
+	crtc_id = dc_crtc->resource->base.link;
 	if (crtc_id >= DC_DVO_MAXLINK)
 		return false;
 
-	crtc_cfg = dc_readl(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id));
+	crtc_cfg = dc_readl(adev, gdc_reg->crtc_reg[crtc_id].cfg);
 	crtc_cfg &= CRTC_CFG_MASK;
 	if (enable && (crtc_cfg & CRTC_CFG_ENABLE))
 		return true;
@@ -309,9 +327,9 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	if (!enable && (!(crtc_cfg & CRTC_CFG_ENABLE)))
 		return true;
 
-	crtc_pan = dc_readl(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id));
-	hsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id));
-	vsync_val = dc_readl(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id));
+	crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[crtc_id].panelcfg);
+	hsync_val = dc_readl(adev, gdc_reg->crtc_reg[crtc_id].hsync);
+	vsync_val = dc_readl(adev, gdc_reg->crtc_reg[crtc_id].vsync);
 
 
 	if (enable) {
@@ -321,10 +339,10 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		hsync_val |= CRTC_HSYNC_POLSE;
 		vsync_val |= CRTC_VSYNC_POLSE;
 
-		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
-		dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
+		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].panelcfg, crtc_pan);
+		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].hsync, hsync_val);
+		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);
+		dc_writel_check(adev, gdc_reg->crtc_reg[crtc_id].cfg, crtc_cfg);
 	} else {
 		crtc_cfg &= ~CRTC_CFG_ENABLE;
 		crtc_pan &= ~CRTC_PANCFG_DE;
@@ -332,10 +350,10 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 		hsync_val &= ~CRTC_HSYNC_POLSE;
 		vsync_val &= ~CRTC_VSYNC_POLSE;
 
-		dc_writel_check(adev, CURRENT_REG(DC_CRTC_CFG_REG, crtc_id), crtc_cfg);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_PANELCFG_REG, crtc_id), crtc_pan);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_HSYNC_REG, crtc_id), hsync_val);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_VSYNC_REG, crtc_id), vsync_val);
+		dc_writel_check(adev, gdc_reg->crtc_reg[crtc_id].cfg, crtc_cfg);
+		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].panelcfg, crtc_pan);
+		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].hsync, hsync_val);
+		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);
 	}
 
 	ls_bl = adev->mode_info.backlights[crtc_id];
@@ -345,48 +363,12 @@ bool dc_crtc_enable(struct gsgpu_crtc *acrtc, bool enable)
 	return true;
 }
 
-bool dc_crtc_vblank_enable(struct gsgpu_dc_crtc *crtc, bool enable)
-{
-	u32 link;
-	u32 value;
-	struct gsgpu_device *adev = crtc->dc->adev;
-
-	if (IS_ERR_OR_NULL(crtc))
-		return false;
-
-	link = crtc->resource->base.link;
-	if (link >= DC_DVO_MAXLINK)
-		return false;
-
-	value = dc_readl(adev, DC_INT_REG);
-	switch (link) {
-	case 0:
-		if (enable)
-			value |= INT_VSYNC0_ENABLE;
-		else
-			value &= ~INT_VSYNC0_ENABLE;
-		break;
-	case 1:
-		if (enable)
-			value |= INT_VSYNC1_ENABLE;
-		else
-			value &= ~INT_VSYNC1_ENABLE;
-		break;
-	default:
-		return false;
-	}
-
-	dc_writel(adev, DC_INT_REG, value);
-
-	return true;
-}
-
 u32 dc_vblank_get_counter(struct gsgpu_device *adev, int crtc_num)
 {
 	if (crtc_num >= adev->mode_info.num_crtc)
 		return 0;
 	else {
-		return dc_readl(adev, DC_VSYNC_COUNTER_REG + (0x10 * crtc_num));
+		return dc_readl(adev, gdc_reg->crtc_reg[crtc_num].vsync_counter);
 	}
 
 	return 0;
@@ -408,7 +390,7 @@ int dc_crtc_get_scanoutpos(struct gsgpu_device *adev, int crtc_num,
 	if ((crtc_num < 0) || (crtc_num >= adev->mode_info.num_crtc))
 		return -EINVAL;
 	else {
-		reg_val = dc_readl(adev, DC_CRTC_DISPLAY_POS_REG + (0x10 * crtc_num));
+		reg_val = dc_readl(adev, gdc_reg->crtc_reg[crtc_num].display_pos);
 
 		v_blank_start = 0;
 		v_blank_end = 0;
@@ -422,36 +404,7 @@ int dc_crtc_get_scanoutpos(struct gsgpu_device *adev, int crtc_num,
 	return 0;
 }
 
-bool dc_crtc_vblank_ack(struct gsgpu_dc_crtc *crtc)
-{
-	u32 link;
-	u32 value;
-	struct gsgpu_device *adev = crtc->dc->adev;
-
-	if (IS_ERR_OR_NULL(crtc))
-		return false;
-
-	link = crtc->resource->base.link;
-	if (link >= DC_DVO_MAXLINK)
-		return false;
-
-	value = dc_readl(adev, DC_INT_REG);
-
-	switch (link) {
-	case 0:
-		value |= INT_VSYNC0_ENABLE;
-		break;
-	case 1:
-		value |= INT_VSYNC1_ENABLE;
-		break;
-	}
-
-	dc_writel(adev, DC_INT_REG, value);
-
-	return true;
-}
-
-static bool crtc_update_fb_address(struct gsgpu_dc_crtc *crtc,
+static bool dc_crtc_fb_address_update(struct gsgpu_dc_crtc *crtc,
 				   union plane_address address)
 {
 	u32 link;
@@ -466,11 +419,11 @@ static bool crtc_update_fb_address(struct gsgpu_dc_crtc *crtc,
 
 	adev = crtc->dc->adev;
 
-	dc_writel(adev, CURRENT_REG(DC_CRTC_FBADDR0_LO_REG, link), address.low_part);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_FBADDR1_LO_REG, link), address.low_part);
+	dc_writel(adev, gdc_reg->crtc_reg[link].fbaddr0_lo, address.low_part);
+	dc_writel(adev, gdc_reg->crtc_reg[link].fbaddr1_lo, address.low_part);
 
-	dc_writel(adev, CURRENT_REG(DC_CRTC_FBADDR0_HI_REG, link), address.high_part);
-	dc_writel(adev, CURRENT_REG(DC_CRTC_FBADDR1_HI_REG, link), address.high_part);
+	dc_writel(adev, gdc_reg->crtc_reg[link].fbaddr0_hi, address.high_part);
+	dc_writel(adev, gdc_reg->crtc_reg[link].fbaddr1_hi, address.high_part);
 
 	return true;
 }
@@ -481,19 +434,20 @@ static bool crtc_primary_plane_set(struct gsgpu_dc_crtc *crtc,
 	if (IS_ERR_OR_NULL(crtc) || IS_ERR_OR_NULL(primary))
 		return false;
 
-	return crtc_update_fb_address(crtc, primary->address);
+	return dc_crtc_fb_address_update(crtc, primary->address);
 }
 
 bool dc_crtc_plane_update(struct gsgpu_dc_crtc *crtc, struct dc_plane_update *update)
 {
 	bool ret;
+	struct gsgpu_dc *dc = crtc->dc;
 
 	if (IS_ERR_OR_NULL(crtc) || IS_ERR_OR_NULL(update))
 		return false;
 
 	switch (update->type) {
 	case DC_PLANE_CURSOR:
-		ret = crtc_cursor_set(crtc, &update->cursor);
+		ret = dc->hw_ops->cursor_set(crtc, &update->cursor);
 		break;
 	case DC_PLANE_PRIMARY:
 		ret = crtc_primary_plane_set(crtc, &update->primary);
@@ -551,42 +505,70 @@ static int crtc_helper_atomic_check(struct drm_crtc *crtc,
 	return 0;
 }
 
+enum drm_mode_status ls7a2000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *dc_crtc,
+				const struct drm_display_mode *mode)
+{
+	if (mode->hdisplay > 4096 ||
+			mode->hdisplay == 1680 ||
+			mode->hdisplay == 1440 ||
+			mode->hdisplay % 8 ||
+			mode->vdisplay > 2160 ||
+			mode->vdisplay < 480)
+		return MODE_BAD;
+
+	if (mode->clock > 340000)
+		return MODE_CLOCK_HIGH;
+
+	return MODE_OK;
+}
+
+enum drm_mode_status ls2k2000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *dc_crtc,
+				const struct drm_display_mode *mode)
+{
+	u32 link = dc_crtc->resource->base.link;
+
+	if ((mode->hdisplay > 1920 && link == 1) ||
+			mode->hdisplay > 4096 ||
+			mode->hdisplay % 8 ||
+			(mode->vdisplay > 1200 && link == 1) ||
+			mode->vdisplay > 2160 ||
+			mode->vdisplay < 480)
+		return MODE_BAD;
+
+	if (mode->clock > 340000)
+		return MODE_CLOCK_HIGH;
+
+	return MODE_OK;
+}
+
+enum drm_mode_status ls2k3000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *dc_crtc,
+				const struct drm_display_mode *mode)
+{
+	u32 link = dc_crtc->resource->base.link;
+
+	if ((mode->hdisplay > 1920 && link == 1) ||
+			mode->hdisplay > 4096 ||
+			mode->hdisplay % 8 ||
+			(mode->vdisplay > 1200 && link == 1) ||
+			mode->vdisplay > 2160 ||
+			mode->vdisplay < 480)
+		return MODE_BAD;
+
+	if (mode->clock > 340000)
+		return MODE_CLOCK_HIGH;
+
+	return MODE_OK;
+}
+
 static enum drm_mode_status gsgpu_dc_mode_valid(struct drm_crtc *crtc,
 				const struct drm_display_mode *mode)
 {
 	struct gsgpu_device *adev = crtc->dev->dev_private;
+	struct gsgpu_crtc *acrtc = to_gsgpu_crtc(crtc);
+	struct gsgpu_dc_crtc *dc_crtc = adev->dc->link_info[acrtc->crtc_id].crtc;
+	struct gsgpu_dc *dc = dc_crtc->dc;
 
-	switch (adev->chip) {
-	case dev_7a2000:
-		if (mode->hdisplay > 4096)
-			return MODE_BAD;
-		if (mode->vdisplay > 2160)
-			return MODE_BAD;
-		if (mode->hdisplay == 1680)
-			return MODE_BAD;
-		if (mode->hdisplay == 1440)
-			return MODE_BAD;
-		break;
-	case dev_2k2000:
-		if (mode->hdisplay > 1920 && crtc->index == 1)
-			return MODE_BAD;
-		else if (mode->hdisplay > 4096)
-			return MODE_BAD;
-		if (mode->vdisplay > 1200 && crtc->index == 1)
-			return MODE_BAD;
-		else if (mode->vdisplay > 2160)
-			return MODE_BAD;
-		break;
-	}
-
-	if (mode->hdisplay % 8)
-		return MODE_BAD;
-	if (mode->clock > 340000)
-		return MODE_CLOCK_HIGH;
-	if (mode->vdisplay < 480)
-		return MODE_BAD;
-
-	return MODE_OK;
+	return dc->hw_ops->crtc_mode_valid(dc_crtc, mode);
 }
 
 static bool gsgpu_crtc_helper_scanout_position(struct drm_crtc *crtc,
@@ -611,9 +593,12 @@ static inline int dc_set_vblank(struct drm_crtc *crtc, bool enable)
 	enum dc_irq_source irq_source;
 	struct gsgpu_crtc *acrtc = to_gsgpu_crtc(crtc);
 	struct gsgpu_device *adev = crtc->dev->dev_private;
-
+	struct gsgpu_irq_src *irq_src = &adev->vsync_irq;
 	irq_source = DC_IRQ_TYPE_VSYNC + acrtc->crtc_id;
-	return dc_interrupt_enable(adev->dc, irq_source, enable) ? 0 : -EBUSY;
+
+	if (irq_src->funcs && irq_src->funcs->set)
+		return irq_src->funcs->set(adev, irq_src, acrtc->crtc_id, enable);
+	return 0;
 }
 
 static int dc_enable_vblank(struct drm_crtc *crtc)
@@ -651,6 +636,8 @@ int gsgpu_dc_crtc_init(struct gsgpu_device *adev,
 {
 	struct gsgpu_crtc *acrtc = NULL;
 	struct gsgpu_plane *cursor_plane;
+	struct gsgpu_dc *dc = adev->dc;
+	struct gsgpu_dc_crtc *dc_crtc = dc->link_info[crtc_index].crtc;
 	int res = -ENOMEM;
 
 	cursor_plane = kzalloc(sizeof(*cursor_plane), GFP_KERNEL);
@@ -683,8 +670,6 @@ int gsgpu_dc_crtc_init(struct gsgpu_device *adev,
 	acrtc->base.enabled = false;
 
 	adev->mode_info.crtcs[crtc_index] = acrtc;
-
-	gsgpu_hdmi_init(adev);
 
 	return 0;
 

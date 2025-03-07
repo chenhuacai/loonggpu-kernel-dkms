@@ -3,6 +3,7 @@
 
 #include "gsgpu_dc_irq.h"
 #include "gsgpu_dc_i2c.h"
+#include "gsgpu_dc_interface.h"
 
 #define DC_VER "1.0"
 #define DC_DVO_MAXLINK 2
@@ -37,36 +38,11 @@ struct gsgpu_link_info {
 	struct gsgpu_dc_bridge *bridge;
 };
 
-struct gsgpu_dc {
-	struct drm_device *ddev;
-	struct gsgpu_device *adev;
-	struct gsgpu_vbios *vbios;
-	struct list_head crtc_list;
-	struct list_head encoder_list;
-	struct list_head connector_list;
-	struct gsgpu_link_info *link_info;
-
-	/* base information */
-	int chip;
-	int ip_version;
-	int hw_version;
-	int links;
-	int max_cursor_size;
-	int hdmi_ctrl_reg[DC_DVO_MAXLINK];
-
-	/* DC meta */
-	struct gsgpu_bo *meta_bo;
-	uint64_t meta_gpu_addr;
-	void *meta_cpu_addr;
-
-	/**
-	 * Caches device atomic state for suspend/resume
-	 */
-	struct drm_atomic_state *cached_state;
-
-	spinlock_t irq_handler_list_table_lock;
-	struct irq_list_head irq_handler_list_low_tab[DC_IRQ_SOURCES_NUMBER];
-	struct list_head irq_handler_list_high_tab[DC_IRQ_SOURCES_NUMBER];
+struct dc_cursor_move {
+	u32 hot_y;
+	u32 hot_x;
+	u32 x, y;
+	bool enable;
 };
 
 union plane_address {
@@ -92,11 +68,82 @@ struct dc_timing_info {
 	u32 use_dma;
 };
 
-struct dc_cursor_move {
-	u32 hot_y;
-	u32 hot_x;
-	u32 x, y;
-	bool enable;
+struct dc_sw_ops {
+
+	/* dc operations */
+	void (*dc_topology_init)(struct gsgpu_dc_crtc *crtc);
+	int (*dc_irq_sw_init)(struct gsgpu_device *adev);
+};
+
+struct dc_hw_ops {
+
+	/* dc operations */
+	bool (*dc_pll_set)(struct gsgpu_dc_crtc *crtc, u32 clock);
+	int (*dc_irq_hw_init)(struct gsgpu_device *adev);
+	int (*dc_irq_hw_uninit)(struct gsgpu_device *adev);
+	void (*dc_irq_fini)(struct gsgpu_device *adev);
+
+	/* crtc operations */
+	bool (*crtc_enable)(struct gsgpu_dc_crtc *crtc, bool enable);
+	enum drm_mode_status (*crtc_mode_valid)(struct gsgpu_dc_crtc *crtc, const struct drm_display_mode *mode);
+	bool (*crtc_timing_set)(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timing);
+	void (*crtc_cfg_adjust)(u32 array_mode, u32 *crtc_cfg);
+
+	/* cursor operations*/
+	bool (*cursor_move)(struct gsgpu_dc_crtc *crtc, struct dc_cursor_move *move);
+	bool (*cursor_set)(struct gsgpu_dc_crtc *crtc, struct dc_cursor_info *cursor);
+
+	/* Interfaces operations */
+	/* HDMI */
+	bool (*hdmi_enable)(struct gsgpu_dc_crtc *crtc, int intf, bool enable);
+	int (*hdmi_init)(struct gsgpu_dc_crtc *crtc, int intf);
+	int (*hdmi_audio_init)(struct gsgpu_dc_crtc *crtc, int intf);
+	int (*hdmi_resume)(struct gsgpu_dc_crtc *crtc, int intf);
+	void (*hdmi_suspend)(struct gsgpu_dc_crtc *crtc, int intf);
+	void (*hdmi_pll_set)(struct gsgpu_dc_crtc *crtc, int intf, int clock);
+
+	/* DP */
+	bool (*dp_enable)(struct gsgpu_dc_crtc *crtc, int intf, bool enable);
+	int (*dp_init)(struct gsgpu_dc_crtc *crtc, int intf);
+	int (*dp_audio_init)(struct gsgpu_dc_crtc *crtc, int intf);
+	int (*dp_resume)(struct gsgpu_dc_crtc *crtc, int intf);
+	void (*dp_suspend)(struct gsgpu_dc_crtc *crtc, int intf);
+	void (*dp_pll_set)(struct gsgpu_dc_crtc *crtc, int intf, int clock);
+};
+
+struct gsgpu_dc {
+	struct drm_device *ddev;
+	struct gsgpu_device *adev;
+	struct gsgpu_vbios *vbios;
+	struct list_head crtc_list;
+	struct list_head encoder_list;
+	struct list_head connector_list;
+	struct gsgpu_link_info *link_info;
+
+	/* base information */
+	int chip;
+	int ip_version;
+	int hw_version;
+	int links;
+	int max_cursor_size;
+
+	/* DC meta */
+	struct gsgpu_bo *meta_bo;
+	uint64_t meta_gpu_addr;
+	void *meta_cpu_addr;
+
+	/**
+	 * Caches device atomic state for suspend/resume
+	 */
+	struct drm_atomic_state *cached_state;
+
+	spinlock_t irq_handler_list_table_lock;
+	struct irq_list_head irq_handler_list_low_tab[DC_IRQ_SOURCES_NUMBER];
+	struct list_head irq_handler_list_high_tab[DC_IRQ_SOURCES_NUMBER];
+
+	/* DC related hw operations */
+	const struct dc_hw_ops *hw_ops;
+	const struct dc_sw_ops *sw_ops;
 };
 
 u32 dc_readl(struct gsgpu_device *adev, u32 reg);
@@ -106,9 +153,8 @@ u32 dc_readl_locked(struct gsgpu_device *adev, u32 reg);
 void dc_writel_locked(struct gsgpu_device *adev, u32 reg, u32 val);
 
 bool dc_submit_timing_update(struct gsgpu_dc *dc, u32 link, struct dc_timing_info *timing);
-int dc_register_irq_handlers(struct gsgpu_device *adev);
 void handle_cursor_update(struct drm_plane *plane,
 			  struct drm_plane_state *old_plane_state);
-bool crtc_cursor_set(struct gsgpu_dc_crtc *crtc, struct dc_cursor_info *cursor);
-
+bool dc_cursor_set(struct gsgpu_dc_crtc *crtc, struct dc_cursor_info *cursor);
+bool dc_cursor_move(struct gsgpu_dc_crtc *crtc, struct dc_cursor_move *move);
 #endif

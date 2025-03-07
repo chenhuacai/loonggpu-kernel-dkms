@@ -1,13 +1,11 @@
 #ifndef __GSGPU_DM_IRQ_H__
 #define __GSGPU_DM_IRQ_H__
 
-#define DC_HDMI_HOTPLUG_STATUS 0x1ba0
 #define DC_INT_I2C0_EN BIT(27)
 #define DC_INT_I2C1_EN BIT(28)
 #define DC_INT_HDMI0_HOTPLUG_EN BIT(29)
 #define DC_INT_HDMI1_HOTPLUG_EN BIT(30)
 #define DC_INT_VGA_HOTPLUG_EN BIT(31)
-#define DC_VGA_HOTPULG_CFG     0x1bb0
 #define DC_VGA_HPD_STATUS_MASK 0x3
 #define LS_FB_VSYNC0_INT (1 << 2)
 #define LS_FB_HDMI0_INT (1 << 13)
@@ -83,12 +81,9 @@ struct dc_irq_handler_data {
 	enum dc_irq_source irq_source;
 };
 
-int gsgpu_dc_irq_init(struct gsgpu_device *adev);
-void gsgpu_dc_irq_fini(struct gsgpu_device *adev);
-void dc_set_irq_funcs(struct gsgpu_device *adev);
-void gsgpu_dc_hpd_init(struct gsgpu_device *adev);
-void gsgpu_dc_hpd_disable(struct gsgpu_device *adev);
-bool dc_interrupt_enable(struct gsgpu_dc *dc, enum dc_irq_source src, bool enable);
-void gsgpu_dc_irq_unregister_interrupt(struct gsgpu_device *adev, enum dc_irq_source irq_source, void *ih);
+int dc_irq_sw_init(struct gsgpu_device *adev);
+int dc_irq_hw_init(struct gsgpu_device *adev);
+int dc_irq_hw_uninit(struct gsgpu_device *adev);
+void dc_irq_fini(struct gsgpu_device *adev);
 
 #endif /* __GSGPU_DM_IRQ_H__ */

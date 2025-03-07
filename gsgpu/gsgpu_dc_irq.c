@@ -104,7 +104,7 @@ static bool dc_i2c_int_enable(struct gsgpu_dc_crtc *crtc, bool enable)
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	value = dc_readl(adev, DC_INT_REG);
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
 	switch (link) {
 	case 0:
 		if (enable)
@@ -122,7 +122,7 @@ static bool dc_i2c_int_enable(struct gsgpu_dc_crtc *crtc, bool enable)
 	default:
 		return false;
 	}
-	dc_writel(adev, DC_INT_REG, value);
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
 
 	return true;
 }
@@ -143,8 +143,8 @@ static bool dc_hpd_enable(struct gsgpu_dc_crtc *crtc, bool enable)
 		return false;
 	lconnector = adev->mode_info.connectors[link];
 
-	int_reg = dc_readl(adev, DC_INT_REG);
-	vga_cfg = dc_readl(adev, DC_VGA_HOTPULG_CFG);
+	int_reg = dc_readl(adev, gdc_reg->global_reg.intr);
+	vga_cfg = dc_readl(adev, gdc_reg->global_reg.vga_hp_cfg);
 
 	switch (link) {
 	case 0:
@@ -177,8 +177,44 @@ static bool dc_hpd_enable(struct gsgpu_dc_crtc *crtc, bool enable)
 		return false;
 	}
 
-	dc_writel(adev, DC_INT_REG, int_reg);
-	dc_writel(adev, DC_VGA_HOTPULG_CFG, vga_cfg);
+	dc_writel(adev, gdc_reg->global_reg.intr, int_reg);
+	dc_writel(adev, gdc_reg->global_reg.vga_hp_cfg, vga_cfg);
+
+	return true;
+}
+
+static bool dc_crtc_vblank_enable(struct gsgpu_dc_crtc *crtc, bool enable)
+{
+	u32 link;
+	u32 value;
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	if (IS_ERR_OR_NULL(crtc))
+		return false;
+
+	link = crtc->resource->base.link;
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
+	switch (link) {
+	case 0:
+		if (enable)
+			value |= INT_VSYNC0_ENABLE;
+		else
+			value &= ~INT_VSYNC0_ENABLE;
+		break;
+	case 1:
+		if (enable)
+			value |= INT_VSYNC1_ENABLE;
+		else
+			value &= ~INT_VSYNC1_ENABLE;
+		break;
+	default:
+		return false;
+	}
+
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
 
 	return true;
 }
@@ -507,10 +543,10 @@ static bool dc_hpd_ack(struct gsgpu_dc_crtc *crtc)
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	value = dc_readl(adev, DC_INT_REG);
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
 
 	if (value & (1 << 15)) {
-		vga_reg = dc_readl(adev, DC_VGA_HOTPULG_CFG);
+		vga_reg = dc_readl(adev, gdc_reg->global_reg.vga_hp_cfg);
 		if ((vga_reg & DC_VGA_HPD_STATUS_MASK) == 1) {
 			adev->vga_hpd_status = connector_status_connected;
 			vga_reg &= ~0x3;
@@ -521,11 +557,11 @@ static bool dc_hpd_ack(struct gsgpu_dc_crtc *crtc)
 			vga_reg |= 0x1;
 		} else {
 			adev->vga_hpd_status = connector_status_disconnected;
-			dc_writel(adev, DC_VGA_HOTPULG_CFG, 0x0);
+			dc_writel(adev, gdc_reg->global_reg.vga_hp_cfg, 0x0);
 			DRM_ERROR("Error VGA HPD status\n");
 			return false;
 		}
-		dc_writel(adev, DC_VGA_HOTPULG_CFG, vga_reg);
+		dc_writel(adev, gdc_reg->global_reg.vga_hp_cfg, vga_reg);
 	}
 
 	switch (link) {
@@ -538,7 +574,7 @@ static bool dc_hpd_ack(struct gsgpu_dc_crtc *crtc)
 		break;
 	}
 
-	dc_writel(adev, DC_INT_REG, value);
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
 
 	return true;
 }
@@ -556,7 +592,7 @@ static bool dc_i2c_ack(struct gsgpu_dc_crtc *crtc)
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	value = dc_readl(adev, DC_INT_REG);
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
 
 	switch (link) {
 	case 0:
@@ -567,7 +603,36 @@ static bool dc_i2c_ack(struct gsgpu_dc_crtc *crtc)
 		break;
 	}
 
-	dc_writel(adev, DC_INT_REG, value);
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
+
+	return true;
+}
+
+static bool dc_crtc_vblank_ack(struct gsgpu_dc_crtc *crtc)
+{
+	u32 link;
+	u32 value;
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	if (IS_ERR_OR_NULL(crtc))
+		return false;
+
+	link = crtc->resource->base.link;
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
+
+	switch (link) {
+	case 0:
+		value |= INT_VSYNC0_ENABLE;
+		break;
+	case 1:
+		value |= INT_VSYNC1_ENABLE;
+		break;
+	}
+
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
 
 	return true;
 }
@@ -630,6 +695,55 @@ static int dc_irq_handler(struct gsgpu_device *adev,
 	dc_irq_schedule_work(adev, src);
 
 	return 0;
+}
+
+static bool dc_interrupt_enable(struct gsgpu_dc *dc, enum dc_irq_source src, bool enable)
+{
+	bool ret = false;
+
+	if (IS_ERR_OR_NULL(dc))
+		return false;
+
+	switch (src) {
+	case DC_IRQ_SOURCE_VSYNC0:
+		if (dc->link_info)
+			ret = dc_crtc_vblank_enable(dc->link_info[0].crtc, enable);
+		break;
+	case DC_IRQ_SOURCE_VSYNC1:
+		if (dc->link_info)
+			ret = dc_crtc_vblank_enable(dc->link_info[1].crtc, enable);
+		break;
+	case DC_IRQ_SOURCE_I2C0:
+		if (dc->link_info)
+			ret = dc_i2c_int_enable(dc->link_info[0].crtc, enable);
+		break;
+	case DC_IRQ_SOURCE_I2C1:
+		if (dc->link_info)
+			ret = dc_i2c_int_enable(dc->link_info[1].crtc, enable);
+		break;
+	case DC_IRQ_SOURCE_HPD_HDMI0:
+	case DC_IRQ_SOURCE_HPD_VGA:
+		if (dc->link_info)
+			ret = dc_hpd_enable(dc->link_info[0].crtc, enable);
+		break;
+	case DC_IRQ_SOURCE_HPD_HDMI1:
+		if (dc->link_info)
+			ret = dc_hpd_enable(dc->link_info[1].crtc, enable);
+		break;
+	case DC_IRQ_SOURCE_HPD_HDMI0_NULL:
+		if (dc->link_info)
+			ret = dc_hpd_enable(dc->link_info[0].crtc, false);
+		break;
+	case DC_IRQ_SOURCE_HPD_HDMI1_NULL:
+		if (dc->link_info)
+			ret = dc_hpd_enable(dc->link_info[1].crtc, false);
+		break;
+	default:
+		DRM_ERROR("%s Can not support this irq %d \n", __func__, src);
+		break;
+	}
+
+	return ret;
 }
 
 static inline int dc_irq_state(struct gsgpu_device *adev,
@@ -703,7 +817,7 @@ static const struct gsgpu_irq_src_funcs dc_hpd_irq_funcs = {
 	.process = dc_irq_handler,
 };
 
-void dc_set_irq_funcs(struct gsgpu_device *adev)
+static void dc_set_irq_funcs(struct gsgpu_device *adev)
 {
 	adev->vsync_irq.num_types = adev->mode_info.num_crtc;
 	adev->vsync_irq.funcs = &dc_vsync_irq_funcs;
@@ -715,56 +829,7 @@ void dc_set_irq_funcs(struct gsgpu_device *adev)
 	adev->hpd_irq.funcs = &dc_hpd_irq_funcs;
 }
 
-bool dc_interrupt_enable(struct gsgpu_dc *dc, enum dc_irq_source src, bool enable)
-{
-	bool ret = false;
-
-	if (IS_ERR_OR_NULL(dc))
-		return false;
-
-	switch (src) {
-	case DC_IRQ_SOURCE_VSYNC0:
-		if (dc->link_info)
-			ret = dc_crtc_vblank_enable(dc->link_info[0].crtc, enable);
-		break;
-	case DC_IRQ_SOURCE_VSYNC1:
-		if (dc->link_info)
-			ret = dc_crtc_vblank_enable(dc->link_info[1].crtc, enable);
-		break;
-	case DC_IRQ_SOURCE_I2C0:
-		if (dc->link_info)
-			ret = dc_i2c_int_enable(dc->link_info[0].crtc, enable);
-		break;
-	case DC_IRQ_SOURCE_I2C1:
-		if (dc->link_info)
-			ret = dc_i2c_int_enable(dc->link_info[1].crtc, enable);
-		break;
-	case DC_IRQ_SOURCE_HPD_HDMI0:
-	case DC_IRQ_SOURCE_HPD_VGA:
-		if (dc->link_info)
-			ret = dc_hpd_enable(dc->link_info[0].crtc, enable);
-		break;
-	case DC_IRQ_SOURCE_HPD_HDMI1:
-		if (dc->link_info)
-			ret = dc_hpd_enable(dc->link_info[1].crtc, enable);
-		break;
-	case DC_IRQ_SOURCE_HPD_HDMI0_NULL:
-		if (dc->link_info)
-			ret = dc_hpd_enable(dc->link_info[0].crtc, false);
-		break;
-	case DC_IRQ_SOURCE_HPD_HDMI1_NULL:
-		if (dc->link_info)
-			ret = dc_hpd_enable(dc->link_info[1].crtc, false);
-		break;
-	default:
-		DRM_ERROR("%s Can not support this irq %d \n", __func__, src);
-		break;
-	}
-
-	return ret;
-}
-
-void gsgpu_dc_hpd_init(struct gsgpu_device *adev)
+static void dc_hpd_init(struct gsgpu_device *adev)
 {
 	struct drm_device *dev = adev->ddev;
 	struct drm_connector *connector;
@@ -780,7 +845,7 @@ void gsgpu_dc_hpd_init(struct gsgpu_device *adev)
 	return;
 }
 
-void gsgpu_dc_hpd_disable(struct gsgpu_device *adev)
+static void dc_hpd_disable(struct gsgpu_device *adev)
 {
 	struct drm_device *dev = adev->ddev;
 	struct drm_connector *connector;
@@ -798,7 +863,7 @@ void gsgpu_dc_hpd_disable(struct gsgpu_device *adev)
 	return;
 }
 
-int dc_register_irq_handlers(struct gsgpu_device *adev)
+static int dc_register_irq_handlers(struct gsgpu_device *adev)
 {
 	int r;
 	int i;
@@ -837,41 +902,11 @@ int dc_register_irq_handlers(struct gsgpu_device *adev)
 	return 0;
 }
 
-void gsgpu_dc_irq_unregister_interrupt(struct gsgpu_device *adev,
-					enum dc_irq_source irq_source,
-					void *ih)
-{
-	struct list_head *handler_list;
-	struct dc_interrupt_params int_params;
-	int i;
-
-	if (false == validate_irq_unregistration_params(irq_source, ih))
-		return;
-
-	memset(&int_params, 0, sizeof(int_params));
-
-	int_params.irq_source = irq_source;
-
-	for (i = 0; i < INTERRUPT_CONTEXT_NUMBER; i++) {
-		int_params.int_context = i;
-		handler_list = remove_irq_handler(adev, ih, &int_params);
-		if (handler_list != NULL)
-			break;
-	}
-
-	if (handler_list == NULL) {
-		/* If we got here, it means we searched all irq contexts
-		 * for this irq source, but the handler was not found. */
-		DRM_ERROR(
-		"DM_IRQ: failed to find irq handler:%p for irq_source:%d!\n",
-			ih, irq_source);
-	}
-}
-
-int gsgpu_dc_irq_init(struct gsgpu_device *adev)
+int dc_irq_sw_init(struct gsgpu_device *adev)
 {
 	int src;
 	struct irq_list_head *lh;
+	int r;
 
 	spin_lock_init(&adev->dc->irq_handler_list_table_lock);
 
@@ -885,11 +920,30 @@ int gsgpu_dc_irq_init(struct gsgpu_device *adev)
 		INIT_LIST_HEAD(&adev->dc->irq_handler_list_high_tab[src]);
 	}
 
+	dc_set_irq_funcs(adev);
+
+	r = dc_register_irq_handlers(adev);
+	if (r) {
+		DRM_ERROR("DC: Failed to initialize IRQ\n");
+		return r;
+	}
 	DRM_INFO("GSGPU DC irq init sources number:%d\n", src - 1);
 	return 0;
 }
 
-void gsgpu_dc_irq_fini(struct gsgpu_device *adev)
+int dc_irq_hw_init(struct gsgpu_device *adev)
+{
+	dc_hpd_init(adev);
+	return 0;
+}
+
+int dc_irq_hw_uninit(struct gsgpu_device *adev)
+{
+	dc_hpd_disable(adev);
+	return 0;
+}
+
+void dc_irq_fini(struct gsgpu_device *adev)
 {
 	int src;
 	struct irq_list_head *lh;

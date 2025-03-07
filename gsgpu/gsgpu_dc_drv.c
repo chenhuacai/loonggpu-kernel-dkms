@@ -16,6 +16,7 @@
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_dc_hdmi.h"
+#include "gsgpu_dc_dp.h"
 #include "bridge_phy.h"
 #include "gsgpu_helper.h"
 #if defined(DRM_DRM_ATOMIC_UAPI_H_PRESENT)
@@ -27,9 +28,243 @@
 #include <drm/drm_dp_mst_helper.h>
 #endif
 
+struct dc_reg *gdc_reg;
+
 static const struct gsgpu_display_funcs dc_display_funcs = {
 	.vblank_get_counter = dc_vblank_get_counter,
 	.page_flip_get_scanoutpos = dc_crtc_get_scanoutpos,
+};
+
+/* DC register offsets definition */
+/* For 7A2000, 2K2000 */
+struct dc_reg ls7a2000_dc_reg = {
+	.global_reg = {
+		0x1570, /* DI_INT_REG */
+		0x1BA0, /* DI_HDMI_HOTPLUG_STATUS */
+		0x1BB0, /* DI_VGA_HOTPULG_CFG */
+		0x1F00, /* DI_I2C_ADDR */
+		0x1660, /* DI_GPIO_CFG_OFFSET */
+		0x1650, /* DI_GPIO_IN_OFFSET */
+		0x1650, /* DI_GPIO_OUT_OFFSET */
+	},
+	.crtc_reg[0] = {
+		0x1240, /* DI_CRTC_CFG_REG */
+		0x1260, /* DI_CRTC_FBADDR0_LO_REG */
+		0x1580, /* DI_CRTC_FBADDR1_LO_REG */
+		0x15A0, /* DI_CRTC_FBADDR0_HI_REG */
+		0x15C0, /* DI_CRTC_FBADDR1_HI_REG */
+		0x1280, /* DI_CRTC_STRIDE_REG */
+		0x1300, /* DI_CRTC_FBORIGIN_REG */
+		0x1360, /* DI_CRTC_DITCFG_REG */
+		0x1380, /* DI_CRTC_DITTAB_LO_REG */
+		0x13A0, /* DI_CRTC_DITTAB_HI_REG */
+		0x13C0, /* DI_CRTC_PANELCFG_REG */
+		0x13E0, /* DI_CRTC_PANELTIM_REG */
+		0x1400, /* DI_CRTC_HDISPLAY_REG */
+		0x1420, /* DI_CRTC_HSYNC_REG */
+		0x1480, /* DI_CRTC_VDISPLAY_REG */
+		0x14A0, /* DI_CRTC_VSYNC_REG */
+		0x14E0, /* DI_CRTC_GAMINDEX_REG */
+		0x1500, /* DI_CRTC_GAMDATA_REG */
+		0x1B80, /* DI_CRTC_SYNCDEV_REG */
+		0x14C0, /* DI_CRTC_DISPLAY_POS_REG */
+		0x1B00, /* DI_CRTC_META0_REG_L */
+		0x1B20, /* DI_CRTC_META0_REG_H */
+		0x1B40, /* DI_CRTC_META1_REG_L */
+		0x1B60, /* DI_CRTC_META1_REG_H */
+		0x1A00, /* DI_VSYNC_COUNTER_REG */
+	},
+	.crtc_reg[1] = {
+		0x1250, /* DI_CRTC_CFG_REG */
+		0x1270, /* DI_CRTC_FBADDR0_LO_REG */
+		0x1590, /* DI_CRTC_FBADDR1_LO_REG */
+		0x15B0, /* DI_CRTC_FBADDR0_HI_REG */
+		0x15D0, /* DI_CRTC_FBADDR1_HI_REG */
+		0x1290, /* DI_CRTC_STRIDE_REG */
+		0x1310, /* DI_CRTC_FBORIGIN_REG */
+		0x1370, /* DI_CRTC_DITCFG_REG */
+		0x1390, /* DI_CRTC_DITTAB_LO_REG */
+		0x13B0, /* DI_CRTC_DITTAB_HI_REG */
+		0x13D0, /* DI_CRTC_PANELCFG_REG */
+		0x13F0, /* DI_CRTC_PANELTIM_REG */
+		0x1410, /* DI_CRTC_HDISPLAY_REG */
+		0x1430, /* DI_CRTC_HSYNC_REG */
+		0x1490, /* DI_CRTC_VDISPLAY_REG */
+		0x14B0, /* DI_CRTC_VSYNC_REG */
+		0x14F0, /* DI_CRTC_GAMINDEX_REG */
+		0x1510, /* DI_CRTC_GAMDATA_REG */
+		0x1B90, /* DI_CRTC_SYNCDEV_REG */
+		0x14D0, /* DI_CRTC_DISPLAY_POS_REG */
+		0x1B10, /* DI_CRTC_META0_REG_L */
+		0x1B30, /* DI_CRTC_META0_REG_H */
+		0x1B50, /* DI_CRTC_META1_REG_L */
+		0x1B70, /* DI_CRTC_META1_REG_H */
+		0x1A10, /* DI_VSYNC_COUNTER_REG */
+	},
+	.cursor_reg[0] = {
+		0x1520, /* DI_CURSOR0_CFG_REG */
+		0x1530, /* DI_CURSOR0_LADDR_REG */
+		0x15E0, /* DI_CURSOR0_HADDR_REG */
+		0x1540, /* DI_CURSOR0_POSITION_REG */
+		0x1550, /* DI_CURSOR0_BACK_REG */
+		0x1560, /* DI_CURSOR0_FORE_REG */
+	},
+	.cursor_reg[1] = {
+		0x1670, /* DI_CURSOR1_CFG_REG */
+		0x1680, /* DI_CURSOR1_LADDR_REG */
+		0x16E0, /* DI_CURSOR1_HADDR_REG */
+		0x1690, /* DI_CURSOR1_POSITION_REG */
+		0x16A0, /* DI_CURSOR1_BACK_REG */
+		0x16B0, /* DI_CURSOR1_FORE_REG */
+	},
+	.hdmi_reg_v1[0] = {
+		0x1700, /* DI_HDMI_ZONEIDLE_REG */
+		0x1720, /* DI_HDMI_CTRL_REG */
+		0x1800, /* DI_HDMI_PHY_CTRL_REG */
+		0x1820, /* DI_HDMI_PHY_PLLCFG_REG */
+		0x1840, /* DI_HDMI_PHY_PEC0_REG */
+		0x1860, /* DI_HDMI_PHY_PEC1_REG */
+		0x1880, /* DI_HDMI_PHY_PEC2_REG */
+		0x18A0, /* DI_HDMI_PHY_RSVR_REG */
+		0x18C0, /* DI_HDMI_PHY_CALCTRL_REG */
+		0x1AC0, /* DI_HDMI_PHY_CALOUT_REG */
+		0x18E0, /* DI_HDMI_AVI_CONT0_REG */
+		0x1900, /* DI_HDMI_AVI_CONT1_REG */
+		0x1920, /* DI_HDMI_AVI_CONT2_REG */
+		0x1940, /* DI_HDMI_AVI_CONT3_REG */
+		0x1960, /* DI_HDMI_AVI_CTRL_REG */
+		0x1980, /* DI_HDMI_VSI_CFG_REG */
+		0x1740, /* DI_HDMI_AUDIO_BUF_REG */
+		0x1760, /* DI_HDMI_AUDIO_NCFG_REG */
+		0x1780, /* DI_HDMI_AUDIO_CTSCFG_REG */
+		0x17A0, /* DI_HDMI_AUDIO_CTSCALCFG_REG */
+		0x17C0, /* DI_HDMI_AUDIO_INFOFRAME_REG */
+		0x17E0, /* DI_HDMI_AUDIO_SAMPLE_REG */
+	},
+	.hdmi_reg_v1[1] = {
+		0x1710, /* DI_HDMI_ZONEIDLE_REG */
+		0x1730, /* DI_HDMI_CTRL_REG */
+		0x1810, /* DI_HDMI_PHY_CTRL_REG */
+		0x1830, /* DI_HDMI_PHY_PLLCFG_REG */
+		0x1850, /* DI_HDMI_PHY_PEC0_REG */
+		0x1870, /* DI_HDMI_PHY_PEC1_REG */
+		0x1890, /* DI_HDMI_PHY_PEC2_REG */
+		0x18B0, /* DI_HDMI_PHY_RSVR_REG */
+		0x18D0, /* DI_HDMI_PHY_CALCTRL_REG */
+		0x1AD0, /* DI_HDMI_PHY_CALOUT_REG */
+		0x18F0, /* DI_HDMI_AVI_CONT0_REG */
+		0x1910, /* DI_HDMI_AVI_CONT1_REG */
+		0x1930, /* DI_HDMI_AVI_CONT2_REG */
+		0x1950, /* DI_HDMI_AVI_CONT3_REG */
+		0x1970, /* DI_HDMI_AVI_CTRL_REG */
+		0x1990, /* DI_HDMI_VSI_CFG_REG */
+		0x1750, /* DI_HDMI_AUDIO_BUF_REG */
+		0x1770, /* DI_HDMI_AUDIO_NCFG_REG */
+		0x1790, /* DI_HDMI_AUDIO_CTSCFG_REG */
+		0x17B0, /* DI_HDMI_AUDIO_CTSCALCFG_REG */
+		0x17D0, /* DI_HDMI_AUDIO_INFOFRAME_REG */
+		0x17F0, /* DI_HDMI_AUDIO_SAMPLE_REG */
+	},
+};
+
+/* For 2K3000 */
+struct dc_reg ls2k3000_dc_reg = {
+	.global_reg = {
+		0x7C, /* DI_INT_REG */
+		0xD4, /* DI_HDMI_HOTPLUG_STATUS */
+		0xD8, /* DI_VGA_HOTPULG_CFG */
+		0x10B8, /* DI_I2C_ADDR */
+		0x94, /* DI_GPIO_CFG_OFFSET */
+		0x98, /* DI_GPIO_IN_OFFSET */
+		0x98, /* DI_GPIO_OUT_OFFSET */
+	},
+	.crtc_reg[0] = {
+		0x0, /* DI_CRTC_CFG_REG */
+		0x4, /* DI_CRTC_FBADDR0_LO_REG */
+		0x8, /* DI_CRTC_FBADDR1_LO_REG */
+		0xC, /* DI_CRTC_FBADDR0_HI_REG */
+		0x10, /* DI_CRTC_FBADDR1_HI_REG */
+		0x24, /* DI_CRTC_STRIDE_REG */
+		0x28, /* DI_CRTC_FBORIGIN_REG */
+		0x40, /* DI_CRTC_DITCFG_REG */
+		0x44, /* DI_CRTC_DITTAB_LO_REG */
+		0x48, /* DI_CRTC_DITTAB_HI_REG */
+		0x4C, /* DI_CRTC_PANELCFG_REG */
+		0x50, /* DI_CRTC_PANELTIM_REG */
+		0x54, /* DI_CRTC_HDISPLAY_REG */
+		0x58, /* DI_CRTC_HSYNC_REG */
+		0x68, /* DI_CRTC_VDISPLAY_REG */
+		0x6C, /* DI_CRTC_VSYNC_REG */
+		0x74, /* DI_CRTC_GAMINDEX_REG */
+		0x78, /* DI_CRTC_GAMDATA_REG */
+		0x5C, /* DI_CRTC_SYNCDEV_REG */
+		0x70, /* DI_CRTC_DISPLAY_POS_REG */
+		0x14, /* DI_CRTC_META0_REG_L */
+		0x1C, /* DI_CRTC_META0_REG_H */
+		0x18, /* DI_CRTC_META1_REG_L */
+		0x20, /* DI_CRTC_META1_REG_H */
+		0xD8, /* DI_VSYNC_COUNTER_REG */
+	},
+	.crtc_reg[1] = {
+		0x400, /* DI_CRTC_CFG_REG */
+		0x404, /* DI_CRTC_FBADDR0_LO_REG */
+		0x408, /* DI_CRTC_FBADDR1_LO_REG */
+		0x40C, /* DI_CRTC_FBADDR0_HI_REG */
+		0x410, /* DI_CRTC_FBADDR1_HI_REG */
+		0x424, /* DI_CRTC_STRIDE_REG */
+		0x428, /* DI_CRTC_FBORIGIN_REG */
+		0x440, /* DI_CRTC_DITCFG_REG */
+		0x444, /* DI_CRTC_DITTAB_LO_REG */
+		0x448, /* DI_CRTC_DITTAB_HI_REG */
+		0x44C, /* DI_CRTC_PANELCFG_REG */
+		0x450, /* DI_CRTC_PANELTIM_REG */
+		0x454, /* DI_CRTC_HDISPLAY_REG */
+		0x458, /* DI_CRTC_HSYNC_REG */
+		0x468, /* DI_CRTC_VDISPLAY_REG */
+		0x46C, /* DI_CRTC_VSYNC_REG */
+		0x474, /* DI_CRTC_GAMINDEX_REG */
+		0x478, /* DI_CRTC_GAMDATA_REG */
+		0x45C, /* DI_CRTC_SYNCDEV_REG */
+		0x470, /* DI_CRTC_DISPLAY_POS_REG */
+		0x414, /* DI_CRTC_META0_REG_L */
+		0x41C, /* DI_CRTC_META0_REG_H */
+		0x418, /* DI_CRTC_META1_REG_L */
+		0x420, /* DI_CRTC_META1_REG_H */
+		0x4D8, /* DI_VSYNC_COUNTER_REG */
+	},
+	.cursor_reg[0] = {
+		0xA0, /* DI_CURSOR0_CFG_REG */
+		0xA4, /* DI_CURSOR0_LADDR_REG */
+		0xA8, /* DI_CURSOR0_HADDR_REG */
+		0xAC, /* DI_CURSOR0_POSITION_REG */
+		0xB0, /* DI_CURSOR0_BACK_REG */
+		0xB4, /* DI_CURSOR0_FORE_REG */
+	},
+	.cursor_reg[1] = {
+		0xB8, /* DI_CURSOR1_CFG_REG */
+		0xBC, /* DI_CURSOR1_LADDR_REG */
+		0xC0, /* DI_CURSOR1_HADDR_REG */
+		0xC4, /* DI_CURSOR1_POSITION_REG */
+		0xC8, /* DI_CURSOR1_BACK_REG */
+		0xCC, /* DI_CURSOR1_FORE_REG */
+	},
+	.hdmi_reg_v2[0] = {
+		0x1000, /* DI_HDMI_ZONEIDLE_REG */
+		0x1004, /* DI_HDMI_CTRL_REG */
+		0x1040, /* DI_HDMI_AVI_CONT0_REG */
+		0x1044, /* DI_HDMI_AVI_CONT1_REG */
+		0x1048, /* DI_HDMI_AVI_CONT2_REG */
+		0x104C, /* DI_HDMI_AVI_CONT3_REG */
+		0x1050, /* DI_HDMI_AVI_CTRL_REG */
+		0x1054, /* DI_HDMI_VSI_CFG_REG */
+		0x1008, /* DI_HDMI_AUDIO_BUF_REG */
+		0x100C, /* DI_HDMI_AUDIO_NCFG_REG */
+		0x1010, /* DI_HDMI_AUDIO_CTSCFG_REG */
+		0x1014, /* DI_HDMI_AUDIO_CTSCALCFG_REG */
+		0x1018, /* DI_HDMI_AUDIO_INFOFRAME_REG */
+		0x101C, /* DI_HDMI_AUDIO_SAMPLE_REG */
+		/* TODO: PHY */
+	},
 };
 
 u32 dc_readl(struct gsgpu_device *adev, u32 reg)
@@ -187,6 +422,7 @@ static struct gsgpu_dc *dc_construct(struct gsgpu_device *adev)
 		dc = NULL;
 	}
 
+
 	return dc;
 }
 
@@ -207,7 +443,7 @@ bool dc_submit_timing_update(struct gsgpu_dc *dc, u32 link, struct dc_timing_inf
 	if (IS_ERR_OR_NULL(dc) || (link >= dc->links))
 		return false;
 
-	return dc_crtc_timing_set(dc->link_info[link].crtc, timing);
+	return dc->hw_ops->crtc_timing_set(dc->link_info[link].crtc, timing);
 }
 
 bool dc_submit_plane_update(struct gsgpu_dc *dc, u32 link, struct dc_plane_update *update)
@@ -263,10 +499,10 @@ static int gsgpu_dc_meta_enable(struct gsgpu_device *adev, bool clear)
 
 	meta_gpu_addr = adev->dc->meta_gpu_addr;
 	for (i = 0; i < adev->mode_info.num_crtc; i++) {
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META0_REG_L, i), (u32)meta_gpu_addr);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META0_REG_H, i), (meta_gpu_addr >> 32));
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META1_REG_L, i), (u32)meta_gpu_addr);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META1_REG_H, i), (meta_gpu_addr >> 32));
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta0_l, (u32)meta_gpu_addr);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta0_h, (meta_gpu_addr >> 32));
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta1_l, (u32)meta_gpu_addr);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta1_h, (meta_gpu_addr >> 32));
 	}
 
 	DRM_INFO("DC META of 2M enabled (table at 0x%016llX).\n",
@@ -285,10 +521,10 @@ static int gsgpu_dc_meta_disable(struct gsgpu_device *adev)
 	}
 
 	for (i = 0; i < adev->mode_info.num_crtc; i++) {
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META0_REG_L, i), 0);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META0_REG_H, i), 0);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META1_REG_L, i), 0);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META1_REG_H, i), 0);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta0_l, 0);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta0_h, 0);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta1_l, 0);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta1_h, 0);
 	}
 
 	r = gsgpu_bo_reserve(adev->dc->meta_bo, true);
@@ -321,10 +557,10 @@ static void gsgpu_dc_meta_set(struct gsgpu_device *adev)
 	adev->dc->meta_gpu_addr = meta_gpu_addr;
 	memset(adev->dc->meta_cpu_addr, 0x00, dc_meta_size);
 	for (i = 0; i < adev->mode_info.num_crtc; i++) {
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META0_REG_L, i), (u32)meta_gpu_addr);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META0_REG_H, i), (meta_gpu_addr >> 32));
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META1_REG_L, i), (u32)meta_gpu_addr);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META1_REG_H, i), (meta_gpu_addr >> 32));
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta0_l, (u32)meta_gpu_addr);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta0_h, (meta_gpu_addr >> 32));
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta1_l, (u32)meta_gpu_addr);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta1_h, (meta_gpu_addr >> 32));
 	}
 
 	DRM_INFO("Config crtc number:%d meta addr 0x%llx\n", i, meta_gpu_addr);
@@ -339,10 +575,10 @@ static void gsgpu_dc_meta_free(struct gsgpu_device *adev)
 			     &adev->dc->meta_cpu_addr);
 
 	for (i = 0; i < adev->mode_info.num_crtc; i++) {
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META0_REG_L, i), 0);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META0_REG_H, i), 0);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META1_REG_L, i), 0);
-		dc_writel(adev, CURRENT_REG(DC_CRTC_META1_REG_H, i), 0);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta0_l, 0);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta0_h, 0);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta1_l, 0);
+		dc_writel(adev, gdc_reg->crtc_reg[i].meta1_h, 0);
 	}
 	adev->dc->meta_bo = NULL;
 
@@ -696,6 +932,7 @@ static void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 {
 	struct drm_device *dev = state->dev;
 	struct gsgpu_device *adev = dev->dev_private;
+	struct gsgpu_dc *dc = adev->dc;
 	uint32_t i, j;
 	struct drm_crtc *crtc;
 	struct drm_crtc_state *old_crtc_state, *new_crtc_state;
@@ -703,6 +940,7 @@ static void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 	bool wait_for_vblank = true;
 	int crtc_disable_count = 0;
 	bool has_active_crtc = false;
+	struct gsgpu_dc_crtc *dc_crtc;
 
 	/*
 	 * We evade vblanks and pflips on crtc that
@@ -713,11 +951,12 @@ static void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 	 */
 	for_each_oldnew_crtc_in_state(state, crtc, old_crtc_state, new_crtc_state, i) {
 		struct gsgpu_crtc *acrtc = to_gsgpu_crtc(crtc);
+		dc_crtc = adev->dc->link_info[acrtc->crtc_id].crtc;
 
 		if (old_crtc_state->active && !new_crtc_state->active) {
 			if (drm_atomic_crtc_needs_modeset(new_crtc_state)) {
-				dc_crtc_enable(to_gsgpu_crtc(crtc), false);
-				gsgpu_hdmi_enable(adev, acrtc->crtc_id, false);
+				dc->hw_ops->crtc_enable(dc_crtc, false);
+				dc_interface_enable(dc_crtc, false);
 			}
 		}
 
@@ -781,13 +1020,15 @@ static void gsgpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 	/* update planes when needed per crtc */
 	for_each_new_crtc_in_state(state, crtc, new_crtc_state, j) {
 		struct gsgpu_crtc *acrtc = to_gsgpu_crtc(crtc);
+		dc_crtc = adev->dc->link_info[acrtc->crtc_id].crtc;
+
 		if (!new_crtc_state->active) {
-			dc_crtc_enable(acrtc, false);
-			gsgpu_hdmi_enable(adev, acrtc->crtc_id, false);
+			dc->hw_ops->crtc_enable(dc_crtc, false);
+			dc_interface_enable(dc_crtc, false);
 		} else {
 			has_active_crtc = true;
-			dc_crtc_enable(acrtc, true);
-			gsgpu_hdmi_enable(adev, acrtc->crtc_id, true);
+			dc->hw_ops->crtc_enable(dc_crtc, true);
+			dc_interface_enable(dc_crtc, true);
 		}
 		gsgpu_dc_commit_planes(state, dev, crtc, &wait_for_vblank);
 	}
@@ -941,10 +1182,6 @@ static int dc_initialize_drm_device(struct gsgpu_device *adev)
 	}
 
 	gsgpu_attach_encoder_connector(adev);
-	if (dc_register_irq_handlers(adev)) {
-		DRM_ERROR("DC: Failed to initialize IRQ\n");
-		goto fail;
-	}
 
 	return 0;
 
@@ -981,8 +1218,6 @@ static int dc_early_init(void *handle)
 	adev->mode_info.num_hpd = 3;
 	adev->mode_info.plane_type = plane_type;
 
-	dc_set_irq_funcs(adev);
-
 	if (adev->mode_info.funcs == NULL)
 		adev->mode_info.funcs = &dc_display_funcs;
 
@@ -994,9 +1229,140 @@ static int dc_late_init(void *handle)
 	return 0;
 }
 
+static void ls7a2000_dc_topology_init(struct gsgpu_dc_crtc *crtc)
+{
+	crtc->cursor = crtc->resource->base.link;
+	crtc->intf[0].type = INTERFACE_HDMI;
+	crtc->intf[0].index = crtc->resource->base.link;
+	crtc->interfaces = 1;
+}
+
+static void ls2k2000_dc_topology_init(struct gsgpu_dc_crtc *crtc)
+{
+	crtc->cursor = crtc->resource->base.link;
+	crtc->interfaces = 1;
+	crtc->intf[0].index = 0;
+
+	switch (crtc->resource->base.link) {
+	case 0:
+		crtc->intf[0].type = INTERFACE_HDMI;
+		break;
+	case 1:
+		crtc->intf[0].type = INTERFACE_DVO;
+		break;
+	}
+}
+
+static void ls2k3000_dc_topology_init(struct gsgpu_dc_crtc *crtc)
+{
+	crtc->cursor = crtc->resource->base.link;
+	switch (crtc->resource->base.link) {
+	case 0:
+		crtc->intf[0].index = crtc->resource->base.link;
+		crtc->intf[0].type = INTERFACE_EDP;
+		crtc->interfaces = 1;
+		break;
+	case 1:
+		crtc->intf[0].index = 0;
+		crtc->intf[0].type = INTERFACE_HDMI;
+		crtc->intf[1].index = crtc->resource->base.link;
+		crtc->intf[1].type = INTERFACE_DP;
+		crtc->interfaces = 2;
+		break;
+	}
+}
+
+static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
+	.dc_pll_set = ls7a2000_dc_pll_set,
+	.dc_irq_hw_init = dc_irq_hw_init,
+	.dc_irq_hw_uninit = dc_irq_hw_uninit,
+	.dc_irq_fini = dc_irq_fini,
+
+	.crtc_enable = dc_crtc_enable,
+	.crtc_mode_valid = ls7a2000_dc_crtc_mode_valid,
+	.crtc_timing_set = dc_crtc_timing_set,
+
+	.cursor_move = dc_cursor_move,
+	.cursor_set = dc_cursor_set,
+
+	.hdmi_pll_set = ls7a2000_hdmi_pll_set,
+	.hdmi_enable = ls7a2000_hdmi_enable,
+	.hdmi_init = ls7a2000_hdmi_init,
+	.hdmi_audio_init = ls7a2000_hdmi_audio_init,
+	.hdmi_resume = ls7a2000_hdmi_resume,
+	.hdmi_suspend = ls7a2000_hdmi_suspend,
+};
+
+static const struct dc_sw_ops ls7a2000_dc_sw_ops = {
+	.dc_topology_init = ls7a2000_dc_topology_init,
+	.dc_irq_sw_init = dc_irq_sw_init,
+};
+
+static const struct dc_hw_ops ls2k2000_dc_hw_ops = {
+	.dc_pll_set = ls7a2000_dc_pll_set,
+	.dc_irq_hw_init = dc_irq_hw_init,
+	.dc_irq_hw_uninit = dc_irq_hw_uninit,
+	.dc_irq_fini = dc_irq_fini,
+
+	.crtc_enable = dc_crtc_enable,
+	.crtc_mode_valid = ls2k2000_dc_crtc_mode_valid,
+	.crtc_timing_set = dc_crtc_timing_set,
+	.crtc_cfg_adjust = ls2k2000_dc_crtc_cfg_adjust,
+
+	.cursor_move = dc_cursor_move,
+	.cursor_set = dc_cursor_set,
+
+	.hdmi_pll_set = ls7a2000_hdmi_pll_set,
+	.hdmi_enable = ls7a2000_hdmi_enable,
+	.hdmi_init = ls7a2000_hdmi_init,
+	.hdmi_audio_init = ls7a2000_hdmi_audio_init,
+	.hdmi_resume = ls7a2000_hdmi_resume,
+	.hdmi_suspend = ls7a2000_hdmi_suspend,
+};
+
+static const struct dc_sw_ops ls2k2000_dc_sw_ops = {
+	.dc_topology_init = ls2k2000_dc_topology_init,
+	.dc_irq_sw_init = dc_irq_sw_init,
+};
+
+static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
+	.dc_pll_set = ls2k3000_dc_pll_set,
+	.dc_irq_hw_init = dc_irq_hw_init,
+	.dc_irq_hw_uninit = dc_irq_hw_uninit,
+	.dc_irq_fini = dc_irq_fini,
+
+	.crtc_enable = dc_crtc_enable,
+	.crtc_mode_valid = ls2k3000_dc_crtc_mode_valid,
+	.crtc_timing_set = dc_crtc_timing_set,
+
+	.cursor_move = dc_cursor_move,
+	.cursor_set = dc_cursor_set,
+
+	.hdmi_pll_set = ls2k3000_hdmi_pll_set,
+	.hdmi_enable = ls2k3000_hdmi_enable,
+	.hdmi_init = ls2k3000_hdmi_init,
+	.hdmi_audio_init = ls2k3000_hdmi_audio_init,
+	.hdmi_resume = ls2k3000_hdmi_resume,
+	.hdmi_suspend = ls2k3000_hdmi_suspend,
+
+	.dp_pll_set = ls2k3000_dp_pll_set,
+	.dp_enable = ls2k3000_dp_enable,
+	.dp_init = ls2k3000_dp_init,
+	.dp_audio_init = ls2k3000_dp_audio_init,
+	.dp_resume = ls2k3000_dp_resume,
+	.dp_suspend = ls2k3000_dp_suspend,
+};
+
+static const struct dc_sw_ops ls2k3000_dc_sw_ops = {
+	.dc_topology_init = ls2k3000_dc_topology_init,
+	.dc_irq_sw_init = dc_irq_sw_init,
+};
+
 static int dc_sw_init(void *handle)
 {
 	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
+	const struct dc_sw_ops * sw_ops;
+	int i;
 
 	adev->dc = dc_construct(adev);
 	if (adev->dc) {
@@ -1006,7 +1372,30 @@ static int dc_sw_init(void *handle)
 		goto error;
 	}
 
+	if (adev->chip == dev_7a2000)
+		adev->dc->sw_ops = &ls7a2000_dc_sw_ops;
+	else if (adev->chip == dev_2k2000)
+		adev->dc->sw_ops = &ls2k2000_dc_sw_ops;
+	else if (adev->chip == dev_2k3000)
+		adev->dc->sw_ops = &ls2k3000_dc_sw_ops;
+
+	sw_ops = adev->dc->sw_ops;
+	for (i = 0; i < adev->dc->links; i++) {
+		sw_ops->dc_topology_init(adev->dc->link_info[i].crtc);
+	}
 	DRM_INFO("GSGPU DC construct links:%d", adev->dc->links);
+
+	adev->mode_info.num_crtc = adev->dc->links;
+	DRM_INFO("GSGPU DC construct links:%d", adev->dc->links);
+	if (dc_initialize_drm_device(adev)) {
+		DRM_ERROR("Failed to initialize sw for display support.\n");
+		goto error;
+	}
+	if (dc_irq_sw_init(adev)) {
+		DRM_ERROR("Failed to initialize IRQ support.\n");
+		goto error;
+	}
+
 	DRM_DEBUG_DRIVER("GSGPU DC sw init success!\n");
 
 	return 0;
@@ -1024,16 +1413,17 @@ static int dc_sw_fini(void *handle)
 static int dc_hw_init(void *handle)
 {
 	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
+	int i;
 
-	adev->mode_info.num_crtc = adev->dc->links;
-	if (gsgpu_dc_irq_init(adev)) {
-		DRM_ERROR("Failed to initialize IRQ support.\n");
-		goto error;
-	}
+	if (adev->chip == dev_7a2000)
+		adev->dc->hw_ops = &ls7a2000_dc_hw_ops;
+	else if (adev->chip == dev_2k2000)
+		adev->dc->hw_ops = &ls2k2000_dc_hw_ops;
+	else if (adev->chip == dev_2k3000)
+		adev->dc->hw_ops = &ls2k3000_dc_hw_ops;
 
-	if (dc_initialize_drm_device(adev)) {
-		DRM_ERROR("Failed to initialize sw for display support.\n");
-		goto error;
+	for (i = 0; i < adev->dc->links; i++) {
+		dc_interface_init(adev->dc->link_info[i].crtc);
 	}
 	gsgpu_display_print_display_setup(adev->ddev);
 
@@ -1048,7 +1438,7 @@ static int dc_hw_init(void *handle)
 	drm_mode_config_reset(adev->ddev);
 	drm_kms_helper_poll_init(adev->ddev);
 	gsgpu_dc_meta_set(adev);
-	gsgpu_dc_hpd_init(adev);
+	adev->dc->hw_ops->dc_irq_hw_init(adev);
 
 	DRM_DEBUG_DRIVER("GSGPU DC hw init success!\n");
 
@@ -1062,7 +1452,7 @@ static int dc_hw_fini(void *handle)
 {
 	struct gsgpu_device *adev = (struct gsgpu_device *)handle;
 
-	gsgpu_dc_irq_fini(adev);
+	dc_irq_fini(adev);
 	gsgpu_dc_meta_free(adev);
 	gsgpu_dc_fini(adev);
 	return 0;
@@ -1080,14 +1470,18 @@ static void gsgpu_dc_crtc_suspend(struct gsgpu_dc *dc)
 static int dc_suspend(void *handle)
 {
 	struct gsgpu_device *adev = handle;
+	struct gsgpu_dc *dc = adev->dc;
+	struct gsgpu_dc_crtc *dc_crtc;
 
 	WARN_ON(adev->dc->cached_state);
 
 	adev->dc->cached_state = drm_atomic_helper_suspend(adev->ddev);
 
-	gsgpu_hdmi_suspend(adev);
+	list_for_each_entry(dc_crtc, &dc->crtc_list, node) {
+		dc_interface_suspend(dc_crtc);
+	}
 	gsgpu_dc_meta_disable(adev);
-	gsgpu_dc_hpd_disable(adev);
+	dc_irq_hw_uninit(adev);
 	gsgpu_bridge_suspend(adev);
 	gsgpu_dc_crtc_suspend(adev->dc);
 
@@ -1099,6 +1493,7 @@ static int dc_resume(void *handle)
 	struct gsgpu_device *adev = handle;
 	struct drm_device *ddev = adev->ddev;
 	struct gsgpu_dc *dc = adev->dc;
+	struct gsgpu_dc_crtc *dc_crtc;
 	struct drm_crtc *crtc;
 	struct drm_plane *plane;
 	struct drm_crtc_state *new_crtc_state;
@@ -1133,8 +1528,10 @@ static int dc_resume(void *handle)
 	dc->cached_state = NULL;
 
 	gsgpu_dc_meta_enable(adev, true);
-	gsgpu_dc_hpd_init(adev);
-	gsgpu_hdmi_resume(adev);
+	dc_irq_hw_init(adev);
+	list_for_each_entry(dc_crtc, &dc->crtc_list, node) {
+		dc_interface_resume(dc_crtc);
+	}
 	gsgpu_bridge_resume(adev);
 
 	return 0;

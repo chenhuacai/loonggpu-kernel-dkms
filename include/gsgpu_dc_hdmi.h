@@ -1,11 +1,18 @@
 #ifndef __GSGPU_HDMI_H__
 #define __GSGPU_HDMI_H__
 
-int gsgpu_hdmi_audio_init(struct gsgpu_device *adev, u32 link);
-int gsgpu_hdmi_init(struct gsgpu_device *adev);
-void gsgpu_hdmi_suspend(struct gsgpu_device *adev);
-int gsgpu_hdmi_resume(struct gsgpu_device *adev);
-bool gsgpu_hdmi_enable(struct gsgpu_device *adev, u32 link, bool enable);
-void hdmi_phy_pll_config(struct gsgpu_device *adev, int index, int clock);
+int ls7a2000_hdmi_audio_init(struct gsgpu_dc_crtc *crtc, int intf);
+int ls7a2000_hdmi_init(struct gsgpu_dc_crtc *crtc, int intf);
+void ls7a2000_hdmi_suspend(struct gsgpu_dc_crtc *crtc, int intf);
+int ls7a2000_hdmi_resume(struct gsgpu_dc_crtc *crtc, int intf);
+bool ls7a2000_hdmi_enable(struct gsgpu_dc_crtc *crtc, int intf, bool enable);
+void ls7a2000_hdmi_pll_set(struct gsgpu_dc_crtc *crtc, int intf, int clock);
+
+int ls2k3000_hdmi_audio_init(struct gsgpu_dc_crtc *crtc, int intf);
+int ls2k3000_hdmi_init(struct gsgpu_dc_crtc *crtc, int intf);
+void ls2k3000_hdmi_suspend(struct gsgpu_dc_crtc *crtc, int intf);
+int ls2k3000_hdmi_resume(struct gsgpu_dc_crtc *crtc, int intf);
+bool ls2k3000_hdmi_enable(struct gsgpu_dc_crtc *crtc, int intf, bool enable);
+void ls2k3000_hdmi_pll_set(struct gsgpu_dc_crtc *crtc, int intf, int clock);
 
 #endif /* __GSGPU_HDMI_H__ */

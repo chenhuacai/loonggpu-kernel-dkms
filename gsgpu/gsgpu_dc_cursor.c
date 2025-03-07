@@ -54,12 +54,14 @@ static int get_cursor_position(struct drm_plane *plane, struct drm_crtc *crtc,
 	return 0;
 }
 
-static bool dc_crtc_cursor_move(struct gsgpu_device *adev, int link,
+bool dc_cursor_move(struct gsgpu_dc_crtc *crtc,
 				struct dc_cursor_move *move)
 {
-	struct gsgpu_crtc *acrtc = adev->mode_info.crtcs[link];
+	struct gsgpu_device *adev = crtc->dc->adev;
+	struct gsgpu_crtc *acrtc = adev->mode_info.crtcs[crtc->resource->base.link];
 	u32 cfg_val = 0;
 	u32 pos_val = 0;
+	u32 link = crtc->resource->base.link;
 
 	if (IS_ERR_OR_NULL(move))
 		return false;
@@ -71,10 +73,7 @@ static bool dc_crtc_cursor_move(struct gsgpu_device *adev, int link,
 		link, move->x, move->y, move->hot_x, move->hot_y, move->enable);
 
 	mutex_lock(&acrtc->cursor_lock);
-	if (link == 0)
-		cfg_val = dc_readl(adev, DC_CURSOR0_CFG_REG);
-	else
-		cfg_val = dc_readl(adev, DC_CURSOR1_CFG_REG);
+	cfg_val = dc_readl(adev, gdc_reg->cursor_reg[link].cfg);
 
 	cfg_val &= ~(DC_CURSOR_POS_HOT_X_MASK << DC_CURSOR_POS_HOT_X_SHIFT);
 	cfg_val &= ~(DC_CURSOR_POS_HOT_Y_MASK << DC_CURSOR_POS_HOT_Y_SHIFT);
@@ -90,19 +89,14 @@ static bool dc_crtc_cursor_move(struct gsgpu_device *adev, int link,
 		pos_val |= ((move->y & DC_CURSOR_POS_Y_MASK) << DC_CURSOR_POS_Y_SHIFT);
 	}
 
-	if (link == 0) {
-		dc_writel(adev, DC_CURSOR0_CFG_REG, cfg_val);
-		dc_writel(adev, DC_CURSOR0_POSITION_REG, pos_val);
-	} else {
-		dc_writel(adev, DC_CURSOR1_CFG_REG, cfg_val);
-		dc_writel(adev, DC_CURSOR1_POSITION_REG, pos_val);
-	}
+	dc_writel(adev, gdc_reg->cursor_reg[link].cfg, cfg_val);
+	dc_writel(adev, gdc_reg->cursor_reg[link].position, pos_val);
 	mutex_unlock(&acrtc->cursor_lock);
 
 	return true;
 }
 
-bool crtc_cursor_set(struct gsgpu_dc_crtc *crtc, struct dc_cursor_info *cursor)
+bool dc_cursor_set(struct gsgpu_dc_crtc *crtc, struct dc_cursor_info *cursor)
 {
 	struct gsgpu_device *adev = crtc->dc->adev;
 	struct gsgpu_crtc *acrtc;
@@ -120,10 +114,7 @@ bool crtc_cursor_set(struct gsgpu_dc_crtc *crtc, struct dc_cursor_info *cursor)
 	acrtc = adev->mode_info.crtcs[link];
 
 	mutex_lock(&acrtc->cursor_lock);
-	if (link == 0)
-		value = dc_readl(adev, DC_CURSOR0_CFG_REG);
-	else
-		value = dc_readl(adev, DC_CURSOR1_CFG_REG);
+	value = dc_readl(adev, gdc_reg->cursor_reg[link].cfg);
 
 	value &= DC_CURSOR_MODE_CLEAN;
 	switch (cursor->x) {
@@ -145,15 +136,9 @@ bool crtc_cursor_set(struct gsgpu_dc_crtc *crtc, struct dc_cursor_info *cursor)
 	addr_l = cursor->address.low_part;
 	addr_h = cursor->address.high_part;
 
-	if (link == 0) {
-		dc_writel(adev, DC_CURSOR0_CFG_REG, value);
-		dc_writel(adev, DC_CURSOR0_LADDR_REG, addr_l);
-		dc_writel(adev, DC_CURSOR0_HADDR_REG, addr_h);
-	} else {
-		dc_writel(adev, DC_CURSOR1_CFG_REG, value);
-		dc_writel(adev, DC_CURSOR1_LADDR_REG, addr_l);
-		dc_writel(adev, DC_CURSOR1_HADDR_REG, addr_h);
-	}
+	dc_writel(adev, gdc_reg->cursor_reg[link].cfg, value);
+	dc_writel(adev, gdc_reg->cursor_reg[link].laddr, addr_l);
+	dc_writel(adev, gdc_reg->cursor_reg[link].haddr, addr_h);
 	mutex_unlock(&acrtc->cursor_lock);
 
 	return true;
@@ -163,10 +148,12 @@ void handle_cursor_update(struct drm_plane *plane,
 			  struct drm_plane_state *old_plane_state)
 {
 	struct gsgpu_device *adev = plane->dev->dev_private;
-	struct gsgpu_framebuffer *afb = to_gsgpu_framebuffer(plane->state->fb);
-	struct drm_crtc *crtc = afb ? plane->state->crtc : old_plane_state->crtc;
-	struct gsgpu_crtc *gsgpu_crtc = to_gsgpu_crtc(crtc);
-	uint64_t address = afb ? afb->address : 0;
+	struct gsgpu_dc *dc = adev->dc;
+	struct gsgpu_framebuffer *afb;
+	struct drm_crtc *crtc;
+	struct gsgpu_crtc *gsgpu_crtc;
+	struct gsgpu_dc_crtc *dc_crtc;
+	uint64_t address;
 	struct dc_cursor_position position;
 	struct dc_plane_update dc_plane;
 	struct dc_cursor_move move = {0};
@@ -174,6 +161,15 @@ void handle_cursor_update(struct drm_plane *plane,
 
 	if (!plane->state->fb && !old_plane_state->fb)
 		return;
+
+	afb = to_gsgpu_framebuffer(plane->state->fb);
+	crtc = afb ? plane->state->crtc : old_plane_state->crtc;
+	if (!crtc)
+		return;
+
+	gsgpu_crtc = to_gsgpu_crtc(crtc);
+	dc_crtc = dc->link_info[gsgpu_crtc->crtc_id].crtc;
+	address = afb ? afb->address : 0;
 
 	DRM_DEBUG_DRIVER("%s: crtc_id=%d with size %d to %d\n",
 			 __func__,
@@ -187,7 +183,7 @@ void handle_cursor_update(struct drm_plane *plane,
 
 	if (!position.enable) {
 		/* turn off cursor */
-		dc_crtc_cursor_move(adev, gsgpu_crtc->crtc_id, &move);
+		dc->hw_ops->cursor_move(dc_crtc, &move);
 		return;
 	}
 
@@ -205,7 +201,7 @@ void handle_cursor_update(struct drm_plane *plane,
 
 	if (!dc_submit_plane_update(adev->dc, gsgpu_crtc->crtc_id, &dc_plane))
 		DRM_ERROR("DC failed to set cursor attributes\n");
-	if (!dc_crtc_cursor_move(adev, gsgpu_crtc->crtc_id, &move))
+	if (!dc->hw_ops->cursor_move(dc_crtc, &move))
 		DRM_ERROR("DC failed to set cursor position\n");
 
 	return;
