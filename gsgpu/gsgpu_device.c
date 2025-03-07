@@ -29,7 +29,7 @@
 
 #define GSGPU_RESUME_MS		2000
 
-static const char *gsgpu_family_name[] = {
+const char *gsgpu_family_name[] = {
 	"LG100",
 };
 

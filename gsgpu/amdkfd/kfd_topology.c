@@ -39,8 +39,7 @@
 #include "kfd_svm.h"
 #include "kfd_debug.h"
 #include "amdgpu_amdkfd.h"
-#include "amdgpu_ras.h"
-#include "amdgpu.h"
+#include "gsgpu.h"
 
 /* topology_device_list - Master list of all topology devices */
 static struct list_head topology_device_list;
@@ -260,7 +259,7 @@ static const struct sysfs_ops sysprops_ops = {
 	.show = sysprops_show,
 };
 
-static const struct kobj_type sysprops_type = {
+static struct kobj_type sysprops_type = {
 	.release = kfd_topology_kobj_release,
 	.sysfs_ops = &sysprops_ops,
 };
@@ -300,7 +299,7 @@ static const struct sysfs_ops iolink_ops = {
 	.show = iolink_show,
 };
 
-static const struct kobj_type iolink_type = {
+static struct kobj_type iolink_type = {
 	.release = kfd_topology_kobj_release,
 	.sysfs_ops = &iolink_ops,
 };
@@ -332,7 +331,7 @@ static const struct sysfs_ops mem_ops = {
 	.show = mem_show,
 };
 
-static const struct kobj_type mem_type = {
+static struct kobj_type mem_type = {
 	.release = kfd_topology_kobj_release,
 	.sysfs_ops = &mem_ops,
 };
@@ -377,7 +376,7 @@ static const struct sysfs_ops cache_ops = {
 	.show = kfd_cache_show,
 };
 
-static const struct kobj_type cache_type = {
+static struct kobj_type cache_type = {
 	.release = kfd_topology_kobj_release,
 	.sysfs_ops = &cache_ops,
 };
@@ -474,8 +473,7 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 	sysfs_show_32bit_prop(buffer, offs, "wave_front_size",
 			      dev->node_props.wave_front_size);
 	sysfs_show_32bit_prop(buffer, offs, "array_count",
-			      dev->gpu ? (dev->node_props.array_count *
-					  NUM_XCC(dev->gpu->xcc_mask)) : 0);
+			      dev->gpu ? dev->node_props.array_count : 0);
 	sysfs_show_32bit_prop(buffer, offs, "simd_arrays_per_engine",
 			      dev->node_props.simd_arrays_per_engine);
 	sysfs_show_32bit_prop(buffer, offs, "cu_per_simd_array",
@@ -521,10 +519,6 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 				HSA_CAP_WATCH_POINTS_TOTALBITS_MASK);
 		}
 
-		if (dev->gpu->adev->asic_type == CHIP_TONGA)
-			dev->node_props.capability |=
-					HSA_CAP_AQL_QUEUE_DOUBLE_MAP;
-
 		sysfs_show_32bit_prop(buffer, offs, "max_engine_clk_fcompute",
 			dev->node_props.max_engine_clk_fcompute);
 
@@ -540,8 +534,6 @@ static ssize_t node_show(struct kobject *kobj, struct attribute *attr,
 				      dev->gpu->kfd->sdma_fw_version);
 		sysfs_show_64bit_prop(buffer, offs, "unique_id",
 				      dev->gpu->adev->unique_id);
-		sysfs_show_32bit_prop(buffer, offs, "num_xcc",
-				      NUM_XCC(dev->gpu->xcc_mask));
 	}
 
 	return sysfs_show_32bit_prop(buffer, offs, "max_engine_clk_ccompute",
@@ -552,7 +544,7 @@ static const struct sysfs_ops node_ops = {
 	.show = node_show,
 };
 
-static const struct kobj_type node_type = {
+static struct kobj_type node_type = {
 	.release = kfd_topology_kobj_release,
 	.sysfs_ops = &node_ops,
 };
@@ -1110,7 +1102,7 @@ static uint32_t kfd_generate_gpu_id(struct kfd_node *gpu)
 	buf[4] = gpu->adev->pdev->bus->number;
 	buf[5] = lower_32_bits(local_mem_size);
 	buf[6] = upper_32_bits(local_mem_size);
-	buf[7] = (ffs(gpu->xcc_mask) - 1) | (NUM_XCC(gpu->xcc_mask) << 16);
+	buf[7] = 0;
 
 	for (i = 0, hashout = 0; i < 8; i++)
 		hashout ^= hash_32(buf[i], KFD_GPU_ID_HASH_WIDTH);
@@ -1181,39 +1173,10 @@ static void kfd_fill_mem_clk_max_info(struct kfd_topology_device *dev)
 	 * for APUs - If CRAT from ACPI reports more than one bank, then
 	 *	all the banks will report the same mem_clk_max information
 	 */
-	amdgpu_amdkfd_get_local_mem_info(dev->gpu->adev, &local_mem_info,
-					 dev->gpu->xcp);
+	amdgpu_amdkfd_get_local_mem_info(dev->gpu->adev, &local_mem_info);
 
 	list_for_each_entry(mem, &dev->mem_props, list)
 		mem->mem_clk_max = local_mem_info.mem_clk_max;
-}
-
-static void kfd_set_iolink_no_atomics(struct kfd_topology_device *dev,
-					struct kfd_topology_device *target_gpu_dev,
-					struct kfd_iolink_properties *link)
-{
-	/* xgmi always supports atomics between links. */
-	if (link->iolink_type == CRAT_IOLINK_TYPE_XGMI)
-		return;
-
-	/* check pcie support to set cpu(dev) flags for target_gpu_dev link. */
-	if (target_gpu_dev) {
-		uint32_t cap;
-
-		pcie_capability_read_dword(target_gpu_dev->gpu->adev->pdev,
-				PCI_EXP_DEVCAP2, &cap);
-
-		if (!(cap & (PCI_EXP_DEVCAP2_ATOMIC_COMP32 |
-			     PCI_EXP_DEVCAP2_ATOMIC_COMP64)))
-			link->flags |= CRAT_IOLINK_FLAGS_NO_ATOMICS_32_BIT |
-				CRAT_IOLINK_FLAGS_NO_ATOMICS_64_BIT;
-	/* set gpu (dev) flags. */
-	} else {
-		if (!dev->gpu->kfd->pci_atomic_requested ||
-				dev->gpu->adev->asic_type == CHIP_HAWAII)
-			link->flags |= CRAT_IOLINK_FLAGS_NO_ATOMICS_32_BIT |
-				CRAT_IOLINK_FLAGS_NO_ATOMICS_64_BIT;
-	}
 }
 
 static void kfd_set_iolink_non_coherent(struct kfd_topology_device *to_dev,
@@ -1226,12 +1189,8 @@ static void kfd_set_iolink_non_coherent(struct kfd_topology_device *to_dev,
 		inbound_link->flags |= CRAT_IOLINK_FLAGS_NON_COHERENT;
 
 	if (to_dev->gpu) {
-		/* GPU <-> GPU with PCIe and
-		 * Vega20 with XGMI
-		 */
-		if (inbound_link->iolink_type == CRAT_IOLINK_TYPE_PCIEXPRESS ||
-		    (inbound_link->iolink_type == CRAT_IOLINK_TYPE_XGMI &&
-		    KFD_GC_VERSION(to_dev->gpu) == IP_VERSION(9, 4, 0))) {
+		/* GPU <-> GPU with PCIe */
+		if (inbound_link->iolink_type == CRAT_IOLINK_TYPE_PCIEXPRESS) {
 			outbound_link->flags |= CRAT_IOLINK_FLAGS_NON_COHERENT;
 			inbound_link->flags |= CRAT_IOLINK_FLAGS_NON_COHERENT;
 		}
@@ -1249,24 +1208,11 @@ static void kfd_fill_iolink_non_crat_info(struct kfd_topology_device *dev)
 	/* GPU only creates direct links so apply flags setting to all */
 	list_for_each_entry(link, &dev->io_link_props, list) {
 		link->flags = CRAT_IOLINK_FLAGS_ENABLED;
-		kfd_set_iolink_no_atomics(dev, NULL, link);
 		peer_dev = kfd_topology_device_by_proximity_domain(
 				link->node_to);
 
 		if (!peer_dev)
 			continue;
-
-		/* Include the CPU peer in GPU hive if connected over xGMI. */
-		if (!peer_dev->gpu &&
-		    link->iolink_type == CRAT_IOLINK_TYPE_XGMI) {
-			/*
-			 * If the GPU is not part of a GPU hive, use its pci
-			 * device location as the hive ID to bind with the CPU.
-			 */
-			if (!dev->node_props.hive_id)
-				dev->node_props.hive_id = pci_dev_id(dev->gpu->adev->pdev);
-			peer_dev->node_props.hive_id = dev->node_props.hive_id;
-		}
 
 		list_for_each_entry(inbound_link, &peer_dev->io_link_props,
 									list) {
@@ -1274,7 +1220,6 @@ static void kfd_fill_iolink_non_crat_info(struct kfd_topology_device *dev)
 				continue;
 
 			inbound_link->flags = CRAT_IOLINK_FLAGS_ENABLED;
-			kfd_set_iolink_no_atomics(peer_dev, dev, inbound_link);
 			kfd_set_iolink_non_coherent(peer_dev, link, inbound_link);
 		}
 	}
@@ -1282,7 +1227,6 @@ static void kfd_fill_iolink_non_crat_info(struct kfd_topology_device *dev)
 	/* Create indirect links so apply flags setting to all */
 	list_for_each_entry(link, &dev->p2p_link_props, list) {
 		link->flags = CRAT_IOLINK_FLAGS_ENABLED;
-		kfd_set_iolink_no_atomics(dev, NULL, link);
 		peer_dev = kfd_topology_device_by_proximity_domain(
 				link->node_to);
 
@@ -1295,7 +1239,6 @@ static void kfd_fill_iolink_non_crat_info(struct kfd_topology_device *dev)
 				continue;
 
 			inbound_link->flags = CRAT_IOLINK_FLAGS_ENABLED;
-			kfd_set_iolink_no_atomics(peer_dev, dev, inbound_link);
 			kfd_set_iolink_non_coherent(peer_dev, link, inbound_link);
 		}
 	}
@@ -1530,230 +1473,6 @@ out:
 	return ret;
 }
 
-/* Helper function. See kfd_fill_gpu_cache_info for parameter description */
-static int fill_in_l1_pcache(struct kfd_cache_properties **props_ext,
-				struct kfd_gpu_cache_info *pcache_info,
-				struct kfd_cu_info *cu_info,
-				int cu_bitmask,
-				int cache_type, unsigned int cu_processor_id,
-				int cu_block)
-{
-	unsigned int cu_sibling_map_mask;
-	int first_active_cu;
-	struct kfd_cache_properties *pcache = NULL;
-
-	cu_sibling_map_mask = cu_bitmask;
-	cu_sibling_map_mask >>= cu_block;
-	cu_sibling_map_mask &= ((1 << pcache_info[cache_type].num_cu_shared) - 1);
-	first_active_cu = ffs(cu_sibling_map_mask);
-
-	/* CU could be inactive. In case of shared cache find the first active
-	 * CU. and incase of non-shared cache check if the CU is inactive. If
-	 * inactive active skip it
-	 */
-	if (first_active_cu) {
-		pcache = kfd_alloc_struct(pcache);
-		if (!pcache)
-			return -ENOMEM;
-
-		memset(pcache, 0, sizeof(struct kfd_cache_properties));
-		pcache->processor_id_low = cu_processor_id + (first_active_cu - 1);
-		pcache->cache_level = pcache_info[cache_type].cache_level;
-		pcache->cache_size = pcache_info[cache_type].cache_size;
-
-		if (pcache_info[cache_type].flags & CRAT_CACHE_FLAGS_DATA_CACHE)
-			pcache->cache_type |= HSA_CACHE_TYPE_DATA;
-		if (pcache_info[cache_type].flags & CRAT_CACHE_FLAGS_INST_CACHE)
-			pcache->cache_type |= HSA_CACHE_TYPE_INSTRUCTION;
-		if (pcache_info[cache_type].flags & CRAT_CACHE_FLAGS_CPU_CACHE)
-			pcache->cache_type |= HSA_CACHE_TYPE_CPU;
-		if (pcache_info[cache_type].flags & CRAT_CACHE_FLAGS_SIMD_CACHE)
-			pcache->cache_type |= HSA_CACHE_TYPE_HSACU;
-
-		/* Sibling map is w.r.t processor_id_low, so shift out
-		 * inactive CU
-		 */
-		cu_sibling_map_mask =
-			cu_sibling_map_mask >> (first_active_cu - 1);
-
-		pcache->sibling_map[0] = (uint8_t)(cu_sibling_map_mask & 0xFF);
-		pcache->sibling_map[1] =
-				(uint8_t)((cu_sibling_map_mask >> 8) & 0xFF);
-		pcache->sibling_map[2] =
-				(uint8_t)((cu_sibling_map_mask >> 16) & 0xFF);
-		pcache->sibling_map[3] =
-				(uint8_t)((cu_sibling_map_mask >> 24) & 0xFF);
-
-		pcache->sibling_map_size = 4;
-		*props_ext = pcache;
-
-		return 0;
-	}
-	return 1;
-}
-
-/* Helper function. See kfd_fill_gpu_cache_info for parameter description */
-static int fill_in_l2_l3_pcache(struct kfd_cache_properties **props_ext,
-				struct kfd_gpu_cache_info *pcache_info,
-				struct kfd_cu_info *cu_info,
-				int cache_type, unsigned int cu_processor_id,
-				struct kfd_node *knode)
-{
-	unsigned int cu_sibling_map_mask;
-	int first_active_cu;
-	int i, j, k, xcc, start, end;
-	struct kfd_cache_properties *pcache = NULL;
-
-	start = ffs(knode->xcc_mask) - 1;
-	end = start + NUM_XCC(knode->xcc_mask);
-	cu_sibling_map_mask = cu_info->cu_bitmap[start][0][0];
-	cu_sibling_map_mask &=
-		((1 << pcache_info[cache_type].num_cu_shared) - 1);
-	first_active_cu = ffs(cu_sibling_map_mask);
-
-	/* CU could be inactive. In case of shared cache find the first active
-	 * CU. and incase of non-shared cache check if the CU is inactive. If
-	 * inactive active skip it
-	 */
-	if (first_active_cu) {
-		pcache = kfd_alloc_struct(pcache);
-		if (!pcache)
-			return -ENOMEM;
-
-		memset(pcache, 0, sizeof(struct kfd_cache_properties));
-		pcache->processor_id_low = cu_processor_id
-					+ (first_active_cu - 1);
-		pcache->cache_level = pcache_info[cache_type].cache_level;
-		pcache->cache_size = pcache_info[cache_type].cache_size;
-
-		if (pcache_info[cache_type].flags & CRAT_CACHE_FLAGS_DATA_CACHE)
-			pcache->cache_type |= HSA_CACHE_TYPE_DATA;
-		if (pcache_info[cache_type].flags & CRAT_CACHE_FLAGS_INST_CACHE)
-			pcache->cache_type |= HSA_CACHE_TYPE_INSTRUCTION;
-		if (pcache_info[cache_type].flags & CRAT_CACHE_FLAGS_CPU_CACHE)
-			pcache->cache_type |= HSA_CACHE_TYPE_CPU;
-		if (pcache_info[cache_type].flags & CRAT_CACHE_FLAGS_SIMD_CACHE)
-			pcache->cache_type |= HSA_CACHE_TYPE_HSACU;
-
-		/* Sibling map is w.r.t processor_id_low, so shift out
-		 * inactive CU
-		 */
-		cu_sibling_map_mask = cu_sibling_map_mask >> (first_active_cu - 1);
-		k = 0;
-
-		for (xcc = start; xcc < end; xcc++) {
-			for (i = 0; i < cu_info->num_shader_engines; i++) {
-				for (j = 0; j < cu_info->num_shader_arrays_per_engine; j++) {
-					pcache->sibling_map[k] = (uint8_t)(cu_sibling_map_mask & 0xFF);
-					pcache->sibling_map[k+1] = (uint8_t)((cu_sibling_map_mask >> 8) & 0xFF);
-					pcache->sibling_map[k+2] = (uint8_t)((cu_sibling_map_mask >> 16) & 0xFF);
-					pcache->sibling_map[k+3] = (uint8_t)((cu_sibling_map_mask >> 24) & 0xFF);
-					k += 4;
-
-					cu_sibling_map_mask = cu_info->cu_bitmap[xcc][i % 4][j + i / 4];
-					cu_sibling_map_mask &= ((1 << pcache_info[cache_type].num_cu_shared) - 1);
-				}
-			}
-		}
-		pcache->sibling_map_size = k;
-		*props_ext = pcache;
-		return 0;
-	}
-	return 1;
-}
-
-#define KFD_MAX_CACHE_TYPES 6
-
-/* kfd_fill_cache_non_crat_info - Fill GPU cache info using kfd_gpu_cache_info
- * tables
- */
-static void kfd_fill_cache_non_crat_info(struct kfd_topology_device *dev, struct kfd_node *kdev)
-{
-	struct kfd_gpu_cache_info *pcache_info = NULL;
-	int i, j, k, xcc, start, end;
-	int ct = 0;
-	unsigned int cu_processor_id;
-	int ret;
-	unsigned int num_cu_shared;
-	struct kfd_cu_info cu_info;
-	struct kfd_cu_info *pcu_info;
-	int gpu_processor_id;
-	struct kfd_cache_properties *props_ext;
-	int num_of_entries = 0;
-	int num_of_cache_types = 0;
-	struct kfd_gpu_cache_info cache_info[KFD_MAX_CACHE_TYPES];
-
-	amdgpu_amdkfd_get_cu_info(kdev->adev, &cu_info);
-	pcu_info = &cu_info;
-
-	gpu_processor_id = dev->node_props.simd_id_base;
-
-	pcache_info = cache_info;
-	num_of_cache_types = kfd_get_gpu_cache_info(kdev, &pcache_info);
-	if (!num_of_cache_types) {
-		pr_warn("no cache info found\n");
-		return;
-	}
-
-	/* For each type of cache listed in the kfd_gpu_cache_info table,
-	 * go through all available Compute Units.
-	 * The [i,j,k] loop will
-	 *		if kfd_gpu_cache_info.num_cu_shared = 1
-	 *			will parse through all available CU
-	 *		If (kfd_gpu_cache_info.num_cu_shared != 1)
-	 *			then it will consider only one CU from
-	 *			the shared unit
-	 */
-	start = ffs(kdev->xcc_mask) - 1;
-	end = start + NUM_XCC(kdev->xcc_mask);
-
-	for (ct = 0; ct < num_of_cache_types; ct++) {
-		cu_processor_id = gpu_processor_id;
-		if (pcache_info[ct].cache_level == 1) {
-			for (xcc = start; xcc < end; xcc++) {
-				for (i = 0; i < pcu_info->num_shader_engines; i++) {
-					for (j = 0; j < pcu_info->num_shader_arrays_per_engine; j++) {
-						for (k = 0; k < pcu_info->num_cu_per_sh; k += pcache_info[ct].num_cu_shared) {
-
-							ret = fill_in_l1_pcache(&props_ext, pcache_info, pcu_info,
-										pcu_info->cu_bitmap[xcc][i % 4][j + i / 4], ct,
-										cu_processor_id, k);
-
-							if (ret < 0)
-								break;
-
-							if (!ret) {
-								num_of_entries++;
-								list_add_tail(&props_ext->list, &dev->cache_props);
-							}
-
-							/* Move to next CU block */
-							num_cu_shared = ((k + pcache_info[ct].num_cu_shared) <=
-								pcu_info->num_cu_per_sh) ?
-								pcache_info[ct].num_cu_shared :
-								(pcu_info->num_cu_per_sh - k);
-							cu_processor_id += num_cu_shared;
-						}
-					}
-				}
-			}
-		} else {
-			ret = fill_in_l2_l3_pcache(&props_ext, pcache_info,
-					pcu_info, ct, cu_processor_id, kdev);
-
-			if (ret < 0)
-				break;
-
-			if (!ret) {
-				num_of_entries++;
-				list_add_tail(&props_ext->list, &dev->cache_props);
-			}
-		}
-	}
-	dev->node_props.caches_count += num_of_entries;
-	pr_debug("Added [%d] GPU cache entries\n", num_of_entries);
-}
-
 static int kfd_topology_add_device_locked(struct kfd_node *gpu, uint32_t gpu_id,
 					  struct kfd_topology_device **dev)
 {
@@ -1794,11 +1513,6 @@ static int kfd_topology_add_device_locked(struct kfd_node *gpu, uint32_t gpu_id,
 		goto err;
 	}
 
-	/* Fill the cache affinity information here for the GPUs
-	 * using VCRAT
-	 */
-	kfd_fill_cache_non_crat_info(*dev, gpu);
-
 	/* Update the SYSFS tree, since we added another topology
 	 * device
 	 */
@@ -1814,106 +1528,6 @@ err:
 	return res;
 }
 
-static void kfd_topology_set_dbg_firmware_support(struct kfd_topology_device *dev)
-{
-	bool firmware_supported = true;
-
-	if (KFD_GC_VERSION(dev->gpu) >= IP_VERSION(11, 0, 0) &&
-			KFD_GC_VERSION(dev->gpu) < IP_VERSION(12, 0, 0)) {
-		uint32_t mes_api_rev = (dev->gpu->adev->mes.sched_version &
-						AMDGPU_MES_API_VERSION_MASK) >>
-						AMDGPU_MES_API_VERSION_SHIFT;
-		uint32_t mes_rev = dev->gpu->adev->mes.sched_version &
-						AMDGPU_MES_VERSION_MASK;
-
-		firmware_supported = (mes_api_rev >= 14) && (mes_rev >= 64);
-		goto out;
-	}
-
-	/*
-	 * Note: Any unlisted devices here are assumed to support exception handling.
-	 * Add additional checks here as needed.
-	 */
-	switch (KFD_GC_VERSION(dev->gpu)) {
-	case IP_VERSION(9, 0, 1):
-		firmware_supported = dev->gpu->kfd->mec_fw_version >= 459 + 32768;
-		break;
-	case IP_VERSION(9, 1, 0):
-	case IP_VERSION(9, 2, 1):
-	case IP_VERSION(9, 2, 2):
-	case IP_VERSION(9, 3, 0):
-	case IP_VERSION(9, 4, 0):
-		firmware_supported = dev->gpu->kfd->mec_fw_version >= 459;
-		break;
-	case IP_VERSION(9, 4, 1):
-		firmware_supported = dev->gpu->kfd->mec_fw_version >= 60;
-		break;
-	case IP_VERSION(9, 4, 2):
-		firmware_supported = dev->gpu->kfd->mec_fw_version >= 51;
-		break;
-	case IP_VERSION(10, 1, 10):
-	case IP_VERSION(10, 1, 2):
-	case IP_VERSION(10, 1, 1):
-		firmware_supported = dev->gpu->kfd->mec_fw_version >= 144;
-		break;
-	case IP_VERSION(10, 3, 0):
-	case IP_VERSION(10, 3, 2):
-	case IP_VERSION(10, 3, 1):
-	case IP_VERSION(10, 3, 4):
-	case IP_VERSION(10, 3, 5):
-		firmware_supported = dev->gpu->kfd->mec_fw_version >= 89;
-		break;
-	case IP_VERSION(10, 1, 3):
-	case IP_VERSION(10, 3, 3):
-		firmware_supported = false;
-		break;
-	default:
-		break;
-	}
-
-out:
-	if (firmware_supported)
-		dev->node_props.capability |= HSA_CAP_TRAP_DEBUG_FIRMWARE_SUPPORTED;
-}
-
-static void kfd_topology_set_capabilities(struct kfd_topology_device *dev)
-{
-	dev->node_props.capability |= ((HSA_CAP_DOORBELL_TYPE_2_0 <<
-				HSA_CAP_DOORBELL_TYPE_TOTALBITS_SHIFT) &
-				HSA_CAP_DOORBELL_TYPE_TOTALBITS_MASK);
-
-	dev->node_props.capability |= HSA_CAP_TRAP_DEBUG_SUPPORT |
-			HSA_CAP_TRAP_DEBUG_WAVE_LAUNCH_TRAP_OVERRIDE_SUPPORTED |
-			HSA_CAP_TRAP_DEBUG_WAVE_LAUNCH_MODE_SUPPORTED;
-
-	if (kfd_dbg_has_ttmps_always_setup(dev->gpu))
-		dev->node_props.debug_prop |= HSA_DBG_DISPATCH_INFO_ALWAYS_VALID;
-
-	if (KFD_GC_VERSION(dev->gpu) < IP_VERSION(10, 0, 0)) {
-		if (KFD_GC_VERSION(dev->gpu) == IP_VERSION(9, 4, 3))
-			dev->node_props.debug_prop |=
-				HSA_DBG_WATCH_ADDR_MASK_LO_BIT_GFX9_4_3 |
-				HSA_DBG_WATCH_ADDR_MASK_HI_BIT_GFX9_4_3;
-		else
-			dev->node_props.debug_prop |=
-				HSA_DBG_WATCH_ADDR_MASK_LO_BIT_GFX9 |
-				HSA_DBG_WATCH_ADDR_MASK_HI_BIT;
-
-		if (KFD_GC_VERSION(dev->gpu) >= IP_VERSION(9, 4, 2))
-			dev->node_props.capability |=
-				HSA_CAP_TRAP_DEBUG_PRECISE_MEMORY_OPERATIONS_SUPPORTED;
-	} else {
-		dev->node_props.debug_prop |= HSA_DBG_WATCH_ADDR_MASK_LO_BIT_GFX10 |
-					HSA_DBG_WATCH_ADDR_MASK_HI_BIT;
-
-		if (KFD_GC_VERSION(dev->gpu) >= IP_VERSION(11, 0, 0))
-			dev->node_props.capability |=
-				HSA_CAP_TRAP_DEBUG_PRECISE_MEMORY_OPERATIONS_SUPPORTED;
-	}
-
-	kfd_topology_set_dbg_firmware_support(dev);
-}
-
 int kfd_topology_add_device(struct kfd_node *gpu)
 {
 	uint32_t gpu_id;
@@ -1921,17 +1535,10 @@ int kfd_topology_add_device(struct kfd_node *gpu)
 	struct kfd_cu_info cu_info;
 	int res = 0;
 	int i;
-	const char *asic_name = amdgpu_asic_name[gpu->adev->asic_type];
+	const char *asic_name = gsgpu_family_name[gpu->adev->family_type];
 
 	gpu_id = kfd_generate_gpu_id(gpu);
-	if (gpu->xcp && !gpu->xcp->ddev) {
-		dev_warn(gpu->adev->dev,
-		"Won't add GPU (ID: 0x%x) to topology since it has no drm node assigned.",
-		gpu_id);
-		return 0;
-	} else {
-		pr_debug("Adding new GPU (ID: 0x%x) to topology\n", gpu_id);
-	}
+	pr_debug("Adding new GPU (ID: 0x%x) to topology\n", gpu_id);
 
 	/* Check to see if this gpu device exists in the topology_device_list.
 	 * If so, assign the gpu to that device,
@@ -1977,12 +1584,11 @@ int kfd_topology_add_device(struct kfd_node *gpu)
 	dev->node_props.vendor_id = gpu->adev->pdev->vendor;
 	dev->node_props.device_id = gpu->adev->pdev->device;
 	dev->node_props.capability |=
-		((dev->gpu->adev->rev_id << HSA_CAP_ASIC_REVISION_SHIFT) &
+		((0 << HSA_CAP_ASIC_REVISION_SHIFT) &
 			HSA_CAP_ASIC_REVISION_MASK);
 
-	dev->node_props.location_id = pci_dev_id(gpu->adev->pdev);
-	if (KFD_GC_VERSION(dev->gpu->kfd) == IP_VERSION(9, 4, 3))
-		dev->node_props.location_id |= dev->gpu->node_id;
+	dev->node_props.location_id = PCI_DEVID(gpu->adev->pdev->bus->number,
+		gpu->adev->pdev->devfn);
 
 	dev->node_props.domain = pci_domain_nr(gpu->adev->pdev->bus);
 	dev->node_props.max_engine_clk_fcompute =
@@ -1990,52 +1596,29 @@ int kfd_topology_add_device(struct kfd_node *gpu)
 	dev->node_props.max_engine_clk_ccompute =
 		cpufreq_quick_get_max(0) / 1000;
 
-	if (gpu->xcp)
-		dev->node_props.drm_render_minor = gpu->xcp->ddev->render->index;
-	else
-		dev->node_props.drm_render_minor =
-				gpu->kfd->shared_resources.drm_render_minor;
+	dev->node_props.drm_render_minor =
+			gpu->kfd->shared_resources.drm_render_minor;
 
 	dev->node_props.hive_id = gpu->kfd->hive_id;
 	dev->node_props.num_sdma_engines = kfd_get_num_sdma_engines(gpu);
-	dev->node_props.num_sdma_xgmi_engines =
-					kfd_get_num_xgmi_sdma_engines(gpu);
+	dev->node_props.num_sdma_xgmi_engines = 0;
 	dev->node_props.num_sdma_queues_per_engine =
 				gpu->kfd->device_info.num_sdma_queues_per_engine -
 				gpu->kfd->device_info.num_reserved_sdma_queues_per_engine;
-	dev->node_props.num_gws = (dev->gpu->gws &&
-		dev->gpu->dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS) ?
-		dev->gpu->adev->gds.gws_size : 0;
+	dev->node_props.num_gws = 0;
 	dev->node_props.num_cp_queues = get_cp_queues_num(dev->gpu->dqm);
 
 	kfd_fill_mem_clk_max_info(dev);
 	kfd_fill_iolink_non_crat_info(dev);
 
-	switch (dev->gpu->adev->asic_type) {
-	case CHIP_KAVERI:
-	case CHIP_HAWAII:
-	case CHIP_TONGA:
+	switch (dev->gpu->adev->family_type) {
+	case CHIP_LG100:
 		dev->node_props.capability |= ((HSA_CAP_DOORBELL_TYPE_PRE_1_0 <<
 			HSA_CAP_DOORBELL_TYPE_TOTALBITS_SHIFT) &
 			HSA_CAP_DOORBELL_TYPE_TOTALBITS_MASK);
 		break;
-	case CHIP_CARRIZO:
-	case CHIP_FIJI:
-	case CHIP_POLARIS10:
-	case CHIP_POLARIS11:
-	case CHIP_POLARIS12:
-	case CHIP_VEGAM:
-		pr_debug("Adding doorbell packet type capability\n");
-		dev->node_props.capability |= ((HSA_CAP_DOORBELL_TYPE_1_0 <<
-			HSA_CAP_DOORBELL_TYPE_TOTALBITS_SHIFT) &
-			HSA_CAP_DOORBELL_TYPE_TOTALBITS_MASK);
-		break;
 	default:
-		if (KFD_GC_VERSION(dev->gpu) < IP_VERSION(9, 0, 1))
-			WARN(1, "Unexpected ASIC family %u",
-			     dev->gpu->adev->asic_type);
-		else
-			kfd_topology_set_capabilities(dev);
+		break;
 	}
 
 	/*
@@ -2044,35 +1627,10 @@ int kfd_topology_add_device(struct kfd_node *gpu)
 	 */
 	dev->node_props.capability &= ~HSA_CAP_ATS_PRESENT;
 
-	/* Fix errors in CZ CRAT.
-	 * simd_count: Carrizo CRAT reports wrong simd_count, probably
-	 *		because it doesn't consider masked out CUs
-	 * max_waves_per_simd: Carrizo reports wrong max_waves_per_simd
-	 */
-	if (dev->gpu->adev->asic_type == CHIP_CARRIZO) {
-		dev->node_props.simd_count =
-			cu_info.simd_per_cu * cu_info.cu_active_number;
-		dev->node_props.max_waves_per_simd = 10;
-	}
-
-	/* kfd only concerns sram ecc on GFX and HBM ecc on UMC */
-	dev->node_props.capability |=
-		((dev->gpu->adev->ras_enabled & BIT(AMDGPU_RAS_BLOCK__GFX)) != 0) ?
-		HSA_CAP_SRAM_EDCSUPPORTED : 0;
-	dev->node_props.capability |=
-		((dev->gpu->adev->ras_enabled & BIT(AMDGPU_RAS_BLOCK__UMC)) != 0) ?
-		HSA_CAP_MEM_EDCSUPPORTED : 0;
-
-	if (KFD_GC_VERSION(dev->gpu) != IP_VERSION(9, 0, 1))
-		dev->node_props.capability |= (dev->gpu->adev->ras_enabled != 0) ?
-			HSA_CAP_RASEVENTNOTIFY : 0;
-
 	if (KFD_IS_SVM_API_SUPPORTED(dev->gpu->adev))
 		dev->node_props.capability |= HSA_CAP_SVMAPI_SUPPORTED;
 
-	if (dev->gpu->adev->gmc.is_app_apu ||
-		dev->gpu->adev->gmc.xgmi.connected_to_cpu)
-		dev->node_props.capability |= HSA_CAP_FLAGS_COHERENTHOSTACCESS;
+	dev->node_props.capability |= HSA_CAP_FLAGS_COHERENTHOSTACCESS;
 
 	kfd_debug_print_topology();
 

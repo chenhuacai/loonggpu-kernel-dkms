@@ -34,7 +34,7 @@
 #include <linux/file.h>
 #include <linux/pm_runtime.h>
 #include "amdgpu_amdkfd.h"
-#include "amdgpu.h"
+#include "gsgpu.h"
 
 struct mm_struct;
 
@@ -185,7 +185,7 @@ static void kfd_sdma_activity_worker(struct work_struct *work)
 	if (!mm)
 		goto cleanup;
 
-	kthread_use_mm(mm);
+	use_mm(mm);
 
 	list_for_each_entry(sdma_q, &sdma_q_list.list, list) {
 		val = 0;
@@ -199,7 +199,7 @@ static void kfd_sdma_activity_worker(struct work_struct *work)
 		}
 	}
 
-	kthread_unuse_mm(mm);
+	unuse_mm(mm);
 	mmput(mm);
 
 	/*
@@ -288,7 +288,7 @@ static int kfd_get_cu_occupancy(struct attribute *attr, char *buffer)
 	wave_cnt = 0;
 	max_waves_per_cu = 0;
 	dev->kfd2kgd->get_cu_occupancy(dev->adev, proc->pasid, &wave_cnt,
-			&max_waves_per_cu, 0);
+			&max_waves_per_cu);
 
 	/* Translate wave count to number of compute units */
 	cu_cnt = (wave_cnt + (max_waves_per_cu - 1)) / max_waves_per_cu;
@@ -342,7 +342,7 @@ static const struct sysfs_ops kfd_procfs_ops = {
 	.show = kfd_procfs_show,
 };
 
-static const struct kobj_type procfs_type = {
+static struct kobj_type procfs_type = {
 	.release = kfd_procfs_kobj_release,
 	.sysfs_ops = &kfd_procfs_ops,
 };
@@ -405,7 +405,7 @@ static ssize_t kfd_procfs_stats_show(struct kobject *kobj,
 		return snprintf(buffer,
 				PAGE_SIZE,
 				"%llu\n",
-				jiffies64_to_msecs(evict_jiffies));
+				jiffies64_to_nsecs(evict_jiffies)/1000);
 
 	/* Sysfs handle that gets CU occupancy is per device */
 	} else if (strcmp(attr->name, "cu_occupancy") == 0) {
@@ -461,22 +461,21 @@ static struct attribute *procfs_queue_attrs[] = {
 	&attr_queue_gpuid,
 	NULL
 };
-ATTRIBUTE_GROUPS(procfs_queue);
 
 static const struct sysfs_ops procfs_queue_ops = {
 	.show = kfd_procfs_queue_show,
 };
 
-static const struct kobj_type procfs_queue_type = {
+static struct kobj_type procfs_queue_type = {
 	.sysfs_ops = &procfs_queue_ops,
-	.default_groups = procfs_queue_groups,
+	.default_attrs = procfs_queue_attrs,
 };
 
 static const struct sysfs_ops procfs_stats_ops = {
 	.show = kfd_procfs_stats_show,
 };
 
-static const struct kobj_type procfs_stats_type = {
+static struct kobj_type procfs_stats_type = {
 	.sysfs_ops = &procfs_stats_ops,
 	.release = kfd_procfs_kobj_release,
 };
@@ -485,7 +484,7 @@ static const struct sysfs_ops sysfs_counters_ops = {
 	.show = kfd_sysfs_counters_show,
 };
 
-static const struct kobj_type sysfs_counters_type = {
+static struct kobj_type sysfs_counters_type = {
 	.sysfs_ops = &sysfs_counters_ops,
 	.release = kfd_procfs_kobj_release,
 };
@@ -1146,35 +1145,16 @@ static void kfd_process_ref_release(struct kref *ref)
 	queue_work(kfd_process_wq, &p->release_work);
 }
 
-static struct mmu_notifier *kfd_process_alloc_notifier(struct mm_struct *mm)
+static void kfd_process_destroy_delayed(struct rcu_head *rcu)
 {
-	int idx = srcu_read_lock(&kfd_processes_srcu);
-	struct kfd_process *p = find_process_by_mm(mm);
-
-	srcu_read_unlock(&kfd_processes_srcu, idx);
-
-	return p ? &p->mmu_notifier : ERR_PTR(-ESRCH);
-}
-
-static void kfd_process_free_notifier(struct mmu_notifier *mn)
-{
-	kfd_unref_process(container_of(mn, struct kfd_process, mmu_notifier));
+	struct kfd_process *p = container_of(rcu, struct kfd_process, rcu);
+	kfd_unref_process(p);
 }
 
 static void kfd_process_notifier_release_internal(struct kfd_process *p)
 {
-	int i;
-
 	cancel_delayed_work_sync(&p->eviction_work);
 	cancel_delayed_work_sync(&p->restore_work);
-
-	for (i = 0; i < p->n_pdds; i++) {
-		struct kfd_process_device *pdd = p->pdds[i];
-
-		/* re-enable GFX OFF since runtime enable with ttmp setup disabled it. */
-		if (!kfd_dbg_is_rlc_restore_supported(pdd->dev) && p->runtime_info.ttmp_setup)
-			amdgpu_gfx_off_ctrl(pdd->dev->adev, true);
-	}
 
 	/* Indicate to other users that MM is no longer valid */
 	p->mm = NULL;
@@ -1198,7 +1178,8 @@ static void kfd_process_notifier_release_internal(struct kfd_process *p)
 		srcu_read_unlock(&kfd_processes_srcu, idx);
 	}
 
-	mmu_notifier_put(&p->mmu_notifier);
+	mmu_notifier_unregister_no_release(&p->mmu_notifier, p->mm);
+	mmu_notifier_call_srcu(&p->rcu, &kfd_process_destroy_delayed);
 }
 
 static void kfd_process_notifier_release(struct mmu_notifier *mn,
@@ -1235,8 +1216,6 @@ static void kfd_process_notifier_release(struct mmu_notifier *mn,
 
 static const struct mmu_notifier_ops kfd_process_mmu_notifier_ops = {
 	.release = kfd_process_notifier_release,
-	.alloc_notifier = kfd_process_alloc_notifier,
-	.free_notifier = kfd_process_free_notifier,
 };
 
 /*
@@ -1385,55 +1364,6 @@ void kfd_process_set_trap_handler(struct qcm_process_device *qpd,
 	}
 }
 
-bool kfd_process_xnack_mode(struct kfd_process *p, bool supported)
-{
-	int i;
-
-	/* On most GFXv9 GPUs, the retry mode in the SQ must match the
-	 * boot time retry setting. Mixing processes with different
-	 * XNACK/retry settings can hang the GPU.
-	 *
-	 * Different GPUs can have different noretry settings depending
-	 * on HW bugs or limitations. We need to find at least one
-	 * XNACK mode for this process that's compatible with all GPUs.
-	 * Fortunately GPUs with retry enabled (noretry=0) can run code
-	 * built for XNACK-off. On GFXv9 it may perform slower.
-	 *
-	 * Therefore applications built for XNACK-off can always be
-	 * supported and will be our fallback if any GPU does not
-	 * support retry.
-	 */
-	for (i = 0; i < p->n_pdds; i++) {
-		struct kfd_node *dev = p->pdds[i]->dev;
-
-		/* Only consider GFXv9 and higher GPUs. Older GPUs don't
-		 * support the SVM APIs and don't need to be considered
-		 * for the XNACK mode selection.
-		 */
-		if (!KFD_IS_SOC15(dev))
-			continue;
-		/* Aldebaran can always support XNACK because it can support
-		 * per-process XNACK mode selection. But let the dev->noretry
-		 * setting still influence the default XNACK mode.
-		 */
-		if (supported && KFD_SUPPORT_XNACK_PER_PROCESS(dev))
-			continue;
-
-		/* GFXv10 and later GPUs do not support shader preemption
-		 * during page faults. This can lead to poor QoS for queue
-		 * management and memory-manager-related preemptions or
-		 * even deadlocks.
-		 */
-		if (KFD_GC_VERSION(dev) >= IP_VERSION(10, 1, 1))
-			return false;
-
-		if (dev->kfd->noretry)
-			return false;
-	}
-
-	return true;
-}
-
 void kfd_process_set_trap_debug_flag(struct qcm_process_device *qpd,
 				     bool enabled)
 {
@@ -1451,7 +1381,6 @@ void kfd_process_set_trap_debug_flag(struct qcm_process_device *qpd,
 static struct kfd_process *create_process(const struct task_struct *thread)
 {
 	struct kfd_process *process;
-	struct mmu_notifier *mn;
 	int err = -ENOMEM;
 
 	process = kzalloc(sizeof(*process), GFP_KERNEL);
@@ -1493,7 +1422,7 @@ static struct kfd_process *create_process(const struct task_struct *thread)
 		goto err_init_apertures;
 
 	/* Check XNACK support after PDDs are created in kfd_init_apertures */
-	process->xnack_enabled = kfd_process_xnack_mode(process, false);
+	process->xnack_enabled = false;
 
 	err = svm_range_list_init(process);
 	if (err)
@@ -1508,17 +1437,11 @@ static struct kfd_process *create_process(const struct task_struct *thread)
 	 */
 	kref_get(&process->ref);
 
-	/* MMU notifier registration must be the last call that can fail
-	 * because after this point we cannot unwind the process creation.
-	 * After this point, mmu_notifier_put will trigger the cleanup by
-	 * dropping the last process reference in the free_notifier.
-	 */
-	mn = mmu_notifier_get(&kfd_process_mmu_notifier_ops, process->mm);
-	if (IS_ERR(mn)) {
-		err = PTR_ERR(mn);
+	/* Must be last, have to use release destruction after this */
+	process->mmu_notifier.ops = &kfd_process_mmu_notifier_ops;
+	err = mmu_notifier_register(&process->mmu_notifier, process->mm);
+	if (err)
 		goto err_register_notifier;
-	}
-	BUG_ON(mn != &process->mmu_notifier);
 
 	kfd_unref_process(process);
 	get_task_struct(process->lead_thread);
@@ -1562,7 +1485,6 @@ struct kfd_process_device *kfd_create_process_device_data(struct kfd_node *dev,
 							struct kfd_process *p)
 {
 	struct kfd_process_device *pdd = NULL;
-	int retval = 0;
 
 	if (WARN_ON_ONCE(p->n_pdds >= MAX_GPU_INSTANCE))
 		return NULL;
@@ -1586,20 +1508,6 @@ struct kfd_process_device *kfd_create_process_device_data(struct kfd_node *dev,
 	pdd->user_gpu_id = dev->id;
 	atomic64_set(&pdd->evict_duration_counter, 0);
 
-	if (dev->kfd->shared_resources.enable_mes) {
-		retval = amdgpu_amdkfd_alloc_gtt_mem(dev->adev,
-						AMDGPU_MES_PROC_CTX_SIZE,
-						&pdd->proc_ctx_bo,
-						&pdd->proc_ctx_gpu_addr,
-						&pdd->proc_ctx_cpu_ptr,
-						false);
-		if (retval) {
-			pr_err("failed to allocate process context bo\n");
-			goto err_free_pdd;
-		}
-		memset(pdd->proc_ctx_cpu_ptr, 0, AMDGPU_MES_PROC_CTX_SIZE);
-	}
-
 	p->pdds[p->n_pdds++] = pdd;
 	if (kfd_dbg_is_per_vmid_supported(pdd->dev))
 		pdd->spi_dbg_override = pdd->dev->kfd2kgd->disable_debug_trap(
@@ -1611,10 +1519,6 @@ struct kfd_process_device *kfd_create_process_device_data(struct kfd_node *dev,
 	idr_init(&pdd->alloc_idr);
 
 	return pdd;
-
-err_free_pdd:
-	kfree(pdd);
-	return NULL;
 }
 
 /**
@@ -1634,10 +1538,11 @@ err_free_pdd:
 int kfd_process_device_init_vm(struct kfd_process_device *pdd,
 			       struct file *drm_file)
 {
-	struct amdgpu_fpriv *drv_priv;
-	struct amdgpu_vm *avm;
+	struct gsgpu_fpriv *drv_priv;
+	struct gsgpu_vm *avm;
 	struct kfd_process *p;
 	struct kfd_node *dev;
+	struct drm_file *filep;
 	int ret;
 
 	if (!drm_file)
@@ -1646,9 +1551,8 @@ int kfd_process_device_init_vm(struct kfd_process_device *pdd,
 	if (pdd->drm_priv)
 		return -EBUSY;
 
-	ret = amdgpu_file_to_fpriv(drm_file, &drv_priv);
-	if (ret)
-		return ret;
+	filep = drm_file->private_data;
+	drv_priv = filep->driver_priv;
 	avm = &drv_priv->vm;
 
 	p = pdd->process;
@@ -2046,8 +1950,8 @@ int kfd_reserved_mem_mmap(struct kfd_node *dev, struct kfd_process *process,
 		return -ENOMEM;
 	}
 
-	vm_flags_set(vma, VM_IO | VM_DONTCOPY | VM_DONTEXPAND
-		| VM_NORESERVE | VM_DONTDUMP | VM_PFNMAP);
+	vma->vm_flags |= VM_IO | VM_DONTCOPY | VM_DONTEXPAND
+		| VM_NORESERVE | VM_DONTDUMP | VM_PFNMAP;
 	/* Mapping pages to user process */
 	return remap_pfn_range(vma, vma->vm_start,
 			       PFN_DOWN(__pa(qpd->cwsr_kaddr)),
@@ -2056,19 +1960,7 @@ int kfd_reserved_mem_mmap(struct kfd_node *dev, struct kfd_process *process,
 
 void kfd_flush_tlb(struct kfd_process_device *pdd, enum TLB_FLUSH_TYPE type)
 {
-	struct amdgpu_vm *vm = drm_priv_to_vm(pdd->drm_priv);
-	uint64_t tlb_seq = amdgpu_vm_tlb_seq(vm);
 	struct kfd_node *dev = pdd->dev;
-	uint32_t xcc_mask = dev->xcc_mask;
-	int xcc = 0;
-
-	/*
-	 * It can be that we race and lose here, but that is extremely unlikely
-	 * and the worst thing which could happen is that we flush the changes
-	 * into the TLB once more which is harmless.
-	 */
-	if (atomic64_xchg(&pdd->tlb_seq, tlb_seq) == tlb_seq)
-		return;
 
 	if (dev->dqm->sched_policy == KFD_SCHED_POLICY_NO_HWS) {
 		/* Nothing to flush until a VMID is assigned, which
@@ -2078,9 +1970,8 @@ void kfd_flush_tlb(struct kfd_process_device *pdd, enum TLB_FLUSH_TYPE type)
 			amdgpu_amdkfd_flush_gpu_tlb_vmid(dev->adev,
 							pdd->qpd.vmid);
 	} else {
-		for_each_inst(xcc, xcc_mask)
-			amdgpu_amdkfd_flush_gpu_tlb_pasid(
-				dev->adev, pdd->process->pasid, type, xcc);
+		amdgpu_amdkfd_flush_gpu_tlb_pasid(
+				dev->adev, pdd->process->pasid, type);
 	}
 }
 
@@ -2088,7 +1979,6 @@ void kfd_flush_tlb(struct kfd_process_device *pdd, enum TLB_FLUSH_TYPE type)
 int kfd_process_drain_interrupts(struct kfd_process_device *pdd)
 {
 	uint32_t irq_drain_fence[8];
-	uint8_t node_id = 0;
 	int r = 0;
 
 	if (!KFD_IS_SOC15(pdd->dev))
@@ -2100,14 +1990,6 @@ int kfd_process_drain_interrupts(struct kfd_process_device *pdd)
 	irq_drain_fence[0] = (KFD_IRQ_FENCE_SOURCEID << 8) |
 							KFD_IRQ_FENCE_CLIENTID;
 	irq_drain_fence[3] = pdd->process->pasid;
-
-	/*
-	 * For GFX 9.4.3, send the NodeId also in IH cookie DW[3]
-	 */
-	if (KFD_GC_VERSION(pdd->dev->kfd) == IP_VERSION(9, 4, 3)) {
-		node_id = ffs(pdd->dev->interrupt_bitmap) - 1;
-		irq_drain_fence[3] |= node_id << 16;
-	}
 
 	/* ensure stale irqs scheduled KFD interrupts and send drain fence. */
 	if (amdgpu_amdkfd_send_close_event_drain_irq(pdd->dev->adev,
@@ -2166,7 +2048,7 @@ static void send_exception_work_handler(struct work_struct *work)
 	if (!mm)
 		return;
 
-	kthread_use_mm(mm);
+	use_mm(mm);
 
 	q = pqm_get_user_queue(&p->pqm, workarea->queue_id);
 
@@ -2184,7 +2066,7 @@ static void send_exception_work_handler(struct work_struct *work)
 	kfd_set_event(p, ev_id);
 
 out:
-	kthread_unuse_mm(mm);
+	unuse_mm(mm);
 	mmput(mm);
 }
 

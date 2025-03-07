@@ -24,7 +24,7 @@
 #include "kfd_device_queue_manager.h"
 #include "kfd_topology.h"
 #include <linux/file.h>
-#include <uapi/linux/kfd_ioctl.h>
+#include "kcd_ioctl.h"
 
 #define MAX_WATCH_ADDRESSES	4
 
@@ -344,18 +344,6 @@ unwind:
 	return r;
 }
 
-int kfd_dbg_set_mes_debug_mode(struct kfd_process_device *pdd, bool sq_trap_en)
-{
-	uint32_t spi_dbg_cntl = pdd->spi_dbg_override | pdd->spi_dbg_launch_mode;
-	uint32_t flags = pdd->process->dbg_flags;
-
-	if (!kfd_dbg_is_per_vmid_supported(pdd->dev))
-		return 0;
-
-	return amdgpu_mes_set_shader_debugger(pdd->dev->adev, pdd->proc_ctx_gpu_addr, spi_dbg_cntl,
-						pdd->watch_points, flags, sq_trap_en);
-}
-
 #define KFD_DEBUGGER_INVALID_WATCH_POINT_ID -1
 static int kfd_dbg_get_dev_watch_id(struct kfd_process_device *pdd, int *watch_id)
 {
@@ -422,16 +410,10 @@ int kfd_dbg_trap_clear_dev_address_watch(struct kfd_process_device *pdd,
 			return r;
 	}
 
-	amdgpu_gfx_off_ctrl(pdd->dev->adev, false);
 	pdd->watch_points[watch_id] = pdd->dev->kfd2kgd->clear_address_watch(
 							pdd->dev->adev,
 							watch_id);
-	amdgpu_gfx_off_ctrl(pdd->dev->adev, true);
-
-	if (!pdd->dev->kfd->shared_resources.enable_mes)
-		r = debug_map_and_unlock(pdd->dev->dqm);
-	else
-		r = kfd_dbg_set_mes_debug_mode(pdd, true);
+	r = debug_map_and_unlock(pdd->dev->dqm);
 
 	kfd_dbg_clear_dev_watch_id(pdd, watch_id);
 
@@ -444,8 +426,7 @@ int kfd_dbg_trap_set_dev_address_watch(struct kfd_process_device *pdd,
 					uint32_t *watch_id,
 					uint32_t watch_mode)
 {
-	int xcc_id, r = kfd_dbg_get_dev_watch_id(pdd, watch_id);
-	uint32_t xcc_mask = pdd->dev->xcc_mask;
+	int r = kfd_dbg_get_dev_watch_id(pdd, watch_id);
 
 	if (r)
 		return r;
@@ -458,22 +439,15 @@ int kfd_dbg_trap_set_dev_address_watch(struct kfd_process_device *pdd,
 		}
 	}
 
-	amdgpu_gfx_off_ctrl(pdd->dev->adev, false);
-	for_each_inst(xcc_id, xcc_mask)
-		pdd->watch_points[*watch_id] = pdd->dev->kfd2kgd->set_address_watch(
-				pdd->dev->adev,
-				watch_address,
-				watch_address_mask,
-				*watch_id,
-				watch_mode,
-				pdd->dev->vm_info.last_vmid_kfd,
-				xcc_id);
-	amdgpu_gfx_off_ctrl(pdd->dev->adev, true);
+	pdd->watch_points[*watch_id] = pdd->dev->kfd2kgd->set_address_watch(
+			pdd->dev->adev,
+			watch_address,
+			watch_address_mask,
+			*watch_id,
+			watch_mode,
+			pdd->dev->vm_info.last_vmid_kfd);
 
-	if (!pdd->dev->kfd->shared_resources.enable_mes)
-		r = debug_map_and_unlock(pdd->dev->dqm);
-	else
-		r = kfd_dbg_set_mes_debug_mode(pdd, true);
+	r = debug_map_and_unlock(pdd->dev->dqm);
 
 	/* HWS is broken so no point in HW rollback but release the watchpoint anyways */
 	if (r)
@@ -512,10 +486,7 @@ int kfd_dbg_trap_set_flags(struct kfd_process *target, uint32_t *flags)
 		if (!kfd_dbg_is_per_vmid_supported(pdd->dev))
 			continue;
 
-		if (!pdd->dev->kfd->shared_resources.enable_mes)
-			r = debug_refresh_runlist(pdd->dev->dqm);
-		else
-			r = kfd_dbg_set_mes_debug_mode(pdd, true);
+		r = debug_refresh_runlist(pdd->dev->dqm);
 
 		if (r) {
 			target->dbg_flags = prev_flags;
@@ -535,10 +506,7 @@ int kfd_dbg_trap_set_flags(struct kfd_process *target, uint32_t *flags)
 			if (!kfd_dbg_is_per_vmid_supported(pdd->dev))
 				continue;
 
-			if (!pdd->dev->kfd->shared_resources.enable_mes)
-				debug_refresh_runlist(pdd->dev->dqm);
-			else
-				kfd_dbg_set_mes_debug_mode(pdd, true);
+			debug_refresh_runlist(pdd->dev->dqm);
 		}
 	}
 
@@ -583,24 +551,17 @@ void kfd_dbg_trap_deactivate(struct kfd_process *target, bool unwind, int unwind
 
 		kfd_process_set_trap_debug_flag(&pdd->qpd, false);
 
-		/* GFX off is already disabled by debug activate if not RLC restore supported. */
-		if (kfd_dbg_is_rlc_restore_supported(pdd->dev))
-			amdgpu_gfx_off_ctrl(pdd->dev->adev, false);
 		pdd->spi_dbg_override =
 				pdd->dev->kfd2kgd->disable_debug_trap(
 				pdd->dev->adev,
 				target->runtime_info.ttmp_setup,
 				pdd->dev->vm_info.last_vmid_kfd);
-		amdgpu_gfx_off_ctrl(pdd->dev->adev, true);
 
 		if (!kfd_dbg_is_per_vmid_supported(pdd->dev) &&
 				release_debug_trap_vmid(pdd->dev->dqm, &pdd->qpd))
 			pr_err("Failed to release debug vmid on [%i]\n", pdd->dev->id);
 
-		if (!pdd->dev->kfd->shared_resources.enable_mes)
-			debug_refresh_runlist(pdd->dev->dqm);
-		else
-			kfd_dbg_set_mes_debug_mode(pdd, !kfd_dbg_has_cwsr_workaround(pdd->dev));
+		debug_refresh_runlist(pdd->dev->dqm);
 	}
 
 	kfd_dbg_set_workaround(target, false);
@@ -690,7 +651,6 @@ int kfd_dbg_trap_activate(struct kfd_process *target)
 		 * If RLC restore of debug registers is not supported, keep gfx off disabled for
 		 * the debug session.
 		 */
-		amdgpu_gfx_off_ctrl(pdd->dev->adev, false);
 		if (!(kfd_dbg_is_rlc_restore_supported(pdd->dev) ||
 						target->runtime_info.ttmp_setup))
 			pdd->dev->kfd2kgd->enable_debug_trap(pdd->dev->adev, true,
@@ -701,8 +661,6 @@ int kfd_dbg_trap_activate(struct kfd_process *target)
 					false,
 					pdd->dev->vm_info.last_vmid_kfd);
 
-		if (kfd_dbg_is_rlc_restore_supported(pdd->dev))
-			amdgpu_gfx_off_ctrl(pdd->dev->adev, true);
 
 		/*
 		 * Setting the debug flag in the trap handler requires that the TMA has been
@@ -713,10 +671,7 @@ int kfd_dbg_trap_activate(struct kfd_process *target)
 		 */
 		kfd_process_set_trap_debug_flag(&pdd->qpd, true);
 
-		if (!pdd->dev->kfd->shared_resources.enable_mes)
-			r = debug_refresh_runlist(pdd->dev->dqm);
-		else
-			r = kfd_dbg_set_mes_debug_mode(pdd, true);
+		r = debug_refresh_runlist(pdd->dev->dqm);
 
 		if (r) {
 			target->runtime_info.runtime_state =
@@ -836,7 +791,6 @@ int kfd_dbg_trap_set_wave_launch_override(struct kfd_process *target,
 	for (i = 0; i < target->n_pdds; i++) {
 		struct kfd_process_device *pdd = target->pdds[i];
 
-		amdgpu_gfx_off_ctrl(pdd->dev->adev, false);
 		pdd->spi_dbg_override = pdd->dev->kfd2kgd->set_wave_launch_trap_override(
 				pdd->dev->adev,
 				pdd->dev->vm_info.last_vmid_kfd,
@@ -845,12 +799,8 @@ int kfd_dbg_trap_set_wave_launch_override(struct kfd_process *target,
 				trap_mask_request,
 				trap_mask_prev,
 				pdd->spi_dbg_override);
-		amdgpu_gfx_off_ctrl(pdd->dev->adev, true);
 
-		if (!pdd->dev->kfd->shared_resources.enable_mes)
-			r = debug_refresh_runlist(pdd->dev->dqm);
-		else
-			r = kfd_dbg_set_mes_debug_mode(pdd, true);
+		r = debug_refresh_runlist(pdd->dev->dqm);
 
 		if (r)
 			break;
@@ -872,17 +822,12 @@ int kfd_dbg_trap_set_wave_launch_mode(struct kfd_process *target,
 	for (i = 0; i < target->n_pdds; i++) {
 		struct kfd_process_device *pdd = target->pdds[i];
 
-		amdgpu_gfx_off_ctrl(pdd->dev->adev, false);
 		pdd->spi_dbg_launch_mode = pdd->dev->kfd2kgd->set_wave_launch_mode(
 				pdd->dev->adev,
 				wave_launch_mode,
 				pdd->dev->vm_info.last_vmid_kfd);
-		amdgpu_gfx_off_ctrl(pdd->dev->adev, true);
 
-		if (!pdd->dev->kfd->shared_resources.enable_mes)
-			r = debug_refresh_runlist(pdd->dev->dqm);
-		else
-			r = kfd_dbg_set_mes_debug_mode(pdd, true);
+		r = debug_refresh_runlist(pdd->dev->dqm);
 
 		if (r)
 			break;
@@ -1063,7 +1008,7 @@ int kfd_dbg_trap_device_snapshot(struct kfd_process *target,
 		device_info.array_count = topo_dev->node_props.array_count;
 		device_info.simd_arrays_per_engine =
 			topo_dev->node_props.simd_arrays_per_engine;
-		device_info.num_xcc = NUM_XCC(pdd->dev->xcc_mask);
+		device_info.num_xcc = 1;
 		device_info.capability = topo_dev->node_props.capability;
 		device_info.debug_prop = topo_dev->node_props.debug_prop;
 

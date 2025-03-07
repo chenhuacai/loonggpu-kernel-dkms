@@ -33,8 +33,7 @@
 #include "kfd_smi_events.h"
 #include "kfd_svm.h"
 #include "kfd_migrate.h"
-#include "amdgpu.h"
-#include "amdgpu_xcp.h"
+#include "gsgpu.h"
 
 #define MQD_SIZE_ALIGNED 768
 
@@ -65,367 +64,53 @@ static int kfd_resume(struct kfd_node *kfd);
 
 static void kfd_device_info_set_sdma_info(struct kfd_dev *kfd)
 {
-	uint32_t sdma_version = kfd->adev->ip_versions[SDMA0_HWIP][0];
-
-	switch (sdma_version) {
-	case IP_VERSION(4, 0, 0):/* VEGA10 */
-	case IP_VERSION(4, 0, 1):/* VEGA12 */
-	case IP_VERSION(4, 1, 0):/* RAVEN */
-	case IP_VERSION(4, 1, 1):/* RAVEN */
-	case IP_VERSION(4, 1, 2):/* RENOIR */
-	case IP_VERSION(5, 2, 1):/* VANGOGH */
-	case IP_VERSION(5, 2, 3):/* YELLOW_CARP */
-	case IP_VERSION(5, 2, 6):/* GC 10.3.6 */
-	case IP_VERSION(5, 2, 7):/* GC 10.3.7 */
-		kfd->device_info.num_sdma_queues_per_engine = 2;
-		break;
-	case IP_VERSION(4, 2, 0):/* VEGA20 */
-	case IP_VERSION(4, 2, 2):/* ARCTURUS */
-	case IP_VERSION(4, 4, 0):/* ALDEBARAN */
-	case IP_VERSION(4, 4, 2):
-	case IP_VERSION(5, 0, 0):/* NAVI10 */
-	case IP_VERSION(5, 0, 1):/* CYAN_SKILLFISH */
-	case IP_VERSION(5, 0, 2):/* NAVI14 */
-	case IP_VERSION(5, 0, 5):/* NAVI12 */
-	case IP_VERSION(5, 2, 0):/* SIENNA_CICHLID */
-	case IP_VERSION(5, 2, 2):/* NAVY_FLOUNDER */
-	case IP_VERSION(5, 2, 4):/* DIMGREY_CAVEFISH */
-	case IP_VERSION(5, 2, 5):/* BEIGE_GOBY */
-	case IP_VERSION(6, 0, 0):
-	case IP_VERSION(6, 0, 1):
-	case IP_VERSION(6, 0, 2):
-	case IP_VERSION(6, 0, 3):
-		kfd->device_info.num_sdma_queues_per_engine = 8;
-		break;
-	default:
-		dev_warn(kfd_device,
-			"Default sdma queue per engine(8) is set due to mismatch of sdma ip block(SDMA_HWIP:0x%x).\n",
-			sdma_version);
-		kfd->device_info.num_sdma_queues_per_engine = 8;
-	}
-
-	bitmap_zero(kfd->device_info.reserved_sdma_queues_bitmap, KFD_MAX_SDMA_QUEUES);
-
-	switch (sdma_version) {
-	case IP_VERSION(6, 0, 0):
-	case IP_VERSION(6, 0, 1):
-	case IP_VERSION(6, 0, 2):
-	case IP_VERSION(6, 0, 3):
-		/* Reserve 1 for paging and 1 for gfx */
-		kfd->device_info.num_reserved_sdma_queues_per_engine = 2;
-		/* BIT(0)=engine-0 queue-0; BIT(1)=engine-1 queue-0; BIT(2)=engine-0 queue-1; ... */
-		bitmap_set(kfd->device_info.reserved_sdma_queues_bitmap, 0,
-			   kfd->adev->sdma.num_instances *
-			   kfd->device_info.num_reserved_sdma_queues_per_engine);
-		break;
-	default:
-		break;
-	}
+	kfd->device_info.num_sdma_queues_per_engine = 2;
 }
 
 static void kfd_device_info_set_event_interrupt_class(struct kfd_dev *kfd)
 {
-	uint32_t gc_version = KFD_GC_VERSION(kfd);
-
-	switch (gc_version) {
-	case IP_VERSION(9, 0, 1): /* VEGA10 */
-	case IP_VERSION(9, 1, 0): /* RAVEN */
-	case IP_VERSION(9, 2, 1): /* VEGA12 */
-	case IP_VERSION(9, 2, 2): /* RAVEN */
-	case IP_VERSION(9, 3, 0): /* RENOIR */
-	case IP_VERSION(9, 4, 0): /* VEGA20 */
-	case IP_VERSION(9, 4, 1): /* ARCTURUS */
-	case IP_VERSION(9, 4, 2): /* ALDEBARAN */
-		kfd->device_info.event_interrupt_class = &event_interrupt_class_v9;
-		break;
-	case IP_VERSION(9, 4, 3): /* GC 9.4.3 */
-		kfd->device_info.event_interrupt_class =
-						&event_interrupt_class_v9_4_3;
-		break;
-	case IP_VERSION(10, 3, 1): /* VANGOGH */
-	case IP_VERSION(10, 3, 3): /* YELLOW_CARP */
-	case IP_VERSION(10, 3, 6): /* GC 10.3.6 */
-	case IP_VERSION(10, 3, 7): /* GC 10.3.7 */
-	case IP_VERSION(10, 1, 3): /* CYAN_SKILLFISH */
-	case IP_VERSION(10, 1, 4):
-	case IP_VERSION(10, 1, 10): /* NAVI10 */
-	case IP_VERSION(10, 1, 2): /* NAVI12 */
-	case IP_VERSION(10, 1, 1): /* NAVI14 */
-	case IP_VERSION(10, 3, 0): /* SIENNA_CICHLID */
-	case IP_VERSION(10, 3, 2): /* NAVY_FLOUNDER */
-	case IP_VERSION(10, 3, 4): /* DIMGREY_CAVEFISH */
-	case IP_VERSION(10, 3, 5): /* BEIGE_GOBY */
-		kfd->device_info.event_interrupt_class = &event_interrupt_class_v10;
-		break;
-	case IP_VERSION(11, 0, 0):
-	case IP_VERSION(11, 0, 1):
-	case IP_VERSION(11, 0, 2):
-	case IP_VERSION(11, 0, 3):
-	case IP_VERSION(11, 0, 4):
-		kfd->device_info.event_interrupt_class = &event_interrupt_class_v11;
-		break;
-	default:
-		dev_warn(kfd_device, "v9 event interrupt handler is set due to "
-			"mismatch of gc ip block(GC_HWIP:0x%x).\n", gc_version);
-		kfd->device_info.event_interrupt_class = &event_interrupt_class_v9;
-	}
+	kfd->device_info.event_interrupt_class = &event_interrupt_class_lg200;
 }
 
 static void kfd_device_info_init(struct kfd_dev *kfd,
-				 bool vf, uint32_t gfx_target_version)
+				 uint32_t gfx_target_version)
 {
-	uint32_t gc_version = KFD_GC_VERSION(kfd);
-	uint32_t asic_type = kfd->adev->asic_type;
-
 	kfd->device_info.max_pasid_bits = 16;
 	kfd->device_info.max_no_of_hqd = 24;
 	kfd->device_info.num_of_watch_points = 4;
 	kfd->device_info.mqd_size_aligned = MQD_SIZE_ALIGNED;
 	kfd->device_info.gfx_target_version = gfx_target_version;
 
-	if (KFD_IS_SOC15(kfd)) {
-		kfd->device_info.doorbell_size = 8;
-		kfd->device_info.ih_ring_entry_size = 8 * sizeof(uint32_t);
-		kfd->device_info.supports_cwsr = true;
+	kfd->device_info.doorbell_size = 8;
+	kfd->device_info.ih_ring_entry_size = 8 * sizeof(uint32_t);
+	kfd->device_info.supports_cwsr = true;
 
-		kfd_device_info_set_sdma_info(kfd);
+	kfd_device_info_set_sdma_info(kfd);
 
-		kfd_device_info_set_event_interrupt_class(kfd);
+	kfd_device_info_set_event_interrupt_class(kfd);
 
-		if (gc_version < IP_VERSION(11, 0, 0)) {
-			/* Navi2x+, Navi1x+ */
-			if (gc_version == IP_VERSION(10, 3, 6))
-				kfd->device_info.no_atomic_fw_version = 14;
-			else if (gc_version == IP_VERSION(10, 3, 7))
-				kfd->device_info.no_atomic_fw_version = 3;
-			else if (gc_version >= IP_VERSION(10, 3, 0))
-				kfd->device_info.no_atomic_fw_version = 92;
-			else if (gc_version >= IP_VERSION(10, 1, 1))
-				kfd->device_info.no_atomic_fw_version = 145;
-
-			/* Navi1x+ */
-			if (gc_version >= IP_VERSION(10, 1, 1))
-				kfd->device_info.needs_pci_atomics = true;
-		} else if (gc_version < IP_VERSION(12, 0, 0)) {
-			/*
-			 * PCIe atomics support acknowledgment in GFX11 RS64 CPFW requires
-			 * MEC version >= 509. Prior RS64 CPFW versions (and all F32) require
-			 * PCIe atomics support.
-			 */
-			kfd->device_info.needs_pci_atomics = true;
-			kfd->device_info.no_atomic_fw_version = kfd->adev->gfx.rs64_enable ? 509 : 0;
-		}
-	} else {
-		kfd->device_info.doorbell_size = 4;
-		kfd->device_info.ih_ring_entry_size = 4 * sizeof(uint32_t);
-		kfd->device_info.event_interrupt_class = &event_interrupt_class_cik;
-		kfd->device_info.num_sdma_queues_per_engine = 2;
-
-		if (asic_type != CHIP_KAVERI &&
-		    asic_type != CHIP_HAWAII &&
-		    asic_type != CHIP_TONGA)
-			kfd->device_info.supports_cwsr = true;
-
-		if (asic_type != CHIP_HAWAII && !vf)
-			kfd->device_info.needs_pci_atomics = true;
-	}
+	kfd->device_info.needs_pci_atomics = true;
+	kfd->device_info.no_atomic_fw_version = 0;
 }
 
-struct kfd_dev *kgd2kfd_probe(struct amdgpu_device *adev, bool vf)
+struct kfd_dev *kgd2kfd_probe(struct gsgpu_device *adev)
 {
 	struct kfd_dev *kfd = NULL;
 	const struct kfd2kgd_calls *f2g = NULL;
 	uint32_t gfx_target_version = 0;
 
-	switch (adev->asic_type) {
-#ifdef CONFIG_DRM_AMDGPU_CIK
-	case CHIP_KAVERI:
+	switch (adev->family_type) {
+	case CHIP_LG100:
 		gfx_target_version = 70000;
-		if (!vf)
-			f2g = &gfx_v7_kfd2kgd;
-		break;
-#endif
-	case CHIP_CARRIZO:
-		gfx_target_version = 80001;
-		if (!vf)
-			f2g = &gfx_v8_kfd2kgd;
-		break;
-#ifdef CONFIG_DRM_AMDGPU_CIK
-	case CHIP_HAWAII:
-		gfx_target_version = 70001;
-		if (!amdgpu_exp_hw_support)
-			pr_info(
-	"KFD support on Hawaii is experimental. See modparam exp_hw_support\n"
-				);
-		else if (!vf)
-			f2g = &gfx_v7_kfd2kgd;
-		break;
-#endif
-	case CHIP_TONGA:
-		gfx_target_version = 80002;
-		if (!vf)
-			f2g = &gfx_v8_kfd2kgd;
-		break;
-	case CHIP_FIJI:
-	case CHIP_POLARIS10:
-		gfx_target_version = 80003;
-		f2g = &gfx_v8_kfd2kgd;
-		break;
-	case CHIP_POLARIS11:
-	case CHIP_POLARIS12:
-	case CHIP_VEGAM:
-		gfx_target_version = 80003;
-		if (!vf)
-			f2g = &gfx_v8_kfd2kgd;
+		f2g = &gfx_v7_kfd2kgd;
 		break;
 	default:
-		switch (adev->ip_versions[GC_HWIP][0]) {
-		/* Vega 10 */
-		case IP_VERSION(9, 0, 1):
-			gfx_target_version = 90000;
-			f2g = &gfx_v9_kfd2kgd;
-			break;
-		/* Raven */
-		case IP_VERSION(9, 1, 0):
-		case IP_VERSION(9, 2, 2):
-			gfx_target_version = 90002;
-			if (!vf)
-				f2g = &gfx_v9_kfd2kgd;
-			break;
-		/* Vega12 */
-		case IP_VERSION(9, 2, 1):
-			gfx_target_version = 90004;
-			if (!vf)
-				f2g = &gfx_v9_kfd2kgd;
-			break;
-		/* Renoir */
-		case IP_VERSION(9, 3, 0):
-			gfx_target_version = 90012;
-			if (!vf)
-				f2g = &gfx_v9_kfd2kgd;
-			break;
-		/* Vega20 */
-		case IP_VERSION(9, 4, 0):
-			gfx_target_version = 90006;
-			if (!vf)
-				f2g = &gfx_v9_kfd2kgd;
-			break;
-		/* Arcturus */
-		case IP_VERSION(9, 4, 1):
-			gfx_target_version = 90008;
-			f2g = &arcturus_kfd2kgd;
-			break;
-		/* Aldebaran */
-		case IP_VERSION(9, 4, 2):
-			gfx_target_version = 90010;
-			f2g = &aldebaran_kfd2kgd;
-			break;
-		case IP_VERSION(9, 4, 3):
-			gfx_target_version = adev->rev_id >= 1 ? 90402
-					   : adev->flags & AMD_IS_APU ? 90400
-					   : 90401;
-			f2g = &gc_9_4_3_kfd2kgd;
-			break;
-		/* Navi10 */
-		case IP_VERSION(10, 1, 10):
-			gfx_target_version = 100100;
-			if (!vf)
-				f2g = &gfx_v10_kfd2kgd;
-			break;
-		/* Navi12 */
-		case IP_VERSION(10, 1, 2):
-			gfx_target_version = 100101;
-			f2g = &gfx_v10_kfd2kgd;
-			break;
-		/* Navi14 */
-		case IP_VERSION(10, 1, 1):
-			gfx_target_version = 100102;
-			if (!vf)
-				f2g = &gfx_v10_kfd2kgd;
-			break;
-		/* Cyan Skillfish */
-		case IP_VERSION(10, 1, 3):
-		case IP_VERSION(10, 1, 4):
-			gfx_target_version = 100103;
-			if (!vf)
-				f2g = &gfx_v10_kfd2kgd;
-			break;
-		/* Sienna Cichlid */
-		case IP_VERSION(10, 3, 0):
-			gfx_target_version = 100300;
-			f2g = &gfx_v10_3_kfd2kgd;
-			break;
-		/* Navy Flounder */
-		case IP_VERSION(10, 3, 2):
-			gfx_target_version = 100301;
-			f2g = &gfx_v10_3_kfd2kgd;
-			break;
-		/* Van Gogh */
-		case IP_VERSION(10, 3, 1):
-			gfx_target_version = 100303;
-			if (!vf)
-				f2g = &gfx_v10_3_kfd2kgd;
-			break;
-		/* Dimgrey Cavefish */
-		case IP_VERSION(10, 3, 4):
-			gfx_target_version = 100302;
-			f2g = &gfx_v10_3_kfd2kgd;
-			break;
-		/* Beige Goby */
-		case IP_VERSION(10, 3, 5):
-			gfx_target_version = 100304;
-			f2g = &gfx_v10_3_kfd2kgd;
-			break;
-		/* Yellow Carp */
-		case IP_VERSION(10, 3, 3):
-			gfx_target_version = 100305;
-			if (!vf)
-				f2g = &gfx_v10_3_kfd2kgd;
-			break;
-		case IP_VERSION(10, 3, 6):
-		case IP_VERSION(10, 3, 7):
-			gfx_target_version = 100306;
-			if (!vf)
-				f2g = &gfx_v10_3_kfd2kgd;
-			break;
-		case IP_VERSION(11, 0, 0):
-			gfx_target_version = 110000;
-			f2g = &gfx_v11_kfd2kgd;
-			break;
-		case IP_VERSION(11, 0, 1):
-		case IP_VERSION(11, 0, 4):
-			gfx_target_version = 110003;
-			f2g = &gfx_v11_kfd2kgd;
-			break;
-		case IP_VERSION(11, 0, 2):
-			gfx_target_version = 110002;
-			f2g = &gfx_v11_kfd2kgd;
-			break;
-		case IP_VERSION(11, 0, 3):
-			if ((adev->pdev->device == 0x7460 &&
-			     adev->pdev->revision == 0x00) ||
-			    (adev->pdev->device == 0x7461 &&
-			     adev->pdev->revision == 0x00))
-				/* Note: Compiler version is 11.0.5 while HW version is 11.0.3 */
-				gfx_target_version = 110005;
-			else
-				/* Note: Compiler version is 11.0.1 while HW version is 11.0.3 */
-				gfx_target_version = 110001;
-			f2g = &gfx_v11_kfd2kgd;
-			break;
-		default:
-			break;
-		}
 		break;
 	}
 
 	if (!f2g) {
-		if (adev->ip_versions[GC_HWIP][0])
-			dev_err(kfd_device, "GC IP %06x %s not supported in kfd\n",
-				adev->ip_versions[GC_HWIP][0], vf ? "VF" : "");
-		else
-			dev_err(kfd_device, "%s %s not supported in kfd\n",
-				amdgpu_asic_name[adev->asic_type], vf ? "VF" : "");
+		dev_err(kfd_device, "%s not supported in kfd\n",
+			gsgpu_family_name[adev->family_type]);
 		return NULL;
 	}
 
@@ -434,7 +119,7 @@ struct kfd_dev *kgd2kfd_probe(struct amdgpu_device *adev, bool vf)
 		return NULL;
 
 	kfd->adev = adev;
-	kfd_device_info_init(kfd, vf, gfx_target_version);
+	kfd_device_info_init(kfd, gfx_target_version);
 	kfd->init_complete = false;
 	kfd->kfd2kgd = f2g;
 	atomic_set(&kfd->compute_profile, 0);
@@ -487,37 +172,6 @@ static void kfd_cwsr_init(struct kfd_dev *kfd)
 	}
 }
 
-static int kfd_gws_init(struct kfd_node *node)
-{
-	int ret = 0;
-	struct kfd_dev *kfd = node->kfd;
-	uint32_t mes_rev = node->adev->mes.sched_version & AMDGPU_MES_VERSION_MASK;
-
-	if (node->dqm->sched_policy == KFD_SCHED_POLICY_NO_HWS)
-		return 0;
-
-	if (hws_gws_support || (KFD_IS_SOC15(node) &&
-		((KFD_GC_VERSION(node) == IP_VERSION(9, 0, 1)
-			&& kfd->mec2_fw_version >= 0x81b3) ||
-		(KFD_GC_VERSION(node) <= IP_VERSION(9, 4, 0)
-			&& kfd->mec2_fw_version >= 0x1b3)  ||
-		(KFD_GC_VERSION(node) == IP_VERSION(9, 4, 1)
-			&& kfd->mec2_fw_version >= 0x30)   ||
-		(KFD_GC_VERSION(node) == IP_VERSION(9, 4, 2)
-			&& kfd->mec2_fw_version >= 0x28) ||
-		(KFD_GC_VERSION(node) == IP_VERSION(9, 4, 3)) ||
-		(KFD_GC_VERSION(node) >= IP_VERSION(10, 3, 0)
-			&& KFD_GC_VERSION(node) < IP_VERSION(11, 0, 0)
-			&& kfd->mec2_fw_version >= 0x6b) ||
-		(KFD_GC_VERSION(node) >= IP_VERSION(11, 0, 0)
-			&& KFD_GC_VERSION(node) < IP_VERSION(12, 0, 0)
-			&& mes_rev >= 68))))
-		ret = amdgpu_amdkfd_alloc_gws(node->adev,
-				node->adev->gds.gws_size, &node->gws);
-
-	return ret;
-}
-
 static void kfd_smi_init(struct kfd_node *dev)
 {
 	INIT_LIST_HEAD(&dev->smi_clients);
@@ -539,12 +193,6 @@ static int kfd_init_node(struct kfd_node *node)
 		goto device_queue_manager_error;
 	}
 
-	if (kfd_gws_init(node)) {
-		dev_err(kfd_device, "Could not allocate %d gws\n",
-			node->adev->gds.gws_size);
-		goto gws_error;
-	}
-
 	if (kfd_resume(node))
 		goto kfd_resume_error;
 
@@ -559,7 +207,6 @@ static int kfd_init_node(struct kfd_node *node)
 
 kfd_topology_add_device_error:
 kfd_resume_error:
-gws_error:
 	device_queue_manager_uninit(node->dqm);
 device_queue_manager_error:
 	kfd_interrupt_exit(node);
@@ -589,41 +236,6 @@ static void kfd_cleanup_nodes(struct kfd_dev *kfd, unsigned int num_nodes)
 	}
 }
 
-static void kfd_setup_interrupt_bitmap(struct kfd_node *node,
-				       unsigned int kfd_node_idx)
-{
-	struct amdgpu_device *adev = node->adev;
-	uint32_t xcc_mask = node->xcc_mask;
-	uint32_t xcc, mapped_xcc;
-	/*
-	 * Interrupt bitmap is setup for processing interrupts from
-	 * different XCDs and AIDs.
-	 * Interrupt bitmap is defined as follows:
-	 * 1. Bits 0-15 - correspond to the NodeId field.
-	 *    Each bit corresponds to NodeId number. For example, if
-	 *    a KFD node has interrupt bitmap set to 0x7, then this
-	 *    KFD node will process interrupts with NodeId = 0, 1 and 2
-	 *    in the IH cookie.
-	 * 2. Bits 16-31 - unused.
-	 *
-	 * Please note that the kfd_node_idx argument passed to this
-	 * function is not related to NodeId field received in the
-	 * IH cookie.
-	 *
-	 * In CPX mode, a KFD node will process an interrupt if:
-	 * - the Node Id matches the corresponding bit set in
-	 *   Bits 0-15.
-	 * - AND VMID reported in the interrupt lies within the
-	 *   VMID range of the node.
-	 */
-	for_each_inst(xcc, xcc_mask) {
-		mapped_xcc = GET_INST(GC, xcc);
-		node->interrupt_bitmap |= (mapped_xcc % 2 ? 5 : 3) << (4 * (mapped_xcc / 2));
-	}
-	dev_info(kfd_device, "Node: %d, interrupt_bitmap: %x\n", kfd_node_idx,
-							node->interrupt_bitmap);
-}
-
 bool kgd2kfd_device_init(struct kfd_dev *kfd,
 			 const struct kgd2kfd_shared_resources *gpu_resources)
 {
@@ -631,8 +243,6 @@ bool kgd2kfd_device_init(struct kfd_dev *kfd,
 	struct kfd_node *node;
 	uint32_t first_vmid_kfd, last_vmid_kfd, vmid_num_kfd;
 	unsigned int max_proc_per_quantum;
-	int partition_mode;
-	int xcp_idx;
 
 	kfd->mec_fw_version = amdgpu_amdkfd_get_fw_version(kfd->adev,
 			KGD_ENGINE_MEC1);
@@ -642,12 +252,11 @@ bool kgd2kfd_device_init(struct kfd_dev *kfd,
 			KGD_ENGINE_SDMA1);
 	kfd->shared_resources = *gpu_resources;
 
-	kfd->num_nodes = amdgpu_xcp_get_num_xcp(kfd->adev->xcp_mgr);
+	kfd->num_nodes = 1;
 
 	if (kfd->num_nodes == 0) {
 		dev_err(kfd_device,
-			"KFD num nodes cannot be 0, num_xcc_in_node: %d\n",
-			kfd->adev->gfx.num_xcc_per_xcp);
+			"KFD num nodes cannot be 0\n");
 		goto out;
 	}
 
@@ -671,25 +280,6 @@ bool kgd2kfd_device_init(struct kfd_dev *kfd,
 	first_vmid_kfd = ffs(gpu_resources->compute_vmid_bitmap)-1;
 	last_vmid_kfd = fls(gpu_resources->compute_vmid_bitmap)-1;
 	vmid_num_kfd = last_vmid_kfd - first_vmid_kfd + 1;
-
-	/* For GFX9.4.3, we need special handling for VMIDs depending on
-	 * partition mode.
-	 * In CPX mode, the VMID range needs to be shared between XCDs.
-	 * Additionally, there are 13 VMIDs (3-15) available for KFD. To
-	 * divide them equally, we change starting VMID to 4 and not use
-	 * VMID 3.
-	 * If the VMID range changes for GFX9.4.3, then this code MUST be
-	 * revisited.
-	 */
-	if (kfd->adev->xcp_mgr) {
-		partition_mode = amdgpu_xcp_query_partition_mode(kfd->adev->xcp_mgr,
-								 AMDGPU_XCP_FL_LOCKED);
-		if (partition_mode == AMDGPU_CPX_PARTITION_MODE &&
-		    kfd->num_nodes != 1) {
-			vmid_num_kfd /= 2;
-			first_vmid_kfd = last_vmid_kfd + 1 - vmid_num_kfd*2;
-		}
-	}
 
 	/* Verify module parameters regarding mapped process number*/
 	if (hws_max_conc_proc >= 0)
@@ -740,18 +330,7 @@ bool kgd2kfd_device_init(struct kfd_dev *kfd,
 		goto kfd_doorbell_error;
 	}
 
-	if (amdgpu_use_xgmi_p2p)
-		kfd->hive_id = kfd->adev->gmc.xgmi.hive_id;
-
-	/*
-	 * For GFX9.4.3, the KFD abstracts all partitions within a socket as
-	 * xGMI connected in the topology so assign a unique hive id per
-	 * device based on the pci device location if device is in PCIe mode.
-	 */
-	if (!kfd->hive_id && (KFD_GC_VERSION(kfd) == IP_VERSION(9, 4, 3)) && kfd->num_nodes > 1)
-		kfd->hive_id = pci_dev_id(kfd->adev->pdev);
-
-	kfd->noretry = kfd->adev->gmc.noretry;
+	kfd->noretry = 0;
 
 	kfd_cwsr_init(kfd);
 
@@ -759,7 +338,7 @@ bool kgd2kfd_device_init(struct kfd_dev *kfd,
 				kfd->num_nodes);
 
 	/* Allocate the KFD nodes */
-	for (i = 0, xcp_idx = 0; i < kfd->num_nodes; i++) {
+	for (i = 0; i < kfd->num_nodes; i++) {
 		node = kzalloc(sizeof(struct kfd_node), GFP_KERNEL);
 		if (!node)
 			goto node_alloc_error;
@@ -769,53 +348,15 @@ bool kgd2kfd_device_init(struct kfd_dev *kfd,
 		node->kfd = kfd;
 		node->kfd2kgd = kfd->kfd2kgd;
 		node->vm_info.vmid_num_kfd = vmid_num_kfd;
-		node->xcp = amdgpu_get_next_xcp(kfd->adev->xcp_mgr, &xcp_idx);
-		/* TODO : Check if error handling is needed */
-		if (node->xcp) {
-			amdgpu_xcp_get_inst_details(node->xcp, AMDGPU_XCP_GFX,
-						    &node->xcc_mask);
-			++xcp_idx;
-		} else {
-			node->xcc_mask =
-				(1U << NUM_XCC(kfd->adev->gfx.xcc_mask)) - 1;
-		}
-
-		if (node->xcp) {
-			dev_info(kfd_device, "KFD node %d partition %d size %lldM\n",
-				node->node_id, node->xcp->mem_id,
-				KFD_XCP_MEMORY_SIZE(node->adev, node->node_id) >> 20);
-		}
-
-		if (KFD_GC_VERSION(kfd) == IP_VERSION(9, 4, 3) &&
-		    partition_mode == AMDGPU_CPX_PARTITION_MODE &&
-		    kfd->num_nodes != 1) {
-			/* For GFX9.4.3 and CPX mode, first XCD gets VMID range
-			 * 4-9 and second XCD gets VMID range 10-15.
-			 */
-
-			node->vm_info.first_vmid_kfd = (i%2 == 0) ?
-						first_vmid_kfd :
-						first_vmid_kfd+vmid_num_kfd;
-			node->vm_info.last_vmid_kfd = (i%2 == 0) ?
-						last_vmid_kfd-vmid_num_kfd :
-						last_vmid_kfd;
-			node->compute_vmid_bitmap =
-				((0x1 << (node->vm_info.last_vmid_kfd + 1)) - 1) -
-				((0x1 << (node->vm_info.first_vmid_kfd)) - 1);
-		} else {
-			node->vm_info.first_vmid_kfd = first_vmid_kfd;
-			node->vm_info.last_vmid_kfd = last_vmid_kfd;
-			node->compute_vmid_bitmap =
-				gpu_resources->compute_vmid_bitmap;
-		}
+		node->vm_info.first_vmid_kfd = first_vmid_kfd;
+		node->vm_info.last_vmid_kfd = last_vmid_kfd;
+		node->compute_vmid_bitmap =
+			gpu_resources->compute_vmid_bitmap;
 		node->max_proc_per_quantum = max_proc_per_quantum;
 		atomic_set(&node->sram_ecc_flag, 0);
 
 		amdgpu_amdkfd_get_local_mem_info(kfd->adev,
-					&node->local_mem_info, node->xcp);
-
-		if (KFD_GC_VERSION(kfd) == IP_VERSION(9, 4, 3))
-			kfd_setup_interrupt_bitmap(node, i);
+					&node->local_mem_info);
 
 		/* Initialize the KFD node */
 		if (kfd_init_node(node)) {
@@ -1334,37 +875,11 @@ void kfd_dec_compute_active(struct kfd_node *node)
 	WARN_ONCE(count < 0, "Compute profile ref. count error");
 }
 
-void kgd2kfd_smi_event_throttle(struct kfd_dev *kfd, uint64_t throttle_bitmask)
-{
-	/*
-	 * TODO: For now, raise the throttling event only on first node.
-	 * This will need to change after we are able to determine
-	 * which node raised the throttling event.
-	 */
-	if (kfd && kfd->init_complete)
-		kfd_smi_event_update_thermal_throttling(kfd->nodes[0],
-							throttle_bitmask);
-}
-
-/* kfd_get_num_sdma_engines returns the number of PCIe optimized SDMA and
- * kfd_get_num_xgmi_sdma_engines returns the number of XGMI SDMA.
- * When the device has more than two engines, we reserve two for PCIe to enable
- * full-duplex and the rest are used as XGMI.
+/* kfd_get_num_sdma_engines returns the number of PCIe optimized SDMA.
  */
 unsigned int kfd_get_num_sdma_engines(struct kfd_node *node)
 {
-	/* If XGMI is not supported, all SDMA engines are PCIe */
-	if (!node->adev->gmc.xgmi.supported)
-		return node->adev->sdma.num_instances/(int)node->kfd->num_nodes;
-
-	return min(node->adev->sdma.num_instances/(int)node->kfd->num_nodes, 2);
-}
-
-unsigned int kfd_get_num_xgmi_sdma_engines(struct kfd_node *node)
-{
-	/* After reserved for PCIe, the rest of engines are XGMI */
-	return node->adev->sdma.num_instances/(int)node->kfd->num_nodes -
-		kfd_get_num_sdma_engines(node);
+	return node->adev->xdma.num_instances/(int)node->kfd->num_nodes;
 }
 
 int kgd2kfd_check_and_lock_kfd(void)

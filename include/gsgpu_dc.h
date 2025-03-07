@@ -2,6 +2,7 @@
 #define __DC_INTERFACE_H__
 
 #include "gsgpu_dc_irq.h"
+#include "gsgpu_dc_i2c.h"
 
 #define DC_VER "1.0"
 #define DC_DVO_MAXLINK 2

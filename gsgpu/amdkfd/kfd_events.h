@@ -30,7 +30,6 @@
 #include <linux/list.h>
 #include <linux/wait.h>
 #include "kfd_priv.h"
-#include <uapi/linux/kfd_ioctl.h>
 
 /*
  * IDR supports non-negative integer IDs. Small IDs are used for

@@ -1196,73 +1196,17 @@ svm_range_get_pte_flags(struct kfd_node *node,
 	if (domain == SVM_RANGE_VRAM_DOMAIN)
 		bo_node = prange->svm_bo->node;
 
-	switch (node->adev->ip_versions[GC_HWIP][0]) {
-	case IP_VERSION(9, 4, 1):
-		if (domain == SVM_RANGE_VRAM_DOMAIN) {
-			if (bo_node == node) {
-				mapping_flags |= coherent ?
-					AMDGPU_VM_MTYPE_CC : AMDGPU_VM_MTYPE_RW;
-			} else {
-				mapping_flags |= coherent ?
-					AMDGPU_VM_MTYPE_UC : AMDGPU_VM_MTYPE_NC;
-				if (svm_nodes_in_same_hive(node, bo_node))
-					snoop = true;
-			}
+	if (domain == SVM_RANGE_VRAM_DOMAIN) {
+		if (bo_node == node) {
+			mapping_flags |= coherent ?
+				AMDGPU_VM_MTYPE_CC : AMDGPU_VM_MTYPE_RW;
 		} else {
 			mapping_flags |= coherent ?
 				AMDGPU_VM_MTYPE_UC : AMDGPU_VM_MTYPE_NC;
+			if (svm_nodes_in_same_hive(node, bo_node))
+				snoop = true;
 		}
-		break;
-	case IP_VERSION(9, 4, 2):
-		if (domain == SVM_RANGE_VRAM_DOMAIN) {
-			if (bo_node == node) {
-				mapping_flags |= coherent ?
-					AMDGPU_VM_MTYPE_CC : AMDGPU_VM_MTYPE_RW;
-				if (node->adev->gmc.xgmi.connected_to_cpu)
-					snoop = true;
-			} else {
-				mapping_flags |= coherent ?
-					AMDGPU_VM_MTYPE_UC : AMDGPU_VM_MTYPE_NC;
-				if (svm_nodes_in_same_hive(node, bo_node))
-					snoop = true;
-			}
-		} else {
-			mapping_flags |= coherent ?
-				AMDGPU_VM_MTYPE_UC : AMDGPU_VM_MTYPE_NC;
-		}
-		break;
-	case IP_VERSION(9, 4, 3):
-		mtype_local = amdgpu_mtype_local == 1 ? AMDGPU_VM_MTYPE_NC :
-			     (amdgpu_mtype_local == 2 ? AMDGPU_VM_MTYPE_CC : AMDGPU_VM_MTYPE_RW);
-		snoop = true;
-		if (uncached) {
-			mapping_flags |= AMDGPU_VM_MTYPE_UC;
-		} else if (domain == SVM_RANGE_VRAM_DOMAIN) {
-			/* local HBM region close to partition */
-			if (bo_node->adev == node->adev &&
-			    (!bo_node->xcp || !node->xcp || bo_node->xcp->mem_id == node->xcp->mem_id))
-				mapping_flags |= mtype_local;
-			/* local HBM region far from partition or remote XGMI GPU */
-			else if (svm_nodes_in_same_hive(bo_node, node))
-				mapping_flags |= AMDGPU_VM_MTYPE_NC;
-			/* PCIe P2P */
-			else
-				mapping_flags |= AMDGPU_VM_MTYPE_UC;
-		/* system memory accessed by the APU */
-		} else if (node->adev->flags & AMD_IS_APU) {
-			/* On NUMA systems, locality is determined per-page
-			 * in amdgpu_gmc_override_vm_pte_flags
-			 */
-			if (num_possible_nodes() <= 1)
-				mapping_flags |= mtype_local;
-			else
-				mapping_flags |= AMDGPU_VM_MTYPE_NC;
-		/* system memory accessed by the dGPU */
-		} else {
-			mapping_flags |= AMDGPU_VM_MTYPE_UC;
-		}
-		break;
-	default:
+	} else {
 		mapping_flags |= coherent ?
 			AMDGPU_VM_MTYPE_UC : AMDGPU_VM_MTYPE_NC;
 	}
@@ -1986,7 +1930,7 @@ static struct svm_range *svm_range_clone(struct svm_range *old)
 	return new;
 }
 
-void svm_range_set_max_pages(struct amdgpu_device *adev)
+void svm_range_set_max_pages(struct gsgpu_device *adev)
 {
 	uint64_t max_pages;
 	uint64_t pages, _pages;
@@ -2577,75 +2521,6 @@ svm_range_from_addr(struct svm_range_list *svms, unsigned long addr,
 	return NULL;
 }
 
-/* svm_range_best_restore_location - decide the best fault restore location
- * @prange: svm range structure
- * @adev: the GPU on which vm fault happened
- *
- * This is only called when xnack is on, to decide the best location to restore
- * the range mapping after GPU vm fault. Caller uses the best location to do
- * migration if actual loc is not best location, then update GPU page table
- * mapping to the best location.
- *
- * If the preferred loc is accessible by faulting GPU, use preferred loc.
- * If vm fault gpu idx is on range ACCESSIBLE bitmap, best_loc is vm fault gpu
- * If vm fault gpu idx is on range ACCESSIBLE_IN_PLACE bitmap, then
- *    if range actual loc is cpu, best_loc is cpu
- *    if vm fault gpu is on xgmi same hive of range actual loc gpu, best_loc is
- *    range actual loc.
- * Otherwise, GPU no access, best_loc is -1.
- *
- * Return:
- * -1 means vm fault GPU no access
- * 0 for CPU or GPU id
- */
-static int32_t
-svm_range_best_restore_location(struct svm_range *prange,
-				struct kfd_node *node,
-				int32_t *gpuidx)
-{
-	struct kfd_node *bo_node, *preferred_node;
-	struct kfd_process *p;
-	uint32_t gpuid;
-	int r;
-
-	p = container_of(prange->svms, struct kfd_process, svms);
-
-	r = kfd_process_gpuid_from_node(p, node, &gpuid, gpuidx);
-	if (r < 0) {
-		pr_debug("failed to get gpuid from kgd\n");
-		return -1;
-	}
-
-	if (node->adev->gmc.is_app_apu)
-		return 0;
-
-	if (prange->preferred_loc == gpuid ||
-	    prange->preferred_loc == KFD_IOCTL_SVM_LOCATION_SYSMEM) {
-		return prange->preferred_loc;
-	} else if (prange->preferred_loc != KFD_IOCTL_SVM_LOCATION_UNDEFINED) {
-		preferred_node = svm_range_get_node_by_id(prange, prange->preferred_loc);
-		if (preferred_node && svm_nodes_in_same_hive(node, preferred_node))
-			return prange->preferred_loc;
-		/* fall through */
-	}
-
-	if (test_bit(*gpuidx, prange->bitmap_access))
-		return gpuid;
-
-	if (test_bit(*gpuidx, prange->bitmap_aip)) {
-		if (!prange->actual_loc)
-			return 0;
-
-		bo_node = svm_range_get_node_by_id(prange, prange->actual_loc);
-		if (bo_node && svm_nodes_in_same_hive(node, bo_node))
-			return prange->actual_loc;
-		else
-			return 0;
-	}
-
-	return -1;
-}
-
 static int
 svm_range_get_range_boundaries(struct kfd_process *p, int64_t addr,
 			       unsigned long *start, unsigned long *last,
@@ -3003,18 +2878,6 @@ retry_write_locked:
 		r = -EPERM;
 		goto out_unlock_range;
 	}
-
-	best_loc = svm_range_best_restore_location(prange, node, &gpuidx);
-	if (best_loc == -1) {
-		pr_debug("svms %p failed get best restore loc [0x%lx 0x%lx]\n",
-			 svms, prange->start, prange->last);
-		r = -EACCES;
-		goto out_unlock_range;
-	}
-
-	pr_debug("svms %p [0x%lx 0x%lx] best restore 0x%x, actual loc 0x%x\n",
-		 svms, prange->start, prange->last, best_loc,
-		 prange->actual_loc);
 
 	kfd_smi_event_page_fault_start(node, p->lead_thread->pid, addr,
 				       write_fault, timestamp);

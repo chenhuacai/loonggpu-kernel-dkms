@@ -122,6 +122,8 @@ bool gsgpu_ttm_tt_userptr_needs_pages(struct ttm_tt *ttm);
 bool gsgpu_ttm_tt_is_readonly(struct ttm_tt *ttm);
 uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
 				 lg_ttm_mem_t *mem);
+int amdgpu_ttm_tt_get_userptr(const struct ttm_buffer_object *tbo,
+		uint64_t *user_addr);
 int gsgpu_vram_mgr_init(lg_ttm_manager_t *man, unsigned long p_size);
 int gsgpu_gtt_mgr_init(lg_ttm_manager_t *man, unsigned long p_size);
 int gsgpu_vram_mgr_fini(lg_ttm_manager_t *man);

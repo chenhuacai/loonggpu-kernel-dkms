@@ -3,7 +3,6 @@
 
 #include <linux/irqdomain.h>
 #include "gsgpu_ih.h"
-#include "gsgpu_dc_i2c.h"
 
 #define GSGPU_MAX_IRQ_SRC_ID	0x100
 #define GSGPU_MAX_IRQ_CLIENT_ID	0x100

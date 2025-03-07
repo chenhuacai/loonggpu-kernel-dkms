@@ -90,65 +90,6 @@ void kfd_process_dequeue_from_device(struct kfd_process_device *pdd)
 	pdd->already_dequeued = true;
 }
 
-int pqm_set_gws(struct process_queue_manager *pqm, unsigned int qid,
-			void *gws)
-{
-	struct kfd_node *dev = NULL;
-	struct process_queue_node *pqn;
-	struct kfd_process_device *pdd;
-	struct kgd_mem *mem = NULL;
-	int ret;
-
-	pqn = get_queue_by_qid(pqm, qid);
-	if (!pqn) {
-		pr_err("Queue id does not match any known queue\n");
-		return -EINVAL;
-	}
-
-	if (pqn->q)
-		dev = pqn->q->device;
-	if (WARN_ON(!dev))
-		return -ENODEV;
-
-	pdd = kfd_get_process_device_data(dev, pqm->process);
-	if (!pdd) {
-		pr_err("Process device data doesn't exist\n");
-		return -EINVAL;
-	}
-
-	/* Only allow one queue per process can have GWS assigned */
-	if (gws && pdd->qpd.num_gws)
-		return -EBUSY;
-
-	if (!gws && pdd->qpd.num_gws == 0)
-		return -EINVAL;
-
-	if (KFD_GC_VERSION(dev) != IP_VERSION(9, 4, 3) && !dev->kfd->shared_resources.enable_mes) {
-		if (gws)
-			ret = amdgpu_amdkfd_add_gws_to_process(pdd->process->kgd_process_info,
-				gws, &mem);
-		else
-			ret = amdgpu_amdkfd_remove_gws_from_process(pdd->process->kgd_process_info,
-				pqn->q->gws);
-		if (unlikely(ret))
-			return ret;
-		pqn->q->gws = mem;
-	} else {
-		/*
-		 * Intentionally set GWS to a non-NULL value
-		 * for devices that do not use GWS for global wave
-		 * synchronization but require the formality
-		 * of setting GWS for cooperative groups.
-		 */
-		pqn->q->gws = gws ? ERR_PTR(-ENOMEM) : NULL;
-	}
-
-	pdd->qpd.num_gws = gws ? dev->adev->gds.gws_size : 0;
-
-	return pqn->q->device->dqm->ops.update_queue(pqn->q->device->dqm,
-							pqn->q, NULL);
-}
-
 void kfd_process_dequeue_from_all_devices(struct kfd_process *p)
 {
 	int i;
@@ -174,11 +115,6 @@ void pqm_uninit(struct process_queue_manager *pqm)
 	struct process_queue_node *pqn, *next;
 
 	list_for_each_entry_safe(pqn, next, &pqm->queues, process_queue_list) {
-		if (pqn->q && pqn->q->gws &&
-		    KFD_GC_VERSION(pqn->q->device) != IP_VERSION(9, 4, 3) &&
-		    !pqn->q->device->kfd->shared_resources.enable_mes)
-			amdgpu_amdkfd_remove_gws_from_process(pqm->process->kgd_process_info,
-				pqn->q->gws);
 		kfd_procfs_del_queue(pqn->q);
 		uninit_queue(pqn->q);
 		list_del(&pqn->process_queue_list);
@@ -192,13 +128,12 @@ void pqm_uninit(struct process_queue_manager *pqm)
 static int init_user_queue(struct process_queue_manager *pqm,
 				struct kfd_node *dev, struct queue **q,
 				struct queue_properties *q_properties,
-				struct file *f, struct amdgpu_bo *wptr_bo,
+				struct file *f, struct gsgpu_bo *wptr_bo,
 				unsigned int qid)
 {
 	int retval;
 
 	/* Doorbell initialized in user space*/
-	q_properties->doorbell_ptr = NULL;
 	q_properties->exception_status = KFD_EC_MASK(EC_QUEUE_NEW);
 
 	/* let DQM handle it*/
@@ -212,28 +147,8 @@ static int init_user_queue(struct process_queue_manager *pqm,
 	(*q)->device = dev;
 	(*q)->process = pqm->process;
 
-	if (dev->kfd->shared_resources.enable_mes) {
-		retval = amdgpu_amdkfd_alloc_gtt_mem(dev->adev,
-						AMDGPU_MES_GANG_CTX_SIZE,
-						&(*q)->gang_ctx_bo,
-						&(*q)->gang_ctx_gpu_addr,
-						&(*q)->gang_ctx_cpu_ptr,
-						false);
-		if (retval) {
-			pr_err("failed to allocate gang context bo\n");
-			goto cleanup;
-		}
-		memset((*q)->gang_ctx_cpu_ptr, 0, AMDGPU_MES_GANG_CTX_SIZE);
-		(*q)->wptr_bo = wptr_bo;
-	}
-
 	pr_debug("PQM After init queue");
 	return 0;
-
-cleanup:
-	uninit_queue(*q);
-	*q = NULL;
-	return retval;
 }
 
 int pqm_create_queue(struct process_queue_manager *pqm,
@@ -241,11 +156,10 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    struct file *f,
 			    struct queue_properties *properties,
 			    unsigned int *qid,
-			    struct amdgpu_bo *wptr_bo,
+			    struct gsgpu_bo *wptr_bo,
 			    const struct kfd_criu_queue_priv_data *q_data,
 			    const void *restore_mqd,
-			    const void *restore_ctl_stack,
-			    uint32_t *p_doorbell_offset_in_process)
+			    const void *restore_ctl_stack)
 {
 	int retval;
 	struct kfd_process_device *pdd;
@@ -368,21 +282,6 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 		goto err_create_queue;
 	}
 
-	if (q && p_doorbell_offset_in_process) {
-		/* Return the doorbell offset within the doorbell page
-		 * to the caller so it can be passed up to user mode
-		 * (in bytes).
-		 * relative doorbell index = Absolute doorbell index -
-		 * absolute index of first doorbell in the page.
-		 */
-		uint32_t first_db_index = amdgpu_doorbell_index_on_bar(pdd->dev->adev,
-								       pdd->qpd.proc_doorbells,
-								       0);
-
-		*p_doorbell_offset_in_process = (q->properties.doorbell_off
-						- first_db_index) * sizeof(uint32_t);
-	}
-
 	pr_debug("PQM After DQM create queue\n");
 
 	list_add(&pqn->process_queue_list, &pqm->queues);
@@ -460,15 +359,6 @@ int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid)
 				goto err_destroy_queue;
 		}
 
-		if (pqn->q->gws) {
-			if (KFD_GC_VERSION(pqn->q->device) != IP_VERSION(9, 4, 3) &&
-			    !dev->kfd->shared_resources.enable_mes)
-				amdgpu_amdkfd_remove_gws_from_process(
-						pqm->process->kgd_process_info,
-						pqn->q->gws);
-			pdd->qpd.num_gws = 0;
-		}
-
 		if (dev->kfd->shared_resources.enable_mes) {
 			amdgpu_amdkfd_free_gtt_mem(dev->adev,
 						   pqn->q->gang_ctx_bo);
@@ -507,7 +397,6 @@ int pqm_update_queue_properties(struct process_queue_manager *pqm,
 	pqn->q->properties.queue_size = p->queue_size;
 	pqn->q->properties.queue_percent = p->queue_percent;
 	pqn->q->properties.priority = p->priority;
-	pqn->q->properties.pm4_target_xcc = p->pm4_target_xcc;
 
 	retval = pqn->q->device->dqm->ops.update_queue(pqn->q->device->dqm,
 							pqn->q, NULL);
@@ -742,7 +631,6 @@ static int criu_checkpoint_queue(struct kfd_process_device *pdd,
 	q_data->q_percent = q->properties.queue_percent;
 	q_data->read_ptr_addr = (uint64_t)q->properties.read_ptr;
 	q_data->write_ptr_addr = (uint64_t)q->properties.write_ptr;
-	q_data->doorbell_id = q->doorbell_id;
 
 	q_data->sdma_id = q->sdma_id;
 
@@ -757,7 +645,6 @@ static int criu_checkpoint_queue(struct kfd_process_device *pdd,
 	q_data->ctx_save_restore_area_size =
 		q->properties.ctx_save_restore_area_size;
 
-	q_data->gws = !!q->gws;
 
 	ret = pqm_checkpoint_mqd(&pdd->process->pqm, q->properties.queue_id, mqd, ctl_stack);
 	if (ret) {
@@ -945,15 +832,11 @@ int kfd_criu_restore_queue(struct kfd_process *p,
 
 	print_queue_properties(&qp);
 
-	ret = pqm_create_queue(&p->pqm, pdd->dev, NULL, &qp, &queue_id, NULL, q_data, mqd, ctl_stack,
-				NULL);
+	ret = pqm_create_queue(&p->pqm, pdd->dev, NULL, &qp, &queue_id, NULL, q_data, mqd, ctl_stack);
 	if (ret) {
 		pr_err("Failed to create new queue err:%d\n", ret);
 		goto exit;
 	}
-
-	if (q_data->gws)
-		ret = pqm_set_gws(&p->pqm, q_data->q_id, pdd->dev->gws);
 
 exit:
 	if (ret)
@@ -999,8 +882,7 @@ int pqm_debugfs_mqds(struct seq_file *m, void *data)
 	struct queue *q;
 	enum KFD_MQD_TYPE mqd_type;
 	struct mqd_manager *mqd_mgr;
-	int r = 0, xcc, num_xccs = 1;
-	void *mqd;
+	int r = 0;
 	uint64_t size = 0;
 
 	list_for_each_entry(pqn, &pqm->queues, process_queue_list) {
@@ -1017,7 +899,6 @@ int pqm_debugfs_mqds(struct seq_file *m, void *data)
 				seq_printf(m, "  Compute queue on device %x\n",
 					   q->device->id);
 				mqd_type = KFD_MQD_TYPE_CP;
-				num_xccs = NUM_XCC(q->device->xcc_mask);
 				break;
 			default:
 				seq_printf(m,
@@ -1047,13 +928,6 @@ int pqm_debugfs_mqds(struct seq_file *m, void *data)
 			seq_printf(m,
 		"  Weird: Queue node with neither kernel nor user queue\n");
 			continue;
-		}
-
-		for (xcc = 0; xcc < num_xccs; xcc++) {
-			mqd = q->mqd + size * xcc;
-			r = mqd_mgr->debugfs_show_mqd(m, mqd);
-			if (r != 0)
-				break;
 		}
 	}
 

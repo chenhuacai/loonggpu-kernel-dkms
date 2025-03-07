@@ -27,7 +27,6 @@
 #include "kfd_pm4_headers_ai.h"
 #include "kfd_pm4_headers_aldebaran.h"
 #include "kfd_pm4_opcodes.h"
-#include "gc/gc_10_1_0_sh_mask.h"
 
 static int pm_map_process_v9(struct packet_manager *pm,
 		uint32_t *buffer, struct qcm_process_device *qpd)
@@ -62,12 +61,6 @@ static int pm_map_process_v9(struct packet_manager *pm,
 	packet->sh_mem_bases = qpd->sh_mem_bases;
 	if (qpd->tba_addr) {
 		packet->sq_shader_tba_lo = lower_32_bits(qpd->tba_addr >> 8);
-		/* On GFX9, unlike GFX10, bit TRAP_EN of SQ_SHADER_TBA_HI is
-		 * not defined, so setting it won't do any harm.
-		 */
-		packet->sq_shader_tba_hi = upper_32_bits(qpd->tba_addr >> 8)
-				| 1 << SQ_SHADER_TBA_HI__TRAP_EN__SHIFT;
-
 		packet->sq_shader_tma_lo = lower_32_bits(qpd->tma_addr >> 8);
 		packet->sq_shader_tma_hi = upper_32_bits(qpd->tma_addr >> 8);
 	}
@@ -205,7 +198,7 @@ static int pm_set_resources_v9(struct packet_manager *pm, uint32_t *buffer,
 
 static inline bool pm_use_ext_eng(struct kfd_dev *dev)
 {
-	return dev->adev->ip_versions[SDMA0_HWIP][0] >= IP_VERSION(5, 2, 0);
+	return 0;
 }
 
 static int pm_map_queues_v9(struct packet_manager *pm, uint32_t *buffer,

@@ -673,6 +673,19 @@ memcpy:
 	return 0;
 }
 
+int amdgpu_ttm_tt_get_userptr(const struct ttm_buffer_object *tbo,
+		uint64_t *user_addr)
+{
+	struct gsgpu_ttm_tt *gtt;
+
+	if (!tbo->ttm)
+		return -EINVAL;
+
+	gtt = (void *)tbo->ttm;
+	*user_addr = gtt->userptr;
+	return 0;
+}
+
 /**
  * gsgpu_ttm_io_mem_reserve - Reserve a block of memory during a fault
  *

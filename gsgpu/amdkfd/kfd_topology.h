@@ -26,7 +26,7 @@
 
 #include <linux/types.h>
 #include <linux/list.h>
-#include <linux/kfd_sysfs.h>
+#include "kfd_sysfs.h"
 #include "kfd_crat.h"
 
 #define KFD_TOPOLOGY_PUBLIC_NAME_SIZE 32

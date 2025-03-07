@@ -19,51 +19,35 @@
 # ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 # OTHER DEALINGS IN THE SOFTWARE.
 #
-#
-# Makefile for Heterogenous System Architecture support for AMD GPU devices
-#
 
-AMDKFD_FILES	:= $(AMDKFD_PATH)/kfd_module.o \
-		$(AMDKFD_PATH)/kfd_device.o \
-		$(AMDKFD_PATH)/kfd_chardev.o \
-		$(AMDKFD_PATH)/kfd_topology.o \
-		$(AMDKFD_PATH)/kfd_pasid.o \
-		$(AMDKFD_PATH)/kfd_doorbell.o \
-		$(AMDKFD_PATH)/kfd_flat_memory.o \
-		$(AMDKFD_PATH)/kfd_process.o \
-		$(AMDKFD_PATH)/kfd_queue.o \
-		$(AMDKFD_PATH)/kfd_mqd_manager.o \
-		$(AMDKFD_PATH)/kfd_mqd_manager_cik.o \
-		$(AMDKFD_PATH)/kfd_mqd_manager_vi.o \
-		$(AMDKFD_PATH)/kfd_mqd_manager_v9.o \
-		$(AMDKFD_PATH)/kfd_mqd_manager_v10.o \
-		$(AMDKFD_PATH)/kfd_mqd_manager_v11.o \
-		$(AMDKFD_PATH)/kfd_kernel_queue.o \
-		$(AMDKFD_PATH)/kfd_packet_manager.o \
-		$(AMDKFD_PATH)/kfd_packet_manager_vi.o \
-		$(AMDKFD_PATH)/kfd_packet_manager_v9.o \
-		$(AMDKFD_PATH)/kfd_process_queue_manager.o \
-		$(AMDKFD_PATH)/kfd_device_queue_manager.o \
-		$(AMDKFD_PATH)/kfd_device_queue_manager_cik.o \
-		$(AMDKFD_PATH)/kfd_device_queue_manager_vi.o \
-		$(AMDKFD_PATH)/kfd_device_queue_manager_v9.o \
-		$(AMDKFD_PATH)/kfd_device_queue_manager_v10.o \
-		$(AMDKFD_PATH)/kfd_device_queue_manager_v11.o \
-		$(AMDKFD_PATH)/kfd_interrupt.o \
-		$(AMDKFD_PATH)/kfd_events.o \
-		$(AMDKFD_PATH)/cik_event_interrupt.o \
-		$(AMDKFD_PATH)/kfd_int_process_v9.o \
-		$(AMDKFD_PATH)/kfd_int_process_v10.o \
-		$(AMDKFD_PATH)/kfd_int_process_v11.o \
-		$(AMDKFD_PATH)/kfd_smi_events.o \
-		$(AMDKFD_PATH)/kfd_crat.o \
-		$(AMDKFD_PATH)/kfd_debug.o
+LOONGKCD_FILES	:= $(LOONGKCD_PATH)/kfd_module.o \
+		$(LOONGKCD_PATH)/kfd_device.o \
+		$(LOONGKCD_PATH)/kfd_chardev.o \
+		$(LOONGKCD_PATH)/kfd_topology.o \
+		$(LOONGKCD_PATH)/kfd_pasid.o \
+		$(LOONGKCD_PATH)/kfd_flat_memory.o \
+		$(LOONGKCD_PATH)/kfd_process.o \
+		$(LOONGKCD_PATH)/kfd_queue.o \
+		$(LOONGKCD_PATH)/kfd_mqd_manager.o \
+		$(LOONGKCD_PATH)/kfd_mqd_manager_lg200.o \
+		$(LOONGKCD_PATH)/kfd_kernel_queue.o \
+		$(LOONGKCD_PATH)/kfd_packet_manager.o \
+		$(LOONGKCD_PATH)/kfd_packet_manager_lg200.o \
+		$(LOONGKCD_PATH)/kfd_process_queue_manager.o \
+		$(LOONGKCD_PATH)/kfd_device_queue_manager.o \
+		$(LOONGKCD_PATH)/kfd_device_queue_manager_lg200.o \
+		$(LOONGKCD_PATH)/kfd_interrupt.o \
+		$(LOONGKCD_PATH)/kfd_events.o \
+		$(LOONGKCD_PATH)/lg200_event_interrupt.o \
+		$(LOONGKCD_PATH)/kfd_smi_events.o \
+		$(LOONGKCD_PATH)/kfd_crat.o \
+		$(LOONGKCD_PATH)/kfd_debug.o
 
 ifneq ($(CONFIG_DEBUG_FS),)
-AMDKFD_FILES += $(AMDKFD_PATH)/kfd_debugfs.o
+LOONGKCD_FILES += $(LOONGKCD_PATH)/kfd_debugfs.o
 endif
 
 ifneq ($(CONFIG_HSA_AMD_SVM),)
-AMDKFD_FILES += $(AMDKFD_PATH)/kfd_svm.o \
-		$(AMDKFD_PATH)/kfd_migrate.o
+LOONGKCD_FILES += $(LOONGKCD_PATH)/kfd_svm.o \
+		$(LOONGKCD_PATH)/kfd_migrate.o
 endif

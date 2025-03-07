@@ -76,9 +76,7 @@ int kfd_dbg_send_exception_to_runtime(struct kfd_process *p,
 
 static inline bool kfd_dbg_is_per_vmid_supported(struct kfd_node *dev)
 {
-	return (KFD_GC_VERSION(dev) == IP_VERSION(9, 4, 2) ||
-		KFD_GC_VERSION(dev) == IP_VERSION(9, 4, 3) ||
-		KFD_GC_VERSION(dev) >= IP_VERSION(11, 0, 0));
+	return false;
 }
 
 void debug_event_write_work_handler(struct work_struct *work);
@@ -97,43 +95,23 @@ void kfd_dbg_set_enabled_debug_exception_mask(struct kfd_process *target,
  */
 static inline bool kfd_dbg_is_rlc_restore_supported(struct kfd_node *dev)
 {
-	return !(KFD_GC_VERSION(dev) == IP_VERSION(10, 1, 10) ||
-		 KFD_GC_VERSION(dev) == IP_VERSION(10, 1, 1));
+	return false;
 }
 
 static inline bool kfd_dbg_has_cwsr_workaround(struct kfd_node *dev)
 {
-	return KFD_GC_VERSION(dev) >= IP_VERSION(11, 0, 0) &&
-	       KFD_GC_VERSION(dev) <= IP_VERSION(11, 0, 3);
+	return false;
 }
 
 static inline bool kfd_dbg_has_gws_support(struct kfd_node *dev)
 {
-	if ((KFD_GC_VERSION(dev) == IP_VERSION(9, 0, 1)
-			&& dev->kfd->mec2_fw_version < 0x81b6) ||
-		(KFD_GC_VERSION(dev) >= IP_VERSION(9, 1, 0)
-			&& KFD_GC_VERSION(dev) <= IP_VERSION(9, 2, 2)
-			&& dev->kfd->mec2_fw_version < 0x1b6) ||
-		(KFD_GC_VERSION(dev) == IP_VERSION(9, 4, 0)
-			&& dev->kfd->mec2_fw_version < 0x1b6) ||
-		(KFD_GC_VERSION(dev) == IP_VERSION(9, 4, 1)
-			&& dev->kfd->mec2_fw_version < 0x30) ||
-		(KFD_GC_VERSION(dev) >= IP_VERSION(11, 0, 0) &&
-			KFD_GC_VERSION(dev) < IP_VERSION(12, 0, 0)))
-		return false;
-
-	/* Assume debugging and cooperative launch supported otherwise. */
-	return true;
+	return false;
 }
 
 int kfd_dbg_set_mes_debug_mode(struct kfd_process_device *pdd, bool sq_trap_en);
 
 static inline bool kfd_dbg_has_ttmps_always_setup(struct kfd_node *dev)
 {
-	return (KFD_GC_VERSION(dev) < IP_VERSION(11, 0, 0) &&
-			KFD_GC_VERSION(dev) != IP_VERSION(9, 4, 2)) ||
-	       (KFD_GC_VERSION(dev) >= IP_VERSION(11, 0, 0) &&
-			KFD_GC_VERSION(dev) < IP_VERSION(12, 0, 0) &&
-			(dev->adev->mes.sched_version & AMDGPU_MES_VERSION_MASK) >= 70);
+	return false;
 }
 #endif

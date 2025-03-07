@@ -134,6 +134,8 @@ struct gsgpu_irq_src;
 struct gsgpu_fpriv;
 struct gsgpu_bo_va_mapping;
 
+extern const char *gsgpu_family_name[];
+
 enum gsgpu_chip {
 	dev_7a2000,
 	dev_2k2000
@@ -1203,6 +1205,9 @@ struct gsgpu_device {
 	bool clone_mode;
 	int cursor_crtc_id;
 	bool inited;
+
+	struct amdgpu_kfd_dev	kfd;
+	uint64_t	unique_id;
 };
 
 static inline struct gsgpu_device *drm_to_adev(struct drm_device *ddev)

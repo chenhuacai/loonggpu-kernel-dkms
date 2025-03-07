@@ -32,7 +32,8 @@
 #include <linux/mutex.h>
 #include <linux/sched/mm.h>
 #include <linux/hmm.h>
-#include "amdgpu.h"
+#include <linux/interval_tree.h>
+#include "gsgpu.h"
 #include "kfd_priv.h"
 
 #define SVM_RANGE_VRAM_DOMAIN (1UL << 0)
@@ -173,7 +174,7 @@ void svm_range_vram_node_free(struct svm_range *prange);
 int svm_range_split_by_granularity(struct kfd_process *p, struct mm_struct *mm,
 			       unsigned long addr, struct svm_range *parent,
 			       struct svm_range *prange);
-int svm_range_restore_pages(struct amdgpu_device *adev, unsigned int pasid,
+int svm_range_restore_pages(struct gsgpu_device *adev, unsigned int pasid,
 			    uint32_t vmid, uint32_t node_id, uint64_t addr,
 			    bool write_fault);
 int svm_range_schedule_evict_svm_bo(struct amdgpu_amdkfd_fence *fence);
@@ -206,7 +207,7 @@ void svm_range_list_lock_and_flush_work(struct svm_range_list *svms, struct mm_s
 
 void svm_range_bo_unref_async(struct svm_range_bo *svm_bo);
 
-void svm_range_set_max_pages(struct amdgpu_device *adev);
+void svm_range_set_max_pages(struct gsgpu_device *adev);
 int svm_range_switch_xnack_reserve_mem(struct kfd_process *p, bool xnack_enabled);
 
 #else
@@ -222,7 +223,7 @@ static inline void svm_range_list_fini(struct kfd_process *p)
 	/* empty */
 }
 
-static inline int svm_range_restore_pages(struct amdgpu_device *adev,
+static inline int svm_range_restore_pages(struct gsgpu_device *adev,
 					  unsigned int pasid,
 					  uint32_t client_id, uint32_t node_id,
 					  uint64_t addr, bool write_fault)
@@ -266,7 +267,7 @@ static inline int kfd_criu_resume_svm(struct kfd_process *p)
 	return 0;
 }
 
-static inline void svm_range_set_max_pages(struct amdgpu_device *adev)
+static inline void svm_range_set_max_pages(struct gsgpu_device *adev)
 {
 }
 

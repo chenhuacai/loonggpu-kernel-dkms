@@ -24,9 +24,9 @@
 #include <linux/poll.h>
 #include <linux/wait.h>
 #include <linux/anon_inodes.h>
-#include <uapi/linux/kfd_ioctl.h>
-#include "amdgpu.h"
-#include "amdgpu_vm.h"
+#include "kcd_ioctl.h"
+#include "gsgpu.h"
+#include "gsgpu_vm.h"
 #include "kfd_priv.h"
 #include "kfd_smi_events.h"
 
@@ -128,7 +128,7 @@ static ssize_t kfd_smi_ev_write(struct file *filep, const char __user *user,
 	struct kfd_smi_client *client = filep->private_data;
 	uint64_t events;
 
-	if (!access_ok(user, size) || size < sizeof(events))
+	if (!access_ok(VERIFY_WRITE, user, size) || size < sizeof(events))
 		return -EFAULT;
 	if (copy_from_user(&events, user, sizeof(events)))
 		return -EFAULT;
@@ -228,20 +228,12 @@ void kfd_smi_event_update_gpu_reset(struct kfd_node *dev, bool post_reset)
 	kfd_smi_event_add(0, dev, event, "%x\n", dev->reset_seq_num);
 }
 
-void kfd_smi_event_update_thermal_throttling(struct kfd_node *dev,
-					     uint64_t throttle_bitmask)
-{
-	kfd_smi_event_add(0, dev, KFD_SMI_EVENT_THERMAL_THROTTLE, "%llx:%llx\n",
-			  throttle_bitmask,
-			  amdgpu_dpm_get_thermal_throttling_counter(dev->adev));
-}
-
 void kfd_smi_event_update_vmfault(struct kfd_node *dev, uint16_t pasid)
 {
-	struct amdgpu_task_info task_info;
+	struct gsgpu_task_info task_info;
 
-	memset(&task_info, 0, sizeof(struct amdgpu_task_info));
-	amdgpu_vm_get_task_info(dev->adev, pasid, &task_info);
+	memset(&task_info, 0, sizeof(struct gsgpu_task_info));
+	gsgpu_vm_get_task_info(dev->adev, pasid, &task_info);
 	/* Report VM faults from user applications, not retry from kernel */
 	if (!task_info.pid)
 		return;
@@ -263,7 +255,7 @@ void kfd_smi_event_page_fault_end(struct kfd_node *node, pid_t pid,
 				  unsigned long address, bool migration)
 {
 	kfd_smi_event_add(pid, node, KFD_SMI_EVENT_PAGE_FAULT_END,
-			  "%lld -%d @%lx(%x) %c\n", ktime_get_boottime_ns(),
+			  "%lld -%d @%lx(%x) %c\n", ktime_to_ns(ktime_get_boottime()),
 			  pid, address, node->id, migration ? 'M' : 'U');
 }
 
@@ -275,7 +267,7 @@ void kfd_smi_event_migration_start(struct kfd_node *node, pid_t pid,
 {
 	kfd_smi_event_add(pid, node, KFD_SMI_EVENT_MIGRATE_START,
 			  "%lld -%d @%lx(%lx) %x->%x %x:%x %d\n",
-			  ktime_get_boottime_ns(), pid, start, end - start,
+			  ktime_to_ns(ktime_get_boottime()), pid, start, end - start,
 			  from, to, prefetch_loc, preferred_loc, trigger);
 }
 
@@ -285,7 +277,7 @@ void kfd_smi_event_migration_end(struct kfd_node *node, pid_t pid,
 {
 	kfd_smi_event_add(pid, node, KFD_SMI_EVENT_MIGRATE_END,
 			  "%lld -%d @%lx(%lx) %x->%x %d\n",
-			  ktime_get_boottime_ns(), pid, start, end - start,
+			  ktime_to_ns(ktime_get_boottime()), pid, start, end - start,
 			  from, to, trigger);
 }
 
@@ -293,14 +285,14 @@ void kfd_smi_event_queue_eviction(struct kfd_node *node, pid_t pid,
 				  uint32_t trigger)
 {
 	kfd_smi_event_add(pid, node, KFD_SMI_EVENT_QUEUE_EVICTION,
-			  "%lld -%d %x %d\n", ktime_get_boottime_ns(), pid,
+			  "%lld -%d %x %d\n", ktime_to_ns(ktime_get_boottime()), pid,
 			  node->id, trigger);
 }
 
 void kfd_smi_event_queue_restore(struct kfd_node *node, pid_t pid)
 {
 	kfd_smi_event_add(pid, node, KFD_SMI_EVENT_QUEUE_RESTORE,
-			  "%lld -%d %x\n", ktime_get_boottime_ns(), pid,
+			  "%lld -%d %x\n", ktime_to_ns(ktime_get_boottime()), pid,
 			  node->id);
 }
 
@@ -318,7 +310,7 @@ void kfd_smi_event_queue_restore_rescheduled(struct mm_struct *mm)
 
 		kfd_smi_event_add(p->lead_thread->pid, pdd->dev,
 				  KFD_SMI_EVENT_QUEUE_RESTORE,
-				  "%lld -%d %x %c\n", ktime_get_boottime_ns(),
+				  "%lld -%d %x %c\n", ktime_to_ns(ktime_get_boottime()),
 				  p->lead_thread->pid, pdd->dev->id, 'R');
 	}
 	kfd_unref_process(p);
@@ -329,7 +321,7 @@ void kfd_smi_event_unmap_from_gpu(struct kfd_node *node, pid_t pid,
 				  uint32_t trigger)
 {
 	kfd_smi_event_add(pid, node, KFD_SMI_EVENT_UNMAP_FROM_GPU,
-			  "%lld -%d @%lx(%lx) %x %d\n", ktime_get_boottime_ns(),
+			  "%lld -%d @%lx(%lx) %x %d\n", ktime_to_ns(ktime_get_boottime()),
 			  pid, address, last - address + 1, node->id, trigger);
 }
 

@@ -224,30 +224,14 @@ static int pm_create_runlist_ib(struct packet_manager *pm,
 
 int pm_init(struct packet_manager *pm, struct device_queue_manager *dqm)
 {
-	switch (dqm->dev->adev->asic_type) {
-	case CHIP_KAVERI:
-	case CHIP_HAWAII:
-		/* PM4 packet structures on CIK are the same as on VI */
-	case CHIP_CARRIZO:
-	case CHIP_TONGA:
-	case CHIP_FIJI:
-	case CHIP_POLARIS10:
-	case CHIP_POLARIS11:
-	case CHIP_POLARIS12:
-	case CHIP_VEGAM:
+	switch (dqm->dev->adev->family_type) {
+	case CHIP_LG100:
 		pm->pmf = &kfd_vi_pm_funcs;
 		break;
 	default:
-		if (KFD_GC_VERSION(dqm->dev) == IP_VERSION(9, 4, 2) ||
-		    KFD_GC_VERSION(dqm->dev) == IP_VERSION(9, 4, 3))
-			pm->pmf = &kfd_aldebaran_pm_funcs;
-		else if (KFD_GC_VERSION(dqm->dev) >= IP_VERSION(9, 0, 1))
-			pm->pmf = &kfd_v9_pm_funcs;
-		else {
-			WARN(1, "Unexpected ASIC family %u",
-			     dqm->dev->adev->asic_type);
-			return -EINVAL;
-		}
+		WARN(1, "Unexpected ASIC family %u",
+			  dqm->dev->adev->family_type);
+		return -EINVAL;
 	}
 
 	pm->dqm = dqm;

@@ -32,7 +32,6 @@
 #include <linux/atomic.h>
 #include <linux/workqueue.h>
 #include <linux/spinlock.h>
-#include <linux/kfd_ioctl.h>
 #include <linux/idr.h>
 #include <linux/kfifo.h>
 #include <linux/seq_file.h>
@@ -46,8 +45,10 @@
 #include <kgd_kfd_interface.h>
 #include <linux/swap.h>
 
-#include "amd_shared.h"
-#include "amdgpu.h"
+#include "gsgpu.h"
+#include "kcd_ioctl.h"
+
+#define IP_VERSION(mj, mn, rv) (((mj) << 16) | ((mn) << 8) | (rv))
 
 #define KFD_MAX_RING_ENTRY_SIZE	8
 
@@ -69,7 +70,6 @@
 #define KFD_MMAP_TYPE_DOORBELL	(0x3ULL << KFD_MMAP_TYPE_SHIFT)
 #define KFD_MMAP_TYPE_EVENTS	(0x2ULL << KFD_MMAP_TYPE_SHIFT)
 #define KFD_MMAP_TYPE_RESERVED_MEM	(0x1ULL << KFD_MMAP_TYPE_SHIFT)
-#define KFD_MMAP_TYPE_MMIO	(0x0ULL << KFD_MMAP_TYPE_SHIFT)
 
 #define KFD_MMAP_GPU_ID_SHIFT 46
 #define KFD_MMAP_GPU_ID_MASK (((1ULL << KFD_GPU_ID_HASH_WIDTH) - 1) \
@@ -202,11 +202,9 @@ enum cache_policy {
 	cache_policy_noncoherent
 };
 
-#define KFD_GC_VERSION(dev) ((dev)->adev->ip_versions[GC_HWIP][0])
-#define KFD_IS_SOC15(dev)   ((KFD_GC_VERSION(dev)) >= (IP_VERSION(9, 0, 1)))
-#define KFD_SUPPORT_XNACK_PER_PROCESS(dev)\
-	((KFD_GC_VERSION(dev) == IP_VERSION(9, 4, 2)) ||	\
-	 (KFD_GC_VERSION(dev) == IP_VERSION(9, 4, 3)))
+#define KFD_GC_VERSION(dev) (0)
+#define KFD_IS_SOC15(dev)   (0)
+#define KFD_SUPPORT_XNACK_PER_PROCESS(dev) (0)
 
 struct kfd_node;
 
@@ -258,7 +256,7 @@ struct kfd_dev;
 
 struct kfd_node {
 	unsigned int node_id;
-	struct amdgpu_device *adev;     /* Duplicated here along with keeping
+	struct gsgpu_device *adev;     /* Duplicated here along with keeping
 					 * a copy in kfd_dev to save a hop
 					 */
 	const struct kfd2kgd_calls *kfd2kgd; /* Duplicated here along with
@@ -267,8 +265,6 @@ struct kfd_node {
 					      */
 	struct kfd_vmid_info vm_info;
 	unsigned int id;                /* topology stub index */
-	uint32_t xcc_mask; /* Instance mask of XCCs present */
-	struct amdgpu_xcp *xcp;
 
 	/* Interrupts */
 	struct kfifo ih_fifo;
@@ -312,7 +308,7 @@ struct kfd_node {
 };
 
 struct kfd_dev {
-	struct amdgpu_device *adev;
+	struct gsgpu_device *adev;
 
 	struct kfd_device_info device_info;
 
@@ -366,7 +362,7 @@ struct kfd_dev {
 	spinlock_t watch_points_lock;
 
 	/* Kernel doorbells for KFD device */
-	struct amdgpu_bo *doorbells;
+	struct gsgpu_bo *doorbells;
 
 	/* bitmap for dynamic doorbell allocation from doorbell object */
 	unsigned long *doorbell_bitmap;
@@ -503,7 +499,6 @@ struct queue_properties {
 	bool is_being_destroyed;
 	bool is_active;
 	bool is_gws;
-	uint32_t pm4_target_xcc;
 	bool is_dbg_wa;
 	bool is_user_cu_masked;
 	/* Not relevant for user mode queues in cp scheduling */
@@ -602,7 +597,7 @@ struct queue {
 	uint64_t gang_ctx_gpu_addr;
 	void *gang_ctx_cpu_ptr;
 
-	struct amdgpu_bo *wptr_bo;
+	struct gsgpu_bo *wptr_bo;
 };
 
 enum KFD_MQD_TYPE {
@@ -688,7 +683,7 @@ struct qcm_process_device {
 	void *ib_kaddr;
 
 	/* doorbells for kfd process */
-	struct amdgpu_bo *proc_doorbells;
+	struct gsgpu_bo *proc_doorbells;
 
 	/* bitmap for dynamic doorbell allocation from the bo */
 	unsigned long *doorbell_bitmap;
@@ -839,6 +834,7 @@ struct kfd_process_device {
 };
 
 #define qpd_to_pdd(x) container_of(x, struct kfd_process_device, qpd)
+#define MAX_GPU_INSTANCE	64
 
 struct svm_range_list {
 	struct mutex			lock;
@@ -980,7 +976,9 @@ struct kfd_process {
 	/* Tracks runtime enable status */
 	struct semaphore runtime_enable_sema;
 	bool is_runtime_retry;
-	struct kfd_runtime_info runtime_info;
+	struct kcd_runtime_info runtime_info;
+	/* Use for delayed freeing of kfd_process structure */
+	struct rcu_head	rcu;
 };
 
 #define KFD_PROCESS_TABLE_SIZE 5 /* bits: 32 entries */
@@ -1026,6 +1024,10 @@ static inline int kfd_process_gpuid_from_gpuidx(struct kfd_process *p,
 static inline struct kfd_process_device *kfd_process_device_from_gpuidx(
 				struct kfd_process *p, uint32_t gpuidx) {
 	return gpuidx < p->n_pdds ? p->pdds[gpuidx] : NULL;
+}
+static inline struct drm_device *adev_to_drm(struct gsgpu_device *adev)
+{
+	return adev->ddev;
 }
 
 void kfd_unref_process(struct kfd_process *p);
@@ -1123,13 +1125,10 @@ static inline bool kfd_irq_is_from_node(struct kfd_node *node, uint32_t node_id,
 	return (node->interrupt_bitmap & (1 << node_id)) != 0 &&
 	       (node->compute_vmid_bitmap & (1 << vmid)) != 0;
 }
-static inline struct kfd_node *kfd_node_by_irq_ids(struct amdgpu_device *adev,
+static inline struct kfd_node *kfd_node_by_irq_ids(struct gsgpu_device *adev,
 					uint32_t node_id, uint32_t vmid) {
 	struct kfd_dev *dev = adev->kfd.dev;
 	uint32_t i;
-
-	if (adev->ip_versions[GC_HWIP][0] != IP_VERSION(9, 4, 3))
-		return dev->nodes[0];
 
 	for (i = 0; i < dev->num_nodes; i++)
 		if (kfd_irq_is_from_node(dev->nodes[i], node_id, vmid))
@@ -1283,15 +1282,7 @@ void uninit_queue(struct queue *q);
 void print_queue_properties(struct queue_properties *q);
 void print_queue(struct queue *q);
 
-struct mqd_manager *mqd_manager_init_cik(enum KFD_MQD_TYPE type,
-		struct kfd_node *dev);
-struct mqd_manager *mqd_manager_init_vi(enum KFD_MQD_TYPE type,
-		struct kfd_node *dev);
-struct mqd_manager *mqd_manager_init_v9(enum KFD_MQD_TYPE type,
-		struct kfd_node *dev);
-struct mqd_manager *mqd_manager_init_v10(enum KFD_MQD_TYPE type,
-		struct kfd_node *dev);
-struct mqd_manager *mqd_manager_init_v11(enum KFD_MQD_TYPE type,
+struct mqd_manager *mqd_manager_init_lg200(enum KFD_MQD_TYPE type,
 		struct kfd_node *dev);
 struct device_queue_manager *device_queue_manager_init(struct kfd_node *dev);
 void device_queue_manager_uninit(struct device_queue_manager *dqm);
@@ -1316,11 +1307,10 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    struct file *f,
 			    struct queue_properties *properties,
 			    unsigned int *qid,
-			    struct amdgpu_bo *wptr_bo,
+			    struct gsgpu_bo *wptr_bo,
 			    const struct kfd_criu_queue_priv_data *q_data,
 			    const void *restore_mqd,
-			    const void *restore_ctl_stack,
-			    uint32_t *p_doorbell_offset_in_process);
+			    const void *restore_ctl_stack);
 int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid);
 int pqm_update_queue_properties(struct process_queue_manager *pqm, unsigned int qid,
 			struct queue_properties *p);
@@ -1424,11 +1414,7 @@ unsigned int pm_build_pm4_header(unsigned int opcode, size_t packet_size);
 uint64_t kfd_get_number_elems(struct kfd_dev *kfd);
 
 /* Events */
-extern const struct kfd_event_interrupt_class event_interrupt_class_cik;
-extern const struct kfd_event_interrupt_class event_interrupt_class_v9;
-extern const struct kfd_event_interrupt_class event_interrupt_class_v9_4_3;
-extern const struct kfd_event_interrupt_class event_interrupt_class_v10;
-extern const struct kfd_event_interrupt_class event_interrupt_class_v11;
+extern const struct kfd_event_interrupt_class event_interrupt_class_lg200;
 
 extern const struct kfd_device_global_init_class device_global_init_class_cik;
 

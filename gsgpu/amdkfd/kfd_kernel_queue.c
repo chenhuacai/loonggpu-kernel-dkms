@@ -91,18 +91,6 @@ static bool kq_initialize(struct kernel_queue *kq, struct kfd_node *dev,
 	kq->pq_kernel_addr = kq->pq->cpu_ptr;
 	kq->pq_gpu_addr = kq->pq->gpu_addr;
 
-	/* For CIK family asics, kq->eop_mem is not needed */
-	if (dev->adev->asic_type > CHIP_MULLINS) {
-		retval = kfd_gtt_sa_allocate(dev, PAGE_SIZE, &kq->eop_mem);
-		if (retval != 0)
-			goto err_eop_allocate_vidmem;
-
-		kq->eop_gpu_addr = kq->eop_mem->gpu_addr;
-		kq->eop_kernel_addr = kq->eop_mem->cpu_ptr;
-
-		memset(kq->eop_kernel_addr, 0, PAGE_SIZE);
-	}
-
 	retval = kfd_gtt_sa_allocate(dev, sizeof(*kq->rptr_kernel),
 					&kq->rptr_mem);
 
@@ -185,8 +173,6 @@ err_init_queue:
 err_wptr_allocate_vidmem:
 	kfd_gtt_sa_free(dev, kq->rptr_mem);
 err_rptr_allocate_vidmem:
-	kfd_gtt_sa_free(dev, kq->eop_mem);
-err_eop_allocate_vidmem:
 	kfd_gtt_sa_free(dev, kq->pq);
 err_pq_allocate_vidmem:
 	kfd_release_kernel_doorbell(dev->kfd, prop.doorbell_ptr);

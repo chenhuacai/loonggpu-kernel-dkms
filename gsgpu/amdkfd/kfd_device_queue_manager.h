@@ -267,15 +267,7 @@ struct device_queue_manager {
 	wait_queue_head_t	destroy_wait;
 };
 
-void device_queue_manager_init_cik(
-		struct device_queue_manager_asic_ops *asic_ops);
-void device_queue_manager_init_vi(
-		struct device_queue_manager_asic_ops *asic_ops);
-void device_queue_manager_init_v9(
-		struct device_queue_manager_asic_ops *asic_ops);
-void device_queue_manager_init_v10(
-		struct device_queue_manager_asic_ops *asic_ops);
-void device_queue_manager_init_v11(
+void device_queue_manager_init_lg200(
 		struct device_queue_manager_asic_ops *asic_ops);
 void program_sh_mem_settings(struct device_queue_manager *dqm,
 					struct qcm_process_device *qpd);

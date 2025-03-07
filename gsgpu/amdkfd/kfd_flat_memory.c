@@ -30,7 +30,6 @@
 #include <linux/slab.h>
 #include <linux/uaccess.h>
 #include <linux/compat.h>
-#include <uapi/linux/kfd_ioctl.h>
 #include <linux/time.h>
 #include "kfd_priv.h"
 #include <linux/mm.h>
@@ -340,25 +339,6 @@ static void kfd_init_apertures_vi(struct kfd_process_device *pdd, uint8_t id)
 	pdd->scratch_limit = MAKE_SCRATCH_APP_LIMIT(pdd->scratch_base);
 }
 
-static void kfd_init_apertures_v9(struct kfd_process_device *pdd, uint8_t id)
-{
-	pdd->lds_base = MAKE_LDS_APP_BASE_V9();
-	pdd->lds_limit = MAKE_LDS_APP_LIMIT(pdd->lds_base);
-
-	pdd->gpuvm_base = PAGE_SIZE;
-	pdd->gpuvm_limit =
-		pdd->dev->kfd->shared_resources.gpuvm_size - 1;
-
-	pdd->scratch_base = MAKE_SCRATCH_APP_BASE_V9();
-	pdd->scratch_limit = MAKE_SCRATCH_APP_LIMIT(pdd->scratch_base);
-
-	/*
-	 * Place TBA/TMA on opposite side of VM hole to prevent
-	 * stray faults from triggering SVM on these pages.
-	 */
-	pdd->qpd.cwsr_base = pdd->dev->kfd->shared_resources.gpuvm_size;
-}
-
 int kfd_init_apertures(struct kfd_process *process)
 {
 	uint8_t id  = 0;
@@ -382,38 +362,7 @@ int kfd_init_apertures(struct kfd_process *process)
 			pr_err("Failed to create process device data\n");
 			return -ENOMEM;
 		}
-		/*
-		 * For 64 bit process apertures will be statically reserved in
-		 * the x86_64 non canonical process address space
-		 * amdkfd doesn't currently support apertures for 32 bit process
-		 */
-		if (process->is_32bit_user_mode) {
-			pdd->lds_base = pdd->lds_limit = 0;
-			pdd->gpuvm_base = pdd->gpuvm_limit = 0;
-			pdd->scratch_base = pdd->scratch_limit = 0;
-		} else {
-			switch (dev->adev->asic_type) {
-			case CHIP_KAVERI:
-			case CHIP_HAWAII:
-			case CHIP_CARRIZO:
-			case CHIP_TONGA:
-			case CHIP_FIJI:
-			case CHIP_POLARIS10:
-			case CHIP_POLARIS11:
-			case CHIP_POLARIS12:
-			case CHIP_VEGAM:
-				kfd_init_apertures_vi(pdd, id);
-				break;
-			default:
-				if (KFD_GC_VERSION(dev) >= IP_VERSION(9, 0, 1))
-					kfd_init_apertures_v9(pdd, id);
-				else {
-					WARN(1, "Unexpected ASIC family %u",
-					     dev->adev->asic_type);
-					return -EINVAL;
-				}
-			}
-		}
+		kfd_init_apertures_vi(pdd, id);
 
 		dev_dbg(kfd_device, "node id %u\n", id);
 		dev_dbg(kfd_device, "gpu id %u\n", pdd->dev->id);
