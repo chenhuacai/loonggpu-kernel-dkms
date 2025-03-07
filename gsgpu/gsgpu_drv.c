@@ -267,7 +267,7 @@ MODULE_PARM_DESC(sched_policy,
 int hws_max_conc_proc = -1;
 module_param(hws_max_conc_proc, int, 0444);
 MODULE_PARM_DESC(hws_max_conc_proc,
-	"Max # processes HWS can execute concurrently when sched_policy=0 (0 = no concurrency, #VMIDs for KFD = Maximum(default))");
+	"Max # processes HWS can execute concurrently when sched_policy=0 (0 = no concurrency, #VMIDs for KCD = Maximum(default))");
 
 /**
  *  * DOC: send_sigterm (int)

@@ -187,7 +187,7 @@ static int gsgpu_verify_access(struct ttm_buffer_object *bo, struct file *filp)
 	struct gsgpu_bo *abo = ttm_to_gsgpu_bo(bo);
 
 	/*
-	 * Don't verify access for KFD BOs. They don't have a GEM
+	 * Don't verify access for KCD BOs. They don't have a GEM
 	 * object associated with them.
 	 */
 	if (abo->kcd_bo)
@@ -681,7 +681,7 @@ memcpy:
 	return 0;
 }
 
-int amdgpu_ttm_tt_get_userptr(const struct ttm_buffer_object *tbo,
+int gsgpu_ttm_tt_get_userptr(const struct ttm_buffer_object *tbo,
 		uint64_t *user_addr)
 {
 	struct gsgpu_ttm_tt *gtt;
@@ -1492,8 +1492,8 @@ static bool gsgpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 	struct dma_fence *f;
 	int i;
 
-	/* If bo is a KFD BO, check if the bo belongs to the current process.
-	 * If true, then return false as any KFD process needs all its BOs to
+	/* If bo is a KCD BO, check if the bo belongs to the current process.
+	 * If true, then return false as any KCD process needs all its BOs to
 	 * be resident to run successfully
 	 */
 	flist = reservation_object_get_list(bo->resv);

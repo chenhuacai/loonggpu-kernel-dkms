@@ -722,7 +722,7 @@ static int copy_signaled_event_data(uint32_t num_events,
 			if (event->type == KCD_EVENT_TYPE_MEMORY) {
 				dst = &data[i].memory_exception_data;
 				src = &event->memory_exception_data;
-				size = sizeof(struct kcd_hsa_memory_exception_data);
+				size = sizeof(struct kcd_vdd_memory_exception_data);
 			} else if (event->type == KCD_EVENT_TYPE_SIGNAL &&
 				waiter->event_age_enabled) {
 				dst = &data[i].signal_event_data.last_event_age;
@@ -905,7 +905,7 @@ int kcd_event_mmap(struct kcd_process *p, struct vm_area_struct *vma)
 
 	page = p->signal_page;
 	if (!page) {
-		/* Probably KFD bug, but mmap is user-accessible. */
+		/* Probably KCD bug, but mmap is user-accessible. */
 		pr_debug("Signal page could not be found\n");
 		return -EINVAL;
 	}
@@ -940,12 +940,12 @@ int kcd_event_mmap(struct kcd_process *p, struct vm_area_struct *vma)
 static void lookup_events_by_type_and_signal(struct kcd_process *p,
 		int type, void *event_data)
 {
-	struct kcd_hsa_memory_exception_data *ev_data;
+	struct kcd_vdd_memory_exception_data *ev_data;
 	struct kcd_event *ev;
 	uint32_t id;
 	bool send_signal = true;
 
-	ev_data = (struct kcd_hsa_memory_exception_data *) event_data;
+	ev_data = (struct kcd_vdd_memory_exception_data *) event_data;
 
 	rcu_read_lock();
 
@@ -1005,12 +1005,12 @@ void kcd_signal_hw_exception_event(u32 pasid)
 
 void kcd_signal_vm_fault_event(struct kcd_node *dev, u32 pasid,
 				struct kcd_vm_fault_info *info,
-				struct kcd_hsa_memory_exception_data *data)
+				struct kcd_vdd_memory_exception_data *data)
 {
 	struct kcd_event *ev;
 	uint32_t id;
 	struct kcd_process *p = kcd_lookup_process_by_pasid(pasid);
-	struct kcd_hsa_memory_exception_data memory_exception_data;
+	struct kcd_vdd_memory_exception_data memory_exception_data;
 	int user_gpu_id;
 
 	if (!p)
@@ -1060,8 +1060,8 @@ void kcd_signal_vm_fault_event(struct kcd_node *dev, u32 pasid,
 
 void kcd_signal_reset_event(struct kcd_node *dev)
 {
-	struct kcd_hsa_hw_exception_data hw_exception_data;
-	struct kcd_hsa_memory_exception_data memory_exception_data;
+	struct kcd_vdd_hw_exception_data hw_exception_data;
+	struct kcd_vdd_memory_exception_data memory_exception_data;
 	struct kcd_process *p;
 	struct kcd_event *ev;
 	unsigned int temp;
@@ -1114,8 +1114,8 @@ void kcd_signal_reset_event(struct kcd_node *dev)
 void kcd_signal_poison_consumed_event(struct kcd_node *dev, u32 pasid)
 {
 	struct kcd_process *p = kcd_lookup_process_by_pasid(pasid);
-	struct kcd_hsa_memory_exception_data memory_exception_data;
-	struct kcd_hsa_hw_exception_data hw_exception_data;
+	struct kcd_vdd_memory_exception_data memory_exception_data;
+	struct kcd_vdd_hw_exception_data hw_exception_data;
 	struct kcd_event *ev;
 	uint32_t id = KCD_FIRST_NONSIGNAL_EVENT_ID;
 	int user_gpu_id;

@@ -27,12 +27,12 @@
 #include <drm/ttm/ttm_tt.h>
 #include <drm/drm_exec.h>
 
-#include "amdgpu_sync.h"
-#include "amdgpu_object.h"
-#include "amdgpu_vm.h"
-#include "amdgpu_hmm.h"
-#include "amdgpu.h"
-#include "amdgpu_xgmi.h"
+#include "gsgpu_sync.h"
+#include "gsgpu_object.h"
+#include "gsgpu_vm.h"
+#include "gsgpu_hmm.h"
+#include "gsgpu.h"
+#include "gsgpu_xgmi.h"
 #include "kcd_priv.h"
 #include "kcd_svm.h"
 #include "kcd_migrate.h"
@@ -43,12 +43,12 @@
 #endif
 #define dev_fmt(fmt) "kcd_svm: %s: " fmt, __func__
 
-#define AMDGPU_SVM_RANGE_RESTORE_DELAY_MS 1
+#define GSGPU_SVM_RANGE_RESTORE_DELAY_MS 1
 
 /* Long enough to ensure no retry fault comes after svm range is restored and
  * page table is updated.
  */
-#define AMDGPU_SVM_RANGE_RETRY_FAULT_PENDING	(2UL * NSEC_PER_MSEC)
+#define GSGPU_SVM_RANGE_RETRY_FAULT_PENDING	(2UL * NSEC_PER_MSEC)
 #if IS_ENABLED(CONFIG_DYNAMIC_DEBUG)
 #define dynamic_svm_range_dump(svms) \
 	_dynamic_func_call_no_desc("svm_range_dump", svm_range_debug_dump, svms)
@@ -156,7 +156,7 @@ svm_is_valid_dma_mapping_addr(struct device *dev, dma_addr_t dma_addr)
 }
 
 static int
-svm_range_dma_map_dev(struct amdgpu_device *adev, struct svm_range *prange,
+svm_range_dma_map_dev(struct gsgpu_device *adev, struct svm_range *prange,
 		      unsigned long offset, unsigned long npages,
 		      unsigned long *hmm_pfns, uint32_t gpuidx)
 {
@@ -180,7 +180,7 @@ svm_range_dma_map_dev(struct amdgpu_device *adev, struct svm_range *prange,
 
 		page = hmm_pfn_to_page(hmm_pfns[i]);
 		if (is_zone_device_page(page)) {
-			struct amdgpu_device *bo_adev = prange->svm_bo->node->adev;
+			struct gsgpu_device *bo_adev = prange->svm_bo->node->adev;
 
 			addr[i] = (hmm_pfns[i] << PAGE_SHIFT) +
 				   bo_adev->vm_manager.vram_base_offset -
@@ -400,7 +400,7 @@ static void svm_range_bo_release(struct kref *kref)
 		cancel_work_sync(&svm_bo->eviction_work);
 	}
 	dma_fence_put(&svm_bo->eviction_fence->base);
-	amdgpu_bo_unref(&svm_bo->bo);
+	gsgpu_bo_unref(&svm_bo->bo);
 	kfree(svm_bo);
 }
 
@@ -523,10 +523,10 @@ int
 svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 			bool clear)
 {
-	struct amdgpu_bo_param bp;
+	struct gsgpu_bo_param bp;
 	struct svm_range_bo *svm_bo;
-	struct amdgpu_bo_user *ubo;
-	struct amdgpu_bo *bo;
+	struct gsgpu_bo_user *ubo;
+	struct gsgpu_bo *bo;
 	struct kcd_process *p;
 	struct mm_struct *mm;
 	int r;
@@ -560,16 +560,16 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	memset(&bp, 0, sizeof(bp));
 	bp.size = prange->npages * PAGE_SIZE;
 	bp.byte_align = PAGE_SIZE;
-	bp.domain = AMDGPU_GEM_DOMAIN_VRAM;
-	bp.flags = AMDGPU_GEM_CREATE_NO_CPU_ACCESS;
-	bp.flags |= clear ? AMDGPU_GEM_CREATE_VRAM_CLEARED : 0;
-	bp.flags |= AMDGPU_GEM_CREATE_DISCARDABLE;
+	bp.domain = GSGPU_GEM_DOMAIN_VRAM;
+	bp.flags = GSGPU_GEM_CREATE_NO_CPU_ACCESS;
+	bp.flags |= clear ? GSGPU_GEM_CREATE_VRAM_CLEARED : 0;
+	bp.flags |= GSGPU_GEM_CREATE_DISCARDABLE;
 	bp.type = ttm_bo_type_device;
 	bp.resv = NULL;
 	if (node->xcp)
 		bp.xcp_id_plus1 = node->xcp->id + 1;
 
-	r = amdgpu_bo_create_user(node->adev, &bp, &ubo);
+	r = gsgpu_bo_create_user(node->adev, &bp, &ubo);
 	if (r) {
 		pr_debug("failed %d to create bo\n", r);
 		goto create_bo_failed;
@@ -580,17 +580,17 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 		 bo->tbo.resource->start << PAGE_SHIFT, bp.size,
 		 bp.xcp_id_plus1 - 1);
 
-	r = amdgpu_bo_reserve(bo, true);
+	r = gsgpu_bo_reserve(bo, true);
 	if (r) {
 		pr_debug("failed %d to reserve bo\n", r);
 		goto reserve_bo_failed;
 	}
 
 	if (clear) {
-		r = amdgpu_bo_sync_wait(bo, AMDGPU_FENCE_OWNER_KFD, false);
+		r = gsgpu_bo_sync_wait(bo, GSGPU_FENCE_OWNER_KCD, false);
 		if (r) {
 			pr_debug("failed %d to sync bo\n", r);
-			amdgpu_bo_unreserve(bo);
+			gsgpu_bo_unreserve(bo);
 			goto reserve_bo_failed;
 		}
 	}
@@ -598,12 +598,12 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	r = dma_resv_reserve_fences(bo->tbo.base.resv, 1);
 	if (r) {
 		pr_debug("failed %d to reserve bo\n", r);
-		amdgpu_bo_unreserve(bo);
+		gsgpu_bo_unreserve(bo);
 		goto reserve_bo_failed;
 	}
-	amdgpu_bo_fence(bo, &svm_bo->eviction_fence->base, true);
+	gsgpu_bo_fence(bo, &svm_bo->eviction_fence->base, true);
 
-	amdgpu_bo_unreserve(bo);
+	gsgpu_bo_unreserve(bo);
 
 	svm_bo->bo = bo;
 	prange->svm_bo = svm_bo;
@@ -617,7 +617,7 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	return 0;
 
 reserve_bo_failed:
-	amdgpu_bo_unref(&bo);
+	gsgpu_bo_unref(&bo);
 create_bo_failed:
 	dma_fence_put(&svm_bo->eviction_fence->base);
 	kfree(svm_bo);
@@ -658,11 +658,11 @@ svm_range_get_pdd_by_node(struct svm_range *prange, struct kcd_node *node)
 	return kcd_get_process_device_data(node, p);
 }
 
-static int svm_range_bo_validate(void *param, struct amdgpu_bo *bo)
+static int svm_range_bo_validate(void *param, struct gsgpu_bo *bo)
 {
 	struct ttm_operation_ctx ctx = { false, false };
 
-	amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_VRAM);
+	gsgpu_bo_placement_from_domain(bo, GSGPU_GEM_DOMAIN_VRAM);
 
 	return ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 }
@@ -1177,7 +1177,7 @@ static bool
 svm_nodes_in_same_hive(struct kcd_node *node_a, struct kcd_node *node_b)
 {
 	return (node_a->adev == node_b->adev ||
-		amdgpu_xgmi_same_hive(node_a->adev, node_b->adev));
+		gsgpu_xgmi_same_hive(node_a->adev, node_b->adev));
 }
 
 static uint64_t
@@ -1199,35 +1199,35 @@ svm_range_get_pte_flags(struct kcd_node *node,
 	if (domain == SVM_RANGE_VRAM_DOMAIN) {
 		if (bo_node == node) {
 			mapping_flags |= coherent ?
-				AMDGPU_VM_MTYPE_CC : AMDGPU_VM_MTYPE_RW;
+				GSGPU_VM_MTYPE_CC : GSGPU_VM_MTYPE_RW;
 		} else {
 			mapping_flags |= coherent ?
-				AMDGPU_VM_MTYPE_UC : AMDGPU_VM_MTYPE_NC;
+				GSGPU_VM_MTYPE_UC : GSGPU_VM_MTYPE_NC;
 			if (svm_nodes_in_same_hive(node, bo_node))
 				snoop = true;
 		}
 	} else {
 		mapping_flags |= coherent ?
-			AMDGPU_VM_MTYPE_UC : AMDGPU_VM_MTYPE_NC;
+			GSGPU_VM_MTYPE_UC : GSGPU_VM_MTYPE_NC;
 	}
 
-	mapping_flags |= AMDGPU_VM_PAGE_READABLE | AMDGPU_VM_PAGE_WRITEABLE;
+	mapping_flags |= GSGPU_VM_PAGE_READABLE | GSGPU_VM_PAGE_WRITEABLE;
 
 	if (flags & KCD_IOCTL_SVM_FLAG_GPU_RO)
-		mapping_flags &= ~AMDGPU_VM_PAGE_WRITEABLE;
+		mapping_flags &= ~GSGPU_VM_PAGE_WRITEABLE;
 	if (flags & KCD_IOCTL_SVM_FLAG_GPU_EXEC)
-		mapping_flags |= AMDGPU_VM_PAGE_EXECUTABLE;
+		mapping_flags |= GSGPU_VM_PAGE_EXECUTABLE;
 
-	pte_flags = AMDGPU_PTE_VALID;
-	pte_flags |= (domain == SVM_RANGE_VRAM_DOMAIN) ? 0 : AMDGPU_PTE_SYSTEM;
-	pte_flags |= snoop ? AMDGPU_PTE_SNOOPED : 0;
+	pte_flags = GSGPU_PTE_VALID;
+	pte_flags |= (domain == SVM_RANGE_VRAM_DOMAIN) ? 0 : GSGPU_PTE_SYSTEM;
+	pte_flags |= snoop ? GSGPU_PTE_SNOOPED : 0;
 
-	pte_flags |= amdgpu_gem_va_map_flags(node->adev, mapping_flags);
+	pte_flags |= gsgpu_gem_va_map_flags(node->adev, mapping_flags);
 	return pte_flags;
 }
 
 static int
-svm_range_unmap_from_gpu(struct amdgpu_device *adev, struct amdgpu_vm *vm,
+svm_range_unmap_from_gpu(struct gsgpu_device *adev, struct gsgpu_vm *vm,
 			 uint64_t start, uint64_t last,
 			 struct dma_fence **fence)
 {
@@ -1235,7 +1235,7 @@ svm_range_unmap_from_gpu(struct amdgpu_device *adev, struct amdgpu_vm *vm,
 
 	pr_debug("[0x%llx 0x%llx]\n", start, last);
 
-	return amdgpu_vm_update_range(adev, vm, false, true, true, NULL, start,
+	return gsgpu_vm_update_range(adev, vm, false, true, true, NULL, start,
 				      last, init_pte_value, 0, 0, NULL, NULL,
 				      fence);
 }
@@ -1299,11 +1299,11 @@ svm_range_unmap_from_gpus(struct svm_range *prange, unsigned long start,
 static int
 svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 		     unsigned long offset, unsigned long npages, bool readonly,
-		     dma_addr_t *dma_addr, struct amdgpu_device *bo_adev,
+		     dma_addr_t *dma_addr, struct gsgpu_device *bo_adev,
 		     struct dma_fence **fence, bool flush_tlb)
 {
-	struct amdgpu_device *adev = pdd->dev->adev;
-	struct amdgpu_vm *vm = drm_priv_to_vm(pdd->drm_priv);
+	struct gsgpu_device *adev = pdd->dev->adev;
+	struct gsgpu_vm *vm = drm_priv_to_vm(pdd->drm_priv);
 	uint64_t pte_flags;
 	unsigned long last_start;
 	int last_domain;
@@ -1331,7 +1331,7 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 
 		pte_flags = svm_range_get_pte_flags(pdd->dev, prange, last_domain);
 		if (readonly)
-			pte_flags &= ~AMDGPU_PTE_WRITEABLE;
+			pte_flags &= ~GSGPU_PTE_WRITEABLE;
 
 		pr_debug("svms 0x%p map [0x%lx 0x%llx] vram %d PTE 0x%llx\n",
 			 prange->svms, last_start, prange->start + i,
@@ -1342,7 +1342,7 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 		 * different memory partition based on fpfn/lpfn, we should use
 		 * same vm_manager.vram_base_offset regardless memory partition.
 		 */
-		r = amdgpu_vm_update_range(adev, vm, false, false, flush_tlb, NULL,
+		r = gsgpu_vm_update_range(adev, vm, false, false, flush_tlb, NULL,
 					   last_start, prange->start + i,
 					   pte_flags,
 					   (last_start - prange->start) << PAGE_SHIFT,
@@ -1359,7 +1359,7 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 		last_start = prange->start + i + 1;
 	}
 
-	r = amdgpu_vm_update_pdes(adev, vm, false);
+	r = gsgpu_vm_update_pdes(adev, vm, false);
 	if (r) {
 		pr_debug("failed %d to update directories 0x%lx\n", r,
 			 prange->start);
@@ -1379,7 +1379,7 @@ svm_range_map_to_gpus(struct svm_range *prange, unsigned long offset,
 		      unsigned long *bitmap, bool wait, bool flush_tlb)
 {
 	struct kcd_process_device *pdd;
-	struct amdgpu_device *bo_adev = NULL;
+	struct gsgpu_device *bo_adev = NULL;
 	struct kcd_process *p;
 	struct dma_fence *fence = NULL;
 	uint32_t gpuidx;
@@ -1402,7 +1402,7 @@ svm_range_map_to_gpus(struct svm_range *prange, unsigned long offset,
 			return -EINVAL;
 
 		if (bo_adev && pdd->dev->adev != bo_adev &&
-		    !amdgpu_xgmi_same_hive(pdd->dev->adev, bo_adev)) {
+		    !gsgpu_xgmi_same_hive(pdd->dev->adev, bo_adev)) {
 			pr_debug("cannot map to device idx %d\n", gpuidx);
 			continue;
 		}
@@ -1441,7 +1441,7 @@ struct svm_validate_context {
 static int svm_range_reserve_bos(struct svm_validate_context *ctx, bool intr)
 {
 	struct kcd_process_device *pdd;
-	struct amdgpu_vm *vm;
+	struct gsgpu_vm *vm;
 	uint32_t gpuidx;
 	int r;
 
@@ -1456,7 +1456,7 @@ static int svm_range_reserve_bos(struct svm_validate_context *ctx, bool intr)
 			}
 			vm = drm_priv_to_vm(pdd->drm_priv);
 
-			r = amdgpu_vm_lock_pd(vm, &ctx->exec, 2);
+			r = gsgpu_vm_lock_pd(vm, &ctx->exec, 2);
 			drm_exec_retry_on_contention(&ctx->exec);
 			if (unlikely(r)) {
 				pr_debug("failed %d to reserve bo\n", r);
@@ -1473,7 +1473,7 @@ static int svm_range_reserve_bos(struct svm_validate_context *ctx, bool intr)
 			goto unreserve_out;
 		}
 
-		r = amdgpu_vm_validate_pt_bos(pdd->dev->adev,
+		r = gsgpu_vm_validate_pt_bos(pdd->dev->adev,
 					      drm_priv_to_vm(pdd->drm_priv),
 					      svm_range_bo_validate, NULL);
 		if (r) {
@@ -1624,7 +1624,7 @@ static int svm_range_validate_and_map(struct mm_struct *mm,
 		next = min(vma->vm_end, end);
 		npages = (next - addr) >> PAGE_SHIFT;
 		WRITE_ONCE(p->svms.faulting_task, current);
-		r = amdgpu_hmm_range_get_pages(&prange->notifier, addr, npages,
+		r = gsgpu_hmm_range_get_pages(&prange->notifier, addr, npages,
 					       readonly, owner, NULL,
 					       &hmm_range);
 		WRITE_ONCE(p->svms.faulting_task, NULL);
@@ -1644,7 +1644,7 @@ static int svm_range_validate_and_map(struct mm_struct *mm,
 		}
 
 		svm_range_lock(prange);
-		if (amdgpu_hmm_range_get_pages_done(hmm_range)) {
+		if (gsgpu_hmm_range_get_pages_done(hmm_range)) {
 			pr_debug("hmm update the range, need validate again\n");
 			r = -EAGAIN;
 			goto unlock_out;
@@ -1709,7 +1709,7 @@ retry_flush_work:
 static void svm_range_restore_work(struct work_struct *work)
 {
 	struct delayed_work *dwork = to_delayed_work(work);
-	struct amdkcd_process_info *process_info;
+	struct lgkcd_process_info *process_info;
 	struct svm_range_list *svms;
 	struct svm_range *prange;
 	struct kcd_process *p;
@@ -1780,7 +1780,7 @@ static void svm_range_restore_work(struct work_struct *work)
 		/* No recovery from this failure. Probably the CP is
 		 * hanging. No point trying again.
 		 */
-		pr_debug("failed %d to resume KFD\n", r);
+		pr_debug("failed %d to resume KCD\n", r);
 	}
 
 	pr_debug("restore svm ranges successfully\n");
@@ -1794,7 +1794,7 @@ out_reschedule:
 	if (evicted_ranges) {
 		pr_debug("reschedule to restore svm range\n");
 		schedule_delayed_work(&svms->restore_work,
-			msecs_to_jiffies(AMDGPU_SVM_RANGE_RESTORE_DELAY_MS));
+			msecs_to_jiffies(GSGPU_SVM_RANGE_RESTORE_DELAY_MS));
 
 		kcd_smi_event_queue_restore_rescheduled(mm);
 	}
@@ -1866,11 +1866,11 @@ svm_range_evict(struct svm_range *prange, struct mm_struct *mm,
 		/* First eviction, stop the queues */
 		r = kgd2kcd_quiesce_mm(mm, KCD_QUEUE_EVICTION_TRIGGER_SVM);
 		if (r)
-			pr_debug("failed to quiesce KFD\n");
+			pr_debug("failed to quiesce KCD\n");
 
 		pr_debug("schedule to restore svm %p ranges\n", svms);
 		schedule_delayed_work(&svms->restore_work,
-			msecs_to_jiffies(AMDGPU_SVM_RANGE_RESTORE_DELAY_MS));
+			msecs_to_jiffies(GSGPU_SVM_RANGE_RESTORE_DELAY_MS));
 	} else {
 		unsigned long s, l;
 		uint32_t trigger;
@@ -2208,13 +2208,13 @@ restart:
 
 		pr_debug("drain retry fault gpu %d svms %p\n", i, svms);
 
-		amdgpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
+		gsgpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
 				pdd->dev->adev->irq.retry_cam_enabled ?
 				&pdd->dev->adev->irq.ih :
 				&pdd->dev->adev->irq.ih1);
 
 		if (pdd->dev->adev->irq.retry_cam_enabled)
-			amdgpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
+			gsgpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
 				&pdd->dev->adev->irq.ih_soft);
 
 
@@ -2578,21 +2578,21 @@ static int
 svm_range_check_vm_userptr(struct kcd_process *p, uint64_t start, uint64_t last,
 			   uint64_t *bo_s, uint64_t *bo_l)
 {
-	struct amdgpu_bo_va_mapping *mapping;
+	struct gsgpu_bo_va_mapping *mapping;
 	struct interval_tree_node *node;
-	struct amdgpu_bo *bo = NULL;
+	struct gsgpu_bo *bo = NULL;
 	unsigned long userptr;
 	uint32_t i;
 	int r;
 
 	for (i = 0; i < p->n_pdds; i++) {
-		struct amdgpu_vm *vm;
+		struct gsgpu_vm *vm;
 
 		if (!p->pdds[i]->drm_priv)
 			continue;
 
 		vm = drm_priv_to_vm(p->pdds[i]->drm_priv);
-		r = amdgpu_bo_reserve(vm->root.bo, false);
+		r = gsgpu_bo_reserve(vm->root.bo, false);
 		if (r)
 			return r;
 
@@ -2600,10 +2600,10 @@ svm_range_check_vm_userptr(struct kcd_process *p, uint64_t start, uint64_t last,
 		node = interval_tree_iter_first(&vm->va, 0, ~0ULL);
 		while (node) {
 			mapping = container_of((struct rb_node *)node,
-					       struct amdgpu_bo_va_mapping, rb);
+					       struct gsgpu_bo_va_mapping, rb);
 			bo = mapping->bo_va->base.bo;
 
-			if (!amdgpu_ttm_tt_affect_userptr(bo->tbo.ttm,
+			if (!gsgpu_ttm_tt_affect_userptr(bo->tbo.ttm,
 							 start << PAGE_SHIFT,
 							 last << PAGE_SHIFT,
 							 &userptr)) {
@@ -2617,10 +2617,10 @@ svm_range_check_vm_userptr(struct kcd_process *p, uint64_t start, uint64_t last,
 				*bo_s = userptr >> PAGE_SHIFT;
 				*bo_l = *bo_s + bo->tbo.ttm->num_pages - 1;
 			}
-			amdgpu_bo_unreserve(vm->root.bo);
+			gsgpu_bo_unreserve(vm->root.bo);
 			return -EADDRINUSE;
 		}
-		amdgpu_bo_unreserve(vm->root.bo);
+		gsgpu_bo_unreserve(vm->root.bo);
 	}
 	return 0;
 }
@@ -2755,7 +2755,7 @@ svm_fault_allowed(struct vm_area_struct *vma, bool write_fault)
 }
 
 int
-svm_range_restore_pages(struct amdgpu_device *adev, unsigned int pasid,
+svm_range_restore_pages(struct gsgpu_device *adev, unsigned int pasid,
 			uint32_t vmid, uint32_t node_id,
 			uint64_t addr, bool write_fault)
 {
@@ -2848,14 +2848,14 @@ retry_write_locked:
 	mutex_lock(&prange->migrate_mutex);
 
 	if (svm_range_skip_recover(prange)) {
-		amdgpu_gmc_filter_faults_remove(node->adev, addr, pasid);
+		gsgpu_gmc_filter_faults_remove(node->adev, addr, pasid);
 		r = 0;
 		goto out_unlock_range;
 	}
 
 	/* skip duplicate vm fault on different pages of same range */
 	if (ktime_before(timestamp, ktime_add_ns(prange->validate_timestamp,
-				AMDGPU_SVM_RANGE_RETRY_FAULT_PENDING))) {
+				GSGPU_SVM_RANGE_RETRY_FAULT_PENDING))) {
 		pr_debug("svms 0x%p [0x%lx %lx] already restored\n",
 			 svms, prange->start, prange->last);
 		r = 0;
@@ -2934,7 +2934,7 @@ out:
 
 	if (r == -EAGAIN) {
 		pr_debug("recover vm fault later\n");
-		amdgpu_gmc_filter_faults_remove(node->adev, addr, pasid);
+		gsgpu_gmc_filter_faults_remove(node->adev, addr, pasid);
 		r = 0;
 	}
 	return r;
@@ -3075,19 +3075,19 @@ static int
 svm_range_check_vm(struct kcd_process *p, uint64_t start, uint64_t last,
 		   uint64_t *bo_s, uint64_t *bo_l)
 {
-	struct amdgpu_bo_va_mapping *mapping;
+	struct gsgpu_bo_va_mapping *mapping;
 	struct interval_tree_node *node;
 	uint32_t i;
 	int r;
 
 	for (i = 0; i < p->n_pdds; i++) {
-		struct amdgpu_vm *vm;
+		struct gsgpu_vm *vm;
 
 		if (!p->pdds[i]->drm_priv)
 			continue;
 
 		vm = drm_priv_to_vm(p->pdds[i]->drm_priv);
-		r = amdgpu_bo_reserve(vm->root.bo, false);
+		r = gsgpu_bo_reserve(vm->root.bo, false);
 		if (r)
 			return r;
 
@@ -3096,15 +3096,15 @@ svm_range_check_vm(struct kcd_process *p, uint64_t start, uint64_t last,
 			pr_debug("range [0x%llx 0x%llx] already TTM mapped\n",
 				 start, last);
 			mapping = container_of((struct rb_node *)node,
-					       struct amdgpu_bo_va_mapping, rb);
+					       struct gsgpu_bo_va_mapping, rb);
 			if (bo_s && bo_l) {
 				*bo_s = mapping->start;
 				*bo_l = mapping->last;
 			}
-			amdgpu_bo_unreserve(vm->root.bo);
+			gsgpu_bo_unreserve(vm->root.bo);
 			return -EADDRINUSE;
 		}
-		amdgpu_bo_unreserve(vm->root.bo);
+		gsgpu_bo_unreserve(vm->root.bo);
 	}
 
 	return 0;
@@ -3361,7 +3361,7 @@ svm_range_set_attr(struct kcd_process *p, struct mm_struct *mm,
 		   uint64_t start, uint64_t size, uint32_t nattr,
 		   struct kcd_ioctl_svm_attribute *attrs)
 {
-	struct amdkcd_process_info *process_info = p->kgd_process_info;
+	struct lgkcd_process_info *process_info = p->kgd_process_info;
 	struct list_head update_list;
 	struct list_head insert_list;
 	struct list_head remove_list;

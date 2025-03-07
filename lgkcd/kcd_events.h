@@ -67,8 +67,8 @@ struct kcd_event {
 
 	/* type specific data */
 	union {
-		struct kcd_hsa_memory_exception_data memory_exception_data;
-		struct kcd_hsa_hw_exception_data hw_exception_data;
+		struct kcd_vdd_memory_exception_data memory_exception_data;
+		struct kcd_vdd_hw_exception_data hw_exception_data;
 	};
 
 	struct rcu_head rcu; /* for asynchronous kfree_rcu */
@@ -77,7 +77,7 @@ struct kcd_event {
 #define KCD_EVENT_TIMEOUT_IMMEDIATE 0
 #define KCD_EVENT_TIMEOUT_INFINITE 0xFFFFFFFFu
 
-/* Matching HSA_EVENTTYPE */
+/* Matching VDD_EVENTTYPE */
 #define KCD_EVENT_TYPE_SIGNAL 0
 #define KCD_EVENT_TYPE_HW_EXCEPTION 3
 #define KCD_EVENT_TYPE_MEMORY 8

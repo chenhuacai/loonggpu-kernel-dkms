@@ -54,8 +54,8 @@ static void kcd_populated_cu_info_cpu(struct kcd_topology_device *dev,
 {
 	dev->node_props.cpu_cores_count = cu->num_cpu_cores;
 	dev->node_props.cpu_core_id_base = cu->processor_id_low;
-	if (cu->hsa_capability & CRAT_CU_FLAGS_IOMMU_PRESENT)
-		dev->node_props.capability |= HSA_CAP_ATS_PRESENT;
+	if (cu->vdd_capability & CRAT_CU_FLAGS_IOMMU_PRESENT)
+		dev->node_props.capability |= VDD_CAP_ATS_PRESENT;
 
 	pr_debug("CU CPU: cores=%d id_base=%d\n", cu->num_cpu_cores,
 			cu->processor_id_low);
@@ -73,8 +73,8 @@ static void kcd_populated_cu_info_gpu(struct kcd_topology_device *dev,
 	dev->node_props.cu_per_simd_array = cu->num_cu_per_array;
 	dev->node_props.simd_per_cu = cu->num_simd_per_cu;
 	dev->node_props.max_slots_scratch_cu = cu->max_slots_scatch_cu;
-	if (cu->hsa_capability & CRAT_CU_FLAGS_HOT_PLUGGABLE)
-		dev->node_props.capability |= HSA_CAP_HOT_PLUGGABLE;
+	if (cu->vdd_capability & CRAT_CU_FLAGS_HOT_PLUGGABLE)
+		dev->node_props.capability |= VDD_CAP_HOT_PLUGGABLE;
 	pr_debug("CU GPU: id_base=%d\n", cu->processor_id_low);
 }
 
@@ -87,7 +87,7 @@ static int kcd_parse_subtype_cu(struct crat_subtype_computeunit *cu,
 	struct kcd_topology_device *dev;
 
 	pr_debug("Found CU entry in CRAT table with proximity_domain=%d caps=%x\n",
-			cu->proximity_domain, cu->hsa_capability);
+			cu->proximity_domain, cu->vdd_capability);
 	list_for_each_entry(dev, device_list, list) {
 		if (cu->proximity_domain == dev->proximity_domain) {
 			if (cu->flags & CRAT_CU_FLAGS_CPU_PRESENT)
@@ -139,17 +139,17 @@ static int kcd_parse_subtype_mem(struct crat_subtype_memory *mem,
 				/* APU */
 				if (mem->visibility_type == 0)
 					heap_type =
-						HSA_MEM_HEAP_TYPE_FB_PRIVATE;
+						VDD_MEM_HEAP_TYPE_FB_PRIVATE;
 				/* dGPU */
 				else
 					heap_type = mem->visibility_type;
 			} else
-				heap_type = HSA_MEM_HEAP_TYPE_SYSTEM;
+				heap_type = VDD_MEM_HEAP_TYPE_SYSTEM;
 
 			if (mem->flags & CRAT_MEM_FLAGS_HOT_PLUGGABLE)
-				flags |= HSA_MEM_FLAGS_HOT_PLUGGABLE;
+				flags |= VDD_MEM_FLAGS_HOT_PLUGGABLE;
 			if (mem->flags & CRAT_MEM_FLAGS_NON_VOLATILE)
-				flags |= HSA_MEM_FLAGS_NON_VOLATILE;
+				flags |= VDD_MEM_FLAGS_NON_VOLATILE;
 
 			size_in_bytes =
 				((uint64_t)mem->length_high << 32) +
@@ -237,13 +237,13 @@ static int kcd_parse_subtype_cache(struct crat_subtype_cache *cache,
 			props->sibling_map_size = CRAT_SIBLINGMAP_SIZE;
 
 			if (cache->flags & CRAT_CACHE_FLAGS_DATA_CACHE)
-				props->cache_type |= HSA_CACHE_TYPE_DATA;
+				props->cache_type |= VDD_CACHE_TYPE_DATA;
 			if (cache->flags & CRAT_CACHE_FLAGS_INST_CACHE)
-				props->cache_type |= HSA_CACHE_TYPE_INSTRUCTION;
+				props->cache_type |= VDD_CACHE_TYPE_INSTRUCTION;
 			if (cache->flags & CRAT_CACHE_FLAGS_CPU_CACHE)
-				props->cache_type |= HSA_CACHE_TYPE_CPU;
+				props->cache_type |= VDD_CACHE_TYPE_CPU;
 			if (cache->flags & CRAT_CACHE_FLAGS_SIMD_CACHE)
-				props->cache_type |= HSA_CACHE_TYPE_HSACU;
+				props->cache_type |= VDD_CACHE_TYPE_VDDCU;
 
 			dev->node_props.caches_count++;
 			list_add_tail(&props->list, &dev->cache_props);
@@ -933,7 +933,7 @@ static int kcd_create_vcrat_image_gpu(void *pcrat_image,
 	cu->num_banks = cu_info.num_shader_engines;
 	cu->lds_size_in_kb = cu_info.lds_size;
 
-	cu->hsa_capability = 0;
+	cu->vdd_capability = 0;
 
 	crat_table->length += sub_type_hdr->length;
 	crat_table->total_entries++;
@@ -952,14 +952,14 @@ static int kcd_create_vcrat_image_gpu(void *pcrat_image,
 
 	if (local_mem_info.local_mem_size_private == 0)
 		ret = kcd_fill_gpu_memory_affinity(&avail_size,
-				kdev, HSA_MEM_HEAP_TYPE_FB_PUBLIC,
+				kdev, VDD_MEM_HEAP_TYPE_FB_PUBLIC,
 				local_mem_info.local_mem_size_public,
 				(struct crat_subtype_memory *)sub_type_hdr,
 				proximity_domain,
 				&local_mem_info);
 	else
 		ret = kcd_fill_gpu_memory_affinity(&avail_size,
-				kdev, HSA_MEM_HEAP_TYPE_FB_PRIVATE,
+				kdev, VDD_MEM_HEAP_TYPE_FB_PRIVATE,
 				local_mem_info.local_mem_size_public +
 				local_mem_info.local_mem_size_private,
 				(struct crat_subtype_memory *)sub_type_hdr,
@@ -1004,7 +1004,7 @@ static int kcd_create_vcrat_image_gpu(void *pcrat_image,
  *		COMPUTE_UNIT_GPU - Create VCRAT for GPU
  *		(COMPUTE_UNIT_CPU | COMPUTE_UNIT_GPU) - Create VCRAT for APU
  *			-- this option is not currently implemented.
- *			The assumption is that all AMD APUs will have CRAT
+ *			The assumption is that all LOONGSON APUs will have CRAT
  *	@kdev: Valid kcd_node required if flags contain COMPUTE_UNIT_GPU
  *
  *	Return 0 if successful else return -ve value

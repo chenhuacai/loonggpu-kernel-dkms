@@ -25,10 +25,10 @@
 #include <linux/dma-direction.h>
 #include <linux/dma-mapping.h>
 #include <linux/migrate.h>
-#include "amdgpu_sync.h"
-#include "amdgpu_object.h"
-#include "amdgpu_vm.h"
-#include "amdgpu_res_cursor.h"
+#include "gsgpu_sync.h"
+#include "gsgpu_object.h"
+#include "gsgpu_vm.h"
+#include "gsgpu_res_cursor.h"
 #include "kcd_priv.h"
 #include "kcd_svm.h"
 #include "kcd_migrate.h"
@@ -40,17 +40,17 @@
 #define dev_fmt(fmt) "kcd_migrate: " fmt
 
 static uint64_t
-svm_migrate_direct_mapping_addr(struct amdgpu_device *adev, uint64_t addr)
+svm_migrate_direct_mapping_addr(struct gsgpu_device *adev, uint64_t addr)
 {
-	return addr + amdgpu_ttm_domain_start(adev, TTM_PL_VRAM);
+	return addr + gsgpu_ttm_domain_start(adev, TTM_PL_VRAM);
 }
 
 static int
-svm_migrate_gart_map(struct amdgpu_ring *ring, uint64_t npages,
+svm_migrate_gart_map(struct gsgpu_ring *ring, uint64_t npages,
 		     dma_addr_t *addr, uint64_t *gart_addr, uint64_t flags)
 {
-	struct amdgpu_device *adev = ring->adev;
-	struct amdgpu_job *job;
+	struct gsgpu_device *adev = ring->adev;
+	struct gsgpu_job *job;
 	unsigned int num_dw, num_bytes;
 	struct dma_fence *fence;
 	uint64_t src_addr, dst_addr;
@@ -64,10 +64,10 @@ svm_migrate_gart_map(struct amdgpu_ring *ring, uint64_t npages,
 	num_dw = ALIGN(adev->mman.buffer_funcs->copy_num_dw, 8);
 	num_bytes = npages * 8;
 
-	r = amdgpu_job_alloc_with_ib(adev, &adev->mman.high_pr,
-				     AMDGPU_FENCE_OWNER_UNDEFINED,
+	r = gsgpu_job_alloc_with_ib(adev, &adev->mman.high_pr,
+				     GSGPU_FENCE_OWNER_UNDEFINED,
 				     num_dw * 4 + num_bytes,
-				     AMDGPU_IB_POOL_DELAYED,
+				     GSGPU_IB_POOL_DELAYED,
 				     &job);
 	if (r)
 		return r;
@@ -75,23 +75,23 @@ svm_migrate_gart_map(struct amdgpu_ring *ring, uint64_t npages,
 	src_addr = num_dw * 4;
 	src_addr += job->ibs[0].gpu_addr;
 
-	dst_addr = amdgpu_bo_gpu_offset(adev->gart.bo);
-	amdgpu_emit_copy_buffer(adev, &job->ibs[0], src_addr,
+	dst_addr = gsgpu_bo_gpu_offset(adev->gart.bo);
+	gsgpu_emit_copy_buffer(adev, &job->ibs[0], src_addr,
 				dst_addr, num_bytes, false);
 
-	amdgpu_ring_pad_ib(ring, &job->ibs[0]);
+	gsgpu_ring_pad_ib(ring, &job->ibs[0]);
 	WARN_ON(job->ibs[0].length_dw > num_dw);
 
-	pte_flags = AMDGPU_PTE_VALID | AMDGPU_PTE_READABLE;
-	pte_flags |= AMDGPU_PTE_SYSTEM | AMDGPU_PTE_SNOOPED;
+	pte_flags = GSGPU_PTE_VALID | GSGPU_PTE_READABLE;
+	pte_flags |= GSGPU_PTE_SYSTEM | GSGPU_PTE_SNOOPED;
 	if (!(flags & KCD_IOCTL_SVM_FLAG_GPU_RO))
-		pte_flags |= AMDGPU_PTE_WRITEABLE;
+		pte_flags |= GSGPU_PTE_WRITEABLE;
 	pte_flags |= adev->gart.gart_pte_flags;
 
 	cpu_addr = &job->ibs[0].ptr[num_dw];
 
-	amdgpu_gart_map(adev, 0, npages, addr, pte_flags, cpu_addr);
-	fence = amdgpu_job_submit(job);
+	gsgpu_gart_map(adev, 0, npages, addr, pte_flags, cpu_addr);
+	fence = gsgpu_job_submit(job);
 	dma_fence_put(fence);
 
 	return r;
@@ -100,7 +100,7 @@ svm_migrate_gart_map(struct amdgpu_ring *ring, uint64_t npages,
 /**
  * svm_migrate_copy_memory_gart - sdma copy data between ram and vram
  *
- * @adev: amdgpu device the sdma ring running
+ * @adev: gsgpu device the sdma ring running
  * @sys: system DMA pointer to be copied
  * @vram: vram destination DMA pointer
  * @npages: number of pages to copy
@@ -121,13 +121,13 @@ svm_migrate_gart_map(struct amdgpu_ring *ring, uint64_t npages,
  */
 
 static int
-svm_migrate_copy_memory_gart(struct amdgpu_device *adev, dma_addr_t *sys,
+svm_migrate_copy_memory_gart(struct gsgpu_device *adev, dma_addr_t *sys,
 			     uint64_t *vram, uint64_t npages,
 			     enum MIGRATION_COPY_DIR direction,
 			     struct dma_fence **mfence)
 {
-	const uint64_t GTT_MAX_PAGES = AMDGPU_GTT_MAX_TRANSFER_SIZE;
-	struct amdgpu_ring *ring = adev->mman.buffer_funcs_ring;
+	const uint64_t GTT_MAX_PAGES = GSGPU_GTT_MAX_TRANSFER_SIZE;
+	struct gsgpu_ring *ring = adev->mman.buffer_funcs_ring;
 	uint64_t gart_s, gart_d;
 	struct dma_fence *next;
 	uint64_t size;
@@ -152,7 +152,7 @@ svm_migrate_copy_memory_gart(struct amdgpu_device *adev, dma_addr_t *sys,
 			goto out_unlock;
 		}
 
-		r = amdgpu_copy_buffer(ring, gart_s, gart_d, size * PAGE_SIZE,
+		r = gsgpu_copy_buffer(ring, gart_s, gart_d, size * PAGE_SIZE,
 				       NULL, &next, false, true, false);
 		if (r) {
 			dev_err(adev->dev, "fail %d to copy memory\n", r);
@@ -177,7 +177,7 @@ out_unlock:
 /**
  * svm_migrate_copy_done - wait for memory copy sdma is done
  *
- * @adev: amdgpu device the sdma memory copy is executing on
+ * @adev: gsgpu device the sdma memory copy is executing on
  * @mfence: migrate fence
  *
  * Wait for dma fence is signaled, if the copy ssplit into multiple sdma
@@ -190,7 +190,7 @@ out_unlock:
  * otherwise	- error code from dma fence signal
  */
 static int
-svm_migrate_copy_done(struct amdgpu_device *adev, struct dma_fence *mfence)
+svm_migrate_copy_done(struct gsgpu_device *adev, struct dma_fence *mfence)
 {
 	int r = 0;
 
@@ -204,7 +204,7 @@ svm_migrate_copy_done(struct amdgpu_device *adev, struct dma_fence *mfence)
 }
 
 unsigned long
-svm_migrate_addr_to_pfn(struct amdgpu_device *adev, unsigned long addr)
+svm_migrate_addr_to_pfn(struct gsgpu_device *adev, unsigned long addr)
 {
 	return (addr + adev->kcd.pgmap.range.start) >> PAGE_SHIFT;
 }
@@ -221,7 +221,7 @@ svm_migrate_get_vram_page(struct svm_range *prange, unsigned long pfn)
 }
 
 static void
-svm_migrate_put_vram_page(struct amdgpu_device *adev, unsigned long addr)
+svm_migrate_put_vram_page(struct gsgpu_device *adev, unsigned long addr)
 {
 	struct page *page;
 
@@ -231,7 +231,7 @@ svm_migrate_put_vram_page(struct amdgpu_device *adev, unsigned long addr)
 }
 
 static unsigned long
-svm_migrate_addr(struct amdgpu_device *adev, struct page *page)
+svm_migrate_addr(struct gsgpu_device *adev, struct page *page)
 {
 	unsigned long addr;
 
@@ -292,9 +292,9 @@ svm_migrate_copy_to_vram(struct kcd_node *node, struct svm_range *prange,
 			 dma_addr_t *scratch, uint64_t ttm_res_offset)
 {
 	uint64_t npages = migrate->cpages;
-	struct amdgpu_device *adev = node->adev;
+	struct gsgpu_device *adev = node->adev;
 	struct device *dev = adev->dev;
-	struct amdgpu_res_cursor cursor;
+	struct gsgpu_res_cursor cursor;
 	dma_addr_t *src;
 	uint64_t *dst;
 	uint64_t i, j;
@@ -306,7 +306,7 @@ svm_migrate_copy_to_vram(struct kcd_node *node, struct svm_range *prange,
 	src = scratch;
 	dst = (uint64_t *)(scratch + npages);
 
-	amdgpu_res_first(prange->ttm_res, ttm_res_offset,
+	gsgpu_res_first(prange->ttm_res, ttm_res_offset,
 			 npages << PAGE_SHIFT, &cursor);
 	for (i = j = 0; i < npages; i++) {
 		struct page *spage;
@@ -335,10 +335,10 @@ svm_migrate_copy_to_vram(struct kcd_node *node, struct svm_range *prange,
 						mfence);
 				if (r)
 					goto out_free_vram_pages;
-				amdgpu_res_next(&cursor, (j + 1) << PAGE_SHIFT);
+				gsgpu_res_next(&cursor, (j + 1) << PAGE_SHIFT);
 				j = 0;
 			} else {
-				amdgpu_res_next(&cursor, PAGE_SIZE);
+				gsgpu_res_next(&cursor, PAGE_SIZE);
 			}
 			continue;
 		}
@@ -353,7 +353,7 @@ svm_migrate_copy_to_vram(struct kcd_node *node, struct svm_range *prange,
 							 mfence);
 			if (r)
 				goto out_free_vram_pages;
-			amdgpu_res_next(&cursor, (j + 1) * PAGE_SIZE);
+			gsgpu_res_next(&cursor, (j + 1) * PAGE_SIZE);
 			j = 0;
 		} else {
 			j++;
@@ -397,7 +397,7 @@ svm_migrate_vma_to_vram(struct kcd_node *node, struct svm_range *prange,
 {
 	struct kcd_process *p = container_of(prange->svms, struct kcd_process, svms);
 	uint64_t npages = (end - start) >> PAGE_SHIFT;
-	struct amdgpu_device *adev = node->adev;
+	struct gsgpu_device *adev = node->adev;
 	struct kcd_process_device *pdd;
 	struct dma_fence *mfence = NULL;
 	struct migrate_vma migrate = { 0 };
@@ -563,7 +563,7 @@ static void svm_migrate_page_free(struct page *page)
 }
 
 static int
-svm_migrate_copy_to_ram(struct amdgpu_device *adev, struct svm_range *prange,
+svm_migrate_copy_to_ram(struct gsgpu_device *adev, struct svm_range *prange,
 			struct migrate_vma *migrate, struct dma_fence **mfence,
 			dma_addr_t *scratch, uint64_t npages)
 {
@@ -676,7 +676,7 @@ svm_migrate_vma_to_ram(struct kcd_node *node, struct svm_range *prange,
 	uint64_t npages = (end - start) >> PAGE_SHIFT;
 	unsigned long upages = npages;
 	unsigned long cpages = 0;
-	struct amdgpu_device *adev = node->adev;
+	struct gsgpu_device *adev = node->adev;
 	struct kcd_process_device *pdd;
 	struct dma_fence *mfence = NULL;
 	struct migrate_vma migrate = { 0 };
@@ -992,9 +992,9 @@ static const struct dev_pagemap_ops svm_migrate_pgmap_ops = {
 /* Each VRAM page uses sizeof(struct page) on system memory */
 #define SVM_HMM_PAGE_STRUCT_SIZE(size) ((size)/PAGE_SIZE * sizeof(struct page))
 
-int kgd2kcd_init_zone_device(struct amdgpu_device *adev)
+int kgd2kcd_init_zone_device(struct gsgpu_device *adev)
 {
-	struct amdgpu_kcd_dev *kcddev = &adev->kcd;
+	struct gsgpu_kcd_dev *kcddev = &adev->kcd;
 	struct dev_pagemap *pgmap;
 	struct resource *res = NULL;
 	unsigned long size;
@@ -1043,7 +1043,7 @@ int kgd2kcd_init_zone_device(struct amdgpu_device *adev)
 	pr_debug("reserve %ldMB system memory for VRAM pages struct\n",
 		 SVM_HMM_PAGE_STRUCT_SIZE(size) >> 20);
 
-	amdgpu_amdkcd_reserve_system_mem(SVM_HMM_PAGE_STRUCT_SIZE(size));
+	gsgpu_lgkcd_reserve_system_mem(SVM_HMM_PAGE_STRUCT_SIZE(size));
 
 	pr_info("HMM registered %ldMB device memory\n", size >> 20);
 

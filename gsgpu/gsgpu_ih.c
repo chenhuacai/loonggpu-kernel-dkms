@@ -419,7 +419,7 @@ restart_ih:
 			continue;
 		}
 
-		/* Before dispatching irq to IP blocks, send it to amdkfd */
+		/* Before dispatching irq to IP blocks, send it to lgkcd */
 		gsgpu_lgkcd_interrupt(adev,
 				(const void *) &adev->irq.ih.ring[ring_index]);
 

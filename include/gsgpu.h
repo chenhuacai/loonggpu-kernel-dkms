@@ -703,7 +703,7 @@ struct gsgpu_mec {
 	u32 			num_queue_per_pipe;
 	void			*mqd_backup[GSGPU_MAX_COMPUTE_RINGS + 1];
 
-	/* These are the resources for which amdgpu takes ownership */
+	/* These are the resources for which gsgpu takes ownership */
 	DECLARE_BITMAP(queue_bitmap, GSGPU_MAX_COMPUTE_QUEUES);
 };
 
@@ -1180,7 +1180,7 @@ struct gsgpu_device {
 	/* xdma */
 	struct gsgpu_xdma		xdma;
 
-	/* KFD */
+	/* KCD */
 	struct gsgpu_kcd_dev		kcd;
 
 	/* firmwares */

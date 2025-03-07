@@ -136,7 +136,7 @@ static int kcd_open(struct inode *inode, struct file *filep)
 	if (is_32bit_user_mode) {
 		dev_warn(kcd_device,
 			"Process %d (32-bit) failed to open /dev/kcd\n"
-			"32-bit processes are not supported by amdkcd\n",
+			"32-bit processes are not supported by lgkcd\n",
 			current->pid);
 		return -EPERM;
 	}
@@ -583,7 +583,7 @@ static int kcd_ioctl_create_event(struct file *filp, struct kcd_process *p,
 	int err;
 
 	/* For dGPUs the event page is allocated in user mode. The
-	 * handle is passed to KFD with the first call to this IOCTL
+	 * handle is passed to KCD with the first call to this IOCTL
 	 * through the event_page_offset field.
 	 */
 	if (args->event_page_offset) {
@@ -723,7 +723,7 @@ static int kcd_ioctl_alloc_memory_of_gpu(struct file *filep,
 	if (args->size == 0)
 		return -EINVAL;
 
-#if IS_ENABLED(CONFIG_HSA_AMD_SVM)
+#if IS_ENABLED(CONFIG_VDD_LOONGSON_SVM)
 	/* Flush pending deferred work to avoid racing with deferred actions
 	 * from previous memory map changes (e.g. munmap).
 	 */
@@ -1093,7 +1093,7 @@ static int kcd_ioctl_get_dmabuf_info(struct file *filep,
 	unsigned int i;
 	int r;
 
-	/* Find a KFD GPU device that supports the get_dmabuf_info query */
+	/* Find a KCD GPU device that supports the get_dmabuf_info query */
 	for (i = 0; kcd_topology_enum_kcd_devices(i, &dev) == 0; i++)
 		if (dev)
 			break;
@@ -1260,7 +1260,7 @@ static int kcd_ioctl_smi_events(struct file *filep,
 	return kcd_smi_event_open(pdd->dev, &args->anon_fd);
 }
 
-#if IS_ENABLED(CONFIG_HSA_AMD_SVM)
+#if IS_ENABLED(CONFIG_VDD_LOONGSON_SVM)
 
 static int kcd_ioctl_svm(struct file *filep, struct kcd_process *p, void *data)
 {
@@ -1326,7 +1326,7 @@ static int kcd_ioctl_submit_queue(struct file *filep, struct kcd_process *p, voi
 			    .cmd_drv = 0, .name = #ioctl}
 
 /** Ioctl table */
-static const struct amdkcd_ioctl_desc amdkcd_ioctls[] = {
+static const struct lgkcd_ioctl_desc lgkcd_ioctls[] = {
 	LGKCD_IOCTL_DEF(LGKCD_IOC_GET_VERSION,
 			kcd_ioctl_get_version, 0),
 
@@ -1399,13 +1399,13 @@ static const struct amdkcd_ioctl_desc amdkcd_ioctls[] = {
 			kcd_ioctl_submit_queue, 0),
 };
 
-#define LGKCD_CORE_IOCTL_COUNT	ARRAY_SIZE(amdkcd_ioctls)
+#define LGKCD_CORE_IOCTL_COUNT	ARRAY_SIZE(lgkcd_ioctls)
 
 static long kcd_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
 {
 	struct kcd_process *process;
-	amdkcd_ioctl_t *func;
-	const struct amdkcd_ioctl_desc *ioctl = NULL;
+	lgkcd_ioctl_t *func;
+	const struct lgkcd_ioctl_desc *ioctl = NULL;
 	unsigned int nr = _IOC_NR(cmd);
 	char stack_kdata[128];
 	char *kdata = NULL;
@@ -1416,14 +1416,14 @@ static long kcd_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
 		goto err_i1;
 
 	if ((nr >= LGKCD_COMMAND_START) && (nr < LGKCD_COMMAND_END)) {
-		u32 amdkcd_size;
+		u32 lgkcd_size;
 
-		ioctl = &amdkcd_ioctls[nr];
+		ioctl = &lgkcd_ioctls[nr];
 
-		amdkcd_size = _IOC_SIZE(ioctl->cmd);
+		lgkcd_size = _IOC_SIZE(ioctl->cmd);
 		usize = asize = _IOC_SIZE(cmd);
-		if (amdkcd_size > asize)
-			asize = amdkcd_size;
+		if (lgkcd_size > asize)
+			asize = lgkcd_size;
 
 		cmd = ioctl->cmd;
 	} else
@@ -1433,12 +1433,12 @@ static long kcd_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
 
 	/* Get the process struct from the filep. Only the process
 	 * that opened /dev/kcd can use the file descriptor. Child
-	 * processes need to create their own KFD device context.
+	 * processes need to create their own KCD device context.
 	 */
 	process = filep->private_data;
 
 	if (process->lead_thread != current->group_leader) {
-		dev_dbg(kcd_device, "Using KFD FD in wrong process\n");
+		dev_dbg(kcd_device, "Using KCD FD in wrong process\n");
 		retcode = -EBADF;
 		goto err_i1;
 	}

@@ -773,7 +773,7 @@ static int kcd_build_sysfs_node_entry(struct kcd_topology_device *dev,
 		attrs = (struct attribute **)(perf->attr_group + 1);
 		if (!strcmp(perf->block_name, "iommu")) {
 		/* Information of IOMMU's num_counters and counter_ids is shown
-		 * under /sys/bus/event_source/devices/amd_iommu. We don't
+		 * under /sys/bus/event_source/devices/loongson_iommu. We don't
 		 * duplicate here.
 		 */
 			perf_attr_iommu[0].data = perf->max_concurrent;
@@ -955,7 +955,7 @@ static void find_system_memory(const struct dmi_header *dm,
 }
 
 /* kcd_add_non_crat_information - Add information that is not currently
- *	defined in CRAT but is necessary for KFD topology
+ *	defined in CRAT but is necessary for KCD topology
  * @dev - topology device to which addition info is added
  */
 static void kcd_add_non_crat_information(struct kcd_topology_device *kdev)
@@ -1142,7 +1142,7 @@ static void kcd_fill_mem_clk_max_info(struct kcd_topology_device *dev)
 	if (!dev)
 		return;
 
-	/* Currently, amdgpu driver (amdgpu_mc) deals only with GPUs with
+	/* Currently, gsgpu driver (gsgpu_mc) deals only with GPUs with
 	 * single bank of VRAM local memory.
 	 * for dGPUs - VCRAT reports only one bank of Local Memory
 	 * for APUs - If CRAT from ACPI reports more than one bank, then
@@ -1327,7 +1327,7 @@ static int kcd_create_indirect_link_prop(struct kcd_topology_device *kdev, int g
 	return ret;
 }
 
-#if defined(CONFIG_HSA_AMD_P2P)
+#if defined(CONFIG_VDD_LOONGSON_P2P)
 static int kcd_add_peer_prop(struct kcd_topology_device *kdev,
 		struct kcd_topology_device *peer, int from, int to)
 {
@@ -1336,7 +1336,7 @@ static int kcd_add_peer_prop(struct kcd_topology_device *kdev,
 	struct kcd_topology_device *cpu_dev;
 	int ret = 0;
 
-	if (!amdgpu_device_is_peer_accessible(
+	if (!gsgpu_device_is_peer_accessible(
 				kdev->gpu->adev,
 				peer->gpu->adev))
 		return ret;
@@ -1397,7 +1397,7 @@ static int kcd_dev_create_p2p_links(void)
 {
 	struct kcd_topology_device *dev;
 	struct kcd_topology_device *new_dev;
-#if defined(CONFIG_HSA_AMD_P2P)
+#if defined(CONFIG_VDD_LOONGSON_P2P)
 	uint32_t i;
 #endif
 	uint32_t k;
@@ -1421,7 +1421,7 @@ static int kcd_dev_create_p2p_links(void)
 		goto out;
 
 	/* create p2p links */
-#if defined(CONFIG_HSA_AMD_P2P)
+#if defined(CONFIG_VDD_LOONGSON_P2P)
 	i = 0;
 	list_for_each_entry(dev, &topology_device_list, list) {
 		if (dev == new_dev)
@@ -1557,8 +1557,8 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	dev->node_props.vendor_id = gpu->adev->pdev->vendor;
 	dev->node_props.device_id = gpu->adev->pdev->device;
 	dev->node_props.capability |=
-		((0 << HSA_CAP_ASIC_REVISION_SHIFT) &
-			HSA_CAP_ASIC_REVISION_MASK);
+		((0 << VDD_CAP_ASIC_REVISION_SHIFT) &
+			VDD_CAP_ASIC_REVISION_MASK);
 
 	dev->node_props.location_id = PCI_DEVID(gpu->adev->pdev->bus->number,
 		gpu->adev->pdev->devfn);
@@ -1593,13 +1593,13 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	 * Overwrite ATS capability according to needs_iommu_device to fix
 	 * potential missing corresponding bit in CRAT of BIOS.
 	 */
-	dev->node_props.capability &= ~HSA_CAP_ATS_PRESENT;
+	dev->node_props.capability &= ~VDD_CAP_ATS_PRESENT;
 
 	if (KCD_IS_SVM_API_SUPPORTED(dev->gpu->adev))
-		dev->node_props.capability |= HSA_CAP_SVMAPI_SUPPORTED;
+		dev->node_props.capability |= VDD_CAP_SVMAPI_SUPPORTED;
 
 	if (dev->gpu->adev->gmc.is_app_apu)
-		dev->node_props.capability |= HSA_CAP_FLAGS_COHERENTHOSTACCESS;
+		dev->node_props.capability |= VDD_CAP_FLAGS_COHERENTHOSTACCESS;
 
 	kcd_debug_print_topology();
 
@@ -1704,7 +1704,7 @@ int kcd_topology_remove_device(struct kcd_node *gpu)
 	return res;
 }
 
-/* kcd_topology_enum_kcd_devices - Enumerate through all devices in KFD
+/* kcd_topology_enum_kcd_devices - Enumerate through all devices in KCD
  *	topology. If GPU device is found @idx, then valid kcd_dev pointer is
  *	returned through @kdev
  * Return -	0: On success (@kdev will be NULL for non GPU nodes)

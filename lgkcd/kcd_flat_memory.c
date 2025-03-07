@@ -71,16 +71,16 @@
  * There are three fundamental address modes of operation for a given VMID
  * (process) on the GPU:
  *
- *	HSA64 – 64b pointers and the default address space is ATC
- *	HSA32 – 32b pointers and the default address space is ATC
+ *	VDD64 – 64b pointers and the default address space is ATC
+ *	VDD32 – 32b pointers and the default address space is ATC
  *	GPUVM – 64b pointers and the default address space is GPUVM (driver
  *		model mode)
  *
  *
- * HSA64 - ATC/IOMMU 64b
+ * VDD64 - ATC/IOMMU 64b
  *
- * A 64b pointer in the AMD64/IA64 CPU architecture is not fully utilized
- * by the CPU so an AMD CPU can only access the high area
+ * A 64b pointer in the LOONGSON64/IA64 CPU architecture is not fully utilized
+ * by the CPU so an LOONGSON CPU can only access the high area
  * (VA[63:47] == 0x1FFFF) and low area (VA[63:47 == 0) of the address space
  * so the actual VA carried to translation is 48b.  There is a “hole” in
  * the middle of the 64b VA space.
@@ -185,21 +185,21 @@
  *
  *
  *
- * HSA32 - ATC/IOMMU 32b
+ * VDD32 - ATC/IOMMU 32b
  *
- * For HSA32 mode, the pointers are interpreted as 32 bits and use a single GPR
+ * For VDD32 mode, the pointers are interpreted as 32 bits and use a single GPR
  * instead of two for the S_LOAD and FLAT_* ops. The entire GPUVM space of 40b
  * will not fit so there is only partial visibility to the GPUVM
  * space (defined by the aperture) for S_LOAD and FLAT_* ops.
- * There is no spare (APE1) aperture for HSA32 mode.
+ * There is no spare (APE1) aperture for VDD32 mode.
  *
  *
  * GPUVM 64b mode (driver model)
  *
- * This mode is related to HSA64 in that the difference really is that
+ * This mode is related to VDD64 in that the difference really is that
  * the default aperture is GPUVM (ATC==0) and not ATC space.
  * We have gfxip7.x hardware that has FLAT_* and S_LOAD support for
- * SUA GPUVM mode, but does not support HSA32/HSA64.
+ * SUA GPUVM mode, but does not support VDD32/VDD64.
  *
  *
  * Device Unified Address - DUA
@@ -211,16 +211,16 @@
  * and the hardware detects when a FLAT_* memory request is to be redirected
  * to the LDS or Scratch memory when it falls into one of these apertures.
  * Like the SUA apertures, the Shared/Private apertures are 64KB aligned and
- * the base/limit is “in” the aperture. For both HSA64 and GPUVM SUA modes,
+ * the base/limit is “in” the aperture. For both VDD64 and GPUVM SUA modes,
  * the Shared/Private apertures are always placed in a limited selection of
- * options in the hole of the 64b address space. For HSA32 mode, the
+ * options in the hole of the 64b address space. For VDD32 mode, the
  * Shared/Private apertures can be placed anywhere in the 32b space
  * except at 0.
  *
  *
- * HSA64 Apertures for FLAT_* vector ops
+ * VDD64 Apertures for FLAT_* vector ops
  *
- * For HSA64 SUA mode, the Shared and Private apertures are always placed
+ * For VDD64 SUA mode, the Shared and Private apertures are always placed
  * in the hole w/ a limited selection of possible locations. The requests
  * that fall in the private aperture are expanded as a function of the
  * work-item id (tid) and redirected to the location of the
@@ -229,9 +229,9 @@
  * re-directed to the on-chip LDS memory hardware.
  *
  *
- * HSA32 Apertures for FLAT_* vector ops
+ * VDD32 Apertures for FLAT_* vector ops
  *
- * In HSA32 mode, the Private and Shared apertures can be placed anywhere
+ * In VDD32 mode, the Private and Shared apertures can be placed anywhere
  * in the 32b space except at 0 (Private or Shared Base at zero disables
  * the apertures). If the base address of the apertures are non-zero
  * (ie apertures exists), the size is always 64KB.
@@ -240,14 +240,14 @@
  * GPUVM Apertures for FLAT_* vector ops
  *
  * In GPUVM mode, the Shared/Private apertures are specified identically
- * to HSA64 mode where they are always in the hole at a limited selection
+ * to VDD64 mode where they are always in the hole at a limited selection
  * of locations.
  *
  *
  * Aperture Definitions for SUA and DUA
  *
  * The interpretation of the aperture register definitions for a given
- * VMID is a function of the “SUA Mode” which is one of HSA64, HSA32, or
+ * VMID is a function of the “SUA Mode” which is one of VDD64, VDD32, or
  * GPUVM64 discussed in previous sections. The mode is first decoded, and
  * then the remaining register decode is a function of the mode.
  *
@@ -260,9 +260,9 @@
  *
  * COMPUTE_DISPATCH_INITIATOR:DATA_ATC    SH_MEM_CONFIG:PTR32        Mode
  *
- * 1                                              0                  HSA64
+ * 1                                              0                  VDD64
  *
- * 1                                              1                  HSA32
+ * 1                                              1                  VDD32
  *
  * 0                                              X                 GPUVM64
  *

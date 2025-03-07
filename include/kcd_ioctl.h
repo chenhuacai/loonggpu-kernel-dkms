@@ -42,8 +42,8 @@
 #define KCD_IOCTL_MINOR_VERSION 14
 
 struct kcd_ioctl_get_version_args {
-	__u32 major_version;	/* from KFD */
-	__u32 minor_version;	/* from KFD */
+	__u32 major_version;	/* from KCD */
+	__u32 minor_version;	/* from KCD */
 };
 
 struct kkcd_infod {
@@ -57,35 +57,35 @@ struct kkcd_infod {
 #define KCD_MAX_QUEUE_PRIORITY		15
 
 struct kcd_ioctl_create_queue_args {
-	__u64 ring_base_address;	/* to KFD */
-	__u64 write_pointer_address;	/* from KFD */
-	__u64 read_pointer_address;	/* from KFD */
+	__u64 ring_base_address;	/* to KCD */
+	__u64 write_pointer_address;	/* from KCD */
+	__u64 read_pointer_address;	/* from KCD */
 
-	__u32 ring_size;		/* to KFD */
-	__u32 gpu_id;		/* to KFD */
-	__u32 queue_type;		/* to KFD */
-	__u32 queue_percentage;	/* to KFD */
-	__u32 queue_priority;	/* to KFD */
-	__u32 queue_id;		/* from KFD */
+	__u32 ring_size;		/* to KCD */
+	__u32 gpu_id;		/* to KCD */
+	__u32 queue_type;		/* to KCD */
+	__u32 queue_percentage;	/* to KCD */
+	__u32 queue_priority;	/* to KCD */
+	__u32 queue_id;		/* from KCD */
 };
 
 struct kcd_ioctl_destroy_queue_args {
-	__u32 queue_id;		/* to KFD */
+	__u32 queue_id;		/* to KCD */
 	__u32 pad;
 };
 
 struct kcd_ioctl_update_queue_args {
-	__u64 ring_base_address;	/* to KFD */
+	__u64 ring_base_address;	/* to KCD */
 
-	__u32 queue_id;		/* to KFD */
-	__u32 ring_size;		/* to KFD */
-	__u32 queue_percentage;	/* to KFD */
-	__u32 queue_priority;	/* to KFD */
+	__u32 queue_id;		/* to KCD */
+	__u32 ring_size;		/* to KCD */
+	__u32 queue_percentage;	/* to KCD */
+	__u32 queue_priority;	/* to KCD */
 };
 
 struct kcd_ioctl_get_available_memory_args {
-	__u64 available;	/* from KFD */
-	__u32 gpu_id;		/* to KFD */
+	__u64 available;	/* from KCD */
+	__u32 gpu_id;		/* to KCD */
 	__u32 pad;
 };
 
@@ -97,23 +97,23 @@ struct kcd_ioctl_get_available_memory_args {
  */
 
 struct kcd_ioctl_get_clock_counters_args {
-	__u64 gpu_clock_counter;	/* from KFD */
-	__u64 cpu_clock_counter;	/* from KFD */
-	__u64 system_clock_counter;	/* from KFD */
-	__u64 system_clock_freq;	/* from KFD */
+	__u64 gpu_clock_counter;	/* from KCD */
+	__u64 cpu_clock_counter;	/* from KCD */
+	__u64 system_clock_counter;	/* from KCD */
+	__u64 system_clock_freq;	/* from KCD */
 
-	__u32 gpu_id;		/* to KFD */
+	__u32 gpu_id;		/* to KCD */
 	__u32 pad;
 };
 
 struct kcd_process_device_apertures {
-	__u64 lds_base;		/* from KFD */
-	__u64 lds_limit;		/* from KFD */
-	__u64 scratch_base;		/* from KFD */
-	__u64 scratch_limit;		/* from KFD */
-	__u64 gpuvm_base;		/* from KFD */
-	__u64 gpuvm_limit;		/* from KFD */
-	__u32 gpu_id;		/* from KFD */
+	__u64 lds_base;		/* from KCD */
+	__u64 lds_limit;		/* from KCD */
+	__u64 scratch_base;		/* from KCD */
+	__u64 scratch_limit;		/* from KCD */
+	__u64 gpuvm_base;		/* from KCD */
+	__u64 gpuvm_limit;		/* from KCD */
+	__u32 gpu_id;		/* from KCD */
 	__u32 pad;
 };
 
@@ -125,9 +125,9 @@ struct kcd_process_device_apertures {
 #define NUM_OF_SUPPORTED_GPUS 7
 struct kcd_ioctl_get_process_apertures_args {
 	struct kcd_process_device_apertures
-			process_apertures[NUM_OF_SUPPORTED_GPUS];/* from KFD */
+			process_apertures[NUM_OF_SUPPORTED_GPUS];/* from KCD */
 
-	/* from KFD, should be in the range [1 - NUM_OF_SUPPORTED_GPUS] */
+	/* from KCD, should be in the range [1 - NUM_OF_SUPPORTED_GPUS] */
 	__u32 num_of_nodes;
 	__u32 pad;
 };
@@ -137,9 +137,9 @@ struct kcd_ioctl_get_process_apertures_new_args {
 	 * filled in by Kernel
 	 */
 	__u64 kcd_process_device_apertures_ptr;
-	/* to KFD - indicates amount of memory present in
+	/* to KCD - indicates amount of memory present in
 	 *  kcd_process_device_apertures_ptr
-	 * from KFD - Number of entries filled by KFD.
+	 * from KCD - Number of entries filled by KCD.
 	 */
 	__u32 num_of_nodes;
 	__u32 pad;
@@ -147,7 +147,7 @@ struct kcd_ioctl_get_process_apertures_new_args {
 
 #define KCD_INVALID_FD     0xffffffff
 
-/* Matching HSA_EVENTTYPE */
+/* Matching VDD_EVENTTYPE */
 #define KCD_IOC_EVENT_SIGNAL			0
 #define KCD_IOC_EVENT_NODECHANGE		1
 #define KCD_IOC_EVENT_DEVICESTATECHANGE		2
@@ -169,33 +169,33 @@ struct kcd_ioctl_get_process_apertures_new_args {
 /* For kcd_event_data.hw_exception_data.reset_cause. */
 #define KCD_HW_EXCEPTION_GPU_HANG	0
 
-/* For kcd_hsa_memory_exception_data.ErrorType */
+/* For kcd_vdd_memory_exception_data.ErrorType */
 #define KCD_MEM_ERR_POISON_CONSUMED	2
 #define KCD_MEM_ERR_GPU_HANG		3
 
 struct kcd_ioctl_create_event_args {
-	__u64 event_page_offset;	/* from KFD */
-	__u32 event_trigger_data;	/* from KFD - signal events only */
-	__u32 event_type;		/* to KFD */
-	__u32 auto_reset;		/* to KFD */
-	__u32 node_id;		/* to KFD - only valid for certain
+	__u64 event_page_offset;	/* from KCD */
+	__u32 event_trigger_data;	/* from KCD - signal events only */
+	__u32 event_type;		/* to KCD */
+	__u32 auto_reset;		/* to KCD */
+	__u32 node_id;		/* to KCD - only valid for certain
 							event types */
-	__u32 event_id;		/* from KFD */
-	__u32 event_slot_index;	/* from KFD */
+	__u32 event_id;		/* from KCD */
+	__u32 event_slot_index;	/* from KCD */
 };
 
 struct kcd_ioctl_destroy_event_args {
-	__u32 event_id;		/* to KFD */
+	__u32 event_id;		/* to KCD */
 	__u32 pad;
 };
 
 struct kcd_ioctl_set_event_args {
-	__u32 event_id;		/* to KFD */
+	__u32 event_id;		/* to KCD */
 	__u32 pad;
 };
 
 struct kcd_ioctl_reset_event_args {
-	__u32 event_id;		/* to KFD */
+	__u32 event_id;		/* to KCD */
 	__u32 pad;
 };
 
@@ -207,7 +207,7 @@ struct kcd_memory_exception_failure {
 };
 
 /* memory exception data */
-struct kcd_hsa_memory_exception_data {
+struct kcd_vdd_memory_exception_data {
 	struct kcd_memory_exception_failure failure;
 	__u64 va;
 	__u32 gpu_id;
@@ -220,45 +220,45 @@ struct kcd_hsa_memory_exception_data {
 };
 
 /* hw exception data */
-struct kcd_hsa_hw_exception_data {
+struct kcd_vdd_hw_exception_data {
 	__u32 reset_type;
 	__u32 reset_cause;
 	__u32 memory_lost;
 	__u32 gpu_id;
 };
 
-/* hsa signal event data */
-struct kcd_hsa_signal_event_data {
-	__u64 last_event_age;	/* to and from KFD */
+/* vdd signal event data */
+struct kcd_vdd_signal_event_data {
+	__u64 last_event_age;	/* to and from KCD */
 };
 
 /* Event data */
 struct kcd_event_data {
 	union {
-		/* From KFD */
-		struct kcd_hsa_memory_exception_data memory_exception_data;
-		struct kcd_hsa_hw_exception_data hw_exception_data;
-		/* To and From KFD */
-		struct kcd_hsa_signal_event_data signal_event_data;
+		/* From KCD */
+		struct kcd_vdd_memory_exception_data memory_exception_data;
+		struct kcd_vdd_hw_exception_data hw_exception_data;
+		/* To and From KCD */
+		struct kcd_vdd_signal_event_data signal_event_data;
 	};
 	__u64 kcd_event_data_ext;	/* pointer to an extension structure
 					   for future exception types */
-	__u32 event_id;		/* to KFD */
+	__u32 event_id;		/* to KCD */
 	__u32 pad;
 };
 
 struct kcd_ioctl_wait_events_args {
 	__u64 events_ptr;		/* pointed to struct
-					   kcd_event_data array, to KFD */
-	__u32 num_events;		/* to KFD */
-	__u32 wait_for_all;		/* to KFD */
-	__u32 timeout;		/* to KFD */
-	__u32 wait_result;		/* from KFD */
+					   kcd_event_data array, to KCD */
+	__u32 num_events;		/* to KCD */
+	__u32 wait_for_all;		/* to KCD */
+	__u32 timeout;		/* to KCD */
+	__u32 wait_result;		/* from KCD */
 };
 
 struct kcd_ioctl_acquire_vm_args {
-	__u32 drm_fd;	/* to KFD */
-	__u32 gpu_id;	/* to KFD */
+	__u32 drm_fd;	/* to KCD */
+	__u32 gpu_id;	/* to KCD */
 };
 
 /* Allocation flags: memory types */
@@ -286,11 +286,11 @@ struct kcd_ioctl_acquire_vm_args {
  * @flags:       memory type and attributes. See KCD_IOC_ALLOC_MEM_FLAGS above
  */
 struct kcd_ioctl_alloc_memory_of_gpu_args {
-	__u64 va_addr;		/* to KFD */
-	__u64 size;		/* to KFD */
-	__u64 handle;		/* from KFD */
-	__u64 mmap_offset;	/* to KFD (userptr), from KFD (mmap offset) */
-	__u32 gpu_id;		/* to KFD */
+	__u64 va_addr;		/* to KCD */
+	__u64 size;		/* to KCD */
+	__u64 handle;		/* from KCD */
+	__u64 mmap_offset;	/* to KCD (userptr), from KCD (mmap offset) */
+	__u32 gpu_id;		/* to KCD */
 	__u32 flags;
 };
 
@@ -299,7 +299,7 @@ struct kcd_ioctl_alloc_memory_of_gpu_args {
  * @handle: memory handle returned by alloc
  */
 struct kcd_ioctl_free_memory_of_gpu_args {
-	__u64 handle;		/* to KFD */
+	__u64 handle;		/* to KCD */
 };
 
 /* Map memory to one or more GPUs
@@ -318,10 +318,10 @@ struct kcd_ioctl_free_memory_of_gpu_args {
  * n_devices.
  */
 struct kcd_ioctl_map_memory_to_gpu_args {
-	__u64 handle;			/* to KFD */
-	__u64 device_ids_array_ptr;	/* to KFD */
-	__u32 n_devices;		/* to KFD */
-	__u32 n_success;		/* to/from KFD */
+	__u64 handle;			/* to KCD */
+	__u64 device_ids_array_ptr;	/* to KCD */
+	__u32 n_devices;		/* to KCD */
+	__u32 n_success;		/* to/from KCD */
 };
 
 /* Unmap memory from one or more GPUs
@@ -329,38 +329,38 @@ struct kcd_ioctl_map_memory_to_gpu_args {
  * same arguments as for mapping
  */
 struct kcd_ioctl_unmap_memory_from_gpu_args {
-	__u64 handle;			/* to KFD */
-	__u64 device_ids_array_ptr;	/* to KFD */
-	__u32 n_devices;		/* to KFD */
-	__u32 n_success;		/* to/from KFD */
+	__u64 handle;			/* to KCD */
+	__u64 device_ids_array_ptr;	/* to KCD */
+	__u32 n_devices;		/* to KCD */
+	__u32 n_success;		/* to/from KCD */
 };
 
 struct kcd_ioctl_get_dmabuf_info_args {
-	__u64 size;		/* from KFD */
-	__u64 metadata_ptr;	/* to KFD */
-	__u32 metadata_size;	/* to KFD (space allocated by user)
-				 * from KFD (actual metadata size)
+	__u64 size;		/* from KCD */
+	__u64 metadata_ptr;	/* to KCD */
+	__u32 metadata_size;	/* to KCD (space allocated by user)
+				 * from KCD (actual metadata size)
 				 */
-	__u32 gpu_id;	/* from KFD */
-	__u32 flags;		/* from KFD (KCD_IOC_ALLOC_MEM_FLAGS) */
-	__u32 dmabuf_fd;	/* to KFD */
+	__u32 gpu_id;	/* from KCD */
+	__u32 flags;		/* from KCD (KCD_IOC_ALLOC_MEM_FLAGS) */
+	__u32 dmabuf_fd;	/* to KCD */
 };
 
 struct kcd_ioctl_import_dmabuf_args {
-	__u64 va_addr;	/* to KFD */
-	__u64 handle;	/* from KFD */
-	__u32 gpu_id;	/* to KFD */
-	__u32 dmabuf_fd;	/* to KFD */
+	__u64 va_addr;	/* to KCD */
+	__u64 handle;	/* from KCD */
+	__u32 gpu_id;	/* to KCD */
+	__u32 dmabuf_fd;	/* to KCD */
 };
 
 struct kcd_ioctl_export_dmabuf_args {
-	__u64 handle;		/* to KFD */
-	__u32 flags;		/* to KFD */
-	__u32 dmabuf_fd;	/* from KFD */
+	__u64 handle;		/* to KCD */
+	__u32 flags;		/* to KCD */
+	__u32 dmabuf_fd;	/* from KCD */
 };
 
 /*
- * KFD SMI(System Management Interface) events
+ * KCD SMI(System Management Interface) events
  */
 enum kcd_smi_event {
 	KCD_SMI_EVENT_NONE = 0, /* not used */
@@ -409,8 +409,8 @@ enum KCD_SVM_UNMAP_TRIGGERS {
 #define KCD_SMI_EVENT_MSG_SIZE	96
 
 struct kcd_ioctl_smi_events_args {
-	__u32 gpuid;	/* to KFD */
-	__u32 anon_fd;	/* from KFD */
+	__u32 gpuid;	/* to KCD */
+	__u32 anon_fd;	/* from KCD */
 };
 
 /**************************************************************************************************/

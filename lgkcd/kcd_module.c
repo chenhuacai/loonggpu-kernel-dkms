@@ -58,7 +58,7 @@ static int kcd_init(void)
 		goto err_create_wq;
 
 	/* Ignore the return value, so that we can continue
-	 * to init the KFD, even if procfs isn't craated
+	 * to init the KCD, even if procfs isn't craated
 	 */
 	kcd_procfs_init();
 
@@ -71,7 +71,7 @@ err_create_wq:
 err_topology:
 	kcd_chardev_exit();
 err_ioctl:
-	pr_err("KFD is disabled due to module initialization failure\n");
+	pr_err("KCD is disabled due to module initialization failure\n");
 	return err;
 }
 

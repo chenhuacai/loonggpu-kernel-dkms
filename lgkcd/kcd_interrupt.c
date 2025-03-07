@@ -22,9 +22,9 @@
  */
 
 /*
- * KFD Interrupts.
+ * KCD Interrupts.
  *
- * AMD GPUs deliver interrupts by pushing an interrupt description onto the
+ * LOONGSON GPUs deliver interrupts by pushing an interrupt description onto the
  * interrupt ring and then sending an interrupt. KGD receives the interrupt
  * in ISR and sends us a pointer to each new entry on the interrupt ring.
  *
@@ -62,10 +62,10 @@ int kcd_interrupt_init(struct kcd_node *node)
 		return r;
 	}
 
-	node->ih_wq = alloc_workqueue("KFD IH", WQ_HIGHPRI, 1);
+	node->ih_wq = alloc_workqueue("KCD IH", WQ_HIGHPRI, 1);
 	if (unlikely(!node->ih_wq)) {
 		kfifo_free(&node->ih_fifo);
-		dev_err(node->adev->dev, "Failed to allocate KFD IH workqueue\n");
+		dev_err(node->adev->dev, "Failed to allocate KCD IH workqueue\n");
 		return -ENOMEM;
 	}
 	spin_lock_init(&node->interrupt_lock);

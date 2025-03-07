@@ -25,7 +25,7 @@
 #ifndef KCD_SVM_H_
 #define KCD_SVM_H_
 
-#if IS_ENABLED(CONFIG_HSA_AMD_SVM)
+#if IS_ENABLED(CONFIG_VDD_LOONGSON_SVM)
 
 #include <linux/rwsem.h>
 #include <linux/list.h>
@@ -41,7 +41,7 @@
 			((adev)->hive ? (void *)(adev)->hive : (void *)(adev))
 
 struct svm_range_bo {
-	struct amdgpu_bo		*bo;
+	struct gsgpu_bo		*bo;
 	struct kref			kref;
 	struct list_head		range_list; /* all svm ranges shared this bo */
 	spinlock_t			list_lock;
@@ -82,7 +82,7 @@ struct svm_work_list_item {
  * @dma_addr:   dma mapping address on each GPU for system memory physical page
  * @ttm_res:    vram ttm resource map
  * @offset:     range start offset within mm_nodes
- * @svm_bo:     struct to manage splited amdgpu_bo
+ * @svm_bo:     struct to manage splited gsgpu_bo
  * @svm_bo_list:link list node, to scan all ranges which share same svm_bo
  * @lock:       protect prange start, last, child_list, svm_bo_list
  * @saved_flags:save/restore current PF_MEMALLOC flags
@@ -273,6 +273,6 @@ static inline void svm_range_set_max_pages(struct gsgpu_device *adev)
 
 #define KCD_IS_SVM_API_SUPPORTED(dev) false
 
-#endif /* IS_ENABLED(CONFIG_HSA_AMD_SVM) */
+#endif /* IS_ENABLED(CONFIG_VDD_LOONGSON_SVM) */
 
 #endif /* KCD_SVM_H_ */

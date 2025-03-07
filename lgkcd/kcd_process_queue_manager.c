@@ -234,7 +234,7 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 		     KCD_SCHED_POLICY_HWS_NO_OVERSUBSCRIPTION) &&
 		((dev->dqm->processes_count >= dev->vm_info.vmid_num_kcd) ||
 		(dev->dqm->active_queue_count >= get_cp_queues_num(dev->dqm)))) {
-			pr_debug("Over-subscription is not allowed when amdkcd.sched_policy == 1\n");
+			pr_debug("Over-subscription is not allowed when lgkcd.sched_policy == 1\n");
 			retval = -EPERM;
 			goto err_create_queue;
 		}

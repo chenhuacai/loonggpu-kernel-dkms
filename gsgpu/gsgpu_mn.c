@@ -245,7 +245,7 @@ static int gsgpu_mn_invalidate_range_start_gfx(struct mmu_notifier *mn,
 }
 
 /**
- * gsgpu_mn_invalidate_range_start_hsa - callback to notify about mm change
+ * gsgpu_mn_invalidate_range_start_vdd - callback to notify about mm change
  *
  * @mn: our notifier
  * @mm: the mm this callback is about
@@ -254,7 +254,7 @@ static int gsgpu_mn_invalidate_range_start_gfx(struct mmu_notifier *mn,
  *
  * We temporarily evict all BOs between start and end. This
  * necessitates evicting all user-mode queues of the process. The BOs
- * are restorted in gsgpu_mn_invalidate_range_end_hsa.
+ * are restorted in gsgpu_mn_invalidate_range_end_vdd.
  */
 static int gsgpu_mn_invalidate_range_start_vdd(struct mmu_notifier *mn,
 						 struct mm_struct *mm,

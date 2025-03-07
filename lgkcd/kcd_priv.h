@@ -57,7 +57,7 @@
 /* GPU ID hash width in bits */
 #define KCD_GPU_ID_HASH_WIDTH 16
 
-/* Use upper bits of mmap offset to store KFD driver specific information.
+/* Use upper bits of mmap offset to store KCD driver specific information.
  * BITS[63:62] - Encode MMAP type
  * BITS[61:46] - Encode gpu_id. To identify to which GPU the offset belongs to
  * BITS[45:0]  - MMAP offset value
@@ -80,7 +80,7 @@
 
 /*
  * When working with cp scheduler we should assign the HIQ manually or via
- * the amdgpu driver to a fixed hqd slot, here are the fixed HIQ hqd slot
+ * the gsgpu driver to a fixed hqd slot, here are the fixed HIQ hqd slot
  * definitions for Kaveri. In Kaveri only the first ME queues participates
  * in the cp scheduling taking that in mind we set the HIQ slot in the
  * second ME.
@@ -122,7 +122,7 @@ extern int sched_policy;
 extern int hws_max_conc_proc;
 
 /*
- * Kernel module parameter to specify whether to send sigterm to HSA process on
+ * Kernel module parameter to specify whether to send sigterm to VDD process on
  * unhandled exception
  */
 extern int send_sigterm;
@@ -134,7 +134,7 @@ extern int send_sigterm;
 extern int debug_largebar;
 
 /* Set sh_mem_config.retry_disable on GFX v9 */
-extern int amdgpu_noretry;
+extern int gsgpu_noretry;
 
 /* Halt if HWS hang is detected */
 extern int halt_if_hws_hang;
@@ -145,7 +145,7 @@ extern int queue_preemption_timeout_ms;
 /*
  * Don't evict process queues on vm fault
  */
-extern int amdgpu_no_queue_eviction_on_vm_fault;
+extern int gsgpu_no_queue_eviction_on_vm_fault;
 
 /* Enable eviction debug messages */
 extern bool debug_evictions;
@@ -219,7 +219,7 @@ struct kcd_node {
 	spinlock_t interrupt_lock;
 
 	/*
-	 * Interrupts of interest to KFD are copied
+	 * Interrupts of interest to KCD are copied
 	 * from the HW ring into a SW ring.
 	 */
 	bool interrupts_active;
@@ -505,7 +505,7 @@ struct qcm_process_device {
 	 */
 	bool reset_wavefronts;
 
-	/* Contains page table flags such as AMDGPU_PTE_VALID since gfx9 */
+	/* Contains page table flags such as GSGPU_PTE_VALID since gfx9 */
 	uint64_t page_table_base;
 	uint32_t sh_mem_config;
 	uint32_t sh_mem_bases;
@@ -520,7 +520,7 @@ struct qcm_process_device {
 
 };
 
-/* KFD Memory Eviction */
+/* KCD Memory Eviction */
 
 /* Approx. wait time before attempting to restore evicted BOs */
 #define PROCESS_RESTORE_TIME_MS 100
@@ -587,7 +587,7 @@ struct kcd_process_device {
 	bool already_dequeued;
 	bool runtime_inuse;
 
-	/* Is this process/pasid bound to this device? (amd_iommu_bind_pasid) */
+	/* Is this process/pasid bound to this device? (loongson_iommu_bind_pasid) */
 	enum kcd_pdd_bound bound;
 
 	/* VRAM usage */
@@ -617,7 +617,7 @@ struct kcd_process_device {
 	 * Following is to be noted regarding how this parameter is reported:
 	 *
 	 *  The number of waves that a CU can launch is limited by couple of
-	 *  parameters. These are encoded by struct amdgpu_cu_info instance
+	 *  parameters. These are encoded by struct gsgpu_cu_info instance
 	 *  that is part of every device definition. For GFX9 devices this
 	 *  translates to 40 waves (simd_per_cu * max_waves_per_simd) when waves
 	 *  do not use scratch memory and 32 waves (max_scratch_slots_per_cu)
@@ -695,7 +695,7 @@ struct kcd_process {
 	/*
 	 * In any process, the thread that started main() is the lead
 	 * thread and outlives the rest.
-	 * It is here because amd_iommu_bind_pasid wants a task_struct.
+	 * It is here because loongson_iommu_bind_pasid wants a task_struct.
 	 * It can also be used for safely getting a reference to the
 	 * mm_struct of the process.
 	 */
@@ -776,21 +776,21 @@ extern DECLARE_HASHTABLE(kcd_processes_table, KCD_PROCESS_TABLE_SIZE);
 extern struct srcu_struct kcd_processes_srcu;
 
 /**
- * typedef amdkcd_ioctl_t - typedef for ioctl function pointer.
+ * typedef lgkcd_ioctl_t - typedef for ioctl function pointer.
  *
  * @filep: pointer to file structure.
- * @p: amdkcd process pointer.
+ * @p: lgkcd process pointer.
  * @data: pointer to arg that was copied from user.
  *
  * Return: returns ioctl completion code.
  */
-typedef int amdkcd_ioctl_t(struct file *filep, struct kcd_process *p,
+typedef int lgkcd_ioctl_t(struct file *filep, struct kcd_process *p,
 				void *data);
 
-struct amdkcd_ioctl_desc {
+struct lgkcd_ioctl_desc {
 	unsigned int cmd;
 	int flags;
-	amdkcd_ioctl_t *func;
+	lgkcd_ioctl_t *func;
 	unsigned int cmd_drv;
 	const char *name;
 };
@@ -838,7 +838,7 @@ struct kcd_process_device *kcd_create_process_device_data(struct kcd_node *dev,
 
 bool kcd_process_xnack_mode(struct kcd_process *p, bool supported);
 
-/* KFD process API for creating and translating handles */
+/* KCD process API for creating and translating handles */
 int kcd_process_device_create_obj_handle(struct kcd_process_device *pdd,
 					void *mem);
 void *kcd_process_device_translate_handle(struct kcd_process_device *p,
@@ -864,7 +864,7 @@ int kcd_gtt_sa_free(struct kcd_node *node, struct kcd_mem_obj *mem_obj);
 
 extern struct device *kcd_device;
 
-/* KFD's procfs */
+/* KCD's procfs */
 void kcd_procfs_init(void);
 void kcd_procfs_shutdown(void);
 int kcd_procfs_add_queue(struct queue *q);
@@ -917,7 +917,7 @@ bool interrupt_is_wanted(struct kcd_node *dev,
 int kcd_process_drain_interrupts(struct kcd_process_device *pdd);
 void kcd_process_close_interrupt_drain(unsigned int pasid);
 
-/* amdkcd Apertures */
+/* lgkcd Apertures */
 int kcd_init_apertures(struct kcd_process *process);
 
 
@@ -967,7 +967,7 @@ struct kernel_queue *pqm_get_kernel_queue(struct process_queue_manager *pqm,
 struct queue *pqm_get_user_queue(struct process_queue_manager *pqm,
 						unsigned int qid);
 
-int amdkcd_fence_wait_timeout(uint64_t *fence_addr,
+int lgkcd_fence_wait_timeout(uint64_t *fence_addr,
 			      uint64_t fence_value,
 			      unsigned int timeout_ms);
 /* Packet Manager */
@@ -1074,7 +1074,7 @@ int kcd_event_destroy(struct kcd_process *p, uint32_t event_id);
 
 void kcd_signal_vm_fault_event(struct kcd_node *dev, u32 pasid,
 				struct kcd_vm_fault_info *info,
-				struct kcd_hsa_memory_exception_data *data);
+				struct kcd_vdd_memory_exception_data *data);
 
 void kcd_signal_reset_event(struct kcd_node *dev);
 

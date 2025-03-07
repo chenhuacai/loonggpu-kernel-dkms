@@ -1068,7 +1068,7 @@ out:
  * object can track VM updates.
  */
 struct bo_vm_reservation_context {
-	struct gsgpu_bo_list_entry kcd_bo; /* BO list entry for the KFD BO */
+	struct gsgpu_bo_list_entry kcd_bo; /* BO list entry for the KCD BO */
 	unsigned int n_vms;		    /* Number of VMs reserved	    */
 	struct gsgpu_bo_list_entry *vm_pd; /* Array of VM BO list entries  */
 	struct ww_acquire_ctx ticket;	    /* Reservation ticket	    */
@@ -1249,7 +1249,7 @@ static void unmap_bo_from_gpuvm(struct kgd_mem *mem,
 
 	/* Remove eviction fence from PD (and thereby from PTs too as
 	 * they share the resv. object). Otherwise during PT update
-	 * job (see amdgpu_vm_bo_update_mapping), eviction fence would
+	 * job (see gsgpu_vm_bo_update_mapping), eviction fence would
 	 * get added to job->sync object and job execution would
 	 * trigger the eviction fence.
 	 */
@@ -1561,7 +1561,7 @@ void gsgpu_lgkcd_gpuvm_release_process_vm(struct gsgpu_device *adev,
 	/* The original pasid of gsgpu vm has already been
 	 * released during making a gsgpu vm to a compute vm
 	 * The current pasid is managed by kcd and will be
-	 * released on kfd process destroy. Set gsgpu pasid
+	 * released on kcd process destroy. Set gsgpu pasid
 	 * to 0 to avoid duplicate release.
 	 */
 	gsgpu_vm_release_compute(adev, avm);

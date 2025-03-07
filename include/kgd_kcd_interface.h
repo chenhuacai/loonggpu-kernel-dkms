@@ -22,7 +22,7 @@
 
 /*
  * This file defines the private interface between the
- * AMD kernel graphics drivers and the AMD KFD.
+ * LOONGSON kernel graphics drivers and the LOONGSON KCD.
  */
 
 #ifndef KGD_KCD_INTERFACE_H_INCLUDED
@@ -111,7 +111,7 @@ enum kcd_sched_policy {
 
 #define KGD_MAX_QUEUES 128
 struct kgd2kcd_shared_resources {
-	/* Bit n == 1 means VMID n is available for KFD. */
+	/* Bit n == 1 means VMID n is available for KCD. */
 	unsigned int compute_vmid_bitmap;
 
 	/* number of pipes per mec */
@@ -120,7 +120,7 @@ struct kgd2kcd_shared_resources {
 	/* number of queues per pipe */
 	uint32_t num_queue_per_pipe;
 
-	/* Bit n == 1 means Queue n is available for KFD */
+	/* Bit n == 1 means Queue n is available for KCD */
 	DECLARE_BITMAP(cp_queue_bitmap, KGD_MAX_QUEUES);
 
 	/* GPUVM address space size in bytes */
@@ -173,7 +173,7 @@ struct kgd2kcd_shared_resources {
  * @invalidate_tlbs_vmid: Invalidate TLBs for a specific VMID
  *
  * @read_vmid_from_vmfault_reg: On Hawaii the VMID is not set in the
- * IH ring entry. This function allows the KFD ISR to get the VMID
+ * IH ring entry. This function allows the KCD ISR to get the VMID
  * from the fault status register as early as possible.
  *
  * @get_cu_occupancy: Function pointer that returns to caller the number
@@ -186,7 +186,7 @@ struct kgd2kcd_shared_resources {
  * that belong to GFX8 and below GFX families.
  *
  * This structure contains function pointers to services that the kgd driver
- * provides to amdkcd driver.
+ * provides to lgkcd driver.
  *
  */
 struct kcd2kgd_calls {

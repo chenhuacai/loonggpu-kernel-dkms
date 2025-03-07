@@ -90,7 +90,7 @@ static int mmu_mc_init(struct gsgpu_device *adev)
  * GART
  * VMID 0 is the physical GPU addresses as used by the kernel.
  * VMIDs 1-15 are used for userspace clients and are handled
- * by the gsgpu vm/hsa code.
+ * by the gsgpu vm/vdd code.
  */
 
 /**

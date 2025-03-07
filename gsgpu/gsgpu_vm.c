@@ -115,10 +115,10 @@ static unsigned gsgpu_vm_level_shift(struct gsgpu_device *ldev,
 }
 
 /**
- * amdgpu_vm_set_pasid - manage pasid and vm ptr mapping
+ * gsgpu_vm_set_pasid - manage pasid and vm ptr mapping
  *
- * @adev: amdgpu_device pointer
- * @vm: amdgpu_vm pointer
+ * @adev: gsgpu_device pointer
+ * @vm: gsgpu_vm pointer
  * @pasid: the pasid the VM is using on this GPU
  *
  * Set the pasid this VM is using on this GPU, can also be used to remove the

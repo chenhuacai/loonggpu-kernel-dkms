@@ -556,7 +556,7 @@ static void kcd_procfs_add_sysfs_stats(struct kcd_process *p)
 					   stats_dir_filename);
 
 		if (ret) {
-			pr_warn("Creating KFD proc/stats_%s folder failed",
+			pr_warn("Creating KCD proc/stats_%s folder failed",
 				stats_dir_filename);
 			kobject_put(pdd->kobj_stats);
 			pdd->kobj_stats = NULL;
@@ -602,7 +602,7 @@ static void kcd_procfs_add_sysfs_counters(struct kcd_process *p)
 		ret = kobject_init_and_add(kobj_counters, &sysfs_counters_type,
 					   p->kobj, counters_dir_filename);
 		if (ret) {
-			pr_warn("Creating KFD proc/%s folder failed",
+			pr_warn("Creating KCD proc/%s folder failed",
 				counters_dir_filename);
 			kobject_put(kobj_counters);
 			return;
@@ -696,7 +696,7 @@ static void kcd_process_free_gpuvm(struct kgd_mem *mem,
 					       NULL);
 }
 
-/* kcd_process_alloc_gpuvm - Allocate GPU VM for the KFD process
+/* kcd_process_alloc_gpuvm - Allocate GPU VM for the KCD process
  *	This function should be only called right after the process
  *	is created and when kcd_processes_mutex is still being held
  *	to avoid concurrency. Because of that exclusiveness, we do
@@ -750,8 +750,8 @@ err_alloc_mem:
 }
 
 /* kcd_process_device_reserve_ib_mem - Reserve memory inside the
- *	process for IB usage The memory reserved is for KFD to submit
- *	IB to AMDGPU from kernel.  If the memory is reserved
+ *	process for IB usage The memory reserved is for KCD to submit
+ *	IB to GSGPU from kernel.  If the memory is reserved
  *	successfully, ib_kaddr will have the CPU/kernel
  *	address. Check ib_kaddr before accessing the memory.
  */
@@ -814,7 +814,7 @@ struct kcd_process *kcd_create_process(struct task_struct *thread)
 
 	if (kcd_is_locked()) {
 		mutex_unlock(&kcd_processes_mutex);
-		pr_debug("KFD is locked! Cannot create process");
+		pr_debug("KCD is locked! Cannot create process");
 		return ERR_PTR(-EINVAL);
 	}
 
@@ -850,7 +850,7 @@ struct kcd_process *kcd_create_process(struct task_struct *thread)
 		process->kobj_queues = kobject_create_and_add("queues",
 							process->kobj);
 		if (!process->kobj_queues)
-			pr_warn("Creating KFD proc/queues folder failed");
+			pr_warn("Creating KCD proc/queues folder failed");
 
 		kcd_procfs_add_sysfs_stats(process);
 		kcd_procfs_add_sysfs_files(process);
@@ -1656,7 +1656,7 @@ static void evict_process_worker(struct work_struct *work)
 
 	/* Narrow window of overlap between restore and evict work
 	 * item is possible. Once gsgpu_lgkcd_gpuvm_restore_process_bos
-	 * unreserves KFD BOs, it is possible to evicted again. But
+	 * unreserves KCD BOs, it is possible to evicted again. But
 	 * restore has few more steps of finish. So lets wait for any
 	 * previous restore work to complete
 	 */
@@ -1692,7 +1692,7 @@ static void restore_process_worker(struct work_struct *work)
 
 	/* Setting last_restore_timestamp before successful restoration.
 	 * Otherwise this would have to be set by KGD (restore_process_bos)
-	 * before KFD BOs are unreserved. If not, the process can be evicted
+	 * before KCD BOs are unreserved. If not, the process can be evicted
 	 * again before the timestamp is set.
 	 * If restore fails, the timestamp will be set again in the next
 	 * attempt. This would mean that the minimum GPU quanta would be
@@ -1791,7 +1791,7 @@ int kcd_process_drain_interrupts(struct kcd_process_device *pdd)
 							KCD_IRQ_FENCE_CLIENTID;
 	irq_drain_fence[3] = pdd->process->pasid;
 
-	/* ensure stale irqs scheduled KFD interrupts and send drain fence. */
+	/* ensure stale irqs scheduled KCD interrupts and send drain fence. */
 	if (gsgpu_lgkcd_send_close_event_drain_irq(pdd->dev->adev,
 						     irq_drain_fence)) {
 		pdd->process->irq_drain_is_open = false;

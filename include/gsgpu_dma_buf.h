@@ -20,8 +20,8 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  *
  */
-#ifndef __AMDGPU_DMA_BUF_H__
-#define __AMDGPU_DMA_BUF_H__
+#ifndef __GSGPU_DMA_BUF_H__
+#define __GSGPU_DMA_BUF_H__
 
 #include <drm/drm_gem.h>
 

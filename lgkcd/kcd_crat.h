@@ -108,7 +108,7 @@ struct crat_subtype_computeunit {
 	uint16_t	num_simd_cores;
 	uint16_t	max_waves_simd;
 	uint16_t	io_count;
-	uint16_t	hsa_capability;
+	uint16_t	vdd_capability;
 	uint16_t	lds_size_in_kb;
 	uint8_t		wave_front_size;
 	uint8_t		num_banks;
@@ -121,7 +121,7 @@ struct crat_subtype_computeunit {
 };
 
 /*
- * HSA Memory Affinity structure and definitions
+ * VDD Memory Affinity structure and definitions
  */
 #define CRAT_MEM_FLAGS_ENABLED		0x00000001
 #define CRAT_MEM_FLAGS_HOT_PLUGGABLE	0x00000002
@@ -146,7 +146,7 @@ struct crat_subtype_memory {
 };
 
 /*
- * HSA Cache Affinity structure and definitions
+ * VDD Cache Affinity structure and definitions
  */
 #define CRAT_CACHE_FLAGS_ENABLED	0x00000001
 #define CRAT_CACHE_FLAGS_DATA_CACHE	0x00000002
@@ -175,7 +175,7 @@ struct crat_subtype_cache {
 };
 
 /*
- * HSA TLB Affinity structure and definitions
+ * VDD TLB Affinity structure and definitions
  */
 #define CRAT_TLB_FLAGS_ENABLED	0x00000001
 #define CRAT_TLB_FLAGS_DATA_TLB	0x00000002
@@ -210,7 +210,7 @@ struct crat_subtype_tlb {
 };
 
 /*
- * HSA CCompute/APU Affinity structure and definitions
+ * VDD CCompute/APU Affinity structure and definitions
  */
 #define CRAT_CCOMPUTE_FLAGS_ENABLED	0x00000001
 #define CRAT_CCOMPUTE_FLAGS_RESERVED	0xfffffffe
@@ -229,7 +229,7 @@ struct crat_subtype_ccompute {
 };
 
 /*
- * HSA IO Link Affinity structure and definitions
+ * VDD IO Link Affinity structure and definitions
  */
 #define CRAT_IOLINK_FLAGS_ENABLED		(1 << 0)
 #define CRAT_IOLINK_FLAGS_NON_COHERENT		(1 << 1)
@@ -282,7 +282,7 @@ struct crat_subtype_iolink {
 };
 
 /*
- * HSA generic sub-type header
+ * VDD generic sub-type header
  */
 
 #define CRAT_SUBTYPE_FLAGS_ENABLED 0x00000001

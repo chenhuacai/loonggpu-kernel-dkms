@@ -79,7 +79,7 @@ static bool is_pipe_enabled(struct device_queue_manager *dqm, int mec, int pipe)
 	int pipe_offset = (mec * dqm->dev->kcd->shared_resources.num_pipe_per_mec
 		+ pipe) * dqm->dev->kcd->shared_resources.num_queue_per_pipe;
 
-	/* queue is available for KFD usage if bit is 1 */
+	/* queue is available for KCD usage if bit is 1 */
 	for (i = 0; i <  dqm->dev->kcd->shared_resources.num_queue_per_pipe; ++i)
 		if (test_bit(pipe_offset + i,
 			      dqm->dev->kcd->shared_resources.cp_queue_bitmap))
@@ -1336,7 +1336,7 @@ out:
 	return retval;
 }
 
-int amdkcd_fence_wait_timeout(uint64_t *fence_addr,
+int lgkcd_fence_wait_timeout(uint64_t *fence_addr,
 				uint64_t fence_value,
 				unsigned int timeout_ms)
 {
@@ -1413,7 +1413,7 @@ static int unmap_queues_cpsch(struct device_queue_manager *dqm,
 	pm_send_query_status(&dqm->packet_mgr, dqm->fence_gpu_addr,
 				KCD_FENCE_COMPLETED);
 	/* should be timed out */
-	retval = amdkcd_fence_wait_timeout(dqm->fence_addr, KCD_FENCE_COMPLETED,
+	retval = lgkcd_fence_wait_timeout(dqm->fence_addr, KCD_FENCE_COMPLETED,
 				queue_preemption_timeout_ms);
 	if (retval) {
 		pr_err("The cp might be in an unrecoverable state due to an unsuccessful queues preemption\n");

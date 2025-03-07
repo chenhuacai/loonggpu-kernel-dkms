@@ -192,7 +192,7 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 
 	if (kcd->num_nodes == 0) {
 		dev_err(kcd_device,
-			"KFD num nodes cannot be 0\n");
+			"KCD num nodes cannot be 0\n");
 		goto out;
 	}
 
@@ -245,10 +245,10 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 
 	kcd->noretry = 0;
 
-	dev_info(kcd_device, "Total number of KFD nodes to be created: %d\n",
+	dev_info(kcd_device, "Total number of KCD nodes to be created: %d\n",
 				kcd->num_nodes);
 
-	/* Allocate the KFD nodes */
+	/* Allocate the KCD nodes */
 	for (i = 0; i < kcd->num_nodes; i++) {
 		node = kzalloc(sizeof(struct kcd_node), GFP_KERNEL);
 		if (!node)
@@ -267,9 +267,9 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 		gsgpu_lgkcd_get_local_mem_info(kcd->adev,
 					&node->local_mem_info);
 
-		/* Initialize the KFD node */
+		/* Initialize the KCD node */
 		if (kcd_init_node(node)) {
-			dev_err(kcd_device, "Error initializing KFD node\n");
+			dev_err(kcd_device, "Error initializing KCD node\n");
 			goto node_init_error;
 		}
 		kcd->nodes[i] = node;
@@ -303,7 +303,7 @@ out:
 void kgd2kcd_device_exit(struct kcd_dev *kcd)
 {
 	if (kcd->init_complete) {
-		/* Cleanup KFD nodes */
+		/* Cleanup KCD nodes */
 		kcd_cleanup_nodes(kcd, kcd->num_nodes);
 		/* Cleanup common/shared resources */
 		kcd_gtt_sa_fini(kcd);
@@ -336,7 +336,7 @@ int kgd2kcd_pre_reset(struct kcd_dev *kcd)
 }
 
 /*
- * Fix me. KFD won't be able to resume existing process for now.
+ * Fix me. KCD won't be able to resume existing process for now.
  * We will keep all existing process in a evicted state and
  * wait the process to be terminated.
  */
@@ -389,7 +389,7 @@ void kgd2kcd_suspend(struct kcd_dev *kcd, bool run_pm)
 		count = ++kcd_locked;
 		mutex_unlock(&kcd_processes_mutex);
 
-		/* For first KFD device suspend all the KFD processes */
+		/* For first KCD device suspend all the KCD processes */
 		if (count == 1)
 			kcd_suspend_all_processes();
 	}
@@ -419,7 +419,7 @@ int kgd2kcd_resume(struct kcd_dev *kcd, bool run_pm)
 		count = --kcd_locked;
 		mutex_unlock(&kcd_processes_mutex);
 
-		WARN_ONCE(count < 0, "KFD suspend / resume ref. error");
+		WARN_ONCE(count < 0, "KCD suspend / resume ref. error");
 		if (count == 0)
 			ret = kcd_resume_all_processes();
 	}
@@ -529,11 +529,11 @@ int kgd2kcd_resume_mm(struct mm_struct *mm)
 }
 
 /** kgd2kcd_schedule_evict_and_restore_process - Schedules work queue that will
- *   prepare for safe eviction of KFD BOs that belong to the specified
+ *   prepare for safe eviction of KCD BOs that belong to the specified
  *   process.
  *
- * @mm: mm_struct that identifies the specified KFD process
- * @fence: eviction fence attached to KFD process BOs
+ * @mm: mm_struct that identifies the specified KCD process
+ * @fence: eviction fence attached to KCD process BOs
  *
  */
 int kgd2kcd_schedule_evict_and_restore_process(struct mm_struct *mm,
@@ -558,7 +558,7 @@ int kgd2kcd_schedule_evict_and_restore_process(struct mm_struct *mm,
 
 	p->last_eviction_seqno = fence->seqno;
 
-	/* Avoid KFD process starvation. Wait for at least
+	/* Avoid KCD process starvation. Wait for at least
 	 * PROCESS_ACTIVE_TIME_MS before evicting the process again
 	 */
 	active_time = get_jiffies_64() - p->last_restore_timestamp;

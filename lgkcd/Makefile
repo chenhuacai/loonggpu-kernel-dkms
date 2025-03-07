@@ -47,7 +47,7 @@ ifneq ($(CONFIG_DEBUG_FS),)
 LGKCD_FILES += $(LGKCD_PATH)/kcd_debugfs.o
 endif
 
-ifneq ($(CONFIG_HSA_AMD_SVM),)
+ifneq ($(CONFIG_VDD_LOONGSON_SVM),)
 LGKCD_FILES += $(LGKCD_PATH)/kcd_svm.o \
 		$(LGKCD_PATH)/kcd_migrate.o
 endif
