@@ -63,10 +63,11 @@ bool ls7a2000_hdmi_enable(struct gsgpu_dc_crtc *crtc, int intf, bool enable)
 
 	hdmi_phy = 0xf02;
 	hdmi_phy |= dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_ctrl);
-	if (enable && (hdmi_phy & HDMI_PHY_CTRL_ENABLE))
+	hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].ctrl);
+	if (enable && (hdmi_phy & HDMI_PHY_CTRL_ENABLE) && (hdmi_ctrl & HDMI_CTRL_ENABLE))
 		return true;
 
-	if (!enable && (!(hdmi_phy & HDMI_PHY_CTRL_ENABLE)))
+	if (!enable && (!(hdmi_phy & HDMI_PHY_CTRL_ENABLE))&& (!(hdmi_ctrl & HDMI_CTRL_ENABLE)))
 		return true;
 
 	if (enable) {
