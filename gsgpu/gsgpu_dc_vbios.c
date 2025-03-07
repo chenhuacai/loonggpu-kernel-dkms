@@ -1233,13 +1233,13 @@ sysconf:
 				 desc->type, vb_encoder.chip);
 
 		switch (vb_encoder.chip) {
-		case INTERNAL_DVO:
-		case INTERNAL_HDMI:
-		case EDP_LT9721:
-		case EDP_LT6711:
-		case LVDS_LT8619:
-		case EDP_NCS8805:
-		case DP_LT8718:
+		case ENCODER_CHIP_ID_INTERNAL_DVO:
+		case ENCODER_CHIP_ID_INTERNAL_HDMI:
+		case ENCODER_CHIP_ID_EDP_LT9721:
+		case ENCODER_CHIP_ID_EDP_LT6711:
+		case ENCODER_CHIP_ID_LVDS_LT8619:
+		case ENCODER_CHIP_ID_EDP_NCS8805:
+		case ENCODER_CHIP_ID_DP_LT8718:
 			support = true;
 			break;
 		default:

@@ -85,7 +85,7 @@ struct vbios_encoder {
 	u32 connector_id;
 	enum vbios_encoder_type type;
 	enum vbios_encoder_config config_type;
-	enum vbios_encoder_object chip;
+	enum vbios_encoder_chip chip;
 	u8 chip_addr;
 } __packed;
 

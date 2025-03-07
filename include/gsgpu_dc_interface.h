@@ -15,6 +15,7 @@ struct dc_interface {
 };
 
 #include "gsgpu_dc_crtc.h"
+int dc_interface_noaudio_init(struct gsgpu_dc_crtc *crtc);
 int dc_interface_audio_init(struct gsgpu_dc_crtc *crtc);
 int dc_interface_init(struct gsgpu_dc_crtc *crtc);
 void dc_interface_suspend(struct gsgpu_dc_crtc *crtc);

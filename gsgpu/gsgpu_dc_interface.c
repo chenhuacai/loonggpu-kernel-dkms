@@ -6,6 +6,22 @@
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_helper.h"
 
+int dc_interface_noaudio_init(struct gsgpu_dc_crtc *crtc)
+{
+	struct gsgpu_dc *dc = crtc->dc;
+	int i;
+
+	for (i = 0; i < crtc->interfaces; i++) {
+		switch (crtc->intf[i].type) {
+		case INTERFACE_HDMI:
+			return dc->hw_ops->hdmi_noaudio_init(crtc, crtc->intf[i].index);
+		case INTERFACE_EDP:
+			return dc->hw_ops->dp_noaudio_init(crtc, crtc->intf[i].index);
+		}
+	}
+	return 0;
+}
+
 int dc_interface_audio_init(struct gsgpu_dc_crtc *crtc)
 {
 	struct gsgpu_dc *dc = crtc->dc;

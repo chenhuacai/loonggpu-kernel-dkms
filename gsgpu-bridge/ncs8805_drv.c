@@ -453,10 +453,6 @@ static struct bridge_phy_ddc_funcs ncs8805_ddc_funcs = {
 	.get_modes = ncs8805_get_modes,
 };
 
-static struct bridge_phy_helper ncs8805_helper_funcs = {
-	.ddc_funcs = &ncs8805_ddc_funcs,
-};
-
 static bool ncs8805_resources_valid_check(struct ext_encoder_resources *encoder_res)
 {
 	if (gsgpu_vbios_checksum(encoder_res->data, encoder_res->data_size)
@@ -469,7 +465,6 @@ int bridge_phy_ncs8805_init(struct gsgpu_dc_bridge *dc_bridge)
 {
 	struct gsgpu_bridge_phy *ncs8805_phy;
 	struct ext_encoder_resources  *ext_resource;
-	u32 feature;
 	int ret = -1;
 
 	if (gsgpu_vbios_version(dc_bridge->dc->vbios) >= VBIOS_VERSION_V1_1) {
@@ -487,12 +482,12 @@ int bridge_phy_ncs8805_init(struct gsgpu_dc_bridge *dc_bridge)
 		}
 	}
 
-	feature = SUPPORT_DDC | SUPPORT_HPD;
 	ncs8805_phy = bridge_phy_alloc(dc_bridge);
-	ret = bridge_phy_register(ncs8805_phy, &ncs8805_cfg_funcs, feature,
-			&ncs8805_helper_funcs);
+	ncs8805_phy->is_ext_encoder = true;
+	ncs8805_phy->cfg_funcs = &ncs8805_cfg_funcs;
+	ncs8805_phy->ddc_funcs = &ncs8805_ddc_funcs;
 
-	return ret;
+	return bridge_phy_init(ncs8805_phy);
 }
 
 int bridge_phy_ncs8805_remove(struct gsgpu_dc_bridge *phy)

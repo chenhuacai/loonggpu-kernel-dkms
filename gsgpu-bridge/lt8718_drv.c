@@ -474,8 +474,16 @@ static enum hpd_status lt8718_get_hpd_status(struct gsgpu_bridge_phy *phy)
         return hpd_status_plug_off;
 }
 
+static enum drm_connector_status lt8718_get_connect_status(struct gsgpu_bridge_phy *phy)
+{
+	return lt8718_get_hpd_status(phy)
+				? connector_status_connected
+				: connector_status_disconnected;
+}
+
 static struct bridge_phy_hpd_funcs lt8718_hpd_funcs = {
         .get_hpd_status = lt8718_get_hpd_status,
+        .get_connect_status = lt8718_get_connect_status,
 };
 
 static int lt8718_get_modes(struct gsgpu_bridge_phy *phy,
@@ -545,13 +553,6 @@ static struct bridge_phy_misc_funcs lt8718_misc_funcs = {
 
 static struct bridge_phy_ddc_funcs lt8718_ddc_funcs = {
         .get_modes = lt8718_get_modes,
-};
-
-static struct bridge_phy_helper lt8718_helper_funcs = {
-        .regmap_cfg = &lt8718_regmap_config,
-        .misc_funcs = &lt8718_misc_funcs,
-        .ddc_funcs =  &lt8718_ddc_funcs,
-        .hpd_funcs =  &lt8718_hpd_funcs,
 };
 
 static int lt8718_rx_phy(struct gsgpu_bridge_phy *phy)
@@ -651,24 +652,23 @@ int bridge_phy_lt8718_init(struct gsgpu_dc_bridge *dc_bridge)
 {
         struct gsgpu_bridge_phy *lt8718_phy;
         struct lt8718_device *lt8718_dev;
-        unsigned int feature;
         int ret;
 
-        feature = SUPPORT_HPD | SUPPORT_DDC;
         lt8718_phy = bridge_phy_alloc(dc_bridge);
 
         lt8718_dev = kmalloc(sizeof(struct lt8718_device), GFP_KERNEL);
         if (IS_ERR(lt8718_dev))
             return PTR_ERR(lt8718_dev);
 
+	lt8718_phy->is_ext_encoder = true;
         lt8718_dev->status = 1;
         lt8718_phy->priv = lt8718_dev;
+	lt8718_phy->cfg_funcs = &lt8718_cfg_funcs;
+	lt8718_phy->regmap_cfg = &lt8718_regmap_config;
+	lt8718_phy->misc_funcs = &lt8718_misc_funcs;
+	lt8718_phy->ddc_funcs = &lt8718_ddc_funcs;
+	lt8718_phy->hpd_funcs = &lt8718_hpd_funcs;
 
-        ret = bridge_phy_register(lt8718_phy, &lt8718_cfg_funcs, feature,
-            &lt8718_helper_funcs);
-
-        DRM_INFO("%s\n", __func__);
-
-        return 0;
+	return bridge_phy_init(lt8718_phy);
 }
 

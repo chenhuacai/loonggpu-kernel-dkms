@@ -4,7 +4,6 @@
 
 #include "gsgpu.h"
 #include "gsgpu_dc.h"
-#include "gsgpu_dc_connector.h"
 #include "gsgpu_dc_crtc.h"
 #include "gsgpu_dc_encoder.h"
 #include "gsgpu_dc_i2c.h"

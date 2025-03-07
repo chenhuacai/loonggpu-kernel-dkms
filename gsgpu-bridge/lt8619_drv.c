@@ -649,8 +649,6 @@ static const struct bridge_phy_cfg_funcs lt8619_cfg_funcs = {
 int bridge_phy_lt8619_init(struct gsgpu_dc_bridge *dc_bridge)
 {
 	struct regmap *regmap;
-	int ret;
-
 	struct gsgpu_bridge_phy *lt8619_phy = bridge_phy_alloc(dc_bridge);
 	struct gsgpu_dc_i2c *li2c = lt8619_phy->li2c;
 	struct i2c_client *client = li2c->ddc_client;
@@ -659,7 +657,7 @@ int bridge_phy_lt8619_init(struct gsgpu_dc_bridge *dc_bridge)
 
 	regmap = devm_regmap_init_i2c(client, &lt8619_regmap_config);
 	if (IS_ERR(regmap)) {
-		DRM_ERROR("Failed to regmap: %d\n", ret);
+		DRM_ERROR("Failed to regmap\n");
 		return -EINVAL;
 	}
 
@@ -669,7 +667,5 @@ int bridge_phy_lt8619_init(struct gsgpu_dc_bridge *dc_bridge)
 	lt8619_enable_sys_clk(lt8619_phy, true);
 	lt8619_lvds_tx_clk_enable(lt8619_phy);
 
-	DRM_INFO("[Bridge_phy] lt8619 init finish\n");
-
-	return 0;
+	return bridge_phy_init(lt8619_phy);
 }

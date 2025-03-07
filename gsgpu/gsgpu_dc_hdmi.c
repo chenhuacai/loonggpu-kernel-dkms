@@ -108,6 +108,17 @@ int ls7a2000_hdmi_init(struct gsgpu_dc_crtc *crtc, int intf)
 	return 0;
 }
 
+int ls7a2000_hdmi_noaudio_init(struct gsgpu_dc_crtc *crtc, int intf)
+{
+	u32 val;
+	struct gsgpu_device *adev = crtc->dc->adev;
+
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].ctrl);
+	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, 0x288 | (val & 1));
+
+	return 0;
+}
+
 int ls7a2000_hdmi_audio_init(struct gsgpu_dc_crtc *crtc, int intf)
 {
 	u32 val;
@@ -164,6 +175,11 @@ int ls2k3000_hdmi_init(struct gsgpu_dc_crtc *crtc, int intf)
 }
 
 int ls2k3000_hdmi_audio_init(struct gsgpu_dc_crtc *crtc, int intf)
+{
+	return 0;
+}
+
+int ls2k3000_hdmi_noaudio_init(struct gsgpu_dc_crtc *crtc, int intf)
 {
 	return 0;
 }

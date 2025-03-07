@@ -1,6 +1,5 @@
 #include <drm/drm_vblank.h>
 #include "gsgpu.h"
-#include "gsgpu_dc_connector.h"
 #include "gsgpu_dc_crtc.h"
 #include "gsgpu_dc_resource.h"
 #include "gsgpu_dc_irq.h"
@@ -851,14 +850,11 @@ static void dc_hpd_disable(struct gsgpu_device *adev)
 	struct drm_connector *connector;
 	struct gsgpu_connector *aconnector;
 
-	if (adev->chip == dev_7a2000) {
-		list_for_each_entry(connector, &dev->mode_config.connector_list, head) {
-			aconnector = to_gsgpu_connector(connector);
-			dc_interrupt_enable(adev->dc, aconnector->irq_source_hpd, false);
-		}
-		adev->vga_hpd_status = connector_status_unknown;
-	} else if (adev->chip == dev_2k2000)
-		return;
+	list_for_each_entry(connector, &dev->mode_config.connector_list, head) {
+		aconnector = to_gsgpu_connector(connector);
+		dc_interrupt_enable(adev->dc, aconnector->irq_source_hpd, false);
+	}
+	adev->vga_hpd_status = connector_status_unknown;
 
 	return;
 }

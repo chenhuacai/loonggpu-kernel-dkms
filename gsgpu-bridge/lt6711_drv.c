@@ -51,22 +51,17 @@ static struct bridge_phy_hpd_funcs lt6711_hpd_funcs = {
 	.get_hpd_status = lt6711_get_hpd_status,
 };
 
-static struct bridge_phy_helper lt6711_helper_funcs = {
-	.ddc_funcs = &lt6711_ddc_funcs,
-	.hpd_funcs = &lt6711_hpd_funcs,
-};
-
 int bridge_phy_lt6711_init(struct gsgpu_dc_bridge *dc_bridge)
 {
 	struct gsgpu_bridge_phy *lt6711_phy;
-	int ret = -1;
-	u32 feature;
 
-	feature = SUPPORT_DDC | SUPPORT_HPD;
 	lt6711_phy = bridge_phy_alloc(dc_bridge);
-	ret = bridge_phy_register(lt6711_phy, &lt6711_cfg_funcs, feature,
-				  &lt6711_helper_funcs);
-	return ret;
+	lt6711_phy->cfg_funcs = &lt6711_cfg_funcs;
+	lt6711_phy->ddc_funcs = &lt6711_ddc_funcs;
+	lt6711_phy->hpd_funcs = &lt6711_hpd_funcs;
+	lt6711_phy->is_ext_encoder = true;
+
+	return bridge_phy_init(lt6711_phy);
 }
 
 int bridge_phy_lt6711_remove(struct gsgpu_dc_bridge *phy)

@@ -6,3 +6,5 @@ GSGPU_BRIDGE_SOURCES += gsgpu-bridge/lt8619_drv.c
 GSGPU_BRIDGE_SOURCES += gsgpu-bridge/lt9721_drv.c
 GSGPU_BRIDGE_SOURCES += gsgpu-bridge/ncs8805_drv.c
 GSGPU_BRIDGE_SOURCES += gsgpu-bridge/lt8718_drv.c
+GSGPU_BRIDGE_SOURCES += gsgpu-bridge/ls7a2000_drv.c
+GSGPU_BRIDGE_SOURCES += gsgpu-bridge/ls2k2000_drv.c

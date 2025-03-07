@@ -505,72 +505,6 @@ static int crtc_helper_atomic_check(struct drm_crtc *crtc,
 	return 0;
 }
 
-enum drm_mode_status ls7a2000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *dc_crtc,
-				const struct drm_display_mode *mode)
-{
-	if (mode->hdisplay > 4096 ||
-			mode->hdisplay == 1680 ||
-			mode->hdisplay == 1440 ||
-			mode->hdisplay % 8 ||
-			mode->vdisplay > 2160 ||
-			mode->vdisplay < 480)
-		return MODE_BAD;
-
-	if (mode->clock > 340000)
-		return MODE_CLOCK_HIGH;
-
-	return MODE_OK;
-}
-
-enum drm_mode_status ls2k2000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *dc_crtc,
-				const struct drm_display_mode *mode)
-{
-	u32 link = dc_crtc->resource->base.link;
-
-	if ((mode->hdisplay > 1920 && link == 1) ||
-			mode->hdisplay > 4096 ||
-			mode->hdisplay % 8 ||
-			(mode->vdisplay > 1200 && link == 1) ||
-			mode->vdisplay > 2160 ||
-			mode->vdisplay < 480)
-		return MODE_BAD;
-
-	if (mode->clock > 340000)
-		return MODE_CLOCK_HIGH;
-
-	return MODE_OK;
-}
-
-enum drm_mode_status ls2k3000_dc_crtc_mode_valid(struct gsgpu_dc_crtc *dc_crtc,
-				const struct drm_display_mode *mode)
-{
-	u32 link = dc_crtc->resource->base.link;
-
-	if ((mode->hdisplay > 1920 && link == 1) ||
-			mode->hdisplay > 4096 ||
-			mode->hdisplay % 8 ||
-			(mode->vdisplay > 1200 && link == 1) ||
-			mode->vdisplay > 2160 ||
-			mode->vdisplay < 480)
-		return MODE_BAD;
-
-	if (mode->clock > 340000)
-		return MODE_CLOCK_HIGH;
-
-	return MODE_OK;
-}
-
-static enum drm_mode_status gsgpu_dc_mode_valid(struct drm_crtc *crtc,
-				const struct drm_display_mode *mode)
-{
-	struct gsgpu_device *adev = crtc->dev->dev_private;
-	struct gsgpu_crtc *acrtc = to_gsgpu_crtc(crtc);
-	struct gsgpu_dc_crtc *dc_crtc = adev->dc->link_info[acrtc->crtc_id].crtc;
-	struct gsgpu_dc *dc = dc_crtc->dc;
-
-	return dc->hw_ops->crtc_mode_valid(dc_crtc, mode);
-}
-
 static bool gsgpu_crtc_helper_scanout_position(struct drm_crtc *crtc,
 					bool in_vblank_irq, int *vpos,
 					int *hpos, ktime_t *stime, ktime_t *etime,
@@ -584,7 +518,6 @@ static bool gsgpu_crtc_helper_scanout_position(struct drm_crtc *crtc,
 
 static const struct drm_crtc_helper_funcs gsgpu_dc_crtc_helper_funcs = {
 	.atomic_check = crtc_helper_atomic_check,
-	.mode_valid = gsgpu_dc_mode_valid,
 	lg_get_scanout_position_setting(gsgpu_crtc_helper_scanout_position)
 };
 
@@ -637,7 +570,6 @@ int gsgpu_dc_crtc_init(struct gsgpu_device *adev,
 	struct gsgpu_crtc *acrtc = NULL;
 	struct gsgpu_plane *cursor_plane;
 	struct gsgpu_dc *dc = adev->dc;
-	struct gsgpu_dc_crtc *dc_crtc = dc->link_info[crtc_index].crtc;
 	int res = -ENOMEM;
 
 	cursor_plane = kzalloc(sizeof(*cursor_plane), GFP_KERNEL);

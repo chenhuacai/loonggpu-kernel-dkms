@@ -33,3 +33,8 @@ int ls2k3000_dp_audio_init(struct gsgpu_dc_crtc *crtc, int intf)
 {
 	return 0;
 }
+
+int ls2k3000_dp_noaudio_init(struct gsgpu_dc_crtc *crtc, int intf)
+{
+	return 0;
+}

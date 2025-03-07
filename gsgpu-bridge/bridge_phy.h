@@ -14,29 +14,6 @@
 #include "gsgpu.h"
 #include "gsgpu_dc_resource.h"
 
-/* MISC: 0x00~-0x0f */
-#define ENCODER_OBJECT_ID_NONE 0x00
-/* VGA: 0x10~-0x1f */
-#define ENCODER_OBJECT_ID_VGA_TRANSPARENT 0x1F
-/* DVI: 0x20~-0x2f */
-#define ENCODER_OBJECT_ID_DVI_TRANSPARENT 0x2f
-/* HDMI: 0x30~-0x3f */
-#define ENCODER_OBJECT_ID_HDMI_IT66121 0x30
-#define ENCODER_OBJECT_ID_HDMI_LT8618 0x32
-#define ENCODER_OBJECT_ID_HDMI_MS7210 0x33
-#define ENCODER_OBJECT_ID_HDMI_TRANSPARENT 0x3F
-/* EDP: 0x40~-0x4f */
-#define ENCODER_OBJECT_ID_EDP_NCS8805 0x40
-#define ENCODER_OBJECT_ID_EDP_NCS8803 0x41
-#define ENCODER_OBJECT_ID_EDP_LT9721 0x42
-#define ENCODER_OBJECT_ID_EDP_LT6711 0x43
-#define ENCODER_OBJECT_ID_EDP_TRANSPARENT 0x4F
-/* HDMI to LVDS */
-#define ENCODER_OBJECT_ID_LVDS_LT8619 0x50
-/* DVO to DP */
-#define ENCODER_OBJECT_ID_DP_LT8718 0x60
-#define ENCODER_OBJECT_ID_MAX 0xFF
-
 #define NAME_SIZE_MAX 50U
 #define LS7A_GPIO_OFFSET 16U
 
@@ -47,6 +24,7 @@ struct gsgpu_bridge_phy;
 
 struct gsgpu_dc_bridge {
 	struct gsgpu_device *adev;
+	struct gsgpu_bridge_phy *internal_bp;
 	struct gsgpu_dc *dc;
 	struct list_head node;
 	int display_pipe_index;
@@ -131,17 +109,6 @@ enum encoder_config {
 	(index == via_encoder ? "encoder" :\
 	"Unknown"))))
 
-enum bridge_phy_feature {
-	SUPPORT_HPD = BIT(0),
-	SUPPORT_DDC = BIT(1),
-	SUPPORT_HDMI_AUX = BIT(2),
-};
-
-static const char *const feature_str[] = {
-	[SUPPORT_HPD] = "HPD",
-	[SUPPORT_DDC] = "DDC",
-};
-
 enum input_signal_sample_type {
 	SDR_CLK = 0,
 	DDR_CLK,
@@ -208,7 +175,9 @@ struct bridge_phy_misc_funcs {
 };
 
 struct bridge_phy_hpd_funcs {
+	void (*hpd_init)(struct gsgpu_bridge_phy *phy, struct gsgpu_connector * lconnector, bool has_ext_encoder);
 	enum hpd_status (*get_hpd_status)(struct gsgpu_bridge_phy *phy);
+	enum drm_connector_status (*get_connect_status)(struct gsgpu_bridge_phy *phy);
 	int (*int_enable)(struct gsgpu_bridge_phy *phy,
 			  enum int_type interrut);
 	int (*int_disable)(struct gsgpu_bridge_phy *phy,
@@ -237,14 +206,6 @@ struct bridge_phy_hdmi_aux_funcs {
 	int (*set_hdcp)(struct gsgpu_bridge_phy *phy);
 };
 
-struct bridge_phy_helper {
-	const struct regmap_config *regmap_cfg;
-	struct bridge_phy_misc_funcs *misc_funcs;
-	struct bridge_phy_hpd_funcs *hpd_funcs;
-	struct bridge_phy_ddc_funcs *ddc_funcs;
-	struct bridge_phy_hdmi_aux_funcs *hdmi_aux_funcs;
-};
-
 struct gsgpu_bridge_phy {
 	int display_pipe_index;
 	struct drm_bridge bridge;
@@ -260,7 +221,7 @@ struct gsgpu_bridge_phy {
 
 	void *priv;
 	u8 chip_version;
-	u32 feature;
+	bool is_ext_encoder;
 	u32 connector_type;
 
 	u8 sys_status;
@@ -269,6 +230,8 @@ struct gsgpu_bridge_phy {
 	struct ddc_status ddc_status;
 	struct bridge_phy_mode_config mode_config;
 	struct bridge_phy_helper *helper;
+	const struct regmap_config *regmap_cfg;
+	const struct bridge_phy_misc_funcs *misc_funcs;
 	const struct bridge_phy_cfg_funcs *cfg_funcs;
 	const struct bridge_phy_hpd_funcs *hpd_funcs;
 	const struct bridge_phy_ddc_funcs *ddc_funcs;
@@ -281,9 +244,6 @@ struct gsgpu_dc_bridge
 		     struct connector_resource *connector_res);
 int gsgpu_dc_bridge_init(struct gsgpu_device *adev, int link_index);
 struct gsgpu_bridge_phy *bridge_phy_alloc(struct gsgpu_dc_bridge *dc_bridge);
-int bridge_phy_register(struct gsgpu_bridge_phy *phy,
-			const struct bridge_phy_cfg_funcs *cfg_funcs,
-			u32 feature, struct bridge_phy_helper *helper);
 
 int bridge_phy_lt6711_init(struct gsgpu_dc_bridge *dc_bridge);
 int bridge_phy_lt6711_remove(struct gsgpu_dc_bridge *phy);
@@ -292,11 +252,17 @@ int bridge_phy_lt8619_init(struct gsgpu_dc_bridge *dc_bridge);
 int bridge_phy_ncs8805_init(struct gsgpu_dc_bridge *dc_bridge);
 int bridge_phy_ncs8805_remove(struct gsgpu_dc_bridge *phy);
 int bridge_phy_lt8718_init(struct gsgpu_dc_bridge *dc_bridge);
+int bridge_phy_ls7a2000_init(struct gsgpu_dc_bridge *dc_bridge);
+int internal_bridge_ls7a2000_register(struct gsgpu_dc_bridge *dc_bridge);
+int bridge_phy_ls2k2000_init(struct gsgpu_dc_bridge *dc_bridge);
+int internal_bridge_ls2k2000_register(struct gsgpu_dc_bridge *dc_bridge);
 void bridge_phy_mode_set(struct gsgpu_bridge_phy *phy,
 				struct drm_display_mode *mode,
 				struct drm_display_mode *adj_mode);
 void gsgpu_bridge_suspend(struct gsgpu_device *adev);
 void gsgpu_bridge_resume(struct gsgpu_device *adev);
+bool is_connected(struct drm_connector *connector);
+int bridge_phy_init(struct gsgpu_bridge_phy *phy);
 
 void bridge_phy_reg_mask_seq(struct gsgpu_bridge_phy *phy,
 			     const struct reg_mask_seq *seq, size_t seq_size);

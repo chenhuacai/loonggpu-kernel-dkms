@@ -8,7 +8,6 @@ GSGPU_SOURCES += gsgpu/gsgpu_common.c
 GSGPU_SOURCES += gsgpu/gsgpu_cp.c
 GSGPU_SOURCES += gsgpu/gsgpu_cs.c
 GSGPU_SOURCES += gsgpu/gsgpu_ctx.c
-GSGPU_SOURCES += gsgpu/gsgpu_dc_connector.c
 GSGPU_SOURCES += gsgpu/gsgpu_dc_crtc.c
 GSGPU_SOURCES += gsgpu/gsgpu_dc_cursor.c
 GSGPU_SOURCES += gsgpu/gsgpu_dc_drv.c

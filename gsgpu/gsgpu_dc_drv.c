@@ -12,7 +12,6 @@
 #include "gsgpu_dc.h"
 #include "gsgpu_display.h"
 #include "gsgpu_dc_encoder.h"
-#include "gsgpu_dc_connector.h"
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_dc_hdmi.h"
@@ -356,7 +355,7 @@ static bool dc_links_init(struct gsgpu_dc *dc)
 			DRM_ERROR("link-%d bridge construct failed\n", i);
 			continue;
 		}
-		link_info[i].connector = dc_connector_construct(dc, connector_resource);
+		link_info[i].connector = connector_resource;
 		if (!link_info[i].connector) {
 			DRM_ERROR("link-%d  encoder construct failed \n", i);
 			continue;
@@ -407,7 +406,6 @@ static struct gsgpu_dc *dc_construct(struct gsgpu_device *adev)
 
 	INIT_LIST_HEAD(&dc->crtc_list);
 	INIT_LIST_HEAD(&dc->encoder_list);
-	INIT_LIST_HEAD(&dc->connector_list);
 
 	status = dc_vbios_init(dc);
 	if (!status) {
@@ -1174,11 +1172,6 @@ static int dc_initialize_drm_device(struct gsgpu_device *adev)
 			DRM_ERROR("KMS: Failed to initialize bridge\n");
 			goto fail;
 		}
-
-		if (gsgpu_dc_connector_init(adev, i)) {
-			DRM_ERROR("KMS: Failed to initialize connector\n");
-			goto fail;
-		}
 	}
 
 	gsgpu_attach_encoder_connector(adev);
@@ -1279,7 +1272,6 @@ static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.dc_irq_fini = dc_irq_fini,
 
 	.crtc_enable = dc_crtc_enable,
-	.crtc_mode_valid = ls7a2000_dc_crtc_mode_valid,
 	.crtc_timing_set = dc_crtc_timing_set,
 
 	.cursor_move = dc_cursor_move,
@@ -1289,6 +1281,7 @@ static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.hdmi_enable = ls7a2000_hdmi_enable,
 	.hdmi_init = ls7a2000_hdmi_init,
 	.hdmi_audio_init = ls7a2000_hdmi_audio_init,
+	.hdmi_noaudio_init = ls7a2000_hdmi_noaudio_init,
 	.hdmi_resume = ls7a2000_hdmi_resume,
 	.hdmi_suspend = ls7a2000_hdmi_suspend,
 };
@@ -1305,7 +1298,6 @@ static const struct dc_hw_ops ls2k2000_dc_hw_ops = {
 	.dc_irq_fini = dc_irq_fini,
 
 	.crtc_enable = dc_crtc_enable,
-	.crtc_mode_valid = ls2k2000_dc_crtc_mode_valid,
 	.crtc_timing_set = dc_crtc_timing_set,
 	.crtc_cfg_adjust = ls2k2000_dc_crtc_cfg_adjust,
 
@@ -1316,6 +1308,7 @@ static const struct dc_hw_ops ls2k2000_dc_hw_ops = {
 	.hdmi_enable = ls7a2000_hdmi_enable,
 	.hdmi_init = ls7a2000_hdmi_init,
 	.hdmi_audio_init = ls7a2000_hdmi_audio_init,
+	.hdmi_noaudio_init = ls7a2000_hdmi_noaudio_init,
 	.hdmi_resume = ls7a2000_hdmi_resume,
 	.hdmi_suspend = ls7a2000_hdmi_suspend,
 };
@@ -1332,7 +1325,6 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.dc_irq_fini = dc_irq_fini,
 
 	.crtc_enable = dc_crtc_enable,
-	.crtc_mode_valid = ls2k3000_dc_crtc_mode_valid,
 	.crtc_timing_set = dc_crtc_timing_set,
 
 	.cursor_move = dc_cursor_move,
@@ -1342,6 +1334,7 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.hdmi_enable = ls2k3000_hdmi_enable,
 	.hdmi_init = ls2k3000_hdmi_init,
 	.hdmi_audio_init = ls2k3000_hdmi_audio_init,
+	.hdmi_noaudio_init = ls2k3000_hdmi_noaudio_init,
 	.hdmi_resume = ls2k3000_hdmi_resume,
 	.hdmi_suspend = ls2k3000_hdmi_suspend,
 
@@ -1350,6 +1343,7 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.dp_init = ls2k3000_dp_init,
 	.dp_audio_init = ls2k3000_dp_audio_init,
 	.dp_resume = ls2k3000_dp_resume,
+	.dp_noaudio_init = ls2k3000_dp_noaudio_init,
 	.dp_suspend = ls2k3000_dp_suspend,
 };
 

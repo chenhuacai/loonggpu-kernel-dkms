@@ -34,7 +34,7 @@ struct gsgpu_link_info {
 	struct gsgpu_dc_crtc *crtc;
 	struct gsgpu_dc_i2c *i2c;
 	struct gsgpu_dc_encoder *encoder;
-	struct gsgpu_dc_connector *connector;
+	struct connector_resource *connector;
 	struct gsgpu_dc_bridge *bridge;
 };
 
@@ -85,7 +85,6 @@ struct dc_hw_ops {
 
 	/* crtc operations */
 	bool (*crtc_enable)(struct gsgpu_dc_crtc *crtc, bool enable);
-	enum drm_mode_status (*crtc_mode_valid)(struct gsgpu_dc_crtc *crtc, const struct drm_display_mode *mode);
 	bool (*crtc_timing_set)(struct gsgpu_dc_crtc *crtc, struct dc_timing_info *timing);
 	void (*crtc_cfg_adjust)(u32 array_mode, u32 *crtc_cfg);
 
@@ -98,6 +97,7 @@ struct dc_hw_ops {
 	bool (*hdmi_enable)(struct gsgpu_dc_crtc *crtc, int intf, bool enable);
 	int (*hdmi_init)(struct gsgpu_dc_crtc *crtc, int intf);
 	int (*hdmi_audio_init)(struct gsgpu_dc_crtc *crtc, int intf);
+	int (*hdmi_noaudio_init)(struct gsgpu_dc_crtc *crtc, int intf);
 	int (*hdmi_resume)(struct gsgpu_dc_crtc *crtc, int intf);
 	void (*hdmi_suspend)(struct gsgpu_dc_crtc *crtc, int intf);
 	void (*hdmi_pll_set)(struct gsgpu_dc_crtc *crtc, int intf, int clock);
@@ -106,6 +106,7 @@ struct dc_hw_ops {
 	bool (*dp_enable)(struct gsgpu_dc_crtc *crtc, int intf, bool enable);
 	int (*dp_init)(struct gsgpu_dc_crtc *crtc, int intf);
 	int (*dp_audio_init)(struct gsgpu_dc_crtc *crtc, int intf);
+	int (*dp_noaudio_init)(struct gsgpu_dc_crtc *crtc, int intf);
 	int (*dp_resume)(struct gsgpu_dc_crtc *crtc, int intf);
 	void (*dp_suspend)(struct gsgpu_dc_crtc *crtc, int intf);
 	void (*dp_pll_set)(struct gsgpu_dc_crtc *crtc, int intf, int clock);
@@ -117,7 +118,6 @@ struct gsgpu_dc {
 	struct gsgpu_vbios *vbios;
 	struct list_head crtc_list;
 	struct list_head encoder_list;
-	struct list_head connector_list;
 	struct gsgpu_link_info *link_info;
 
 	/* base information */
@@ -157,4 +157,5 @@ void handle_cursor_update(struct drm_plane *plane,
 			  struct drm_plane_state *old_plane_state);
 bool dc_cursor_set(struct gsgpu_dc_crtc *crtc, struct dc_cursor_info *cursor);
 bool dc_cursor_move(struct gsgpu_dc_crtc *crtc, struct dc_cursor_move *move);
+
 #endif

@@ -1,10 +1,10 @@
 #include <drm/drm_atomic_helper.h>
 #include "gsgpu.h"
 #include "gsgpu_dc.h"
-#include "gsgpu_dc_connector.h"
 #include "gsgpu_dc_encoder.h"
 #include "gsgpu_dc_resource.h"
 #include "gsgpu_dc_vbios.h"
+#include "gsgpu_dc_reg.h"
 #include "bridge_phy.h"
 #include "gsgpu_backlight.h"
 #include "gsgpu_helper.h"
@@ -12,6 +12,37 @@
 /**
  * @section Bridge-phy connector functions
  */
+static int check_hdmi_audio(struct gsgpu_device *adev, struct drm_connector *connector, struct edid *edid)
+{
+	u8 *ext_edid = NULL;
+	struct gsgpu_dc_crtc *dc_crtc;
+	bool audio_support;
+
+	dc_crtc = adev->dc->link_info[connector->index].crtc;
+	if (!edid->extensions) {
+		DRM_DEBUG("This monitor does not support audio. \n");
+		return -EINVAL;
+	}
+
+	if (connector->connector_type != DRM_MODE_CONNECTOR_HDMIA) {
+		DRM_DEBUG("This monitor does not support audio. \n");
+		return -EINVAL;
+	}
+
+	ext_edid = (u8 *)connector->edid_blob_ptr->data;
+	audio_support = ext_edid[131] & HDMI_EDID_AUDIO_STATUS ? true : false;
+
+	if (ext_edid && audio_support) {
+		dc_interface_audio_init(dc_crtc);
+		DRM_DEBUG("This monitor supports audio and turns on hdmi audio. \n");
+	} else {
+		dc_interface_noaudio_init(dc_crtc);
+		DRM_DEBUG("This monitor does not support audio and turns off hdmi audio. \n");
+	}
+
+	return 0;
+}
+
 static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 {
 	struct edid *edid = NULL;
@@ -26,6 +57,7 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 		edid = drm_get_edid(connector, &phy->li2c->adapter);
 		if (edid) {
 			drm_connector_update_edid_property(connector, edid);
+			check_hdmi_audio(adev, connector, edid);
 			count = drm_add_edid_modes(connector, edid);
 			kfree(edid);
 		}
@@ -55,10 +87,12 @@ bridge_phy_connector_mode_valid(struct drm_connector *connector,
 	struct gsgpu_device *adev = connector->dev->dev_private;
 	struct gsgpu_bridge_phy *phy =
 		adev->mode_info.encoders[connector->index]->bridge;
+	struct gsgpu_bridge_phy *internal_bp = phy->res->internal_bp;
 
 	if (phy->cfg_funcs && phy->cfg_funcs->mode_valid)
 		return phy->cfg_funcs->mode_valid(connector, mode);
-
+	else
+		return internal_bp->cfg_funcs->mode_valid(connector, mode);
 	return MODE_OK;
 }
 
@@ -81,32 +115,69 @@ static struct drm_connector_helper_funcs bridge_phy_connector_helper_funcs = {
 	.best_encoder = bridge_phy_connector_best_encoder,
 };
 
+bool is_connected(struct drm_connector *connector)
+{
+	struct gsgpu_device *adev = connector->dev->dev_private;
+	struct gsgpu_dc_i2c *i2c = adev->i2c[connector->index];
+	unsigned char start = 0x0;
+	struct i2c_adapter *adapter;
+	struct i2c_msg msgs = {
+		.addr = DDC_ADDR,
+		.flags = I2C_M_RD,
+		.len = 1,
+		.buf = &start,
+	};
+
+	if (!i2c)
+		return false;
+
+	adapter = &i2c->adapter;
+	if (i2c_transfer(adapter, &msgs, 1) != 1) {
+		DRM_DEBUG_KMS("display-%d not connect\n", connector->index);
+		return false;
+	}
+
+	return true;
+}
+
 static enum drm_connector_status
 bridge_phy_connector_detect(struct drm_connector *connector, bool force)
 {
 	struct gsgpu_device *adev = connector->dev->dev_private;
-	struct gsgpu_bridge_phy *phy = NULL;
 	enum drm_connector_status status = connector_status_connected;
-	int link = connector->index;
+	struct gsgpu_bridge_phy *phy = adev->mode_info.encoders[connector->index]->bridge;
+	struct gsgpu_bridge_phy *internal_bp = phy->res->internal_bp;
 
-	phy = adev->mode_info.encoders[link]->bridge;
-	if (phy && phy->res && phy->res->encoder_obj == ENCODER_OBJECT_ID_DP_LT8718) {
-		if (phy->hpd_funcs && phy->hpd_funcs->get_hpd_status) {
-			status = phy->hpd_funcs->get_hpd_status(phy)
-				? connector_status_connected
-				: connector_status_disconnected;
-		} else
+	if (connector->polled == 0)
+		status = connector_status_connected;
+	else if (connector->polled == (DRM_CONNECTOR_POLL_CONNECT
+				      | DRM_CONNECTOR_POLL_DISCONNECT)) {
+		if (is_connected(connector))
 			status = connector_status_connected;
+		else
+			status = connector_status_disconnected;
+	} else if (connector->polled == DRM_CONNECTOR_POLL_HPD) {
+		if (phy->hpd_funcs && phy->hpd_funcs->get_connect_status)
+			status = phy->hpd_funcs->get_connect_status(phy);
+		else if (internal_bp->hpd_funcs && internal_bp->hpd_funcs->get_connect_status)
+			status = internal_bp->hpd_funcs->get_connect_status(phy);
 	}
 
 	return status;
+}
+
+static void gsgpu_dc_connector_destroy(struct drm_connector *connector)
+{
+	drm_connector_unregister(connector);
+	drm_connector_cleanup(connector);
+	kfree(connector);
 }
 
 static const struct drm_connector_funcs bridge_phy_connector_funcs = {
 	.dpms = drm_helper_connector_dpms,
 	.detect = bridge_phy_connector_detect,
 	.fill_modes = drm_helper_probe_single_connector_modes,
-	.destroy = drm_connector_cleanup,
+	.destroy = gsgpu_dc_connector_destroy,
 	.reset = drm_atomic_helper_connector_reset,
 	.atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
@@ -175,6 +246,8 @@ static int bridge_phy_attach (lg_bridge_phy_attach_args)
 	struct gsgpu_bridge_phy *phy = to_bridge_phy(bridge);
 	struct gsgpu_connector *lconnector;
 	int link_index = phy->display_pipe_index;
+	struct gsgpu_dc_bridge *dc_bridge = phy->res;
+	struct gsgpu_bridge_phy *internal_bp = dc_bridge->internal_bp;
 	int ret;
 
 	DRM_DEBUG("[Bridge_phy] %s attach\n", phy->res->chip_name);
@@ -204,31 +277,10 @@ static int bridge_phy_attach (lg_bridge_phy_attach_args)
 	drm_connector_helper_add(&lconnector->base,
 				 &bridge_phy_connector_helper_funcs);
 
-	if (link_index == 0) {
-		lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C0;
-		lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI0_NULL;
-	} else if (link_index == 1) {
-		lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C1;
-		lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI1_NULL;
-	}
-
-	switch (phy->res->hotplug) {
-	case IRQ:
-		phy->connector->polled = DRM_CONNECTOR_POLL_HPD;
-		if (link_index == 0)
-			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI0;
-		else if (link_index == 1)
-			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI1;
-		break;
-	case FORCE_ON:
-		phy->connector->polled = 0;
-		break;
-	case POLLING:
-	default:
-		phy->connector->polled = DRM_CONNECTOR_POLL_CONNECT |
-					 DRM_CONNECTOR_POLL_DISCONNECT;
-		break;
-	}
+	if (phy->hpd_funcs && phy->hpd_funcs->hpd_init)
+		phy->hpd_funcs->hpd_init(phy, lconnector, phy->is_ext_encoder);
+	else if (internal_bp->hpd_funcs && internal_bp->hpd_funcs->hpd_init)
+		internal_bp->hpd_funcs->hpd_init(phy, lconnector, phy->is_ext_encoder);
 
 	DRM_DEBUG_DRIVER("[Bridge_phy] %s Set connector poll=0x%x.\n",
 			 phy->res->chip_name, phy->connector->polled);
@@ -308,84 +360,32 @@ int bridge_phy_reg_dump(struct gsgpu_bridge_phy *phy, size_t start,
 static char *get_encoder_chip_name(int encoder_obj)
 {
 	switch (encoder_obj) {
-	case ENCODER_OBJECT_ID_NONE:
+	case ENCODER_CHIP_ID_NONE:
 		return "none";
-	case ENCODER_OBJECT_ID_EDP_NCS8803:
+	case ENCODER_CHIP_ID_EDP_NCS8803:
 		return "ncs8803";
-	case ENCODER_OBJECT_ID_EDP_NCS8805:
+	case ENCODER_CHIP_ID_EDP_NCS8805:
 		return "ncs8805";
-	case ENCODER_OBJECT_ID_EDP_LT9721:
+	case ENCODER_CHIP_ID_EDP_LT9721:
 		return "lt9721";
-	case ENCODER_OBJECT_ID_EDP_LT6711:
+	case ENCODER_CHIP_ID_EDP_LT6711:
 		return "lt6711";
-	case ENCODER_OBJECT_ID_LVDS_LT8619:
+	case ENCODER_CHIP_ID_LVDS_LT8619:
 		return "lt8619";
-	case ENCODER_OBJECT_ID_DP_LT8718:
+	case ENCODER_CHIP_ID_DP_LT8718:
 		return "lt8718";
-	case ENCODER_OBJECT_ID_VGA_TRANSPARENT:
+	case ENCODER_CHIP_ID_VGA_TRANSPARENT:
 		return "vga";
-	case ENCODER_OBJECT_ID_DVI_TRANSPARENT:
+	case ENCODER_CHIP_ID_DVI_TRANSPARENT:
 		return "dvi";
-	case ENCODER_OBJECT_ID_HDMI_TRANSPARENT:
+	case ENCODER_CHIP_ID_HDMI_TRANSPARENT:
 		return "hdmi";
-	case ENCODER_OBJECT_ID_EDP_TRANSPARENT:
+	case ENCODER_CHIP_ID_EDP_TRANSPARENT:
 		return "edp";
 	default:
 		DRM_WARN("No ext encoder chip 0x%x.\n", encoder_obj);
 		return "Unknown";
 	}
-}
-
-static bool bridge_phy_check_feature(const struct gsgpu_bridge_phy *phy,
-				     u32 feature)
-{
-	return phy->feature & feature;
-}
-
-static int bridge_phy_add_hpd_funcs(struct gsgpu_bridge_phy *phy, void *funcs)
-{
-	phy->hpd_funcs = (struct bridge_phy_hpd_funcs *)funcs;
-
-	return 0;
-}
-
-static int bridge_phy_add_ddc_funcs(struct gsgpu_bridge_phy *phy, void *funcs)
-{
-	phy->ddc_funcs = (struct bridge_phy_ddc_funcs *)funcs;
-
-	return 0;
-}
-
-static int bridge_phy_add_hdmi_aux_funcs(struct gsgpu_bridge_phy *phy,
-					 void *funcs)
-{
-	phy->hdmi_aux_funcs = (struct bridge_phy_hdmi_aux_funcs *)funcs;
-
-	return 0;
-}
-
-static void  bridge_phy_add_helper_funcs(struct gsgpu_bridge_phy *phy,
-					 struct bridge_phy_helper *helper)
-{
-	u32 feature, check_feature;
-
-	feature = phy->feature;
-	phy->helper = helper;
-
-	DRM_DEBUG_DRIVER("[Bridge_phy] %s features=%#x, add helper funcs\n",
-			 phy->res->chip_name, feature);
-
-	check_feature = SUPPORT_HPD;
-	if (bridge_phy_check_feature(phy, check_feature))
-		bridge_phy_add_hpd_funcs(phy, helper->hpd_funcs);
-
-	check_feature = SUPPORT_DDC;
-	if (bridge_phy_check_feature(phy, check_feature))
-		bridge_phy_add_ddc_funcs(phy, helper->ddc_funcs);
-
-	check_feature = SUPPORT_HDMI_AUX;
-	if (bridge_phy_check_feature(phy, check_feature))
-		bridge_phy_add_hdmi_aux_funcs(phy, helper->hdmi_aux_funcs);
 }
 
 static int bridge_phy_register_irq_num(struct gsgpu_bridge_phy *phy)
@@ -397,7 +397,7 @@ static int bridge_phy_register_irq_num(struct gsgpu_bridge_phy *phy)
 	res = phy->res;
 	phy->irq_num = -1;
 
-	if (res->adev->chip == dev_7a2000 || res->adev->chip == dev_2k2000)
+	if (phy->hpd_funcs || phy->hpd_funcs->isr_thread || phy->hpd_funcs->irq_handler)
 		return ret;
 
 	if (phy->res->hotplug != IRQ)
@@ -445,7 +445,7 @@ static int bridge_phy_register_irq_handle(struct gsgpu_bridge_phy *phy)
 	irqreturn_t (*irq_handler)(int irq, void *dev);
 	irqreturn_t (*isr_thread)(int irq, void *dev);
 
-	if (phy->adev->chip == dev_7a2000 || phy->adev->chip == dev_2k2000)
+	if (phy->hpd_funcs || phy->hpd_funcs->isr_thread || phy->hpd_funcs->irq_handler)
 		return ret;
 
 	if (phy->res->hotplug != IRQ)
@@ -489,9 +489,8 @@ static int bridge_phy_hw_reset(struct gsgpu_bridge_phy *phy)
 
 static int bridge_phy_misc_init(struct gsgpu_bridge_phy *phy)
 {
-	if (phy->helper && phy->helper->misc_funcs
-			&& phy->helper->misc_funcs->debugfs_init)
-		phy->helper->misc_funcs->debugfs_init(phy);
+	if (phy->misc_funcs && phy->misc_funcs->debugfs_init)
+		phy->misc_funcs->debugfs_init(phy);
 
 	return 0;
 }
@@ -501,17 +500,14 @@ static int bridge_phy_regmap_init(struct gsgpu_bridge_phy *phy)
 	int ret;
 	struct regmap *regmap;
 
-	if (!phy->helper)
-		return 0;
-
 	mutex_init(&phy->ddc_status.ddc_bus_mutex);
 	atomic_set(&phy->irq_status, 0);
 
-	if (!phy->helper->regmap_cfg)
+	if (!phy->regmap_cfg)
 		return 0;
 
 	regmap = devm_regmap_init_i2c(phy->li2c->ddc_client,
-				      phy->helper->regmap_cfg);
+				      phy->regmap_cfg);
 	if (IS_ERR(regmap)) {
 		ret = PTR_ERR(regmap);
 		return -ret;
@@ -526,9 +522,8 @@ static int bridge_phy_chip_id_verify(struct gsgpu_bridge_phy *phy)
 	int ret;
 	char str[NAME_SIZE_MAX] = "";
 
-	if (phy->helper && phy->helper->misc_funcs
-			&& phy->helper->misc_funcs->chip_id_verify) {
-		ret = phy->helper->misc_funcs->chip_id_verify(phy, str);
+	if (phy->misc_funcs && phy->misc_funcs->chip_id_verify) {
+		ret = phy->misc_funcs->chip_id_verify(phy, str);
 		if (!ret)
 			DRM_ERROR("Failed to verify chip %s, return [%s]\n",
 				  phy->res->chip_name, str);
@@ -579,32 +574,52 @@ static int bridge_phy_sw_init(struct gsgpu_bridge_phy *phy)
 	return 0;
 }
 
+static int bridge_phy_internal_init(struct gsgpu_dc_bridge *dc_bridge)
+{
+	struct gsgpu_device *adev = dc_bridge->adev;
+
+	switch(adev->chip) {
+	case dev_7a2000:
+		return bridge_phy_ls7a2000_init(dc_bridge);
+	case dev_2k2000:
+		return bridge_phy_ls2k2000_init(dc_bridge);
+	default:
+		DRM_DEBUG_DRIVER("No matching chip! Skip internal bridge phy init\n");
+		break;
+	}
+
+	return 0;
+}
+
 static int bridge_phy_encoder_obj_select(struct gsgpu_dc_bridge *dc_bridge)
 {
 	int ret = 0;
 
 	switch (dc_bridge->encoder_obj) {
-	case ENCODER_OBJECT_ID_EDP_LT6711:
+	case ENCODER_CHIP_ID_EDP_LT6711:
 		ret = bridge_phy_lt6711_init(dc_bridge);
 		break;
-	case ENCODER_OBJECT_ID_EDP_LT9721:
+	case ENCODER_CHIP_ID_EDP_LT9721:
 		ret = bridge_phy_lt9721_init(dc_bridge);
 		break;
-	case ENCODER_OBJECT_ID_LVDS_LT8619:
+	case ENCODER_CHIP_ID_LVDS_LT8619:
 		ret = bridge_phy_lt8619_init(dc_bridge);
 		break;
-	case ENCODER_OBJECT_ID_EDP_NCS8805:
+	case ENCODER_CHIP_ID_EDP_NCS8805:
 		ret = bridge_phy_ncs8805_init(dc_bridge);
 		break;
-	case ENCODER_OBJECT_ID_DP_LT8718:
+	case ENCODER_CHIP_ID_DP_LT8718:
 		ret = bridge_phy_lt8718_init(dc_bridge);
 		break;
-	case ENCODER_OBJECT_ID_NONE:
-	case ENCODER_OBJECT_ID_VGA_TRANSPARENT:
-	case ENCODER_OBJECT_ID_HDMI_TRANSPARENT:
-	case ENCODER_OBJECT_ID_EDP_TRANSPARENT:
+	case ENCODER_CHIP_ID_INTERNAL_DVO:
+	case ENCODER_CHIP_ID_INTERNAL_HDMI:
+	case ENCODER_CHIP_ID_NONE:
+	case ENCODER_CHIP_ID_VGA_TRANSPARENT:
+	case ENCODER_CHIP_ID_HDMI_TRANSPARENT:
+	case ENCODER_CHIP_ID_EDP_TRANSPARENT:
+		ret = bridge_phy_internal_init(dc_bridge);
+		break;
 	default:
-		ret = 0;
 		DRM_DEBUG_DRIVER("No matching chip! Skip bridge phy init\n");
 		break;
 	}
@@ -612,7 +627,7 @@ static int bridge_phy_encoder_obj_select(struct gsgpu_dc_bridge *dc_bridge)
 	return ret;
 }
 
-static int bridge_phy_init(struct gsgpu_bridge_phy *phy)
+int bridge_phy_init(struct gsgpu_bridge_phy *phy)
 {
 	bridge_phy_hw_reset(phy);
 	bridge_phy_regmap_init(phy);
@@ -630,28 +645,11 @@ static int bridge_phy_init(struct gsgpu_bridge_phy *phy)
 /**
  * @section Bridge-phy interface
  */
-int bridge_phy_register(struct gsgpu_bridge_phy *phy,
-			const struct bridge_phy_cfg_funcs *cfg_funcs,
-			u32 feature, struct bridge_phy_helper *helper)
-{
-	phy->feature = feature;
-	if (cfg_funcs)
-		phy->cfg_funcs = cfg_funcs;
-
-	if (helper)
-		bridge_phy_add_helper_funcs(phy, helper);
-
-	bridge_phy_init(phy);
-	DRM_DEBUG_DRIVER("bridge phy register success!\n");
-
-	return 0;
-}
-
 struct gsgpu_bridge_phy *bridge_phy_alloc(struct gsgpu_dc_bridge *dc_bridge)
 {
 	struct gsgpu_bridge_phy *bridge_phy;
 	int index = dc_bridge->display_pipe_index;
-	struct gsgpu_dc_connector *connector =
+	struct connector_resource *connector_res =
 			dc_bridge->adev->dc->link_info[index].connector;
 
 	bridge_phy = kzalloc(sizeof(*bridge_phy), GFP_KERNEL);
@@ -666,7 +664,7 @@ struct gsgpu_bridge_phy *bridge_phy_alloc(struct gsgpu_dc_bridge *dc_bridge)
 	bridge_phy->res = dc_bridge;
 	bridge_phy->encoder = &dc_bridge->adev->mode_info.encoders[index]->base;
 	bridge_phy->li2c = dc_bridge->adev->i2c[index];
-	bridge_phy->connector_type = connector->resource->type;
+	bridge_phy->connector_type = connector_res->type;
 	dc_bridge->adev->mode_info.encoders[index]->bridge = bridge_phy;
 
 	return bridge_phy;
@@ -709,18 +707,6 @@ struct gsgpu_dc_bridge
 	dc_bridge->gpio_placement = connector_res->gpio_placement;
 	dc_bridge->irq_gpio = connector_res->irq_gpio;
 
-	switch (dc_bridge->encoder_obj) {
-	case ENCODER_OBJECT_ID_EDP_LT6711:
-	case ENCODER_OBJECT_ID_EDP_LT9721:
-	case ENCODER_OBJECT_ID_EDP_NCS8805:
-	case ENCODER_OBJECT_ID_DP_LT8718:
-		dc->link_info[link].encoder->has_ext_encoder = true;
-		break;
-	default:
-		dc->link_info[link].encoder->has_ext_encoder = false;
-		break;
-	}
-
 	DRM_INFO("Encoder Parse: #0x%02x-%s type:%s hotplug:%s.\n",
 		 dc_bridge->encoder_obj, dc_bridge->chip_name,
 		 encoder_type_to_str(encoder_res->type),
@@ -732,6 +718,23 @@ struct gsgpu_dc_bridge
 	return dc_bridge;
 }
 
+static int bridge_phy_internal_register(struct gsgpu_dc_bridge *dc_bridge)
+{
+	struct gsgpu_device *adev = dc_bridge->adev;
+
+	switch(adev->chip) {
+	case dev_7a2000:
+		return internal_bridge_ls7a2000_register(dc_bridge);
+	case dev_2k2000:
+		return internal_bridge_ls2k2000_register(dc_bridge);
+	default:
+		DRM_DEBUG_DRIVER("No matching chip! Skip internal bridge phy register\n");
+		break;
+	}
+
+	return 0;
+}
+
 int gsgpu_dc_bridge_init(struct gsgpu_device *adev, int link_index)
 {
 	struct gsgpu_dc_bridge *dc_bridge =
@@ -741,6 +744,7 @@ int gsgpu_dc_bridge_init(struct gsgpu_device *adev, int link_index)
 	if (link_index >= 2)
 		return -1;
 
+	bridge_phy_internal_register(dc_bridge);
 	ret = bridge_phy_encoder_obj_select(dc_bridge);
 	if (ret)
 		return ret;

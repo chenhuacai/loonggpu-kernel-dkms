@@ -167,12 +167,6 @@ int lt9721_hdmi_format(struct gsgpu_bridge_phy *phy)
 	return 0;
 }
 
-static struct bridge_phy_helper lt9721_helper_funcs = {
-	.regmap_cfg = &lt9721_regmap_config,
-	.misc_funcs = &lt9721_misc_funcs,
-	.hpd_funcs = &lt9721_hpd_funcs,
-};
-
 static int lt9721_bl_ctrl(struct gsgpu_bridge_phy *phy, int mode)
 {
 	if (mode == DRM_MODE_DPMS_ON) {
@@ -238,11 +232,14 @@ int bridge_phy_lt9721_init(struct gsgpu_dc_bridge *res)
 {
 	struct gsgpu_bridge_phy *lt9721_phy;
 	struct lt9721_device *lt9721_dev;
-	u32 feature;
-	int ret;
 
-	feature = SUPPORT_HPD | SUPPORT_DDC | SUPPORT_HDMI_AUX;
 	lt9721_phy = bridge_phy_alloc(res);
+
+	lt9721_phy->cfg_funcs = &lt9721_cfg_funcs;
+	lt9721_phy->regmap_cfg = &lt9721_regmap_config;
+	lt9721_phy->misc_funcs = &lt9721_misc_funcs;
+	lt9721_phy->hpd_funcs = &lt9721_hpd_funcs;
+	lt9721_phy->is_ext_encoder = true;
 
 	lt9721_dev = kmalloc(sizeof(struct lt9721_device), GFP_KERNEL);
 	if (IS_ERR(lt9721_dev))
@@ -250,8 +247,7 @@ int bridge_phy_lt9721_init(struct gsgpu_dc_bridge *res)
 
 	lt9721_phy->priv = lt9721_dev;
 
-	ret = bridge_phy_register(lt9721_phy, &lt9721_cfg_funcs, feature,
-					&lt9721_helper_funcs);
+	bridge_phy_init(lt9721_phy);
 
 	lt9721_bl_ctrl(lt9721_phy, DRM_MODE_DPMS_ON);
 	lt9721_mode_set(lt9721_phy, NULL, NULL);
