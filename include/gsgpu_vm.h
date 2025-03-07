@@ -279,6 +279,9 @@ struct gsgpu_vm_manager {
 
 void gsgpu_vm_manager_init(struct gsgpu_device *adev);
 void gsgpu_vm_manager_fini(struct gsgpu_device *adev);
+int gsgpu_vm_set_pasid(struct gsgpu_device *adev, struct gsgpu_vm *vm,
+			u32 pasid);
+int gsgpu_vm_make_compute(struct gsgpu_device *adev, struct gsgpu_vm *vm);
 int gsgpu_vm_init(struct gsgpu_device *adev, struct gsgpu_vm *vm,
 		   int vm_context, unsigned int pasid);
 void gsgpu_vm_fini(struct gsgpu_device *adev, struct gsgpu_vm *vm);

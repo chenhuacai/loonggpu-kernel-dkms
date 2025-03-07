@@ -114,6 +114,49 @@ static unsigned gsgpu_vm_level_shift(struct gsgpu_device *ldev,
 }
 
 /**
+ * amdgpu_vm_set_pasid - manage pasid and vm ptr mapping
+ *
+ * @adev: amdgpu_device pointer
+ * @vm: amdgpu_vm pointer
+ * @pasid: the pasid the VM is using on this GPU
+ *
+ * Set the pasid this VM is using on this GPU, can also be used to remove the
+ * pasid by passing in zero.
+ *
+ */
+int gsgpu_vm_set_pasid(struct gsgpu_device *adev, struct gsgpu_vm *vm,
+			u32 pasid)
+{
+	int r;
+
+	if (vm->pasid == pasid)
+		return 0;
+
+	if (vm->pasid) {
+		unsigned long flags;
+
+		spin_lock_irqsave(&adev->vm_manager.pasid_lock, flags);
+		idr_remove(&adev->vm_manager.pasid_idr, vm->pasid);
+		spin_unlock_irqrestore(&adev->vm_manager.pasid_lock, flags);
+
+		vm->pasid = 0;
+	}
+
+	if (pasid) {
+		unsigned long flags;
+
+		spin_lock_irqsave(&adev->vm_manager.pasid_lock, flags);
+		r = idr_alloc(&adev->vm_manager.pasid_idr, vm, pasid, pasid + 1,
+			      GFP_ATOMIC);
+		spin_unlock_irqrestore(&adev->vm_manager.pasid_lock, flags);
+
+		vm->pasid = pasid;
+	}
+
+	return 0;
+}
+
+/**
  * gsgpu_vm_num_entries - return the number of entries in a PD/PT
  *
  * @ldev: gsgpu_device pointer
@@ -2248,6 +2291,73 @@ error_free_root:
 error_free_sched_entity:
 	drm_sched_entity_destroy(&vm->entity);
 
+	return r;
+}
+
+/**
+ * gsgpu_vm_make_compute - Turn a GFX VM into a compute VM
+ *
+ * @adev: agsgpu_device pointer
+ * @vm: requested vm
+ *
+ * This only works on GFX VMs that don't have any BOs added and no
+ * page tables allocated yet.
+ *
+ * Changes the following VM parameters:
+ * - use_cpu_for_update
+ * - pte_supports_ats
+ * - pasid (old PASID is released, because compute manages its own PASIDs)
+ *
+ * Reinitializes the page directory to reflect the changed ATS
+ * setting.
+ *
+ * Returns:
+ * 0 for success, -errno for errors.
+ */
+int gsgpu_vm_make_compute(struct gsgpu_device *adev, struct gsgpu_vm *vm)
+{
+	int r;
+
+	r = gsgpu_bo_reserve(vm->root.base.bo, true);
+	if (r)
+		return r;
+
+	/* Sanity checks */
+	if (!RB_EMPTY_ROOT(&vm->va.rb_root) || vm->root.entries) {
+		r = -EINVAL;
+		goto error;
+	}
+
+	/* Check if PD needs to be reinitialized and do it before
+	 * changing any other state, in case it fails.
+	 */
+	r = gsgpu_vm_clear_bo(adev, vm, vm->root.base.bo,
+			adev->vm_manager.root_level);
+	if (r)
+		goto error;
+
+	/* Update VM state */
+	vm->use_cpu_for_update = !!adev->vm_manager.vm_update_mode;
+	DRM_DEBUG_DRIVER("VM update mode is %s\n",
+			 vm->use_cpu_for_update ? "CPU" : "XDMA");
+	WARN_ONCE((vm->use_cpu_for_update & !gsgpu_gmc_vram_full_visible(&adev->gmc)),
+		  "CPU update of VM recommended only for large BAR system\n");
+
+	if (vm->pasid) {
+		unsigned long flags;
+
+		spin_lock_irqsave(&adev->vm_manager.pasid_lock, flags);
+		idr_remove(&adev->vm_manager.pasid_idr, vm->pasid);
+		spin_unlock_irqrestore(&adev->vm_manager.pasid_lock, flags);
+
+		vm->pasid = 0;
+	}
+
+	/* Free the shadow bo for compute VM */
+	gsgpu_bo_unref(&vm->root.base.bo->shadow);
+
+error:
+	gsgpu_bo_unreserve(vm->root.base.bo);
 	return r;
 }
 

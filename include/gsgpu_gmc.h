@@ -71,6 +71,7 @@ struct gsgpu_gmc {
 	/* protects concurrent invalidation */
 	spinlock_t		invalidate_lock;
 	struct gsgpu_vm_fault_info 	*vm_fault_info;
+	atomic_t		vm_fault_info_updated;
 
 	const struct gsgpu_gmc_funcs	*gmc_funcs;
 	bool is_app_apu;

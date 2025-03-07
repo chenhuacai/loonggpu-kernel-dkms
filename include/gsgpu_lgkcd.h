@@ -33,6 +33,7 @@
 #include <linux/mmu_notifier.h>
 #include <linux/memremap.h>
 #include <kgd_kcd_interface.h>
+#include <drm/ttm/ttm_execbuf_util.h>
 #include "gsgpu_sync.h"
 #include "gsgpu_vm.h"
 
@@ -73,6 +74,9 @@ struct kgd_mem {
 	struct list_head attachments;
 	/* protected by lgkcd_process_info.lock */
 	struct list_head validate_list;
+	/* protected by lgkcd.lock */
+	struct ttm_validate_buffer validate_list_ttm;
+	struct ttm_validate_buffer resv_list;
 	uint32_t domain;
 	unsigned int mapped_to_gpu_memory;
 	uint64_t va;
@@ -184,7 +188,7 @@ int kcd_debugfs_kcd_mem_limits(struct seq_file *m, void *data);
 bool lgkcd_fence_check_mm(struct dma_fence *f, struct mm_struct *mm);
 struct gsgpu_lgkcd_fence *to_gsgpu_lgkcd_fence(struct dma_fence *f);
 int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo);
-int gsgpu_lgkcd_evict_userptr(void *mni,
+int gsgpu_lgkcd_evict_userptr(void *mm,
 				unsigned long cur_seq, struct kgd_mem *mem);
 #else
 static inline
@@ -206,7 +210,7 @@ int gsgpu_lgkcd_remove_fence_on_pt_pd_bos(struct gsgpu_bo *bo)
 }
 
 static inline
-int gsgpu_lgkcd_evict_userptr(void *mni,
+int gsgpu_lgkcd_evict_userptr(void *mm,
 				unsigned long cur_seq, struct kgd_mem *mem)
 {
 	return 0;
