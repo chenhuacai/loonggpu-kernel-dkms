@@ -7,6 +7,7 @@
 #include <drm/drm_cache.h>
 #include <asm/dma.h>
 #include "gsgpu_trace.h"
+#include "gsgpu_lgkcd.h"
 #include "gsgpu_helper.h"
 #include "gsgpu_gtt_mgr_helper.h"
 #include "gsgpu_bo_pin_helper.h"
@@ -63,6 +64,9 @@ static void gsgpu_bo_destroy(struct ttm_buffer_object *tbo)
 
 	if (lg_bo_pin_count(bo) > 0)
 		gsgpu_bo_subtract_pin_size(bo);
+
+	if (bo->kcd_bo)
+		gsgpu_lgkcd_release_notify(bo);
 
 	gsgpu_bo_kunmap(bo);
 

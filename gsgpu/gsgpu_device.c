@@ -22,6 +22,7 @@
 #include <linux/firmware.h>
 #include "gsgpu_pm.h"
 #include "gsgpu_helper.h"
+#include "gsgpu_lgkcd.h"
 #include "gsgpu_backlight.h"
 #include "gsgpu_gtt_mgr_helper.h"
 #include "gsgpu_dc_hdmi.h"
@@ -823,6 +824,8 @@ static int gsgpu_device_ip_early_init(struct gsgpu_device *adev)
 		}
 	}
 
+	gsgpu_lgkcd_device_probe(adev);
+
 	return 0;
 }
 
@@ -889,6 +892,7 @@ static int gsgpu_device_ip_init(struct gsgpu_device *adev)
 		adev->ip_blocks[i].status.hw = true;
 	}
 
+	gsgpu_lgkcd_device_init(adev);
 
 	return 0;
 }
@@ -975,6 +979,8 @@ static int gsgpu_device_ip_late_init(struct gsgpu_device *adev)
 static int gsgpu_device_ip_fini(struct gsgpu_device *adev)
 {
 	int i, r;
+
+	gsgpu_lgkcd_device_fini_sw(adev);
 
 	for (i = adev->num_ip_blocks - 1; i >= 0; i--) {
 		if (!adev->ip_blocks[i].status.hw)
@@ -1619,6 +1625,8 @@ int gsgpu_device_suspend(struct drm_device *dev, bool suspend, bool fbcon)
 	if (fbcon)
 		gsgpu_fbdev_set_suspend(adev, 1);
 
+	gsgpu_lgkcd_suspend(adev, false);
+
 	r = gsgpu_device_ip_suspend_phase1(adev);
 
 	r = mutex_lock_interruptible(&dev->filelist_mutex);
@@ -1734,6 +1742,10 @@ int gsgpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 
 
 	r = gsgpu_device_ip_late_init(adev);
+	if (r)
+		return r;
+
+	r = gsgpu_lgkcd_resume(adev, false);
 	if (r)
 		return r;
 
@@ -2137,6 +2149,9 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 	atomic_inc(&adev->gpu_reset_counter);
 	adev->in_gpu_reset = 1;
 
+	/* Block kcd */
+	gsgpu_lgkcd_pre_reset(adev);
+
 	/* block TTM */
 	resched = lg_ttm_bo_lock_delayed_workqueue(adev);
 
@@ -2189,6 +2204,8 @@ int gsgpu_device_gpu_recover(struct gsgpu_device *adev,
 		dev_info(adev->dev, "GPU reset(%d) succeeded!\n", atomic_read(&adev->gpu_reset_counter));
 	}
 
+	/*unlock kfd */
+	gsgpu_lgkcd_post_reset(adev);
 	adev->in_gpu_reset = 0;
 	mutex_unlock(&adev->lock_reset);
 	return r;

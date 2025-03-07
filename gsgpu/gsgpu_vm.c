@@ -6,6 +6,7 @@
 #include "gsgpu_trace.h"
 #include "gsgpu_vm_it.h"
 #include "gsgpu_gmc.h"
+#include "gsgpu_lgkcd.h"
 #include "gsgpu_helper.h"
 #include "gsgpu_gtt_mgr_helper.h"
 
@@ -2405,6 +2406,8 @@ void gsgpu_vm_fini(struct gsgpu_device *ldev, struct gsgpu_vm *vm)
 	struct gsgpu_bo_va_mapping *mapping, *tmp;
 	struct gsgpu_bo *root;
 	int r;
+
+	gsgpu_lgkcd_gpuvm_destroy_cb(ldev, vm);
 
 	if (vm->pasid) {
 		unsigned long flags;

@@ -2,6 +2,7 @@
 #include "gsgpu.h"
 #include "gsgpu_ih.h"
 #include "gsgpu_irq.h"
+#include "gsgpu_lgkcd.h"
 
 static void gsgpu_ih_set_interrupt_funcs(struct gsgpu_device *adev);
 
@@ -417,6 +418,10 @@ restart_ih:
 			adev->irq.ih.rptr &= adev->irq.ih.ptr_mask;
 			continue;
 		}
+
+		/* Before dispatching irq to IP blocks, send it to amdkfd */
+		gsgpu_lgkcd_interrupt(adev,
+				(const void *) &adev->irq.ih.ring[ring_index]);
 
 		entry.iv_entry = (const uint32_t *)
 			&adev->irq.ih.ring[ring_index];

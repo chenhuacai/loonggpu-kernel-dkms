@@ -1914,6 +1914,8 @@ int gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 
 allocate_init_user_pages_failed:
 	gsgpu_bo_unref(&bo);
+	/* Don't unreserve system mem limit twice */
+	goto err_reserve_limit;
 err_bo_create:
 	gsgpu_lgkcd_unreserve_mem_limit(adev, aligned_size, flags, 0);
 err_reserve_limit:

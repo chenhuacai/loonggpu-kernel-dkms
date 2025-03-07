@@ -22,6 +22,7 @@
 #include "gsgpu_drm.h"
 #include "gsgpu_object.h"
 #include "gsgpu_trace.h"
+#include "gsgpu_lgkcd.h"
 
 #include "gsgpu_helper.h"
 #include "gsgpu_ttm_helper.h"
@@ -184,6 +185,13 @@ static void gsgpu_evict_flags(struct ttm_buffer_object *bo,
 static int gsgpu_verify_access(struct ttm_buffer_object *bo, struct file *filp)
 {
 	struct gsgpu_bo *abo = ttm_to_gsgpu_bo(bo);
+
+	/*
+	 * Don't verify access for KFD BOs. They don't have a GEM
+	 * object associated with them.
+	 */
+	if (abo->kcd_bo)
+		return 0;
 
 	if (gsgpu_ttm_tt_get_usermm(bo->ttm))
 		return -EPERM;
@@ -1480,6 +1488,24 @@ uint64_t gsgpu_ttm_tt_pte_flags(struct gsgpu_device *adev, struct ttm_tt *ttm,
 static bool gsgpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 					    const struct ttm_place *place)
 {
+	struct reservation_object_list *flist;
+	struct dma_fence *f;
+	int i;
+
+	/* If bo is a KFD BO, check if the bo belongs to the current process.
+	 * If true, then return false as any KFD process needs all its BOs to
+	 * be resident to run successfully
+	 */
+	flist = reservation_object_get_list(bo->resv);
+	if (flist) {
+		for (i = 0; i < flist->shared_count; ++i) {
+			f = rcu_dereference_protected(flist->shared[i],
+				reservation_object_held(bo->resv));
+			if (lgkcd_fence_check_mm(f, current->mm))
+				return false;
+		}
+	}
+
 	if (!gsgpu_bo_is_gsgpu_bo(bo))
                 return ttm_bo_eviction_valuable(bo, place);
 

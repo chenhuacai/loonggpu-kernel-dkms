@@ -1,5 +1,6 @@
 #include "gsgpu.h"
 #include "gsgpu_trace.h"
+#include "gsgpu_lgkcd.h"
 #include "gsgpu_sync_helper.h"
 struct gsgpu_sync_entry {
 	struct hlist_node	node;
@@ -55,6 +56,7 @@ bool gsgpu_sync_same_dev(struct gsgpu_device *adev,
 void *gsgpu_sync_get_owner(struct dma_fence *f)
 {
 	struct drm_sched_fence *s_fence;
+	struct gsgpu_lgkcd_fence *kfd_fence;
 
 	if (!f)
 		return GSGPU_FENCE_OWNER_UNDEFINED;
@@ -62,6 +64,10 @@ void *gsgpu_sync_get_owner(struct dma_fence *f)
 	s_fence = to_drm_sched_fence(f);
 	if (s_fence)
 		return s_fence->owner;
+
+	kfd_fence = to_gsgpu_lgkcd_fence(f);
+	if (kfd_fence)
+		return GSGPU_FENCE_OWNER_KCD;
 
 	return GSGPU_FENCE_OWNER_UNDEFINED;
 }

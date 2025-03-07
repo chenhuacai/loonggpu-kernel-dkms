@@ -20,6 +20,7 @@
 #include "gsgpu_dc_vbios.h"
 #include "gsgpu_dc_reg.h"
 #include "gsgpu_helper.h"
+#include "gsgpu_lgkcd.h"
 
 #define KMS_DRIVER_MAJOR	1
 #define KMS_DRIVER_MINOR	0
@@ -644,6 +645,9 @@ static int __init gsgpu_init(void)
 	if (r)
 		goto error_fence;
 
+	/* Ignore KCD init failures. Normal when CONFIG_VDD_LOONGSON is not set. */
+	gsgpu_lgkcd_init();
+
 	DRM_INFO("gsgpu kernel modesetting enabled.\n");
 	driver = &kms_driver;
 	pdriver = &gsgpu_kms_pci_driver;
@@ -673,6 +677,7 @@ static void __exit gsgpu_exit(void)
 {
 	pci_unregister_driver(loongson_dc_pdriver);
 	pci_unregister_driver(pdriver);
+	gsgpu_lgkcd_fini();
 	gsgpu_sync_fini();
 	gsgpu_fence_slab_fini();
 }
