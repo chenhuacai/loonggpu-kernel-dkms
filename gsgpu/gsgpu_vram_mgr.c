@@ -83,6 +83,13 @@ u64 gsgpu_vram_mgr_bo_visible_size(struct gsgpu_bo *bo)
 {
 	struct gsgpu_device *adev = gsgpu_ttm_adev(bo->tbo.bdev);
 	lg_ttm_mem_t *mem = lg_bo_to_mem;
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+	struct gsgpu_vram_mgr_resource *vres = to_gsgpu_vram_mgr_resource(mem);
+	struct drm_buddy_block *block;
+#else
+	struct drm_mm_node *nodes = mem->mm_node;
+	unsigned pages = mem->num_pages;
+#endif
 	u64 usage;
 
 	if (gsgpu_gmc_vram_full_visible(&adev->gmc))

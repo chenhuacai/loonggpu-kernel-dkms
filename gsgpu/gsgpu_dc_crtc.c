@@ -570,7 +570,6 @@ int gsgpu_dc_crtc_init(struct gsgpu_device *adev,
 {
 	struct gsgpu_crtc *acrtc = NULL;
 	struct gsgpu_plane *cursor_plane;
-	struct gsgpu_dc *dc = adev->dc;
 	int res = -ENOMEM;
 
 	cursor_plane = kzalloc(sizeof(*cursor_plane), GFP_KERNEL);

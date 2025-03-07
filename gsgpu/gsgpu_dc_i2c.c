@@ -342,7 +342,6 @@ static int gsgpu_dc_gpio_init(struct gsgpu_device *adev,
 	struct gsgpu_dc_crtc *dc_crtc;
 	struct i2c_algo_bit_data *i2c_algo_data;
 	int ret = 0;
-	int value = 0;
 	const struct i2c_board_info ddc_info = {
 		.type = "ddc-dev",
 		.addr = i2c_addr,

@@ -652,7 +652,6 @@ int bridge_phy_lt8718_init(struct gsgpu_dc_bridge *dc_bridge)
 {
         struct gsgpu_bridge_phy *lt8718_phy;
         struct lt8718_device *lt8718_dev;
-        int ret;
 
         lt8718_phy = bridge_phy_alloc(dc_bridge);
 

@@ -40,14 +40,10 @@ bool gsgpu_vram_mgr_compatible(struct ttm_resource_manager *man,
 				const struct ttm_place *place,
 				size_t size);
 
-#define lg_vram_mgr_get_usage_size	struct gsgpu_vram_mgr_resource *vres = to_gsgpu_vram_mgr_resource(mem); \
-					struct drm_buddy_block *block; \
-					list_for_each_entry(block, &vres->blocks, link) \
+#define lg_vram_mgr_get_usage_size	list_for_each_entry(block, &vres->blocks, link) \
 						usage += gsgpu_vram_mgr_vis_size(adev, block);
 #else
-#define lg_vram_mgr_get_usage_size	struct drm_mm_node *nodes = mem->mm_node; \
-					unsigned pages = mem->num_pages; \
-					for (usage = 0; nodes && pages; pages -= nodes->size, nodes++) \
+#define lg_vram_mgr_get_usage_size	for (usage = 0; nodes && pages; pages -= nodes->size, nodes++) \
 						usage += gsgpu_vram_mgr_vis_size(adev, nodes);
 #endif
 
