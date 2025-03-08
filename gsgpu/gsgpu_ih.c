@@ -61,6 +61,20 @@ static uint16_t lg2xx_ih_get_hw_int_flags(struct gsgpu_device *adev)
 	return flags;
 }
 
+static void lg2xx_wait_hw_int_clear(struct gsgpu_device *adev)
+{
+	uint32_t count = 0;
+
+	while (1) {
+		if (!(le32_to_cpu(RREG32(GSGPU_HOST_INT)) & LG2XX_INT_CLEAR))
+			break;
+
+		udelay(1);
+		if (count++ > 1000000)
+			DRM_ERROR("%s: timeout waiting for interrupt clear\n", __func__);
+	}
+}
+
 /**
  * gsgpu_ih_irq_init - init and enable the interrupt ring
  *
@@ -105,6 +119,7 @@ static int gsgpu_ih_irq_init(struct gsgpu_device *adev)
 		/* clear rptr and wptr */
 		int_reg = le32_to_cpu(RREG32(GSGPU_HOST_INT));
 		WREG32(GSGPU_HOST_INT, int_reg | LG2XX_INT_CLEAR);
+		lg2xx_wait_hw_int_clear(adev);
 		adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
 	}
 
@@ -153,7 +168,8 @@ static void lg2xx_ih_set_rptr(struct gsgpu_device *adev)
 	u32 int_reg;
 
 	int_reg = RREG32(GSGPU_HOST_INT);
-	WREG32(GSGPU_HOST_INT, int_reg | LG2XX_INT_ACK1);
+	int_reg = (int_reg & 0xfffff000) | adev->irq.ih.rptr >> 2;
+	WREG32(GSGPU_HOST_INT, int_reg);
 
 	adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
 }
@@ -166,13 +182,9 @@ static u32 lg2xx_ih_func_get_wptr(struct gsgpu_device *adev)
 	int_reg = le32_to_cpu(RREG32(GSGPU_HOST_INT));
 
 	if (int_reg & LG2XX_INT_AFULL) {
-		rptr = (int_reg>>16) & 0xfff;
-		wptr = int_reg & 0xfff;
-		DRM_ERROR("%s: interrupt overflow, rptr = %d, wptr = %d\n", __func__,rptr, wptr);
-
-		WREG32(GSGPU_HOST_INT, int_reg | LG2XX_INT_CLEAR);
-		wptr = gsgpu_ih_get_wptr(adev);
-		adev->irq.ih.rptr = lg2xx_ih_get_rptr(adev);
+		rptr = ((int_reg>>16) & 0xfff) * 4;
+		wptr = (int_reg & 0xfff) * 4;
+		DRM_DEBUG("%s: interrupt overflow, rptr = %d, wptr = %d\n", __func__,rptr, wptr);
 	} else
 		wptr = (int_reg & 0xfff) * 4;
 
@@ -215,7 +227,7 @@ static bool lg2xx_ih_func_prescreen_iv(struct gsgpu_device *adev)
 		return true;
 	}
 
-	lg2xx_ih_set_rptr(adev);
+	adev->irq.ih.rptr += 4;;
 	return false;
 }
 
@@ -271,7 +283,7 @@ static void lg2xx_ih_func_decode_iv(struct gsgpu_device *adev,
 	entry->src_data[1] = dw[3];
 	entry->ring_id = 0;
 
-	lg2xx_ih_set_rptr(adev);
+	adev->irq.ih.rptr += 4;;
 }
 
 static void ih_func_set_rptr(struct gsgpu_device *adev)
@@ -280,7 +292,9 @@ static void ih_func_set_rptr(struct gsgpu_device *adev)
 }
 
 static void lg2xx_ih_func_set_rptr(struct gsgpu_device *adev)
-{}
+{
+	lg2xx_ih_set_rptr(adev);
+}
 
 static int gsgpu_ih_early_init(void *handle)
 {
