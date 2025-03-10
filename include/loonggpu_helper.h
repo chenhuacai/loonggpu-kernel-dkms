@@ -1231,4 +1231,10 @@ static inline void lg_ttm_placement_set_num_busy(struct ttm_placement *placement
 #define lg_access_ok(type, addr, size) access_ok(addr, size)
 #endif
 
+#if defined(LG_SYSFS_EMIT)
+#define lg_sysfs_emit sysfs_emit
+#else
+#define lg_sysfs_emit sprintf
+#endif
+
 #endif /* __LOONGGPU_HELPER_H__ */

@@ -1041,6 +1041,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_ZONE_MANAGED_PAGES" "" "types"
         ;;
 
+        sysfs_emit)
+            #
+            # Determine if sysfs_emit exist.
+            #
+            # Changed by commit 8b5989f3333717273d02ab87ba8781f72a6783ab
+            # arm: implement the new page table range API") in v5.1
+            #
+            CODE="
+            #include <linux/sysfs.h>
+            typeof(sysfs_emit) conftest_sysfs_emit;
+            int conftest_sysfs_emit(char *buf, const char *fmt, ...) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_SYSFS_EMIT" "" "types"
+        ;;
+
         drm_buddy_block_trim_has_start)
             #
             # Determine if drm_buddy_block_trim has start arg.

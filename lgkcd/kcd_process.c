@@ -373,17 +373,17 @@ static ssize_t kcd_sysfs_counters_show(struct kobject *kobj,
 	if (!strcmp(attr->name, "faults")) {
 		pdd = container_of(attr, struct kcd_process_device,
 				   attr_faults);
-		return sysfs_emit(buf, "%llu\n", READ_ONCE(pdd->faults));
+		return lg_sysfs_emit(buf, "%llu\n", READ_ONCE(pdd->faults));
 	}
 	if (!strcmp(attr->name, "page_in")) {
 		pdd = container_of(attr, struct kcd_process_device,
 				   attr_page_in);
-		return sysfs_emit(buf, "%llu\n", READ_ONCE(pdd->page_in));
+		return lg_sysfs_emit(buf, "%llu\n", READ_ONCE(pdd->page_in));
 	}
 	if (!strcmp(attr->name, "page_out")) {
 		pdd = container_of(attr, struct kcd_process_device,
 				   attr_page_out);
-		return sysfs_emit(buf, "%llu\n", READ_ONCE(pdd->page_out));
+		return lg_sysfs_emit(buf, "%llu\n", READ_ONCE(pdd->page_out));
 	}
 	return 0;
 }

@@ -188,3 +188,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += atomic_check
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_placement_has_busy_placement
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_populate
 LG_CONFTEST_TYPE_COMPILE_TESTS += zone_managed_pages
+LG_CONFTEST_TYPE_COMPILE_TESTS += sysfs_emit
