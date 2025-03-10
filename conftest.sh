@@ -1025,6 +1025,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_BUDDY_FREE_LIST_HAS_FLAGS" "" "types"
         ;;
 
+        zone_managed_pages)
+            #
+            # Determine if zone_managed_pages exist.
+            #
+            # Changed by commit 8b5989f3333717273d02ab87ba8781f72a6783ab
+            # arm: implement the new page table range API") in v5.1
+            #
+            CODE="
+            #include <linux/mmzone.h>
+            typeof(zone_managed_pages) conftest_zone_managed_pages;
+            unsigned long conftest_zone_managed_pages(struct zone *zone) {
+                return 1;
+            }"
+            compile_check_conftest "$CODE" "LG_ZONE_MANAGED_PAGES" "" "types"
+        ;;
+
         drm_buddy_block_trim_has_start)
             #
             # Determine if drm_buddy_block_trim has start arg.
