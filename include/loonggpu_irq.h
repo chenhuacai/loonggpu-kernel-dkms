@@ -3,6 +3,7 @@
 
 #include <linux/irqdomain.h>
 #include "loonggpu_ih.h"
+#include <linux/irqreturn.h>
 
 #define LOONGGPU_MAX_IRQ_SRC_ID	0x100
 #define LOONGGPU_MAX_IRQ_CLIENT_ID	0x100
