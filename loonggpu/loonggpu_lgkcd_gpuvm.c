@@ -353,7 +353,7 @@ static int loonggpu_lgkcd_remove_eviction_fence(struct loonggpu_bo *bo,
 		struct dma_fence *f;
 
 		f = rcu_dereference_protected(old->shared[i],
-					      reservation_object_held(resv));
+					      lg_dma_resv_held(resv));
 
 		if ((ef && f->context == ef->base.context) ||
 		    (!ef && to_loonggpu_lgkcd_fence(f)))
@@ -391,7 +391,7 @@ static int loonggpu_lgkcd_remove_eviction_fence(struct loonggpu_bo *bo,
 		struct dma_fence *f;
 
 		f = rcu_dereference_protected(new->shared[i],
-					      reservation_object_held(resv));
+					      lg_dma_resv_held(resv));
 		if (!ef)
 			(*ef_list)[k++] = to_loonggpu_lgkcd_fence(f);
 		else
