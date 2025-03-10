@@ -1495,7 +1495,7 @@ static bool loonggpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 					    const struct ttm_place *place)
 {
 	struct loonggpu_bo *gbo = ttm_to_loonggpu_bo(bo);
-	struct reservation_object_list *flist;
+	lg_dma_resv_list_t *flist;
 	struct dma_fence *f;
 	int i;
 
@@ -1503,7 +1503,7 @@ static bool loonggpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 	 * If true, then return false as any KCD process needs all its BOs to
 	 * be resident to run successfully
 	 */
-	flist = reservation_object_get_list(bo->resv);
+	flist = lg_dma_resv_get_list(lg_tbo_to_resv(bo));
 	if (flist) {
 		for (i = 0; i < flist->shared_count; ++i) {
 			f = rcu_dereference_protected(flist->shared[i],

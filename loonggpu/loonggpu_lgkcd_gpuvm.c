@@ -297,7 +297,7 @@ create_dmamap_sg_bo(struct loonggpu_device *adev,
 
 	ret = loonggpu_gem_object_create(adev, mem->bo->gem_base.size, 1,
 			LOONGGPU_GEM_DOMAIN_CPU, 0,
-			ttm_bo_type_sg, mem->bo->tbo.resv, &gem_obj);
+			ttm_bo_type_sg, lg_tbo_to_resv(&mem->bo->tbo), &gem_obj);
 
 	loonggpu_bo_unreserve(mem->bo);
 
@@ -325,8 +325,8 @@ static int loonggpu_lgkcd_remove_eviction_fence(struct loonggpu_bo *bo,
 					struct loonggpu_lgkcd_fence ***ef_list,
 					unsigned int *ef_count)
 {
-	struct reservation_object *resv = bo->tbo.resv;
-	struct reservation_object_list *old, *new;
+	lg_dma_resv_t *resv = lg_tbo_to_resv(&bo->tbo);
+	lg_dma_resv_list_t *old, *new;
 	unsigned int i, j, k;
 
 	if (!ef && !ef_list)
@@ -337,7 +337,7 @@ static int loonggpu_lgkcd_remove_eviction_fence(struct loonggpu_bo *bo,
 		*ef_count = 0;
 	}
 
-	old = reservation_object_get_list(resv);
+	old = lg_dma_resv_get_list(resv);
 	if (!old)
 		return 0;
 
