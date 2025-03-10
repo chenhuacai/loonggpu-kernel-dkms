@@ -980,8 +980,14 @@ static void kcd_process_notifier_release_internal(struct kcd_process *p)
 	mm = p->mm;
 	p->mm = NULL;
 
+#if defined(LG_MMU_NOTIFIER_UNREGISTER_NO_RELEASE)
 	mmu_notifier_unregister_no_release(&p->mmu_notifier, mm);
 	mmu_notifier_call_srcu(&p->rcu, &kcd_process_destroy_delayed);
+#elif defined(LG_MMU_NOTIFIER_UNREGISTER)
+	mmu_notifier_unregister(&p->mmu_notifier, mm);
+#else
+	mmu_notifier_put(&p->mmu_notifier);
+#endif
 }
 
 static void kcd_process_notifier_release(struct mmu_notifier *mn,
