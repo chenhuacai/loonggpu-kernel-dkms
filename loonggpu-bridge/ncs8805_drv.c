@@ -466,10 +466,17 @@ int bridge_phy_ncs8805_init(struct loonggpu_dc_bridge *dc_bridge)
 	struct loonggpu_bridge_phy *ncs8805_phy;
 	struct ext_encoder_resources  *ext_resource;
 	int ret = -1;
+	int index;
 
+	index = dc_bridge->display_pipe_index;
 	if (loonggpu_vbios_version(dc_bridge->dc->vbios) >= VBIOS_VERSION_V1_1) {
 		legacy_handle_flags = false;
-		ext_resource = dc_get_vbios_resource(dc_bridge->dc->vbios, 1, LOONGGPU_RESOURCE_EXT_ENCODER);
+		ext_resource = dc_get_vbios_resource(dc_bridge->dc->vbios, index, LOONGGPU_RESOURCE_EXT_ENCODER);
+		if (!ext_resource) {
+			DRM_WARN("Please check the resource information or display link information for NCS8805. \n");
+			return ret;
+		}
+
 		if (ncs8805_resources_valid_check(ext_resource)) {
 			ncs_res = (struct ncs_resources *)ext_resource->data;
 			DRM_INFO("[%s] resources version: %d.%d.%d\n", PHY_NAME,
