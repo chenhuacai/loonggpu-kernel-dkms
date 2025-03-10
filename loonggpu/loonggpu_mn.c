@@ -327,8 +327,10 @@ static const struct mmu_notifier_ops loonggpu_mn_ops[] = {
 	},
 	[LOONGGPU_MN_TYPE_VDD] = {
 		.release = loonggpu_mn_release,
+#if !defined(LG_MMU_NOTIFIER_INVALIDATE_RANGE_START_HAS_RANGE_ARG)
 		.invalidate_range_start = loonggpu_mn_invalidate_range_start_vdd,
 		.invalidate_range_end = loonggpu_mn_invalidate_range_end,
+#endif
 	},
 };
 
