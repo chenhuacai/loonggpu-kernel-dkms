@@ -227,6 +227,15 @@ static inline void lg_ttm_validate_buffer_set_shared(struct ttm_validate_buffer 
 #endif
 }
 
+static inline void lg_ttm_validate_buffer_copy_shared(struct ttm_validate_buffer *dst, struct ttm_validate_buffer *src)
+{
+#if defined(LG_TTM_VALIDATE_BUFFER_HAS_NUM_SHARED)
+	dst->num_shared = src->num_shared;
+#else
+	dst->shared = src->shared;
+#endif
+}
+
 /*
  * fix case 34
  */

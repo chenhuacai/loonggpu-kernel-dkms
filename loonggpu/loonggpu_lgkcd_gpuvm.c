@@ -2450,7 +2450,7 @@ static int validate_invalid_user_pages(struct lgkcd_process_info *process_info)
 			    validate_list.head) {
 		list_add_tail(&mem->resv_list.head, &resv_list);
 		mem->resv_list.bo = mem->validate_list.bo;
-		mem->resv_list.shared = mem->validate_list.shared;
+		lg_ttm_validate_buffer_copy_shared(&mem->resv_list, &mem->validate_list);
 	}
 
 	/* Reserve all BOs and page tables for validation */
@@ -2707,7 +2707,7 @@ int loonggpu_lgkcd_gpuvm_restore_process_bos(void *info, struct dma_fence **ef)
 
 		list_add_tail(&mem->resv_list.head, &ctx.list);
 		mem->resv_list.bo = mem->validate_list.bo;
-		mem->resv_list.shared = mem->validate_list.shared;
+		lg_ttm_validate_buffer_copy_shared(&mem->resv_list, &mem->validate_list);
 	}
 
 	ret = lg_ttm_eu_reserve_buffers(&ctx.ticket, &ctx.list,
