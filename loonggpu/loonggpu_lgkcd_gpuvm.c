@@ -924,7 +924,7 @@ static void add_kgd_mem_to_kcd_bo_list(struct kgd_mem *mem,
 	struct loonggpu_bo *bo = mem->bo;
 
 	INIT_LIST_HEAD(&entry->head);
-	entry->shared = true;
+	lg_ttm_validate_buffer_set_shared(entry, true);
 	entry->bo = &bo->tbo;
 	mutex_lock(&process_info->lock);
 	if (userptr)
@@ -1074,7 +1074,7 @@ static int reserve_bo_and_vm(struct kgd_mem *mem,
 	ctx->kcd_bo.robj = bo;
 	ctx->kcd_bo.priority = 0;
 	ctx->kcd_bo.tv.bo = &bo->tbo;
-	ctx->kcd_bo.tv.shared = true;
+	lg_ttm_validate_buffer_set_shared(&ctx->kcd_bo.tv, true);
 	ctx->kcd_bo.user_pages = NULL;
 	list_add(&ctx->kcd_bo.tv.head, &ctx->list);
 
@@ -1139,7 +1139,7 @@ static int reserve_bo_and_cond_vms(struct kgd_mem *mem,
 	ctx->kcd_bo.robj = bo;
 	ctx->kcd_bo.priority = 0;
 	ctx->kcd_bo.tv.bo = &bo->tbo;
-	ctx->kcd_bo.tv.shared = true;
+	lg_ttm_validate_buffer_set_shared(&ctx->kcd_bo.tv, true);
 	ctx->kcd_bo.user_pages = NULL;
 	list_add(&ctx->kcd_bo.tv.head, &ctx->list);
 
