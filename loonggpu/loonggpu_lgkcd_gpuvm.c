@@ -1080,8 +1080,8 @@ static int reserve_bo_and_vm(struct kgd_mem *mem,
 
 	loonggpu_vm_get_pd_bo(vm, &ctx->list, &ctx->vm_pd[0]);
 
-	ret = ttm_eu_reserve_buffers(&ctx->ticket, &ctx->list,
-				     false, &ctx->duplicates);
+	ret = lg_ttm_eu_reserve_buffers(&ctx->ticket, &ctx->list,
+				     false, &ctx->duplicates, false);
 	if (!ret)
 		ctx->reserved = true;
 	else {
@@ -1155,8 +1155,8 @@ static int reserve_bo_and_cond_vms(struct kgd_mem *mem,
 		i++;
 	}
 
-	ret = ttm_eu_reserve_buffers(&ctx->ticket, &ctx->list,
-				     false, &ctx->duplicates);
+	ret = lg_ttm_eu_reserve_buffers(&ctx->ticket, &ctx->list,
+				     false, &ctx->duplicates, false);
 	if (!ret)
 		ctx->reserved = true;
 	else
@@ -2454,7 +2454,7 @@ static int validate_invalid_user_pages(struct lgkcd_process_info *process_info)
 	}
 
 	/* Reserve all BOs and page tables for validation */
-	ret = ttm_eu_reserve_buffers(&ticket, &resv_list, false, &duplicates);
+	ret = lg_ttm_eu_reserve_buffers(&ticket, &resv_list, false, &duplicates, false);
 	WARN(!list_empty(&duplicates), "Duplicates should be empty");
 	if (ret)
 		goto out;
@@ -2710,8 +2710,8 @@ int loonggpu_lgkcd_gpuvm_restore_process_bos(void *info, struct dma_fence **ef)
 		mem->resv_list.shared = mem->validate_list.shared;
 	}
 
-	ret = ttm_eu_reserve_buffers(&ctx.ticket, &ctx.list,
-				     false, &duplicate_save);
+	ret = lg_ttm_eu_reserve_buffers(&ctx.ticket, &ctx.list,
+				     false, &duplicate_save, false);
 	if (ret) {
 		pr_debug("Memory eviction: TTM Reserve Failed. Try again\n");
 		goto ttm_reserve_fail;
