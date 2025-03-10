@@ -1206,4 +1206,11 @@ static inline void lg_ttm_placement_set_num_busy(struct ttm_placement *placement
 #else
 #define lg_drm_driver_set_lastclose
 #endif
+
+#if defined(VERIFY_WRITE)
+#define lg_access_ok(type, addr, size) access_ok(type, addr, size)
+#else
+#define lg_access_ok(type, addr, size) access_ok(addr, size)
+#endif
+
 #endif /* __LOONGGPU_HELPER_H__ */
