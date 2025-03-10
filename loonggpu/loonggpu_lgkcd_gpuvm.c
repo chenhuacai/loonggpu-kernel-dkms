@@ -727,7 +727,9 @@ static int kcd_mem_export_dmabuf(struct kgd_mem *mem)
 {
 	if (!mem->dmabuf) {
 		struct dma_buf *ret = lg_loonggpu_gem_prime_export(
+#if defined(LG_DRM_DRIVER_GEM_PRIME_EXPORT_HAS_DEV_ARG)
 			adev_to_drm(loonggpu_ttm_adev(mem->bo->tbo.bdev)),
+#endif
 			&mem->bo->gem_base,
 			mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
 				DRM_RDWR : 0);
