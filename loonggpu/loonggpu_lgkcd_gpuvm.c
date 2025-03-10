@@ -1317,7 +1317,7 @@ static int process_sync_pds_resv(struct lgkcd_process_info *process_info,
 			    vm_list_node) {
 		struct loonggpu_bo *pd = peer_vm->root.base.bo;
 
-		ret = loonggpu_sync_resv(loonggpu_ttm_adev(pd->tbo.bdev), sync, pd->tbo.resv, LOONGGPU_SYNC_ALWAYS,
+		ret = loonggpu_sync_resv(loonggpu_ttm_adev(pd->tbo.bdev), sync, lg_tbo_to_resv(&pd->tbo), LOONGGPU_SYNC_ALWAYS,
 				       LOONGGPU_FENCE_OWNER_KCD, false);
 		if (ret)
 			return ret;
@@ -1482,7 +1482,7 @@ void loonggpu_lgkcd_gpuvm_destroy_cb(struct loonggpu_device *adev,
 		return;
 
 	/* Release eviction fence from PD */
-	if (pd->tbo.resv == &pd->tbo.ttm_resv)
+	if (lg_tbo_to_resv(&pd->tbo) == lg_tbo_to_ttm_resv(&pd->tbo))
 		loonggpu_lgkcd_remove_fence_on_pt_pd_bos(pd);
 
 	/* Update process info */

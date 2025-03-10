@@ -966,6 +966,15 @@ static inline lg_dma_resv_t *lg_tbo_to_resv(struct ttm_buffer_object *tbo)
 #endif
 }
 
+static inline lg_dma_resv_t *lg_tbo_to_ttm_resv(struct ttm_buffer_object *tbo)
+{
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT) || !defined(LG_TBO_HAS_RESV)
+	return &tbo->base._resv;
+#else
+	return &tbo->ttm_resv;
+#endif
+}
+
 static inline uint64_t lg_mem_to_size(lg_ttm_mem_t *mem)
 {
 #if defined(LG_TTM_RES_HAS_NUM_PAGES)
