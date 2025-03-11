@@ -144,7 +144,7 @@ static void loonggpu_evict_flags(struct ttm_buffer_object *bo,
 	abo = ttm_to_loonggpu_bo(bo);
 	if (abo->flags & LOONGGPU_GEM_CREATE_DISCARDABLE) {
 		placement->num_placement = 0;
-		placement->num_busy_placement = 0;
+		lg_ttm_placement_set_num_busy(placement, 0);
 		return;
 	}
 
