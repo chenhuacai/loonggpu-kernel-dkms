@@ -3,6 +3,7 @@
 
 #include "loonggpu_drm.h"
 #include <linux/dma-buf.h>
+#include <linux/mmu_context.h>
 #include <linux/kthread.h>
 #include <linux/cpufreq.h>
 #include <drm/gpu_scheduler.h>
@@ -1245,6 +1246,24 @@ static inline int lg_ttm_bo_wait(struct ttm_buffer_object *tbo,
 #else
 	struct ttm_operation_ctx ctx2 = { interruptible, no_wait };
 	return ttm_bo_wait_ctx(tbo, &ctx2);
+#endif
+}
+
+static inline void lg_use_mm(struct mm_struct *mm)
+{
+#if defined(LG_USE_MM)
+	use_mm(mm);
+#else
+	kthread_use_mm(mm);
+#endif
+}
+
+static inline void lg_unuse_mm(struct mm_struct *mm)
+{
+#if defined(LG_USE_MM)
+	unuse_mm(mm);
+#else
+	kthread_unuse_mm(mm);
 #endif
 }
 

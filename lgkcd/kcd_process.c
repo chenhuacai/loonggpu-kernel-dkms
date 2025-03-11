@@ -182,7 +182,7 @@ static void kcd_sdma_activity_worker(struct work_struct *work)
 	if (!mm)
 		goto cleanup;
 
-	use_mm(mm);
+	lg_use_mm(mm);
 
 	list_for_each_entry(sdma_q, &sdma_q_list.list, list) {
 		val = 0;
@@ -196,7 +196,7 @@ static void kcd_sdma_activity_worker(struct work_struct *work)
 		}
 	}
 
-	unuse_mm(mm);
+	lg_unuse_mm(mm);
 	mmput(mm);
 
 	/*
@@ -1742,7 +1742,7 @@ static void send_exception_work_handler(struct work_struct *work)
 	if (!mm)
 		return;
 
-	use_mm(mm);
+	lg_use_mm(mm);
 
 	q = pqm_get_user_queue(&p->pqm, workarea->queue_id);
 
@@ -1756,7 +1756,7 @@ static void send_exception_work_handler(struct work_struct *work)
 	kcd_set_event(p, ev_id);
 
 out:
-	unuse_mm(mm);
+	lg_unuse_mm(mm);
 	mmput(mm);
 }
 

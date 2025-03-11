@@ -1057,6 +1057,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_ZONE_MANAGED_PAGES" "" "types"
         ;;
 
+        use_mm)
+            #
+            # Determine if use_mm exist.
+            #
+            # Changed by commit 02bf43c7b7f7a19aa59a75f5244f0a3408bace1a
+            # fs.xattr.simple.rework.rbtree.rwlock.v6.2") in v6.2-rc1
+            #
+            CODE="
+            #include <linux/mmu_context.h>
+            typeof(use_mm) conftest_use_mm;
+            void conftest_use_mm(struct mm_struct *mm) {
+                return;
+            }"
+            compile_check_conftest "$CODE" "LG_USE_MM" "" "types"
+        ;;
+
         sysfs_emit)
             #
             # Determine if sysfs_emit exist.
