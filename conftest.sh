@@ -1073,6 +1073,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_USE_MM" "" "types"
         ;;
 
+        vm_flags_set)
+            #
+            # Determine if vm_flags_set exist.
+            #
+            # Changed by commit 8b5989f3333717273d02ab87ba8781f72a6783ab
+            # arm: implement the new page table range API") in v6.5
+            #
+            CODE="
+            #include <linux/mm.h>
+            typeof(vm_flags_set) conftest_vm_flags_set;
+            void conftest_vm_flags_set(struct vm_area_struct *vma,
+                                       vm_flags_t flags) {
+                return;
+            }"
+            compile_check_conftest "$CODE" "LG_VM_FLAGS_SET" "" "types"
+        ;;
+
+
         sysfs_emit)
             #
             # Determine if sysfs_emit exist.
