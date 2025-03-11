@@ -92,8 +92,11 @@ int kcd_chardev_init(void)
 	err = kcd_char_dev_major;
 	if (err < 0)
 		goto err_register_chrdev;
-
+#if defined(LG_LINUX_DEVICE_CLASS_H_PRESENT)
+	kcd_class = class_create(kcd_dev_name);
+#else
 	kcd_class = class_create(THIS_MODULE, kcd_dev_name);
+#endif
 	err = PTR_ERR(kcd_class);
 	if (IS_ERR(kcd_class))
 		goto err_class_create;
