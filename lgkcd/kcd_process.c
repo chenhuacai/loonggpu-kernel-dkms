@@ -409,6 +409,9 @@ static struct attribute *procfs_queue_attrs[] = {
 	&attr_queue_gpuid,
 	NULL
 };
+#if defined(LG_KOBJ_TYPE_HAS_ATTR_GROUP)
+ATTRIBUTE_GROUPS(procfs_queue);
+#endif
 
 static const struct sysfs_ops procfs_queue_ops = {
 	.show = kcd_procfs_queue_show,
@@ -416,7 +419,11 @@ static const struct sysfs_ops procfs_queue_ops = {
 
 static struct kobj_type procfs_queue_type = {
 	.sysfs_ops = &procfs_queue_ops,
+#if defined(LG_KOBJ_TYPE_HAS_ATTR_GROUP)
+	.default_groups = procfs_queue_groups,
+#else
 	.default_attrs = procfs_queue_attrs,
+#endif
 };
 
 static const struct sysfs_ops procfs_stats_ops = {

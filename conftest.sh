@@ -893,6 +893,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
         ;;
 
+        kobj_type_has_attr_group)
+            #
+            # Determine if the kobj_type has attribute_group member.
+            #
+            # Added by commit 980c05616e5d554c46176fe08b5601801f2f8192
+            # ("driver core: make sysfs_dev_char_kobj static")
+            # in v6.3-rc5.
+            CODE="
+            #include <linux/kobject.h>
+            int conftest_kobj_type_has_attr_group(void) {
+                return offsetof(struct kobj_type, default_groups);
+            }"
+
+            compile_check_conftest "$CODE" "LG_KOBJ_TYPE_HAS_ATTR_GROUP" "" "types"
+        ;;
+
         ttm_placement_has_busy_placement)
             #
             # Determine if the ttm_placement has an busy_placement member.
