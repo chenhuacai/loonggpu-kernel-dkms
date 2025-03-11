@@ -1237,4 +1237,15 @@ static inline void lg_ttm_placement_set_num_busy(struct ttm_placement *placement
 #define lg_sysfs_emit sprintf
 #endif
 
+static inline int lg_ttm_bo_wait(struct ttm_buffer_object *tbo,
+				bool interruptible, bool no_wait)
+{
+#if defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
+	return ttm_bo_wait(tbo, interruptible, no_wait);
+#else
+	struct ttm_operation_ctx ctx2 = { interruptible, no_wait };
+	return ttm_bo_wait_ctx(tbo, &ctx2);
+#endif
+}
+
 #endif /* __LOONGGPU_HELPER_H__ */

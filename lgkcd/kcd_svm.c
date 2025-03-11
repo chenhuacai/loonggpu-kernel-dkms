@@ -529,7 +529,6 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	struct loonggpu_bo *bo;
 	struct kcd_process *p;
 	struct mm_struct *mm;
-	struct ttm_operation_ctx ctx = { false, false };
 	int r;
 
 	p = container_of(prange->svms, struct kcd_process, svms);
@@ -584,7 +583,7 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	}
 
 	if (clear) {
-		r = ttm_bo_wait_ctx(&bo->tbo, &ctx);
+		r = lg_ttm_bo_wait(&bo->tbo, false, false);
 		if (r) {
 			pr_debug("failed %d to sync bo\n", r);
 			loonggpu_bo_unreserve(bo);

@@ -492,8 +492,7 @@ static int loonggpu_lgkcd_bo_validate(struct loonggpu_bo *bo, uint32_t domain,
 							  &ef_count);
 		if (ret)
 			goto validate_fail;
-
-		ttm_bo_wait(&bo->tbo, false, false);
+		lg_ttm_bo_wait(&bo->tbo, false, false);
 		loonggpu_lgkcd_add_eviction_fence(bo, ef_list, ef_count);
 	}
 
@@ -1389,7 +1388,7 @@ static int init_kcd_vm(struct loonggpu_vm *vm, void **process_info,
 		pr_err("validate_pt_pd_bos() failed\n");
 		goto validate_pd_fail;
 	}
-	ret = ttm_bo_wait(&vm->root.base.bo->tbo, false, false);
+	ret = lg_ttm_bo_wait(&vm->root.base.bo->tbo, false, false);
 	if (ret)
 		goto wait_pd_fail;
 	loonggpu_bo_fence(vm->root.base.bo,
@@ -2801,7 +2800,7 @@ int loonggpu_lgkcd_gpuvm_restore_process_bos(void *info, struct dma_fence **ef)
 	/* Wait for validate to finish and attach new eviction fence */
 	list_for_each_entry(mem, &process_info->kcd_bo_list,
 		validate_list.head)
-		ttm_bo_wait(&mem->bo->tbo, false, false);
+		lg_ttm_bo_wait(&mem->bo->tbo, false, false);
 
 	list_for_each_entry(mem, &process_info->kcd_bo_list,
 		validate_list.head)
