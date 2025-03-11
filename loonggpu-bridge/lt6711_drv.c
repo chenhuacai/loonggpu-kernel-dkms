@@ -60,6 +60,7 @@ int bridge_phy_lt6711_init(struct loonggpu_dc_bridge *dc_bridge)
 	lt6711_phy->ddc_funcs = &lt6711_ddc_funcs;
 	lt6711_phy->hpd_funcs = &lt6711_hpd_funcs;
 	lt6711_phy->is_ext_encoder = true;
+	lt6711_phy->regmap_cfg = NULL;
 
 	return bridge_phy_init(lt6711_phy);
 }

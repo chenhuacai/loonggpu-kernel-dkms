@@ -646,6 +646,15 @@ static const struct bridge_phy_cfg_funcs lt8619_cfg_funcs = {
 	.reg_init = lt8619_reg_init,
 };
 
+static enum hpd_status lt8619_get_hpd_status(struct loonggpu_bridge_phy *phy)
+{
+       return hpd_status_plug_on;
+}
+
+static struct bridge_phy_hpd_funcs lt8619_hpd_funcs = {
+       .get_hpd_status = lt8619_get_hpd_status,
+};
+
 int bridge_phy_lt8619_init(struct loonggpu_dc_bridge *dc_bridge)
 {
 	struct regmap *regmap;
@@ -654,6 +663,7 @@ int bridge_phy_lt8619_init(struct loonggpu_dc_bridge *dc_bridge)
 	struct i2c_client *client = li2c->ddc_client;
 
 	lt8619_phy->cfg_funcs = &lt8619_cfg_funcs;
+	lt8619_phy->hpd_funcs = &lt8619_hpd_funcs;
 
 	regmap = devm_regmap_init_i2c(client, &lt8619_regmap_config);
 	if (IS_ERR(regmap)) {
@@ -662,6 +672,7 @@ int bridge_phy_lt8619_init(struct loonggpu_dc_bridge *dc_bridge)
 	}
 
 	lt8619_phy->phy_regmap = regmap;
+	lt8619_phy->regmap_cfg = NULL;
 
 	lt8619_read_revision(lt8619_phy);
 	lt8619_enable_sys_clk(lt8619_phy, true);

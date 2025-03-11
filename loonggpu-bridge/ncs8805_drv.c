@@ -461,6 +461,15 @@ static bool ncs8805_resources_valid_check(struct ext_encoder_resources *encoder_
 	return false;
 }
 
+static enum hpd_status ncs8805_get_hpd_status(struct loonggpu_bridge_phy *phy)
+{
+       return hpd_status_plug_on;
+}
+
+static struct bridge_phy_hpd_funcs ncs8805_hpd_funcs = {
+       .get_hpd_status = ncs8805_get_hpd_status,
+};
+
 int bridge_phy_ncs8805_init(struct loonggpu_dc_bridge *dc_bridge)
 {
 	struct loonggpu_bridge_phy *ncs8805_phy;
@@ -493,6 +502,8 @@ int bridge_phy_ncs8805_init(struct loonggpu_dc_bridge *dc_bridge)
 	ncs8805_phy->is_ext_encoder = true;
 	ncs8805_phy->cfg_funcs = &ncs8805_cfg_funcs;
 	ncs8805_phy->ddc_funcs = &ncs8805_ddc_funcs;
+	ncs8805_phy->hpd_funcs = &ncs8805_hpd_funcs;
+	ncs8805_phy->regmap_cfg = NULL;
 
 	return bridge_phy_init(ncs8805_phy);
 }
