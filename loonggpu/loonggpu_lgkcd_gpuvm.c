@@ -1853,7 +1853,7 @@ int loonggpu_lgkcd_gpuvm_map_memory_to_gpu(
 	 * the next restore worker
 	 */
 	if (loonggpu_ttm_tt_get_usermm(bo->tbo.ttm) &&
-	    bo->tbo.mem.mem_type == TTM_PL_SYSTEM)
+	    lg_get_bo_mem_type(bo) == TTM_PL_SYSTEM)
 		is_invalid_userptr = true;
 
 	ret = vm_validate_pt_pd_bos(avm);
@@ -2343,7 +2343,7 @@ static int update_invalid_user_pages(struct lgkcd_process_info *process_info,
 		/* Move the BO to system (CPU) domain if necessary to unmap
 		 * and free the SG table
 		 */
-		if (bo->tbo.mem.mem_type != TTM_PL_SYSTEM) {
+		if (lg_get_bo_mem_type(bo) != TTM_PL_SYSTEM) {
 			if (loonggpu_bo_reserve(bo, true))
 				return -EAGAIN;
 			loonggpu_bo_placement_from_domain(bo, LOONGGPU_GEM_DOMAIN_CPU);
