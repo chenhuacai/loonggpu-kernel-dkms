@@ -898,7 +898,7 @@ unwind:
 		list_del(&attachment[i]->list);
 	}
 	if (bo[i])
-		drm_gem_object_put_unlocked(&bo[i]->gem_base);
+		lg_drm_gem_object_put(&bo[i]->gem_base);
 	kfree(attachment[i]);
 	return ret;
 }
@@ -910,7 +910,7 @@ static void kcd_mem_detach(struct kcd_mem_attachment *attachment)
 	pr_debug("\t remove VA 0x%llx in entry %p\n",
 			attachment->va, attachment);
 	loonggpu_vm_bo_rmv(attachment->adev, attachment->bo_va);
-	drm_gem_object_put_unlocked(&bo->gem_base);
+	lg_drm_gem_object_put(&bo->gem_base);
 	list_del(&attachment->list);
 	kfree(attachment);
 }
@@ -1681,7 +1681,7 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 
 allocate_init_user_pages_failed:
 	remove_kgd_mem_from_kcd_bo_list(*mem, avm->process_info);
-	drm_gem_object_put_unlocked(&bo->gem_base);
+	lg_drm_gem_object_put(&bo->gem_base);
 	/* Don't unreserve system mem limit twice */
 	goto err_out;
 err_bo_create:
@@ -1784,7 +1784,7 @@ int loonggpu_lgkcd_gpuvm_free_memory_of_gpu(
 		dma_buf_put(mem->dmabuf);
 
 	/* Free the BO*/
-	drm_gem_object_put_unlocked(&mem->bo->gem_base);
+	lg_drm_gem_object_put(&mem->bo->gem_base);
 
 	if (!use_release_notifier)
 		kfree(mem);
@@ -2207,7 +2207,7 @@ int loonggpu_lgkcd_gpuvm_import_dmabuf(struct loonggpu_device *adev,
 err_free_mem:
 	kfree(*mem);
 err_put_obj:
-	drm_gem_object_put_unlocked(obj);
+	lg_drm_gem_object_put(obj);
 	return ret;
 }
 
