@@ -23,7 +23,7 @@
 
 #include <linux/types.h>
 #include "kcd_priv.h"
-#include "gsgpu_ids.h"
+#include "loonggpu_ids.h"
 
 static unsigned int pasid_bits = 16;
 static bool pasids_allocated; /* = false */
@@ -54,7 +54,7 @@ unsigned int kcd_get_pasid_limit(void)
 
 u32 kcd_pasid_alloc(void)
 {
-	int r = gsgpu_pasid_alloc(pasid_bits);
+	int r = loonggpu_pasid_alloc(pasid_bits);
 
 	if (r > 0) {
 		pasids_allocated = true;
@@ -66,5 +66,5 @@ u32 kcd_pasid_alloc(void)
 
 void kcd_pasid_free(u32 pasid)
 {
-	gsgpu_pasid_free(pasid);
+	loonggpu_pasid_free(pasid);
 }

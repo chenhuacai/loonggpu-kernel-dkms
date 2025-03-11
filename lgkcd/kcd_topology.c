@@ -37,8 +37,8 @@
 #include "kcd_topology.h"
 #include "kcd_device_queue_manager.h"
 #include "kcd_svm.h"
-#include "gsgpu_lgkcd.h"
-#include "gsgpu.h"
+#include "loonggpu_lgkcd.h"
+#include "loonggpu.h"
 
 /* topology_device_list - Master list of all topology devices */
 static struct list_head topology_device_list;
@@ -1142,13 +1142,13 @@ static void kcd_fill_mem_clk_max_info(struct kcd_topology_device *dev)
 	if (!dev)
 		return;
 
-	/* Currently, gsgpu driver (gsgpu_mc) deals only with GPUs with
+	/* Currently, loonggpu driver (loonggpu_mc) deals only with GPUs with
 	 * single bank of VRAM local memory.
 	 * for dGPUs - VCRAT reports only one bank of Local Memory
 	 * for APUs - If CRAT from ACPI reports more than one bank, then
 	 *	all the banks will report the same mem_clk_max information
 	 */
-	gsgpu_lgkcd_get_local_mem_info(dev->gpu->adev, &local_mem_info);
+	loonggpu_lgkcd_get_local_mem_info(dev->gpu->adev, &local_mem_info);
 
 	list_for_each_entry(mem, &dev->mem_props, list)
 		mem->mem_clk_max = local_mem_info.mem_clk_max;
@@ -1336,7 +1336,7 @@ static int kcd_add_peer_prop(struct kcd_topology_device *kdev,
 	struct kcd_topology_device *cpu_dev;
 	int ret = 0;
 
-	if (!gsgpu_device_is_peer_accessible(
+	if (!loonggpu_device_is_peer_accessible(
 				kdev->gpu->adev,
 				peer->gpu->adev))
 		return ret;
@@ -1595,7 +1595,7 @@ static void kcd_fill_cache_non_crat_info(struct kcd_topology_device *dev, struct
 	int num_of_cache_types = 0;
 	struct kcd_gpu_cache_info cache_info[KCD_MAX_CACHE_TYPES];
 
-	gsgpu_lgkcd_get_cu_info(kdev->adev, &cu_info);
+	loonggpu_lgkcd_get_cu_info(kdev->adev, &cu_info);
 	pcu_info = &cu_info;
 
 	gpu_processor_id = dev->node_props.simd_id_base;
@@ -1729,7 +1729,7 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	struct kcd_cu_info cu_info;
 	int res = 0;
 	int i;
-	const char *asic_name = gsgpu_family_name[gpu->adev->family_type];
+	const char *asic_name = loonggpu_family_name[gpu->adev->family_type];
 
 	gpu_id = kcd_generate_gpu_id(gpu);
 	pr_debug("Adding new GPU (ID: 0x%x) to topology\n", gpu_id);
@@ -1761,7 +1761,7 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	 * needed for the topology
 	 */
 
-	gsgpu_lgkcd_get_cu_info(dev->gpu->adev, &cu_info);
+	loonggpu_lgkcd_get_cu_info(dev->gpu->adev, &cu_info);
 
 	for (i = 0; i < KCD_TOPOLOGY_PUBLIC_NAME_SIZE-1; i++) {
 		dev->node_props.name[i] = __tolower(asic_name[i]);
@@ -1786,7 +1786,7 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 
 	dev->node_props.domain = pci_domain_nr(gpu->adev->pdev->bus);
 	dev->node_props.max_engine_clk_fcompute =
-		gsgpu_lgkcd_get_max_engine_clock_in_mhz(dev->gpu->adev);
+		loonggpu_lgkcd_get_max_engine_clock_in_mhz(dev->gpu->adev);
 	dev->node_props.max_engine_clk_ccompute =
 		cpufreq_quick_get_max(0) / 1000;
 

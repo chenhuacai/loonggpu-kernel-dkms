@@ -33,8 +33,8 @@
 #include <linux/mman.h>
 #include <linux/file.h>
 #include <linux/pm_runtime.h>
-#include "gsgpu_lgkcd.h"
-#include "gsgpu.h"
+#include "loonggpu_lgkcd.h"
+#include "loonggpu.h"
 
 struct mm_struct;
 
@@ -793,11 +793,11 @@ static void kcd_process_device_free_bos(struct kcd_process_device *pdd)
 
 			if (!peer_pdd->drm_priv)
 				continue;
-			gsgpu_lgkcd_gpuvm_unmap_memory_from_gpu(
+			loonggpu_lgkcd_gpuvm_unmap_memory_from_gpu(
 				peer_pdd->dev->adev, buf_obj->mem, peer_pdd->drm_priv);
 		}
 
-		gsgpu_lgkcd_gpuvm_free_memory_of_gpu(pdd->dev->adev, buf_obj->mem,
+		loonggpu_lgkcd_gpuvm_free_memory_of_gpu(pdd->dev->adev, buf_obj->mem,
 						       pdd->drm_priv, NULL);
 		kcd_process_device_remove_obj_handle(pdd, id);
 	}
@@ -828,7 +828,7 @@ static void kcd_process_kunmap_signal_bo(struct kcd_process *p)
 	if (!mem)
 		goto out;
 
-	gsgpu_lgkcd_gpuvm_unmap_gtt_bo_from_kernel(mem);
+	loonggpu_lgkcd_gpuvm_unmap_gtt_bo_from_kernel(mem);
 
 out:
 	mutex_unlock(&p->mutex);
@@ -853,7 +853,7 @@ static void kcd_process_destroy_pdds(struct kcd_process *p)
 				pdd->dev->id, p->pasid);
 
 		if (pdd->drm_file) {
-			gsgpu_lgkcd_gpuvm_release_process_vm(
+			loonggpu_lgkcd_gpuvm_release_process_vm(
 					pdd->dev->adev, pdd->drm_priv);
 			fput(pdd->drm_file);
 		}
@@ -1220,8 +1220,8 @@ struct kcd_process_device *kcd_create_process_device_data(struct kcd_node *dev,
 int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 			       struct file *drm_file)
 {
-	struct gsgpu_fpriv *drv_priv;
-	struct gsgpu_vm *avm;
+	struct loonggpu_fpriv *drv_priv;
+	struct loonggpu_vm *avm;
 	struct kcd_process *p;
 	struct kcd_node *dev;
 	struct drm_file *filep;
@@ -1240,7 +1240,7 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 	p = pdd->process;
 	dev = pdd->dev;
 
-	ret = gsgpu_lgkcd_gpuvm_acquire_process_vm(dev->adev, avm,
+	ret = loonggpu_lgkcd_gpuvm_acquire_process_vm(dev->adev, avm,
 						     &p->kgd_process_info,
 						     &p->ef);
 	if (ret) {
@@ -1249,7 +1249,7 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 	}
 	pdd->drm_priv = drm_file->private_data;
 
-	ret = gsgpu_lgkcd_gpuvm_set_vm_pasid(dev->adev, avm, p->pasid);
+	ret = loonggpu_lgkcd_gpuvm_set_vm_pasid(dev->adev, avm, p->pasid);
 	if (ret)
 		goto err_set_pasid;
 
@@ -1259,7 +1259,7 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 
 err_set_pasid:
 	pdd->drm_priv = NULL;
-	gsgpu_lgkcd_gpuvm_destroy_cb(dev->adev, avm);
+	loonggpu_lgkcd_gpuvm_destroy_cb(dev->adev, avm);
 
 	return ret;
 }
@@ -1549,7 +1549,7 @@ static void evict_process_worker(struct work_struct *work)
 		  "Eviction fence mismatch\n");
 
 	/* Narrow window of overlap between restore and evict work
-	 * item is possible. Once gsgpu_lgkcd_gpuvm_restore_process_bos
+	 * item is possible. Once loonggpu_lgkcd_gpuvm_restore_process_bos
 	 * unreserves KCD BOs, it is possible to evicted again. But
 	 * restore has few more steps of finish. So lets wait for any
 	 * previous restore work to complete
@@ -1597,7 +1597,7 @@ static void restore_process_worker(struct work_struct *work)
 	p->last_restore_timestamp = get_jiffies_64();
 	/* VMs may not have been acquired yet during debugging. */
 	if (p->kgd_process_info)
-		ret = gsgpu_lgkcd_gpuvm_restore_process_bos(p->kgd_process_info,
+		ret = loonggpu_lgkcd_gpuvm_restore_process_bos(p->kgd_process_info,
 							     &p->ef);
 	if (ret) {
 		pr_debug("Failed to restore BOs of pasid 0x%x, retry after %d ms\n",
@@ -1656,7 +1656,7 @@ void kcd_flush_tlb(struct kcd_process_device *pdd, enum TLB_FLUSH_TYPE type)
 {
 	struct kcd_node *dev = pdd->dev;
 
-	gsgpu_lgkcd_flush_gpu_tlb_pasid(
+	loonggpu_lgkcd_flush_gpu_tlb_pasid(
 			dev->adev, pdd->process->pasid, type);
 }
 
@@ -1674,7 +1674,7 @@ int kcd_process_drain_interrupts(struct kcd_process_device *pdd)
 	irq_drain_fence[3] = pdd->process->pasid;
 
 	/* ensure stale irqs scheduled KCD interrupts and send drain fence. */
-	if (gsgpu_lgkcd_send_close_event_drain_irq(pdd->dev->adev,
+	if (loonggpu_lgkcd_send_close_event_drain_irq(pdd->dev->adev,
 						     irq_drain_fence)) {
 		pdd->process->irq_drain_is_open = false;
 		return 0;

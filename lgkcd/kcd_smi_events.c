@@ -25,8 +25,8 @@
 #include <linux/wait.h>
 #include <linux/anon_inodes.h>
 #include "kcd_ioctl.h"
-#include "gsgpu.h"
-#include "gsgpu_vm.h"
+#include "loonggpu.h"
+#include "loonggpu_vm.h"
 #include "kcd_priv.h"
 #include "kcd_smi_events.h"
 
@@ -230,10 +230,10 @@ void kcd_smi_event_update_gpu_reset(struct kcd_node *dev, bool post_reset)
 
 void kcd_smi_event_update_vmfault(struct kcd_node *dev, uint16_t pasid)
 {
-	struct gsgpu_task_info task_info;
+	struct loonggpu_task_info task_info;
 
-	memset(&task_info, 0, sizeof(struct gsgpu_task_info));
-	gsgpu_vm_get_task_info(dev->adev, pasid, &task_info);
+	memset(&task_info, 0, sizeof(struct loonggpu_task_info));
+	loonggpu_vm_get_task_info(dev->adev, pasid, &task_info);
 	/* Report VM faults from user applications, not retry from kernel */
 	if (!task_info.pid)
 		return;

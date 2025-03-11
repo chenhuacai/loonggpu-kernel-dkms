@@ -41,9 +41,9 @@
 #include "kcd_device_queue_manager.h"
 #include "kcd_svm.h"
 #include "kcd_ipc.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 #include "kcd_smi_events.h"
-#include "gsgpu_dma_buf.h"
+#include "loonggpu_dma_buf.h"
 
 static long kcd_ioctl(struct file *, unsigned int, unsigned long);
 static int kcd_open(struct inode *, struct file *);
@@ -404,7 +404,7 @@ static int kcd_ioctl_get_clock_counters(struct file *filep,
 	mutex_unlock(&p->mutex);
 	if (pdd)
 		/* Reading GPU clock counter from KGD */
-		args->gpu_clock_counter = gsgpu_lgkcd_get_gpu_clock_counter(pdd->dev->adev);
+		args->gpu_clock_counter = loonggpu_lgkcd_get_gpu_clock_counter(pdd->dev->adev);
 	else
 		/* Node without GPU resource */
 		args->gpu_clock_counter = 0;
@@ -675,7 +675,7 @@ static int kcd_ioctl_get_available_memory(struct file *filep,
 
 	if (!pdd)
 		return -EINVAL;
-	args->available = gsgpu_lgkcd_get_available_memory(pdd->dev->adev);
+	args->available = loonggpu_lgkcd_get_available_memory(pdd->dev->adev);
 	kcd_unlock_pdd(pdd);
 	return 0;
 }
@@ -761,7 +761,7 @@ static int kcd_ioctl_alloc_memory_of_gpu(struct file *filep,
 		goto err_unlock;
 	}
 
-	err = gsgpu_lgkcd_gpuvm_alloc_memory_of_gpu(
+	err = loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		dev->adev, args->va_addr, args->size,
 		pdd->drm_priv, (struct kgd_mem **) &mem, &offset,
 		flags);
@@ -794,7 +794,7 @@ static int kcd_ioctl_alloc_memory_of_gpu(struct file *filep,
 	return 0;
 
 err_free:
-	gsgpu_lgkcd_gpuvm_free_memory_of_gpu(dev->adev, (struct kgd_mem *)mem,
+	loonggpu_lgkcd_gpuvm_free_memory_of_gpu(dev->adev, (struct kgd_mem *)mem,
 					       pdd->drm_priv, NULL);
 err_unlock:
 err_pdd:
@@ -837,7 +837,7 @@ static int kcd_ioctl_free_memory_of_gpu(struct file *filep,
 		goto err_pdd;
 	}
 
-	ret = gsgpu_lgkcd_gpuvm_free_memory_of_gpu(pdd->dev->adev,
+	ret = loonggpu_lgkcd_gpuvm_free_memory_of_gpu(pdd->dev->adev,
 				buf_obj->mem, pdd->drm_priv, &size);
 
 	/* If freeing the buffer failed, leave the handle in place for
@@ -924,7 +924,7 @@ static int kcd_ioctl_map_memory_to_gpu(struct file *filep,
 			goto get_mem_obj_from_handle_failed;
 		}
 
-		err = gsgpu_lgkcd_gpuvm_map_memory_to_gpu(
+		err = loonggpu_lgkcd_gpuvm_map_memory_to_gpu(
 			peer_pdd->dev->adev, (struct kgd_mem *)mem,
 			peer_pdd->drm_priv);
 		if (err) {
@@ -942,7 +942,7 @@ static int kcd_ioctl_map_memory_to_gpu(struct file *filep,
 		args->n_success = i+1;
 	}
 
-	err = gsgpu_lgkcd_gpuvm_sync_memory(dev->adev, (struct kgd_mem *) mem, true);
+	err = loonggpu_lgkcd_gpuvm_sync_memory(dev->adev, (struct kgd_mem *) mem, true);
 	if (err) {
 		pr_debug("Sync memory failed, wait interrupted by user signal\n");
 		goto sync_memory_failed;
@@ -1025,7 +1025,7 @@ static int kcd_ioctl_unmap_memory_from_gpu(struct file *filep,
 			err = -EINVAL;
 			goto get_mem_obj_from_handle_failed;
 		}
-		err = gsgpu_lgkcd_gpuvm_unmap_memory_from_gpu(
+		err = loonggpu_lgkcd_gpuvm_unmap_memory_from_gpu(
 			peer_pdd->dev->adev, (struct kgd_mem *)mem, peer_pdd->drm_priv);
 		if (err) {
 			pr_err("Failed to unmap from gpu %d/%d\n",
@@ -1037,7 +1037,7 @@ static int kcd_ioctl_unmap_memory_from_gpu(struct file *filep,
 
 	flush_tlb = kcd_flush_tlb_after_unmap(pdd->dev->kcd);
 	if (flush_tlb) {
-		err = gsgpu_lgkcd_gpuvm_sync_memory(pdd->dev->adev,
+		err = loonggpu_lgkcd_gpuvm_sync_memory(pdd->dev->adev,
 				(struct kgd_mem *) mem, true);
 		if (err) {
 			pr_debug("Sync memory failed, wait interrupted by user signal\n");
@@ -1074,7 +1074,7 @@ static int kcd_ioctl_get_dmabuf_info(struct file *filep,
 {
 	struct kcd_ioctl_get_dmabuf_info_args *args = data;
 	struct kcd_node *dev = NULL;
-	struct gsgpu_device *dmabuf_adev;
+	struct loonggpu_device *dmabuf_adev;
 	void *metadata_buffer = NULL;
 	uint32_t flags;
 	unsigned int i;
@@ -1094,7 +1094,7 @@ static int kcd_ioctl_get_dmabuf_info(struct file *filep,
 	}
 
 	/* Get dmabuf info from KGD */
-	r = gsgpu_lgkcd_get_dmabuf_info(dev->adev, args->dmabuf_fd,
+	r = loonggpu_lgkcd_get_dmabuf_info(dev->adev, args->dmabuf_fd,
 					  &dmabuf_adev, &args->size,
 					  metadata_buffer, args->metadata_size,
 					  &args->metadata_size, &flags);
@@ -1168,7 +1168,7 @@ static int kcd_ioctl_export_dmabuf(struct file *filep,
 		goto err_unlock;
 	}
 
-	ret = gsgpu_lgkcd_gpuvm_export_dmabuf(mem, &dmabuf);
+	ret = loonggpu_lgkcd_gpuvm_export_dmabuf(mem, &dmabuf);
 	mutex_unlock(&p->mutex);
 	if (ret)
 		goto err_out;

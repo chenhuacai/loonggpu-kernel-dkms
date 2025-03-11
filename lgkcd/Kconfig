@@ -5,10 +5,10 @@
 
 config VDD_LOONGSON
 	bool "VDD kernel driver for LOONGSON GPU devices"
-	depends on DRM_GSGPU && (LOONGARCH)
+	depends on DRM_LOONGGPU && (LOONGARCH)
 	default y
 	select MMU_NOTIFIER
-	select DRM_GSGPU_USERPTR
+	select DRM_LOONGGPU_USERPTR
 	help
 	  Enable this if you want to use VDD features on LOONGSON GPU devices.
 
@@ -23,7 +23,7 @@ config VDD_LOONGSON_SVM
 	  memory manager supports two modes of operation. One based on
 	  preemptions and one based on page faults. To enable page fault
 	  based memory management on most LG200 GPUs, set the module
-	  parameter gsgpu.noretry=0.
+	  parameter loonggpu.noretry=0.
 
 config VDD_LOONGSON_P2P
 	bool "VDD kernel driver support for peer-to-peer for LOONGSON GPU devices"

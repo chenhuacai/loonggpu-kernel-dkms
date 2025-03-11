@@ -26,7 +26,7 @@
 #include <linux/uaccess.h>
 #include "kcd_priv.h"
 #include "kcd_mqd_manager.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 #include "kcd_mqd_manager_lg2xx.h"
 
 static inline struct lg2xx_mqd *get_mqd(void *mqd)

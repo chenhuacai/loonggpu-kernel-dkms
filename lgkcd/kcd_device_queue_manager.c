@@ -34,7 +34,7 @@
 #include "kcd_device_queue_manager.h"
 #include "kcd_mqd_manager.h"
 #include "kcd_kernel_queue.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 
 static int execute_queues_cpsch(struct device_queue_manager *dqm,
 				enum kcd_unmap_queues_filter filter,
@@ -327,7 +327,7 @@ static int restore_process_queues_cpsch(struct device_queue_manager *dqm,
 			    pdd->process->pasid);
 
 	/* Update PD Base in QPD */
-	qpd->page_table_base = gsgpu_lgkcd_gpuvm_get_process_page_dir(pdd->drm_priv);
+	qpd->page_table_base = loonggpu_lgkcd_gpuvm_get_process_page_dir(pdd->drm_priv);
 	pr_debug("Updated PD address to 0x%llx\n", qpd->page_table_base);
 
 	/* activate all active queues on the qpd */
@@ -366,7 +366,7 @@ static int register_process(struct device_queue_manager *dqm,
 
 	pdd = qpd_to_pdd(qpd);
 	/* Retrieve PD base */
-	pd_base = gsgpu_lgkcd_gpuvm_get_process_page_dir(pdd->drm_priv);
+	pd_base = loonggpu_lgkcd_gpuvm_get_process_page_dir(pdd->drm_priv);
 
 	dqm_lock(dqm);
 	list_add(&n->list, &dqm->queues);
@@ -992,7 +992,7 @@ static int allocate_hiq_sdma_mqd(struct device_queue_manager *dqm)
 		dev->kcd->device_info.num_sdma_queues_per_engine +
 		dqm->mqd_mgrs[KCD_MQD_TYPE_HIQ]->mqd_size;
 
-	retval = gsgpu_lgkcd_alloc_gtt_mem(dev->adev, size,
+	retval = loonggpu_lgkcd_alloc_gtt_mem(dev->adev, size,
 		&(mem_obj->gtt_mem), &(mem_obj->gpu_addr),
 		(void *)&(mem_obj->cpu_ptr), false);
 
@@ -1078,7 +1078,7 @@ static void deallocate_hiq_sdma_mqd(struct kcd_node *dev,
 {
 	WARN(!mqd, "No hiq sdma mqd trunk to free");
 
-	gsgpu_lgkcd_free_gtt_mem(dev->adev, mqd->gtt_mem);
+	loonggpu_lgkcd_free_gtt_mem(dev->adev, mqd->gtt_mem);
 }
 
 void device_queue_manager_uninit(struct device_queue_manager *dqm)
@@ -1093,7 +1093,7 @@ static void kcd_process_hw_exception(struct work_struct *work)
 {
 	struct device_queue_manager *dqm = container_of(work,
 			struct device_queue_manager, hw_exception_work);
-	gsgpu_lgkcd_gpu_reset(dqm->dev->adev);
+	loonggpu_lgkcd_gpu_reset(dqm->dev->adev);
 }
 
 #define QUEUE_NOT_FOUND		-1
@@ -1276,7 +1276,7 @@ int suspend_queues(struct kcd_process *p,
 			dqm_unlock(dqm);
 			mutex_unlock(&p->event_mutex);
 			if (total_suspended)
-				gsgpu_lgkcd_debug_mem_fence(dqm->dev->adev);
+				loonggpu_lgkcd_debug_mem_fence(dqm->dev->adev);
 			continue;
 		}
 

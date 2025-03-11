@@ -26,8 +26,8 @@
 #include "kcd_crat.h"
 #include "kcd_priv.h"
 #include "kcd_topology.h"
-#include "gsgpu.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu.h"
+#include "loonggpu_lgkcd.h"
 
 /* GPU Processor ID base for dGPUs for which VCRAT needs to be created.
  * GPU processor ID are expressed with Bit[31]=1.
@@ -890,9 +890,9 @@ static int kcd_fill_gpu_direct_io_link_to_cpu(int *avail_size,
 	 */
 	sub_type_hdr->io_interface_type = CRAT_IOLINK_TYPE_PCIEXPRESS;
 	sub_type_hdr->minimum_bandwidth_mbs =
-			gsgpu_lgkcd_get_pcie_bandwidth_mbytes(kdev->adev, true);
+			loonggpu_lgkcd_get_pcie_bandwidth_mbytes(kdev->adev, true);
 	sub_type_hdr->maximum_bandwidth_mbs =
-			gsgpu_lgkcd_get_pcie_bandwidth_mbytes(kdev->adev, false);
+			loonggpu_lgkcd_get_pcie_bandwidth_mbytes(kdev->adev, false);
 
 	sub_type_hdr->proximity_domain_from = proximity_domain;
 
@@ -969,7 +969,7 @@ static int kcd_create_vcrat_image_gpu(void *pcrat_image,
 	cu->flags |= CRAT_CU_FLAGS_GPU_PRESENT;
 	cu->proximity_domain = proximity_domain;
 
-	gsgpu_lgkcd_get_cu_info(kdev->adev, &cu_info);
+	loonggpu_lgkcd_get_cu_info(kdev->adev, &cu_info);
 	cu->num_simd_per_cu = cu_info.simd_per_cu;
 	cu->num_simd_cores = cu_info.simd_per_cu *
 			(cu_info.cu_active_number / kdev->kcd->num_nodes);

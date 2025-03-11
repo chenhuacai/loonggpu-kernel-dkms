@@ -27,7 +27,7 @@
 #include "kcd_device_queue_manager.h"
 #include "kcd_priv.h"
 #include "kcd_kernel_queue.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 
 static inline struct process_queue_node *get_queue_by_qid(
 			struct process_queue_manager *pqm, unsigned int qid)

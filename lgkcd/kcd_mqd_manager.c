@@ -23,7 +23,7 @@
  */
 
 #include "kcd_mqd_manager.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 #include "kcd_device_queue_manager.h"
 
 /* Mapping queue priority to pipe priority, indexed by queue priority */
@@ -114,7 +114,7 @@ void kcd_free_mqd_cp(struct mqd_manager *mm, void *mqd,
 	      struct kcd_mem_obj *mqd_mem_obj)
 {
 	if (mqd_mem_obj->gtt_mem) {
-		gsgpu_lgkcd_free_gtt_mem(mm->dev->adev, mqd_mem_obj->gtt_mem);
+		loonggpu_lgkcd_free_gtt_mem(mm->dev->adev, mqd_mem_obj->gtt_mem);
 		kfree(mqd_mem_obj);
 	} else {
 		kcd_gtt_sa_free(mm->dev, mqd_mem_obj);

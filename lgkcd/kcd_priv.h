@@ -46,7 +46,7 @@
 #include <linux/swap.h>
 #include <linux/interval_tree.h>
 
-#include "gsgpu.h"
+#include "loonggpu.h"
 #include "kcd_ioctl.h"
 
 #define IP_VERSION(mj, mn, rv) (((mj) << 16) | ((mn) << 8) | (rv))
@@ -80,7 +80,7 @@
 
 /*
  * When working with cp scheduler we should assign the HIQ manually or via
- * the gsgpu driver to a fixed hqd slot, here are the fixed HIQ hqd slot
+ * the loonggpu driver to a fixed hqd slot, here are the fixed HIQ hqd slot
  * definitions for Kaveri. In Kaveri only the first ME queues participates
  * in the cp scheduling taking that in mind we set the HIQ slot in the
  * second ME.
@@ -142,7 +142,7 @@ extern int queue_preemption_timeout_ms;
 /*
  * Don't evict process queues on vm fault
  */
-extern int gsgpu_no_queue_eviction_on_vm_fault;
+extern int loonggpu_no_queue_eviction_on_vm_fault;
 
 /* Enable eviction debug messages */
 extern bool debug_evictions;
@@ -195,7 +195,7 @@ struct kcd_dev;
 
 struct kcd_node {
 	unsigned int node_id;
-	struct gsgpu_device *adev;     /* Duplicated here along with keeping
+	struct loonggpu_device *adev;     /* Duplicated here along with keeping
 					 * a copy in kcd_dev to save a hop
 					 */
 	const struct kcd2kgd_calls *kcd2kgd; /* Duplicated here along with
@@ -237,7 +237,7 @@ struct kcd_node {
 };
 
 struct kcd_dev {
-	struct gsgpu_device *adev;
+	struct loonggpu_device *adev;
 
 	struct kcd_device_info device_info;
 
@@ -491,7 +491,7 @@ struct qcm_process_device {
 	 */
 	bool reset_wavefronts;
 
-	/* Contains page table flags such as GSGPU_PTE_VALID since gfx9 */
+	/* Contains page table flags such as LOONGGPU_PTE_VALID since gfx9 */
 	uint64_t page_table_base;
 };
 
@@ -591,7 +591,7 @@ struct kcd_process_device {
 	 * Following is to be noted regarding how this parameter is reported:
 	 *
 	 *  The number of waves that a CU can launch is limited by couple of
-	 *  parameters. These are encoded by struct gsgpu_cu_info instance
+	 *  parameters. These are encoded by struct loonggpu_cu_info instance
 	 *  that is part of every device definition. For GFX9 devices this
 	 *  translates to 40 waves (simd_per_cu * max_waves_per_simd) when waves
 	 *  do not use scratch memory and 32 waves (max_scratch_slots_per_cu)
@@ -863,7 +863,7 @@ static inline bool kcd_irq_is_from_node(struct kcd_node *node, uint32_t node_id,
 {
 	return true;
 }
-static inline struct kcd_node *kcd_node_by_irq_ids(struct gsgpu_device *adev,
+static inline struct kcd_node *kcd_node_by_irq_ids(struct loonggpu_device *adev,
 					uint32_t node_id, uint32_t vmid) {
 	struct kcd_dev *dev = adev->kcd.dev;
 	uint32_t i;

@@ -24,7 +24,7 @@
 #include <linux/sched.h>
 #include <linux/device.h>
 #include "kcd_priv.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 
 static int kcd_init(void)
 {

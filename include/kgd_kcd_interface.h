@@ -31,11 +31,11 @@
 #include <linux/types.h>
 #include <linux/bitmap.h>
 #include <linux/dma-fence.h>
-#include "gsgpu_irq.h"
-#include "gsgpu_gfx.h"
+#include "loonggpu_irq.h"
+#include "loonggpu_gfx.h"
 
 struct pci_dev;
-struct gsgpu_device;
+struct loonggpu_device;
 
 struct kcd_dev;
 struct kgd_mem;
@@ -134,13 +134,13 @@ struct kgd2kcd_shared_resources {
 struct kcd2kgd_calls {
 	/* Register access functions */
 
-	int (*hiq_mqd_load)(struct gsgpu_device *adev, void *mqd,
+	int (*hiq_mqd_load)(struct loonggpu_device *adev, void *mqd,
 			    uint32_t pipe_id, uint32_t queue_id);
-	int (*hiq_mqd_destroy)(struct gsgpu_device *adev, void *mqd,
+	int (*hiq_mqd_destroy)(struct loonggpu_device *adev, void *mqd,
 				uint32_t pipe_id, uint32_t queue_id);
-	uint32_t (*hiq_mqd_get_wptr)(struct gsgpu_device *adev);
-	uint32_t (*hiq_mqd_get_rptr)(struct gsgpu_device *adev);
-	void (*hiq_mqd_set_wptr)(struct gsgpu_device *adev, uint32_t wptr_offset);
+	uint32_t (*hiq_mqd_get_wptr)(struct loonggpu_device *adev);
+	uint32_t (*hiq_mqd_get_rptr)(struct loonggpu_device *adev);
+	void (*hiq_mqd_set_wptr)(struct loonggpu_device *adev, uint32_t wptr_offset);
 	
 };
 

@@ -27,11 +27,11 @@
 #include "kcd_priv.h"
 #include "kcd_device_queue_manager.h"
 #include "kcd_pm_headers_lg2xx.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 #include "kcd_smi_events.h"
 #include "kcd_svm.h"
 #include "kcd_migrate.h"
-#include "gsgpu.h"
+#include "loonggpu.h"
 
 #define MQD_SIZE_ALIGNED 768
 
@@ -80,7 +80,7 @@ static void kcd_device_info_init(struct kcd_dev *kcd,
 	kcd->device_info.no_atomic_fw_version = 0;
 }
 
-struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev)
+struct kcd_dev *kgd2kcd_probe(struct loonggpu_device *adev)
 {
 	struct kcd_dev *kcd = NULL;
 	const struct kcd2kgd_calls *f2g = NULL;
@@ -97,7 +97,7 @@ struct kcd_dev *kgd2kcd_probe(struct gsgpu_device *adev)
 
 	if (!f2g) {
 		dev_err(kcd_device, "%s not supported in kcd\n",
-			gsgpu_family_name[adev->family_type]);
+			loonggpu_family_name[adev->family_type]);
 		return NULL;
 	}
 
@@ -182,9 +182,9 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 	uint32_t first_vmid_kcd, last_vmid_kcd, vmid_num_kcd;
 	unsigned int max_proc_per_quantum;
 
-	kcd->fw_version = gsgpu_lgkcd_get_fw_version(kcd->adev,
+	kcd->fw_version = loonggpu_lgkcd_get_fw_version(kcd->adev,
 			KGD_ENGINE_MEC1);
-	kcd->sdma_fw_version = gsgpu_lgkcd_get_fw_version(kcd->adev,
+	kcd->sdma_fw_version = loonggpu_lgkcd_get_fw_version(kcd->adev,
 			KGD_ENGINE_SDMA1);
 	kcd->shared_resources = *gpu_resources;
 
@@ -200,7 +200,7 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 	 * 32 and 64-bit requests are possible and must be
 	 * supported.
 	 */
-	kcd->pci_atomic_requested = gsgpu_lgkcd_have_atomics_support(kcd->adev);
+	kcd->pci_atomic_requested = loonggpu_lgkcd_have_atomics_support(kcd->adev);
 
 	first_vmid_kcd = ffs(gpu_resources->compute_vmid_bitmap)-1;
 	last_vmid_kcd = fls(gpu_resources->compute_vmid_bitmap)-1;
@@ -227,7 +227,7 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 	/* add another 512KB for all other allocations on gart (HPD, fences) */
 	size += 512 * 1024;
 
-	if (gsgpu_lgkcd_alloc_gtt_mem(
+	if (loonggpu_lgkcd_alloc_gtt_mem(
 			kcd->adev, size, &kcd->gtt_mem,
 			&kcd->gtt_start_gpu_addr, &kcd->gtt_start_cpu_ptr,
 			false)) {
@@ -264,7 +264,7 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 		node->compute_vmid_bitmap =
 			gpu_resources->compute_vmid_bitmap;
 		node->max_proc_per_quantum = max_proc_per_quantum;
-		gsgpu_lgkcd_get_local_mem_info(kcd->adev,
+		loonggpu_lgkcd_get_local_mem_info(kcd->adev,
 					&node->local_mem_info);
 
 		/* Initialize the KCD node */
@@ -291,7 +291,7 @@ node_alloc_error:
 	kcd_cleanup_nodes(kcd, i);
 	kcd_gtt_sa_fini(kcd);
 kcd_gtt_sa_init_error:
-	gsgpu_lgkcd_free_gtt_mem(kcd->adev, kcd->gtt_mem);
+	loonggpu_lgkcd_free_gtt_mem(kcd->adev, kcd->gtt_mem);
 alloc_gtt_mem_failure:
 	dev_err(kcd_device,
 		"device %x:%x NOT added due to errors\n",
@@ -307,7 +307,7 @@ void kgd2kcd_device_exit(struct kcd_dev *kcd)
 		kcd_cleanup_nodes(kcd, kcd->num_nodes);
 		/* Cleanup common/shared resources */
 		kcd_gtt_sa_fini(kcd);
-		gsgpu_lgkcd_free_gtt_mem(kcd->adev, kcd->gtt_mem);
+		loonggpu_lgkcd_free_gtt_mem(kcd->adev, kcd->gtt_mem);
 	}
 
 	kfree(kcd);
@@ -754,7 +754,7 @@ int kcd_gtt_sa_free(struct kcd_node *node, struct kcd_mem_obj *mem_obj)
 void kcd_inc_compute_active(struct kcd_node *node)
 {
 	if (atomic_inc_return(&node->kcd->compute_profile) == 1)
-		gsgpu_lgkcd_set_compute_idle(node->adev, false);
+		loonggpu_lgkcd_set_compute_idle(node->adev, false);
 }
 
 void kcd_dec_compute_active(struct kcd_node *node)
@@ -762,7 +762,7 @@ void kcd_dec_compute_active(struct kcd_node *node)
 	int count = atomic_dec_return(&node->kcd->compute_profile);
 
 	if (count == 0)
-		gsgpu_lgkcd_set_compute_idle(node->adev, true);
+		loonggpu_lgkcd_set_compute_idle(node->adev, true);
 	WARN_ONCE(count < 0, "Compute profile ref. count error");
 }
 

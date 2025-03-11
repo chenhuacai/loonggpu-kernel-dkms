@@ -1,0 +1,11 @@
+#ifndef __LOONGGPU_FAMILY_TYPE_H__
+#define __LOONGGPU_FAMILY_TYPE_H__
+/*
+ * Supported FAMILY types
+ */
+enum loonggpu_family_type {
+	CHIP_LG100 = 0,
+	CHIP_LG200,
+};
+
+#endif /*__LOONGGPU_FAMILY_TYPE_H__ */

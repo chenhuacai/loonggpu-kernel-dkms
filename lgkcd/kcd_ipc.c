@@ -25,7 +25,7 @@
 
 #include "kcd_ipc.h"
 #include "kcd_priv.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 
 #define KCD_IPC_HASH_TABLE_SIZE_SHIFT 4
 #define KCD_IPC_HASH_TABLE_SIZE_MASK ((1 << KCD_IPC_HASH_TABLE_SIZE_SHIFT) - 1)
@@ -158,7 +158,7 @@ static int kcd_import_dmabuf_create_kcd_bo(struct kcd_node *dev,
 	if (IS_ERR(pdd))
 		return PTR_ERR(pdd);
 
-	r = gsgpu_lgkcd_gpuvm_import_dmabuf(dev->adev, dmabuf, ipc_obj,
+	r = loonggpu_lgkcd_gpuvm_import_dmabuf(dev->adev, dmabuf, ipc_obj,
 					      va_addr, pdd->drm_priv,
 					      &mem, &size, mmap_offset);
 	if (r)
@@ -176,7 +176,7 @@ static int kcd_import_dmabuf_create_kcd_bo(struct kcd_node *dev,
 	return 0;
 
 err_free:
-	gsgpu_lgkcd_gpuvm_free_memory_of_gpu(dev->adev, (struct kgd_mem *)mem, pdd->drm_priv, NULL);
+	loonggpu_lgkcd_gpuvm_free_memory_of_gpu(dev->adev, (struct kgd_mem *)mem, pdd->drm_priv, NULL);
 	return r;
 }
 
@@ -284,7 +284,7 @@ int kcd_ipc_export_as_handle(struct kcd_node *dev, struct kcd_process *p,
 	}
 	mem = (struct kgd_mem *)kcd_bo->mem;
 
-	r = gsgpu_lgkcd_gpuvm_export_ipc_obj(dev->adev, pdd->drm_priv, mem,
+	r = loonggpu_lgkcd_gpuvm_export_ipc_obj(dev->adev, pdd->drm_priv, mem,
 					       &ipc_obj, flags, NULL);
 	if (r)
 		goto unlock;

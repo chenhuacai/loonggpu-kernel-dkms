@@ -33,7 +33,7 @@
 #include <linux/sched/mm.h>
 #include <linux/hmm.h>
 #include <linux/interval_tree.h>
-#include "gsgpu.h"
+#include "loonggpu.h"
 #include "../lgkcd/kcd_priv.h"
 
 #define SVM_RANGE_VRAM_DOMAIN (1UL << 0)
@@ -41,11 +41,11 @@
 			((void *)(adev))
 
 struct svm_range_bo {
-	struct gsgpu_bo		*bo;
+	struct loonggpu_bo		*bo;
 	struct kref			kref;
 	struct list_head		range_list; /* all svm ranges shared this bo */
 	spinlock_t			list_lock;
-	struct gsgpu_lgkcd_fence	*eviction_fence;
+	struct loonggpu_lgkcd_fence	*eviction_fence;
 	struct work_struct		eviction_work;
 	uint32_t			evicting;
 	struct work_struct		release_work;
@@ -82,7 +82,7 @@ struct svm_work_list_item {
  * @dma_addr:   dma mapping address on each GPU for system memory physical page
  * @ttm_res:    vram ttm resource map
  * @offset:     range start offset within mm_nodes
- * @svm_bo:     struct to manage splited gsgpu_bo
+ * @svm_bo:     struct to manage splited loonggpu_bo
  * @svm_bo_list:link list node, to scan all ranges which share same svm_bo
  * @lock:       protect prange start, last, child_list, svm_bo_list
  * @saved_flags:save/restore current PF_MEMALLOC flags
@@ -174,10 +174,10 @@ void svm_range_vram_node_free(struct svm_range *prange);
 int svm_range_split_by_granularity(struct kcd_process *p, struct mm_struct *mm,
 			       unsigned long addr, struct svm_range *parent,
 			       struct svm_range *prange);
-int svm_range_restore_pages(struct gsgpu_device *adev, unsigned int pasid,
+int svm_range_restore_pages(struct loonggpu_device *adev, unsigned int pasid,
 			    uint32_t vmid, uint32_t node_id, uint64_t addr,
 			    bool write_fault);
-int svm_range_schedule_evict_svm_bo(struct gsgpu_lgkcd_fence *fence);
+int svm_range_schedule_evict_svm_bo(struct loonggpu_lgkcd_fence *fence);
 void svm_range_add_list_work(struct svm_range_list *svms,
 			     struct svm_range *prange, struct mm_struct *mm,
 			     enum svm_work_list_ops op);
@@ -199,7 +199,7 @@ void svm_range_list_lock_and_flush_work(struct svm_range_list *svms, struct mm_s
 
 void svm_range_bo_unref_async(struct svm_range_bo *svm_bo);
 
-void svm_range_set_max_pages(struct gsgpu_device *adev);
+void svm_range_set_max_pages(struct loonggpu_device *adev);
 int svm_range_switch_xnack_reserve_mem(struct kcd_process *p, bool xnack_enabled);
 
 #else
@@ -215,7 +215,7 @@ static inline void svm_range_list_fini(struct kcd_process *p)
 	/* empty */
 }
 
-static inline int svm_range_restore_pages(struct gsgpu_device *adev,
+static inline int svm_range_restore_pages(struct loonggpu_device *adev,
 					  unsigned int pasid,
 					  uint32_t client_id, uint32_t node_id,
 					  uint64_t addr, bool write_fault)
@@ -224,7 +224,7 @@ static inline int svm_range_restore_pages(struct gsgpu_device *adev,
 }
 
 static inline int svm_range_schedule_evict_svm_bo(
-		struct gsgpu_lgkcd_fence *fence)
+		struct loonggpu_lgkcd_fence *fence)
 {
 	WARN_ONCE(1, "SVM eviction fence triggered, but SVM is disabled");
 	return -EINVAL;
@@ -239,7 +239,7 @@ static inline int svm_range_get_info(struct kcd_process *p,
 	return 0;
 }
 
-static inline void svm_range_set_max_pages(struct gsgpu_device *adev)
+static inline void svm_range_set_max_pages(struct loonggpu_device *adev)
 {
 }
 

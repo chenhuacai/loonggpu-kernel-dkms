@@ -27,11 +27,11 @@
 #include <drm/ttm/ttm_tt.h>
 #include <drm/drm_exec.h>
 
-#include "gsgpu_sync.h"
-#include "gsgpu_object.h"
-#include "gsgpu_vm.h"
-#include "gsgpu_vm_it.h"
-#include "gsgpu.h"
+#include "loonggpu_sync.h"
+#include "loonggpu_object.h"
+#include "loonggpu_vm.h"
+#include "loonggpu_vm_it.h"
+#include "loonggpu.h"
 #include "kcd_priv.h"
 #include "kcd_svm.h"
 #include "kcd_migrate.h"
@@ -42,12 +42,12 @@
 #endif
 #define dev_fmt(fmt) "kcd_svm: %s: " fmt, __func__
 
-#define GSGPU_SVM_RANGE_RESTORE_DELAY_MS 1
+#define LOONGGPU_SVM_RANGE_RESTORE_DELAY_MS 1
 
 /* Long enough to ensure no retry fault comes after svm range is restored and
  * page table is updated.
  */
-#define GSGPU_SVM_RANGE_RETRY_FAULT_PENDING	(2UL * NSEC_PER_MSEC)
+#define LOONGGPU_SVM_RANGE_RETRY_FAULT_PENDING	(2UL * NSEC_PER_MSEC)
 #if IS_ENABLED(CONFIG_DYNAMIC_DEBUG)
 #define dynamic_svm_range_dump(svms) \
 	_dynamic_func_call_no_desc("svm_range_dump", svm_range_debug_dump, svms)
@@ -56,7 +56,7 @@
 	do { if (0) svm_range_debug_dump(svms); } while (0)
 #endif
 
-void __attribute__((weak)) gsgpu_gmc_filter_faults_remove(struct gsgpu_device *adev, uint64_t addr,
+void __attribute__((weak)) loonggpu_gmc_filter_faults_remove(struct loonggpu_device *adev, uint64_t addr,
 				     uint16_t pasid)
 {
 	pr_info("%s is unimplemented \r\n", __FUNCTION__);
@@ -157,7 +157,7 @@ svm_is_valid_dma_mapping_addr(struct device *dev, dma_addr_t dma_addr)
 }
 
 static int
-svm_range_dma_map_dev(struct gsgpu_device *adev, struct svm_range *prange,
+svm_range_dma_map_dev(struct loonggpu_device *adev, struct svm_range *prange,
 		      unsigned long offset, unsigned long npages,
 		      unsigned long *hmm_pfns, uint32_t gpuidx)
 {
@@ -181,7 +181,7 @@ svm_range_dma_map_dev(struct gsgpu_device *adev, struct svm_range *prange,
 
 		page = hmm_pfn_to_page(hmm_pfns[i]);
 		if (is_zone_device_page(page)) {
-			struct gsgpu_device *bo_adev = prange->svm_bo->node->adev;
+			struct loonggpu_device *bo_adev = prange->svm_bo->node->adev;
 
 			addr[i] = (hmm_pfns[i] << PAGE_SHIFT) +
 				   bo_adev->vm_manager.vram_base_offset -
@@ -291,7 +291,7 @@ static void svm_range_free(struct svm_range *prange, bool do_unmap)
 
 	if (do_unmap && !p->xnack_enabled) {
 		pr_debug("unreserve prange 0x%p size: 0x%llx\n", prange, size);
-		gsgpu_lgkcd_unreserve_mem_limit(NULL, size,
+		loonggpu_lgkcd_unreserve_mem_limit(NULL, size,
 					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 	}
 	mutex_destroy(&prange->lock);
@@ -324,7 +324,7 @@ svm_range *svm_range_new(struct svm_range_list *svms, uint64_t start,
 
 	p = container_of(svms, struct kcd_process, svms);
 	if (!p->xnack_enabled && update_mem_usage &&
-	    gsgpu_lgkcd_reserve_mem_limit(NULL, size << PAGE_SHIFT,
+	    loonggpu_lgkcd_reserve_mem_limit(NULL, size << PAGE_SHIFT,
 				    KCD_IOC_ALLOC_MEM_FLAGS_USERPTR)) {
 		pr_info("SVM mapping failed, exceeds resident system memory limit\n");
 		kfree(prange);
@@ -401,7 +401,7 @@ static void svm_range_bo_release(struct kref *kref)
 		cancel_work_sync(&svm_bo->eviction_work);
 	}
 	dma_fence_put(&svm_bo->eviction_fence->base);
-	gsgpu_bo_unref(&svm_bo->bo);
+	loonggpu_bo_unref(&svm_bo->bo);
 	kfree(svm_bo);
 }
 
@@ -524,9 +524,9 @@ int
 svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 			bool clear)
 {
-	struct gsgpu_bo_param bp;
+	struct loonggpu_bo_param bp;
 	struct svm_range_bo *svm_bo;
-	struct gsgpu_bo *bo;
+	struct loonggpu_bo *bo;
 	struct kcd_process *p;
 	struct mm_struct *mm;
 	struct ttm_operation_ctx ctx = { false, false };
@@ -552,7 +552,7 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	}
 	svm_bo->node = node;
 	svm_bo->eviction_fence =
-		gsgpu_lgkcd_fence_create(dma_fence_context_alloc(1),
+		loonggpu_lgkcd_fence_create(dma_fence_context_alloc(1),
 					   mm,
 					   svm_bo);
 	mmput(mm);
@@ -561,14 +561,14 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	memset(&bp, 0, sizeof(bp));
 	bp.size = prange->npages * PAGE_SIZE;
 	bp.byte_align = PAGE_SIZE;
-	bp.domain = GSGPU_GEM_DOMAIN_VRAM;
-	bp.flags = GSGPU_GEM_CREATE_NO_CPU_ACCESS;
-	bp.flags |= clear ? GSGPU_GEM_CREATE_VRAM_CLEARED : 0;
-	bp.flags |= GSGPU_GEM_CREATE_DISCARDABLE;
+	bp.domain = LOONGGPU_GEM_DOMAIN_VRAM;
+	bp.flags = LOONGGPU_GEM_CREATE_NO_CPU_ACCESS;
+	bp.flags |= clear ? LOONGGPU_GEM_CREATE_VRAM_CLEARED : 0;
+	bp.flags |= LOONGGPU_GEM_CREATE_DISCARDABLE;
 	bp.type = ttm_bo_type_device;
 	bp.resv = NULL;
 
-	r = gsgpu_bo_create(node->adev, &bp, &bo);
+	r = loonggpu_bo_create(node->adev, &bp, &bo);
 	if (r) {
 		pr_debug("failed %d to create bo\n", r);
 		goto create_bo_failed;
@@ -577,7 +577,7 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	pr_debug("alloc bo at offset 0x%lx size 0x%lx on partition 0\n",
 		 bo->tbo.resource->start << PAGE_SHIFT, bp.size);
 
-	r = gsgpu_bo_reserve(bo, true);
+	r = loonggpu_bo_reserve(bo, true);
 	if (r) {
 		pr_debug("failed %d to reserve bo\n", r);
 		goto reserve_bo_failed;
@@ -587,7 +587,7 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 		r = ttm_bo_wait_ctx(&bo->tbo, &ctx);
 		if (r) {
 			pr_debug("failed %d to sync bo\n", r);
-			gsgpu_bo_unreserve(bo);
+			loonggpu_bo_unreserve(bo);
 			goto reserve_bo_failed;
 		}
 	}
@@ -595,12 +595,12 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	r = dma_resv_reserve_fences(bo->tbo.base.resv, 1);
 	if (r) {
 		pr_debug("failed %d to reserve bo\n", r);
-		gsgpu_bo_unreserve(bo);
+		loonggpu_bo_unreserve(bo);
 		goto reserve_bo_failed;
 	}
-	gsgpu_bo_fence(bo, &svm_bo->eviction_fence->base, true);
+	loonggpu_bo_fence(bo, &svm_bo->eviction_fence->base, true);
 
-	gsgpu_bo_unreserve(bo);
+	loonggpu_bo_unreserve(bo);
 
 	svm_bo->bo = bo;
 	prange->svm_bo = svm_bo;
@@ -614,7 +614,7 @@ svm_range_vram_node_new(struct kcd_node *node, struct svm_range *prange,
 	return 0;
 
 reserve_bo_failed:
-	gsgpu_bo_unref(&bo);
+	loonggpu_bo_unref(&bo);
 create_bo_failed:
 	dma_fence_put(&svm_bo->eviction_fence->base);
 	kfree(svm_bo);
@@ -655,11 +655,11 @@ svm_range_get_pdd_by_node(struct svm_range *prange, struct kcd_node *node)
 	return kcd_get_process_device_data(node, p);
 }
 
-static int svm_range_bo_validate(void *param, struct gsgpu_bo *bo)
+static int svm_range_bo_validate(void *param, struct loonggpu_bo *bo)
 {
 	struct ttm_operation_ctx ctx = { false, false };
 
-	gsgpu_bo_placement_from_domain(bo, GSGPU_GEM_DOMAIN_VRAM);
+	loonggpu_bo_placement_from_domain(bo, LOONGGPU_GEM_DOMAIN_VRAM);
 
 	return ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 }
@@ -1184,28 +1184,28 @@ svm_range_get_pte_flags(struct kcd_node *node,
 	uint32_t mapping_flags = 0;
 	uint64_t pte_flags;
 
-	mapping_flags |= GSGPU_VM_PAGE_READABLE | GSGPU_VM_PAGE_WRITEABLE;
+	mapping_flags |= LOONGGPU_VM_PAGE_READABLE | LOONGGPU_VM_PAGE_WRITEABLE;
 
 	if (flags & KCD_IOCTL_SVM_FLAG_GPU_RO)
-		mapping_flags &= ~GSGPU_VM_PAGE_WRITEABLE;
+		mapping_flags &= ~LOONGGPU_VM_PAGE_WRITEABLE;
 	if (flags & KCD_IOCTL_SVM_FLAG_GPU_EXEC)
-		mapping_flags |= GSGPU_VM_PAGE_EXECUTABLE;
+		mapping_flags |= LOONGGPU_VM_PAGE_EXECUTABLE;
 
-	pte_flags = GSGPU_PTE_PRESENT;
+	pte_flags = LOONGGPU_PTE_PRESENT;
 
-	pte_flags |= gsgpu_gmc_get_pte_flags(node->adev, mapping_flags);
+	pte_flags |= loonggpu_gmc_get_pte_flags(node->adev, mapping_flags);
 	return pte_flags;
 }
 
 static int
-svm_range_unmap_from_gpu(struct gsgpu_device *adev, struct gsgpu_vm *vm,
+svm_range_unmap_from_gpu(struct loonggpu_device *adev, struct loonggpu_vm *vm,
 			 uint64_t start, uint64_t last,
 			 struct dma_fence **fence)
 {
 	uint64_t init_pte_value = 0;
 
 	pr_debug("[0x%llx 0x%llx]\n", start, last);
-	return gsgpu_vm_bo_update_mapping(adev, NULL, NULL, vm, 
+	return loonggpu_vm_bo_update_mapping(adev, NULL, NULL, vm, 
 					  start, last, init_pte_value, 0, fence);
 }
 
@@ -1268,11 +1268,11 @@ svm_range_unmap_from_gpus(struct svm_range *prange, unsigned long start,
 static int
 svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 		     unsigned long offset, unsigned long npages, bool readonly,
-		     dma_addr_t *dma_addr, struct gsgpu_device *bo_adev,
+		     dma_addr_t *dma_addr, struct loonggpu_device *bo_adev,
 		     struct dma_fence **fence, bool flush_tlb)
 {
-	struct gsgpu_device *adev = pdd->dev->adev;
-	struct gsgpu_vm *vm = drm_priv_to_vm(pdd->drm_priv);
+	struct loonggpu_device *adev = pdd->dev->adev;
+	struct loonggpu_vm *vm = drm_priv_to_vm(pdd->drm_priv);
 	uint64_t pte_flags;
 	unsigned long last_start;
 	int last_domain;
@@ -1284,7 +1284,7 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 	pr_debug("svms 0x%p [0x%lx 0x%lx] readonly %d\n", prange->svms,
 		 last_start, last_start + npages - 1, readonly);
 
-	r = gsgpu_vm_alloc_pts(adev, vm, last_start << PAGE_SHIFT,
+	r = loonggpu_vm_alloc_pts(adev, vm, last_start << PAGE_SHIFT,
 			       npages * PAGE_SIZE);
 	if (r)
 		return r;
@@ -1305,7 +1305,7 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 
 		pte_flags = svm_range_get_pte_flags(pdd->dev, prange, last_domain);
 		if (readonly)
-			pte_flags &= ~GSGPU_PTE_WRITEABLE;
+			pte_flags &= ~LOONGGPU_PTE_WRITEABLE;
 
 		pr_debug("svms 0x%p map [0x%lx 0x%llx] vram %d PTE 0x%llx\n",
 			 prange->svms, last_start, prange->start + i,
@@ -1316,7 +1316,7 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 		 * different memory partition based on fpfn/lpfn, we should use
 		 * same vm_manager.vram_base_offset regardless memory partition.
 		 */
-		r = gsgpu_vm_bo_update_mapping(adev, NULL, dma_addr, vm,
+		r = loonggpu_vm_bo_update_mapping(adev, NULL, dma_addr, vm,
 					   last_start, prange->start + i,
 					   pte_flags,
 					   (last_start - prange->start) << PAGE_SHIFT,
@@ -1332,7 +1332,7 @@ svm_range_map_to_gpu(struct kcd_process_device *pdd, struct svm_range *prange,
 		last_start = prange->start + i + 1;
 	}
 
-	r = gsgpu_vm_update_directories(adev, vm);
+	r = loonggpu_vm_update_directories(adev, vm);
 	if (r) {
 		pr_debug("failed %d to update directories 0x%lx\n", r,
 			 prange->start);
@@ -1352,7 +1352,7 @@ svm_range_map_to_gpus(struct svm_range *prange, unsigned long offset,
 		      unsigned long *bitmap, bool wait, bool flush_tlb)
 {
 	struct kcd_process_device *pdd;
-	struct gsgpu_device *bo_adev = NULL;
+	struct loonggpu_device *bo_adev = NULL;
 	struct kcd_process *p;
 	struct dma_fence *fence = NULL;
 	uint32_t gpuidx;
@@ -1413,7 +1413,7 @@ struct svm_validate_context {
 static int svm_range_reserve_bos(struct svm_validate_context *ctx, bool intr)
 {
 	struct kcd_process_device *pdd;
-	struct gsgpu_vm *vm;
+	struct loonggpu_vm *vm;
 	uint32_t gpuidx;
 	int r;
 
@@ -1428,7 +1428,7 @@ static int svm_range_reserve_bos(struct svm_validate_context *ctx, bool intr)
 			}
 			vm = drm_priv_to_vm(pdd->drm_priv);
 
-			r = gsgpu_vm_lock_pd(vm, &ctx->exec, 2);
+			r = loonggpu_vm_lock_pd(vm, &ctx->exec, 2);
 			drm_exec_retry_on_contention(&ctx->exec);
 			if (unlikely(r)) {
 				pr_debug("failed %d to reserve bo\n", r);
@@ -1445,7 +1445,7 @@ static int svm_range_reserve_bos(struct svm_validate_context *ctx, bool intr)
 			goto unreserve_out;
 		}
 
-		r = gsgpu_vm_validate_pt_bos(pdd->dev->adev,
+		r = loonggpu_vm_validate_pt_bos(pdd->dev->adev,
 					      drm_priv_to_vm(pdd->drm_priv),
 					      svm_range_bo_validate, NULL);
 		if (r) {
@@ -1596,7 +1596,7 @@ static int svm_range_validate_and_map(struct mm_struct *mm,
 		next = min(vma->vm_end, end);
 		npages = (next - addr) >> PAGE_SHIFT;
 		WRITE_ONCE(p->svms.faulting_task, current);
-		r = gsgpu_hmm_range_get_pages(&prange->notifier, addr, npages,
+		r = loonggpu_hmm_range_get_pages(&prange->notifier, addr, npages,
 					       readonly, owner, NULL,
 					       &hmm_range);
 		WRITE_ONCE(p->svms.faulting_task, NULL);
@@ -1616,7 +1616,7 @@ static int svm_range_validate_and_map(struct mm_struct *mm,
 		}
 
 		svm_range_lock(prange);
-		if (gsgpu_hmm_range_get_pages_done(hmm_range)) {
+		if (loonggpu_hmm_range_get_pages_done(hmm_range)) {
 			pr_debug("hmm update the range, need validate again\n");
 			r = -EAGAIN;
 			goto unlock_out;
@@ -1766,7 +1766,7 @@ out_reschedule:
 	if (evicted_ranges) {
 		pr_debug("reschedule to restore svm range\n");
 		schedule_delayed_work(&svms->restore_work,
-			msecs_to_jiffies(GSGPU_SVM_RANGE_RESTORE_DELAY_MS));
+			msecs_to_jiffies(LOONGGPU_SVM_RANGE_RESTORE_DELAY_MS));
 
 		kcd_smi_event_queue_restore_rescheduled(mm);
 	}
@@ -1842,7 +1842,7 @@ svm_range_evict(struct svm_range *prange, struct mm_struct *mm,
 
 		pr_debug("schedule to restore svm %p ranges\n", svms);
 		schedule_delayed_work(&svms->restore_work,
-			msecs_to_jiffies(GSGPU_SVM_RANGE_RESTORE_DELAY_MS));
+			msecs_to_jiffies(LOONGGPU_SVM_RANGE_RESTORE_DELAY_MS));
 	} else {
 		unsigned long s, l;
 		uint32_t trigger;
@@ -1902,7 +1902,7 @@ static struct svm_range *svm_range_clone(struct svm_range *old)
 	return new;
 }
 
-void svm_range_set_max_pages(struct gsgpu_device *adev)
+void svm_range_set_max_pages(struct loonggpu_device *adev)
 {
 	uint64_t max_pages;
 	uint64_t pages, _pages;
@@ -1910,7 +1910,7 @@ void svm_range_set_max_pages(struct gsgpu_device *adev)
 	int i;
 
 	for (i = 0; i < adev->kcd.dev->num_nodes; i++) {
-		pages = gsgpu_lgkcd_real_memory_size(adev) >> 17;
+		pages = loonggpu_lgkcd_real_memory_size(adev) >> 17;
 		pages = clamp(pages, 1ULL << 9, 1ULL << 18);
 		pages = rounddown_pow_of_two(pages);
 		min_pages = min_not_zero(min_pages, pages);
@@ -2176,13 +2176,13 @@ restart:
 
 		pr_debug("drain retry fault gpu %d svms %p\n", i, svms);
 		/*
-		gsgpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
+		loonggpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
 				pdd->dev->adev->irq.retry_cam_enabled ?
 				&pdd->dev->adev->irq.ih :
 				&pdd->dev->adev->irq.ih1);
 
 		if (pdd->dev->adev->irq.retry_cam_enabled)
-			gsgpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
+			loonggpu_ih_wait_on_checkpoint_process_ts(pdd->dev->adev,
 				&pdd->dev->adev->irq.ih_soft);
 		*/
 
@@ -2616,34 +2616,34 @@ static int
 svm_range_check_vm_userptr(struct kcd_process *p, uint64_t start, uint64_t last,
 			   uint64_t *bo_s, uint64_t *bo_l)
 {
-	struct gsgpu_bo_va_mapping *mapping;
-	struct gsgpu_bo *bo = NULL;
+	struct loonggpu_bo_va_mapping *mapping;
+	struct loonggpu_bo *bo = NULL;
 	unsigned long userptr;
 	uint32_t i;
 	int r;
 
 	for (i = 0; i < p->n_pdds; i++) {
-		struct gsgpu_vm *vm;
+		struct loonggpu_vm *vm;
 
 		if (!p->pdds[i]->drm_priv)
 			continue;
 
 		vm = drm_priv_to_vm(p->pdds[i]->drm_priv);
-		r = gsgpu_bo_reserve(vm->root.base.bo, false);
+		r = loonggpu_bo_reserve(vm->root.base.bo, false);
 		if (r)
 			return r;
 
 		/* Check userptr by searching entire vm->va interval tree */
-		mapping = gsgpu_vm_it_iter_first(&vm->va, 0, ~0ULL);
+		mapping = loonggpu_vm_it_iter_first(&vm->va, 0, ~0ULL);
 		while (mapping) {
 
 			bo = mapping->bo_va->base.bo;
 
-			if (!gsgpu_ttm_tt_affect_userptr(bo->tbo.ttm,
+			if (!loonggpu_ttm_tt_affect_userptr(bo->tbo.ttm,
 							 start << PAGE_SHIFT,
 							 last << PAGE_SHIFT,
 							 &userptr)) {
-				mapping = gsgpu_vm_it_iter_next(mapping, 0, ~0ULL);
+				mapping = loonggpu_vm_it_iter_next(mapping, 0, ~0ULL);
 				continue;
 			}
 
@@ -2653,10 +2653,10 @@ svm_range_check_vm_userptr(struct kcd_process *p, uint64_t start, uint64_t last,
 				*bo_s = userptr >> PAGE_SHIFT;
 				*bo_l = *bo_s + bo->tbo.ttm->num_pages - 1;
 			}
-			gsgpu_bo_unreserve(vm->root.base.bo);
+			loonggpu_bo_unreserve(vm->root.base.bo);
 			return -EADDRINUSE;
 		}
-		gsgpu_bo_unreserve(vm->root.base.bo);
+		loonggpu_bo_unreserve(vm->root.base.bo);
 	}
 	return 0;
 }
@@ -2791,7 +2791,7 @@ svm_fault_allowed(struct vm_area_struct *vma, bool write_fault)
 }
 
 int
-svm_range_restore_pages(struct gsgpu_device *adev, unsigned int pasid,
+svm_range_restore_pages(struct loonggpu_device *adev, unsigned int pasid,
 			uint32_t vmid, uint32_t node_id,
 			uint64_t addr, bool write_fault)
 {
@@ -2884,14 +2884,14 @@ retry_write_locked:
 	mutex_lock(&prange->migrate_mutex);
 
 	if (svm_range_skip_recover(prange)) {
-		gsgpu_gmc_filter_faults_remove(node->adev, addr, pasid);
+		loonggpu_gmc_filter_faults_remove(node->adev, addr, pasid);
 		r = 0;
 		goto out_unlock_range;
 	}
 
 	/* skip duplicate vm fault on different pages of same range */
 	if (ktime_before(timestamp, ktime_add_ns(prange->validate_timestamp,
-				GSGPU_SVM_RANGE_RETRY_FAULT_PENDING))) {
+				LOONGGPU_SVM_RANGE_RETRY_FAULT_PENDING))) {
 		pr_debug("svms 0x%p [0x%lx %lx] already restored\n",
 			 svms, prange->start, prange->last);
 		r = 0;
@@ -2982,7 +2982,7 @@ out:
 
 	if (r == -EAGAIN) {
 		pr_debug("recover vm fault later\n");
-		gsgpu_gmc_filter_faults_remove(node->adev, addr, pasid);
+		loonggpu_gmc_filter_faults_remove(node->adev, addr, pasid);
 		r = 0;
 	}
 	return r;
@@ -3005,10 +3005,10 @@ svm_range_switch_xnack_reserve_mem(struct kcd_process *p, bool xnack_enabled)
 		list_for_each_entry(pchild, &prange->child_list, child_list) {
 			size = (pchild->last - pchild->start + 1) << PAGE_SHIFT;
 			if (xnack_enabled) {
-				gsgpu_lgkcd_unreserve_mem_limit(NULL, size,
+				loonggpu_lgkcd_unreserve_mem_limit(NULL, size,
 					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 			} else {
-				r = gsgpu_lgkcd_reserve_mem_limit(NULL, size,
+				r = loonggpu_lgkcd_reserve_mem_limit(NULL, size,
 					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 				if (r)
 					goto out_unlock;
@@ -3018,10 +3018,10 @@ svm_range_switch_xnack_reserve_mem(struct kcd_process *p, bool xnack_enabled)
 
 		size = (prange->last - prange->start + 1) << PAGE_SHIFT;
 		if (xnack_enabled) {
-			gsgpu_lgkcd_unreserve_mem_limit(NULL, size,
+			loonggpu_lgkcd_unreserve_mem_limit(NULL, size,
 					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 		} else {
-			r = gsgpu_lgkcd_reserve_mem_limit(NULL, size,
+			r = loonggpu_lgkcd_reserve_mem_limit(NULL, size,
 					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 			if (r)
 				goto out_unlock;
@@ -3034,7 +3034,7 @@ out_unlock:
 	}
 
 	if (r)
-		gsgpu_lgkcd_unreserve_mem_limit(NULL, reserved_size,
+		loonggpu_lgkcd_unreserve_mem_limit(NULL, reserved_size,
 					KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
 	else
 		/* Change xnack mode must be inside svms lock, to avoid race with
@@ -3122,22 +3122,22 @@ static int
 svm_range_check_vm(struct kcd_process *p, uint64_t start, uint64_t last,
 		   uint64_t *bo_s, uint64_t *bo_l)
 {
-	struct gsgpu_bo_va_mapping *mapping;
+	struct loonggpu_bo_va_mapping *mapping;
 	uint32_t i;
 	int r;
 
 	for (i = 0; i < p->n_pdds; i++) {
-		struct gsgpu_vm *vm;
+		struct loonggpu_vm *vm;
 
 		if (!p->pdds[i]->drm_priv)
 			continue;
 
 		vm = drm_priv_to_vm(p->pdds[i]->drm_priv);
-		r = gsgpu_bo_reserve(vm->root.base.bo, false);
+		r = loonggpu_bo_reserve(vm->root.base.bo, false);
 		if (r)
 			return r;
 
-		mapping = gsgpu_vm_it_iter_first(&vm->va, start, last);
+		mapping = loonggpu_vm_it_iter_first(&vm->va, start, last);
 		if (mapping) {
 			pr_debug("range [0x%llx 0x%llx] already TTM mapped\n",
 				 start, last);
@@ -3146,10 +3146,10 @@ svm_range_check_vm(struct kcd_process *p, uint64_t start, uint64_t last,
 				*bo_s = mapping->start;
 				*bo_l = mapping->last;
 			}
-			gsgpu_bo_unreserve(vm->root.base.bo);
+			loonggpu_bo_unreserve(vm->root.base.bo);
 			return -EADDRINUSE;
 		}
-		gsgpu_bo_unreserve(vm->root.base.bo);
+		loonggpu_bo_unreserve(vm->root.base.bo);
 	}
 
 	return 0;
@@ -3323,7 +3323,7 @@ svm_range_trigger_migration(struct mm_struct *mm, struct svm_range *prange,
 	return r;
 }
 
-int svm_range_schedule_evict_svm_bo(struct gsgpu_lgkcd_fence *fence)
+int svm_range_schedule_evict_svm_bo(struct loonggpu_lgkcd_fence *fence)
 {
 	if (!fence)
 		return -EINVAL;

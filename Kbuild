@@ -71,7 +71,7 @@ $(foreach _module, $(LG_KERNEL_MODULES), \
 EXTRA_CFLAGS += -I$(src)/
 EXTRA_CFLAGS += -I$(src)/include
 EXTRA_CFLAGS += -I$(src)/common/inc
-EXTRA_CFLAGS += -I$(src)/gsgpu-bridge/
+EXTRA_CFLAGS += -I$(src)/loonggpu-bridge/
 EXTRA_CFLAGS += -I$(src)/lgkcd/
 EXTRA_CFLAGS += -Wall $(DEFINES) $(INCLUDES) -Wno-cast-qual -Wno-error -Wno-format-extra-args
 EXTRA_CFLAGS += -D__KERNEL__ -DMODULE -DNVRM

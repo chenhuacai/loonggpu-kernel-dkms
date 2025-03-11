@@ -22,7 +22,7 @@
 
 #include "kcd_priv.h"
 #include "kcd_events.h"
-#include "gsgpu_lgkcd.h"
+#include "loonggpu_lgkcd.h"
 #include "kcd_smi_events.h"
 
 struct lg2xx_ih_ring_entry {
@@ -49,8 +49,8 @@ static bool lg2xx_event_interrupt_isr(struct kcd_node *dev,
 	const struct lg2xx_ih_ring_entry *ihre =
 			(const struct lg2xx_ih_ring_entry *)ih_ring_entry;
 
-	return ihre->bitfields0.source_id == GSGPU_LG200_SRCID_CPIPE ||
-	       (!dev->kcd->noretry && ihre->bitfields0.source_id == GSGPU_LG200_SRCID_MMU_PAGE_FAULT);
+	return ihre->bitfields0.source_id == LOONGGPU_LG200_SRCID_CPIPE ||
+	       (!dev->kcd->noretry && ihre->bitfields0.source_id == LOONGGPU_LG200_SRCID_MMU_PAGE_FAULT);
 }
 
 static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
@@ -62,10 +62,10 @@ static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
 	uint32_t pasid = ihre->bitfields0.pasid;
 	uint32_t vmid = ihre->bitfields0.vmid;
 
-	if (ihre->bitfields0.source_id == GSGPU_LG200_SRCID_CPIPE)
+	if (ihre->bitfields0.source_id == LOONGGPU_LG200_SRCID_CPIPE)
 		kcd_signal_event_interrupt(pasid, context_id, 28);
-	else if (ihre->bitfields0.source_id == GSGPU_LG200_SRCID_MMU_PAGE_FAULT) {
-		gsgpu_lgkcd_gpuvm_fault(dev->adev, pasid, vmid, 0,
+	else if (ihre->bitfields0.source_id == LOONGGPU_LG200_SRCID_MMU_PAGE_FAULT) {
+		loonggpu_lgkcd_gpuvm_fault(dev->adev, pasid, vmid, 0,
 			(uint64_t)(ihre->data3 & 0xffff) << 32 | ihre->data2,
 			ihre->data3 >> 28);
 	}

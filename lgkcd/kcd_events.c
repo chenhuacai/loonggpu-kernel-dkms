@@ -375,7 +375,7 @@ int kcd_kmap_event_page(struct kcd_process *p, uint64_t event_page_offset)
 		return -EINVAL;
 	}
 
-	err = gsgpu_lgkcd_gpuvm_map_gtt_bo_to_kernel(mem, &kern_addr, &size);
+	err = loonggpu_lgkcd_gpuvm_map_gtt_bo_to_kernel(mem, &kern_addr, &size);
 	if (err) {
 		pr_err("Failed to map event page to kernel\n");
 		return err;
@@ -384,7 +384,7 @@ int kcd_kmap_event_page(struct kcd_process *p, uint64_t event_page_offset)
 	err = kcd_event_page_set(p, kern_addr, size, event_page_offset);
 	if (err) {
 		pr_err("Failed to set event page\n");
-		gsgpu_lgkcd_gpuvm_unmap_gtt_bo_from_kernel(mem);
+		loonggpu_lgkcd_gpuvm_unmap_gtt_bo_from_kernel(mem);
 		return err;
 	}
 	return err;
