@@ -893,6 +893,25 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
         ;;
 
+        dma_resv_replace_fences)
+            #
+            # Determine if the dma_resv_replace_fences() exist.
+            #
+            # Added by commit 548e7432dc2da475a18077b612e8d55b8ff51891
+            # ("dma-buf: add dma_resv_replace_fences v2")
+            # in v5.18-rc1
+            CODE="
+            #include <linux/dma-resv.h>
+            typeof(dma_resv_replace_fences) conftest_dma_resv_replace_fences;
+            void conftest_dma_resv_replace_fences(struct dma_resv *obj, uint64_t context,
+                                                  struct dma_fence *fence,
+                                                  enum dma_resv_usage usage) {
+                return;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DMA_RESV_REPLACE_FENCES" "" "types"
+        ;;
+
         kobj_type_has_attr_group)
             #
             # Determine if the kobj_type has attribute_group member.

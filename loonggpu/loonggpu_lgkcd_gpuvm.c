@@ -35,6 +35,9 @@
 #include "../lgkcd/kcd_ipc.h"
 #include "../lgkcd/kcd_smi_events.h"
 #include "loonggpu_helper.h"
+#if defined(LG_LINUX_DMA_RESV_H_PRESENT)
+#include <linux/dma-resv.h>
+#endif
 
 /* Userptr restore delay, just long enough to allow consecutive VM
  * changes to accumulate
@@ -325,6 +328,7 @@ static int loonggpu_lgkcd_remove_eviction_fence(struct loonggpu_bo *bo,
 					struct loonggpu_lgkcd_fence ***ef_list,
 					unsigned int *ef_count)
 {
+#if !defined(LG_DMA_RESV_REPLACE_FENCES)
 	lg_dma_resv_t *resv = lg_tbo_to_resv(&bo->tbo);
 	lg_dma_resv_list_t *old, *new;
 	unsigned int i, j, k;
@@ -400,6 +404,21 @@ static int loonggpu_lgkcd_remove_eviction_fence(struct loonggpu_bo *bo,
 	kfree_rcu(old, rcu);
 
 	return 0;
+#else
+	struct dma_fence *replacement;
+
+	if (!ef)
+		return -EINVAL;
+
+	/* TODO: Instead of block before we should use the fence of the page
+	 * table update and TLB flush here directly.
+	 */
+	replacement = dma_fence_get_stub();
+	dma_resv_replace_fences(bo->tbo.base.resv, ef->base.context,
+				replacement, DMA_RESV_USAGE_BOOKKEEP);
+	dma_fence_put(replacement);
+	return 0;
+#endif
 }
 
 int loonggpu_lgkcd_remove_fence_on_pt_pd_bos(struct loonggpu_bo *bo)
@@ -485,6 +504,7 @@ static int loonggpu_lgkcd_bo_validate(struct loonggpu_bo *bo, uint32_t domain,
 	if (ret)
 		goto validate_fail;
 	if (wait) {
+#if !defined(LG_DMA_RESV_REPLACE_FENCES)
 		struct loonggpu_lgkcd_fence **ef_list;
 		unsigned int ef_count;
 
@@ -494,6 +514,9 @@ static int loonggpu_lgkcd_bo_validate(struct loonggpu_bo *bo, uint32_t domain,
 			goto validate_fail;
 		lg_ttm_bo_wait(&bo->tbo, false, false);
 		loonggpu_lgkcd_add_eviction_fence(bo, ef_list, ef_count);
+#else
+		lg_ttm_bo_wait(&bo->tbo, false, false);
+#endif
 	}
 
 validate_fail:
