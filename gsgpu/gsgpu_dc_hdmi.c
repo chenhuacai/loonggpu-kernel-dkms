@@ -319,10 +319,6 @@ static void configmpll(struct gsgpu_dc_crtc *crtc, int intf)
 
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
 
-	/* use ref clk   0: in    1: out */
-	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2);
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val | (0x1 << 1));
-
 	/* wait sram init done */
 	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0x1 << 14)) == 0);
 
