@@ -96,6 +96,29 @@ bool dc_cursor_move(struct loonggpu_dc_crtc *crtc,
 	return true;
 }
 
+bool crtc_cursor_set_mode(struct loonggpu_device *adev)
+{
+	struct loonggpu_crtc *acrtc;
+	int value = 0;
+	u32 i;
+
+	for (i = 0; i < LOONGGPU_MAX_CRTCS; i++) {
+		acrtc = adev->mode_info.crtcs[i];
+		if (acrtc) {
+			mutex_lock(&acrtc->cursor_lock);
+			value = dc_readl(adev, gdc_reg->cursor_reg[i].cfg);
+
+			value &= DC_CURSOR_MODE_CLEAN;
+			value |= DC_CURSOR_MODE_64x64;
+
+			dc_writel(adev, gdc_reg->cursor_reg[i].cfg, value);
+			mutex_unlock(&acrtc->cursor_lock);
+		}
+	}
+
+	return true;
+}
+
 bool dc_cursor_set(struct loonggpu_dc_crtc *crtc, struct dc_cursor_info *cursor)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
@@ -115,20 +138,6 @@ bool dc_cursor_set(struct loonggpu_dc_crtc *crtc, struct dc_cursor_info *cursor)
 
 	mutex_lock(&acrtc->cursor_lock);
 	value = dc_readl(adev, gdc_reg->cursor_reg[link].cfg);
-
-	value &= DC_CURSOR_MODE_CLEAN;
-	switch (cursor->x) {
-	case 32:
-		value |= DC_CURSOR_MODE_32x32;
-		break;
-	case 64:
-		value |= DC_CURSOR_MODE_64x64;
-		break;
-	default:
-		DRM_ERROR("cursor x %u y %u not supported\n",
-			  cursor->x, cursor->y);
-		return false;
-	}
 
 	value |= (link & DC_CURSOR_DISPLAY_MASK) << DC_CURSOR_DISPLAY_SHIFT;
 	value |= (CUR_FORMAT_ARGB8888 & DC_CURSOR_FORMAT_MASK) << DC_CURSOR_FORMAT_SHIFT;

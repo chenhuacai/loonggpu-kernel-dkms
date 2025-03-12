@@ -158,5 +158,6 @@ void handle_cursor_update(struct drm_plane *plane,
 			  struct drm_plane_state *old_plane_state);
 bool dc_cursor_set(struct loonggpu_dc_crtc *crtc, struct dc_cursor_info *cursor);
 bool dc_cursor_move(struct loonggpu_dc_crtc *crtc, struct dc_cursor_move *move);
+bool crtc_cursor_set_mode(struct loonggpu_device *adev);
 
 #endif

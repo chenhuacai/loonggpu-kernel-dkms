@@ -1580,14 +1580,15 @@ static int dc_hw_init(void *handle)
 	}
 	loonggpu_display_print_display_setup(adev->ddev);
 
-	adev->ddev->mode_config.cursor_width = 32;
-	adev->ddev->mode_config.cursor_height = 32;
+	adev->ddev->mode_config.cursor_width = 64;
+	adev->ddev->mode_config.cursor_height = 64;
 
 	if (drm_vblank_init(adev->ddev, adev->dc->links)) {
 		DRM_ERROR("Failed to initialize vblank.\n");
 		goto error;
 	}
 
+	crtc_cursor_set_mode(adev);
 	drm_mode_config_reset(adev->ddev);
 	drm_kms_helper_poll_init(adev->ddev);
 	loonggpu_dc_meta_set(adev);
@@ -1688,6 +1689,7 @@ static int dc_resume(void *handle)
 		dc_interface_i2c_set(dc_crtc, adev->i2c[i]->gpio_i2c);
 	}
 	loonggpu_bridge_resume(adev);
+	crtc_cursor_set_mode(adev);
 
 	return 0;
 }
