@@ -49,8 +49,6 @@ static int mmu_mc_init(struct loonggpu_device *adev)
 	adev->gmc.mc_mask = 0xffffffffffULL; /* 40 bit MC */
 
 	/* size in MB on gpu ram*/
-	adev->gmc.mc_vram_size = 256 * 1024ULL * 1024ULL;
-	adev->gmc.real_vram_size = 256 * 1024ULL * 1024ULL;
 	adev->gmc.is_virtual_apu = !!loonggpu_virtual_apu;
 
 	/*TODO 	pci_resource_start(adev->pdev, 0)
@@ -65,6 +63,8 @@ static int mmu_mc_init(struct loonggpu_device *adev)
 		adev->gmc.aper_size = pci_resource_len(adev->pdev, 2);
 	}
 
+	adev->gmc.mc_vram_size = adev->gmc.aper_size;
+	adev->gmc.real_vram_size = adev->gmc.aper_size;
 	DRM_INFO("aper_base %#llx SIZE %#llx bytes \n", adev->gmc.aper_base, adev->gmc.aper_size);
 	/* In case the PCI BAR is larger than the actual amount of vram */
 	adev->gmc.visible_vram_size = adev->gmc.aper_size;
@@ -73,7 +73,7 @@ static int mmu_mc_init(struct loonggpu_device *adev)
 
 	/* set the gart size */
 	if (loonggpu_gart_size == -1) {
-		adev->gmc.gart_size = 256ULL << 20;
+		adev->gmc.gart_size = adev->gmc.aper_size;
 	/* base = 0x1000000000000; */
 	} else {
 		adev->gmc.gart_size = (u64)loonggpu_gart_size << 20;

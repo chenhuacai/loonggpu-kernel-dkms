@@ -398,7 +398,7 @@ void loonggpu_device_gart_location(struct loonggpu_device *adev,
 	}
 
 	mc->gart_start = 0;
-	mc->gart_size = 256 << 20;
+	mc->gart_size = mc->mc_vram_size;
 
 	mc->gart_end = mc->gart_start + mc->gart_size - 1;
 	dev_info(adev->dev, "GART: %lluM 0x%016llX - 0x%016llX\n",
