@@ -173,9 +173,9 @@ struct dc_reg ls2k3000_dc_reg = {
 		0xD0, /* DI_HDMI_HOTPLUG_STATUS */
 		0xD4, /* DI_VGA_HOTPULG_CFG */
 		0x10B8, /* DI_I2C_ADDR */
-		0x94, /* DI_GPIO_CFG_OFFSET */
-		0x98, /* DI_GPIO_IN_OFFSET */
-		0x98, /* DI_GPIO_OUT_OFFSET */
+		0x98, /* DI_GPIO_CFG_OFFSET */
+		0x94, /* DI_GPIO_IN_OFFSET */
+		0x94, /* DI_GPIO_OUT_OFFSET */
 		0xdc,	/*INT_REG1*/
 		0xe0,	/*INT_EN_REG*/
 	},
