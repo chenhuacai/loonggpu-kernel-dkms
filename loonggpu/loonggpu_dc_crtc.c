@@ -312,6 +312,8 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
 	u32 crtc_id;
+	struct loonggpu_connector *lconnector;
+	struct drm_connector *connector;
 	int i;
 
 	if (IS_ERR_OR_NULL(dc_crtc))
@@ -359,10 +361,14 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	}
 
 	for (i = 0; i < DC_DVO_MAXLINK; i++) {
-		crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[i].panelcfg);
-		if (crtc_pan & CRTC_PANCFG_DE) {
-			lg_loongson_screen_state(true);
-			break;
+		lconnector = adev->mode_info.connectors[i];
+		connector = &lconnector->base;
+		if (connector->status == connector_status_connected) {
+			crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[i].panelcfg);
+			if (crtc_pan & CRTC_PANCFG_DE) {
+				lg_loongson_screen_state(true);
+				break;
+			}
 		}
 	}
 	if (i == DC_DVO_MAXLINK)
