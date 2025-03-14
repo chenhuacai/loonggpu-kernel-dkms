@@ -90,11 +90,13 @@ static int loonggpu_init_mem_type(lg_ttm_device_t *bdev, uint32_t type,
 		lg_init_mem_type_vram(man, &loonggpu_vram_mgr_func, adev->gmc.vram_start);
 		break;
 	case LOONGGPU_PL_DOORBELL:
+#if !defined(LG_TTM_RESOURCE_MANAGER)
 		man->func = &ttm_bo_manager_func;
 		man->gpu_offset = adev->doorbell.base;
 		man->flags = TTM_MEMTYPE_FLAG_FIXED | TTM_MEMTYPE_FLAG_MAPPABLE;
 		man->available_caching = TTM_PL_FLAG_UNCACHED;
 		man->default_caching = TTM_PL_FLAG_UNCACHED;
+#endif
 		break;
 	default:
 		DRM_ERROR("Unsupported memory type %u\n", (unsigned)type);
