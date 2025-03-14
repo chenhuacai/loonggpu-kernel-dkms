@@ -1838,8 +1838,13 @@ int loonggpu_ttm_init(struct loonggpu_device *adev)
 
 	if (adev->doorbell.size) {
 		/* Initialize DOORBELL pool with all of DOORBELL divided into pages */
+#if defined(LG_TTM_BO_INIT_MM) && defined(LG_DRM_TTM_TTM_BO_API_H_PRESENT)
 		r = ttm_bo_init_mm(&adev->mman.bdev, LOONGGPU_PL_DOORBELL,
 					adev->doorbell.size >> PAGE_SHIFT);
+#else
+		r = ttm_range_man_init(&adev->mman.bdev, LOONGGPU_PL_DOORBELL,
+					false, adev->doorbell.size >> PAGE_SHIFT);
+#endif
 		if (r) {
 			DRM_ERROR("Failed initializing DOORBELL heap.\n");
 			return r;
