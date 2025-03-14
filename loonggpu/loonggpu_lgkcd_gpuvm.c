@@ -1717,7 +1717,7 @@ static int loonggpu_lgkcd_gpuvm_pin_bo(struct loonggpu_bo *bo, u32 domain)
 	if (ret)
 		pr_err("Error in Pinning BO to domain: %d\n", domain);
 
-	ttm_bo_wait(&bo->tbo, false, false);
+	lg_ttm_bo_wait(&bo->tbo, false, false);
 	loonggpu_bo_unreserve(bo);
 
 	return ret;
