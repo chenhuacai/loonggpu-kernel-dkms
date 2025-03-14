@@ -488,6 +488,7 @@ int kcd_get_gpu_cache_info(struct kcd_node *kdev, struct kcd_gpu_cache_info **pc
 
 	switch (kdev->adev->family_type) {
 	case CHIP_LG200:
+	case CHIP_LG210:
 		*pcache_info = lg200_cache_info;
 		num_of_cache_types = ARRAY_SIZE(lg200_cache_info);
 		break;

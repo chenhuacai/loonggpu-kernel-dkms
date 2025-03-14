@@ -288,7 +288,8 @@ struct kcd_dev {
 	struct kcd_node *nodes[MAX_KCD_NODES];
 	unsigned int num_nodes;
 
-	/* Kernel doorbells for KFD device */
+	/* Kernel doorbells for KCD device */
+	bool has_doorbells;
 	struct loonggpu_bo *doorbells;
 
 	/* bitmap for dynamic doorbell allocation from doorbell object */
@@ -521,7 +522,7 @@ struct qcm_process_device {
 	/* Contains page table flags such as LOONGGPU_PTE_VALID since gfx9 */
 	uint64_t page_table_base;
 
-	/* doorbells for kfd process */
+	/* doorbells for kcd process */
 	struct loonggpu_bo *proc_doorbells;
 
 	/* bitmap for dynamic doorbell allocation from the bo */

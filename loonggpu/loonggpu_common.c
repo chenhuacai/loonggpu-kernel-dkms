@@ -95,6 +95,7 @@ static bool loonggpu_need_full_reset(struct loonggpu_device *adev)
 	switch (adev->family_type) {
 	case CHIP_LG100:
 	case CHIP_LG200:
+	case CHIP_LG210:
 	default:
 		/* change this when we support soft reset */
 		return true;
@@ -214,6 +215,15 @@ int loonggpu_set_ip_blocks(struct loonggpu_device *adev)
 		loonggpu_device_ip_block_add(adev, &zip_ip_block);
 		loonggpu_device_ip_block_add(adev, &loonggpu_ih_ip_block);
 		loonggpu_device_ip_block_add(adev, &dc_ip_block);
+		loonggpu_device_ip_block_add(adev, &gfx_ip_block);
+		loonggpu_device_ip_block_add(adev, &xdma_ip_block);
+		break;
+	case CHIP_LG210:
+		loonggpu_device_ip_block_add(adev, &loonggpu_common_ip_block);
+		loonggpu_device_ip_block_add(adev, &mmu_ip_block);
+		loonggpu_device_ip_block_add(adev, &zip_ip_block);
+		loonggpu_device_ip_block_add(adev, &loonggpu_ih_ip_block);
+		// loonggpu_device_ip_block_add(adev, &dc_ip_block);
 		loonggpu_device_ip_block_add(adev, &gfx_ip_block);
 		loonggpu_device_ip_block_add(adev, &xdma_ip_block);
 		break;

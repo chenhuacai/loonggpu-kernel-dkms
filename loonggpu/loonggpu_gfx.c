@@ -44,7 +44,7 @@ static int gfx_ring_test_ring(struct loonggpu_ring *ring)
 
 	if (adev->family_type == CHIP_LG100) 
 		loonggpu_ring_write(ring, GSPKT(GSPKT_WRITE, 3) | WRITE_DST_SEL(1) | WRITE_WAIT);
-	else if (adev->family_type == CHIP_LG200)
+	else if (adev->family_type == CHIP_LG200 || adev->family_type == CHIP_LG210)
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_WB32, 0));
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -101,7 +101,7 @@ static int gfx_ring_test_ib(struct loonggpu_ring *ring, long timeout)
 
 	if (adev->family_type == CHIP_LG100) 
 		ib.ptr[0] = GSPKT(GSPKT_WRITE, 3) | WRITE_DST_SEL(1) | WRITE_WAIT;
-	else if (adev->family_type == CHIP_LG200)
+	else if (adev->family_type == CHIP_LG200 || adev->family_type == CHIP_LG210)
 		ib.ptr[0] = LG2XX_SCMD32(LG2XX_SCMD32_OP_WB32, 0);
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -238,6 +238,7 @@ static int gfx_sw_init(void *handle)
 		src_id_cp_end_of_pipe = LOONGGPU_SRCID_CP_END_OF_PIPE;
 		break;
 	case CHIP_LG200:
+	case CHIP_LG210:
 		src_id_cp_end_of_pipe = LOONGGPU_LG200_SRCID_CP_END_OF_GPIPE;
 		break;
 	default:
@@ -347,6 +348,7 @@ static int gfx_cp_gfx_resume(struct loonggpu_device *adev)
 		gfx_cb_rptr_offset = LOONGGPU_GFX_CB_RPTR_OFFSET;
 		break;
 	case CHIP_LG200:
+	case CHIP_LG210:
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_SYNC, 
 			LG2XX_ICMD32_SOP_SYNC_CSYNC), 1, ~1);
 		gfx_cb_wptr_offset = LOONGGPU_LG2XX_GPIPE_CB_WPTR_OFFSET;
@@ -375,7 +377,7 @@ static int gfx_cp_gfx_resume(struct loonggpu_device *adev)
 	if (adev->family_type == CHIP_LG100) {
 		WREG32(LOONGGPU_GFX_CB_BASE_LO_OFFSET, ring->gpu_addr);
 		WREG32(LOONGGPU_GFX_CB_BASE_HI_OFFSET, upper_32_bits(ring->gpu_addr));
-	} else if (adev->family_type == CHIP_LG200) {
+	} else if (adev->family_type == CHIP_LG200 || adev->family_type == CHIP_LG210) {
 		loonggpu_cmd_exec(adev,
 			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_GPIPE,
 				LG2XX_ICMD32_SOP_GPIPE_BGQ, 0),
@@ -527,7 +529,7 @@ static void gfx_ring_emit_ib_gfx(struct loonggpu_ring *ring,
 
 	if (ring->adev->family_type == CHIP_LG100)
 		header = GSPKT(GSPKT_INDIRECT, 3);
-	else if (ring->adev->family_type == CHIP_LG200) {
+	else if (ring->adev->family_type == CHIP_LG200 || ring->adev->family_type == CHIP_LG210) {
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VMID, vmid));
 		header = LG2XX_SCMD32(LG2XX_SCMD32_OP_IB, 0);
 	}
@@ -556,7 +558,7 @@ static void gfx_ring_emit_fence_gfx(struct loonggpu_ring *ring, u64 addr,
 		loonggpu_ring_write(ring, lower_32_bits(seq));
 		if (write64bit)
 			loonggpu_ring_write(ring, upper_32_bits(seq));
-	} else if (ring->adev->family_type == CHIP_LG200) {
+	} else if (ring->adev->family_type == CHIP_LG200 || ring->adev->family_type == CHIP_LG210) {
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VMID, 0));
 		loonggpu_ring_write(ring, LG2XX_SCMD32(write64bit?LG2XX_SCMD32_OP_WB32:
 				LG2XX_SCMD32_OP_WB32, 0));
@@ -584,7 +586,7 @@ static void gfx_ring_emit_pipeline_sync(struct loonggpu_ring *ring)
 		loonggpu_ring_write(ring, GSPKT(GSPKT_POLL, 5) |
 				POLL_CONDITION(3) | /* equal */
 				POLL_REG_MEM(1)); /* reg/mem */
-	} else if (ring->adev->family_type == CHIP_LG200) {
+	} else if (ring->adev->family_type == CHIP_LG200 || ring->adev->family_type == CHIP_LG210) {
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VMID, 0));
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_POLL, 0) |
 				POLL_CONDITION(3) | /* equal */
@@ -611,7 +613,7 @@ static void gfx_ring_emit_wreg(struct loonggpu_ring *ring, uint32_t reg,
 {
 	if (ring->adev->family_type == CHIP_LG100) 
 		loonggpu_ring_write(ring, GSPKT(GSPKT_WRITE, 2) | WRITE_DST_SEL(0) | WRITE_WAIT);
-	else if (ring->adev->family_type == CHIP_LG200)
+	else if (ring->adev->family_type == CHIP_LG200 || ring->adev->family_type == CHIP_LG210)
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_WREG, 0));
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, ring->adev->family_type);
@@ -707,6 +709,7 @@ static void gfx_set_ring_funcs(struct loonggpu_device *adev)
 	case CHIP_LG100:
 		break;
 	case CHIP_LG200:
+	case CHIP_LG210:
 		gfx_ring_funcs_gfx.nop = LG2XX_SCMD32(LG2XX_SCMD32_OP_NOP, 0);
 		break;
 	default:

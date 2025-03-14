@@ -112,16 +112,15 @@ int loonggpu_doorbell_create_kernel_doorbells(struct loonggpu_device *adev)
 
 int loonggpu_doorbell_enable(struct loonggpu_device *adev, bool clear)
 {
+	if (adev->family_type < CHIP_LG210)
+		return 0;
+
 	if (clear)
 		memset(adev->doorbell.rdb_cpu_addr, 0 , adev->doorbell.size);
 
-	// loonggpu_cmd_exec(adev, GSCMD(GSCMD_DOORBELL, DOORBELL_DISABLE), 0, 0);
-	// loonggpu_cmd_exec(adev, GSCMDi(GSCMD_DOORBELL, DOORBELL_SET_BASE, 0),
-	// 		lower_32_bits(adev->doorbell.rdb_cpu_addr),
-	// 		upper_32_bits(adev->doorbell.rdb_cpu_addr));
+	writeb(adev->doorbell.rdb_gpu_addr, adev->rmmio + 0x700000);
 
-	// loonggpu_cmd_exec(adev, GSCMD(GSCMD_DOORBELL, DOORBELL_ENABLE), 0, 0);
-
+	loonggpu_cmd_exec(adev, GSCMD(LG2XX_ICMD32_MOP_DOORBELL, LG2XX_ICMD32_SOP_DB_ZEN), 0, 0);
 	adev->doorbell.is_enabled = true;
 	DRM_INFO("DOORBELL of %uM enabled (table at 0x%016llX).\n",
 		 (unsigned)(adev->doorbell.size >> 20),
@@ -132,7 +131,12 @@ int loonggpu_doorbell_enable(struct loonggpu_device *adev, bool clear)
 
 int loonggpu_doorbell_disable(struct loonggpu_device *adev)
 {
-	// loonggpu_cmd_exec(adev, GSCMD(GSCMD_DOORBELL, DOORBELL_DISABLE), 0, 0);
+	if (adev->family_type < CHIP_LG210)
+		return 0;
+
+	loonggpu_cmd_exec(adev, GSCMD(LG2XX_ICMD32_MOP_DOORBELL, LG2XX_ICMD32_SOP_DB_ZDIS), 0, 0);
+	
+	writeb(0, adev->rmmio + 0x700000);
 	adev->doorbell.is_enabled = false;
 	DRM_INFO("DOORBELL of %uM disabled (table at 0x%016llX).\n",
 		 (unsigned)(adev->doorbell.size >> 20),
@@ -154,16 +158,13 @@ int loonggpu_doorbell_disable(struct loonggpu_device *adev)
  */
 int loonggpu_doorbell_init(struct loonggpu_device *adev)
 {
-	/* No doorbell on SI hardware generation */
-	/* TODO */
-#if LOONGGPU_LG210_DEBUG
+	/* No doorbell on not LG210 hardware generation */
 	if (adev->family_type < CHIP_LG210) {
 		adev->doorbell.base = 0;
 		adev->doorbell.size = 0;
 		adev->doorbell.num_kernel_doorbells = 0;
 		return 0;
 	}
-#endif
 
 	if (pci_resource_flags(adev->pdev, 2) & IORESOURCE_UNSET)
 		return -EINVAL;
@@ -171,13 +172,8 @@ int loonggpu_doorbell_init(struct loonggpu_device *adev)
 	loonggpu_asic_init_doorbell_index(adev);
 
 	/* doorbell bar mapping */
-#if LOONGGPU_LG210_DEBUG
 	adev->doorbell.base = pci_resource_start(adev->pdev, 2);
 	adev->doorbell.size = pci_resource_len(adev->pdev, 2);
-#else
-	adev->doorbell.base = pci_resource_start(adev->pdev, 2);
-	adev->doorbell.size = 0x400000;
-#endif
 
 	adev->doorbell.num_kernel_doorbells =
 		min_t(u64, adev->doorbell.size / sizeof(u64),

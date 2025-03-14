@@ -186,21 +186,21 @@ int loonggpu_irq_init(struct loonggpu_device *adev)
 	}
 	adev->irq.irq = irq;
 	adev->ddev->max_vblank_count = 0x00ffffff;
-
-	loongson_dc = adev->loongson_dc;
-	if (loongson_dc) {
-		u32 dc_irq = loongson_dc->irq;
-		r = request_irq(dc_irq, loonggpu_dc_irq_handler, 0,
-				loongson_dc->driver->name, adev);
-		if (r) {
-			DRM_ERROR("loonggpu register dc irq failed\n");
-			return r;
+	if (adev->family_type != CHIP_LG210) {
+		loongson_dc = adev->loongson_dc;
+		if (loongson_dc) {
+			u32 dc_irq = loongson_dc->irq;
+			r = request_irq(dc_irq, loonggpu_dc_irq_handler, 0,
+					loongson_dc->driver->name, adev);
+			if (r) {
+				DRM_ERROR("loonggpu register dc irq failed\n");
+				return r;
+			}
+		} else {
+			DRM_ERROR("loonggpu dc device is null\n");
+			return ENODEV;
 		}
-	} else {
-		DRM_ERROR("loonggpu dc device is null\n");
-		return ENODEV;
 	}
-
 	DRM_DEBUG("loonggpu: irq initialized.\n");
 	return 0;
 }

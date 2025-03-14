@@ -867,7 +867,8 @@ static void kcd_process_destroy_pdds(struct kcd_process *p)
 
 		idr_destroy(&pdd->alloc_idr);
 
-		kcd_free_process_doorbells(pdd->dev->kcd, pdd);
+		if (pdd->dev->kcd->has_doorbells)
+			kcd_free_process_doorbells(pdd->dev->kcd, pdd);
 
 		/*
 		 * before destroying pdd, make sure to report availability

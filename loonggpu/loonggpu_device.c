@@ -33,6 +33,7 @@
 const char *loonggpu_family_name[] = {
 	"LG100",
 	"LG200",
+	"LG210",
 };
 
 /**
@@ -1322,59 +1323,73 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 			  loonggpu_device_ip_late_init_func_handler);
 
 	/* pci get dc revision */
-	adev->dc_revision = adev->loongson_dc->revision;
-	DRM_DEBUG_DRIVER("LOONGGPU dc revision id 0x%x\n", adev->dc_revision);
-	if (adev->loongson_dc->device == 0x7a36) {
-		if (adev->dc_revision == 0x10) {
-			adev->chip = dev_2k2000;
-			DRM_INFO("Set 2K2000 device in loonggpu driver\n");
-		} else if (adev->dc_revision < 0x10) {
-			adev->chip = dev_7a2000;
-			DRM_INFO("Set 7A2000 device in loonggpu driver\n");
+	if (adev->family_type != CHIP_LG210) {
+		adev->dc_revision = adev->loongson_dc->revision;
+		DRM_DEBUG_DRIVER("LOONGGPU dc revision id 0x%x\n", adev->dc_revision);
+		if (adev->loongson_dc->device == 0x7a36) {
+			if (adev->dc_revision == 0x10) {
+				adev->chip = dev_2k2000;
+				DRM_INFO("Set 2K2000 device in loonggpu driver\n");
+			} else if (adev->dc_revision < 0x10) {
+				adev->chip = dev_7a2000;
+				DRM_INFO("Set 7A2000 device in loonggpu driver\n");
+			}
+		} else if (adev->loongson_dc->device == 0x7a46) {
+			adev->chip = dev_2k3000;
+			DRM_INFO("Set 2K3000 device in loonggpu driver\n");
 		}
-	} else if (adev->loongson_dc->device == 0x7a46) {
-		adev->chip = dev_2k3000;
-		DRM_INFO("Set 2K3000 device in loonggpu driver\n");
+	} else
+		DRM_INFO("Set 9A1000 device in loonggpu driver\n");
+
+	if (adev->family_type != CHIP_LG210) {
+		adev->rmmio_base = pci_resource_start(adev->pdev, 0);
+		adev->rmmio_size = pci_resource_len(adev->pdev, 0);
+	} else {
+		adev->rmmio_base = pci_resource_start(adev->pdev, 1);
+		adev->rmmio_size = pci_resource_len(adev->pdev, 1);
 	}
 
-	adev->rmmio_base = pci_resource_start(adev->pdev, 0);
-	adev->rmmio_size = pci_resource_len(adev->pdev, 0);
-
 	adev->rmmio = ioremap(adev->rmmio_base, adev->rmmio_size);
+
+	if (adev->family_type == CHIP_LG210)
+		adev->rmmio += 0x100000;
+
 	if (adev->rmmio == NULL) {
 		return -ENOMEM;
 	}
 	DRM_INFO("register mmio base: 0x%08X\n", (uint32_t)adev->rmmio_base);
 	DRM_INFO("register mmio size: %u\n", (unsigned)adev->rmmio_size);
 
-	/* loongson dc */
-	adev->loongson_dc_rmmio_base = pci_resource_start(adev->loongson_dc, 0);
-	adev->loongson_dc_rmmio_size = pci_resource_len(adev->loongson_dc, 0);
-
-	adev->loongson_dc_rmmio = pci_iomap(adev->loongson_dc, 0, adev->loongson_dc_rmmio_size);
-	if (adev->loongson_dc_rmmio == NULL) {
-		return -ENOMEM;
+	if (adev->family_type != CHIP_LG210) {
+		/* loongson dc */
+		adev->loongson_dc_rmmio_base = pci_resource_start(adev->loongson_dc, 0);
+		adev->loongson_dc_rmmio_size = pci_resource_len(adev->loongson_dc, 0);
+		adev->loongson_dc_rmmio = pci_iomap(adev->loongson_dc, 0, adev->loongson_dc_rmmio_size);
+		if (adev->loongson_dc_rmmio == NULL) {
+			return -ENOMEM;
+		}
+		DRM_INFO("loonggpu dc register mmio base: 0x%08X\n", (uint32_t)adev->loongson_dc_rmmio_base);
+		DRM_INFO("loonggpu dc register mmio size: %u\n", (unsigned)adev->loongson_dc_rmmio_size);
+		adev->io_base = ioremap(LS7A_CHIPCFG_REG_BASE, 0xf);
+		if (adev->io_base == NULL)
+			return -ENOMEM;
+		DRM_INFO("loonggpu dc io base: 0x%lx\n", (unsigned long)adev->io_base);
 	}
-
-	DRM_INFO("loonggpu dc register mmio base: 0x%08X\n", (uint32_t)adev->loongson_dc_rmmio_base);
-	DRM_INFO("loonggpu dc register mmio size: %u\n", (unsigned)adev->loongson_dc_rmmio_size);
-
-	adev->io_base = ioremap(LS7A_CHIPCFG_REG_BASE, 0xf);
-	if (adev->io_base == NULL)
-		return -ENOMEM;
-	DRM_INFO("loonggpu dc io base: 0x%lx\n", (unsigned long)adev->io_base);
+ 
 
 	/* early init functions */
 	r = loonggpu_device_ip_early_init(adev);
 	if (r)
 		return r;
 
-	/* if we have > 1 VGA cards, then disable the loonggpu VGA resources */
-	/* this will fail for cards that aren't VGA class devices, just
-	 * ignore it */
-	lg_vga_client_register(adev->loongson_dc, adev, NULL, loonggpu_device_vga_set_decode);
-	vga_switcheroo_register_client(adev->pdev,
-				       &loonggpu_switcheroo_ops, runtime);
+	if (adev->family_type != CHIP_LG210) {
+		/* if we have > 1 VGA cards, then disable the loonggpu VGA resources */
+		/* this will fail for cards that aren't VGA class devices, just
+		 * ignore it */
+		lg_vga_client_register(adev->loongson_dc, adev, NULL, loonggpu_device_vga_set_decode);
+		vga_switcheroo_register_client(adev->pdev,
+					       &loonggpu_switcheroo_ops, runtime);
+	}
 
 	/* Fence driver */
 	r = loonggpu_fence_driver_init(adev);
@@ -1513,7 +1528,8 @@ void loonggpu_device_fini(struct loonggpu_device *adev)
 
 	if (adev->flags & LOONGGPU_IS_PX)
 		vga_switcheroo_fini_domain_pm_ops(adev->dev);
-	lg_vga_client_register(adev->loongson_dc, NULL, NULL, NULL);
+	if (adev->family_type != CHIP_LG210)
+		lg_vga_client_register(adev->loongson_dc, NULL, NULL, NULL);
 
 	iounmap(adev->rmmio);
 	adev->rmmio = NULL;

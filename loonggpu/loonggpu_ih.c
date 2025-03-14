@@ -107,7 +107,8 @@ static int loonggpu_ih_irq_init(struct loonggpu_device *adev)
 		/* set rptr, wptr to 0 */
 		WREG32(LOONGGPU_INT_CB_WPTR_OFFSET, 0);
 		WREG32(LOONGGPU_INT_CB_RPTR_OFFSET, 0);
-	} else if (adev->family_type == CHIP_LG200) {
+	} else if (adev->family_type == CHIP_LG200 ||
+		   adev->family_type == CHIP_LG210) {
 		wptr_off = adev->irq.ih.use_bus_addr ? adev->irq.ih.rb_dma_addr
 				: adev->irq.ih.gpu_addr;
 		flags = lg2xx_ih_get_hw_int_flags(adev);
@@ -312,7 +313,8 @@ static int loonggpu_ih_sw_init(void *handle)
 
 	if (adev->family_type == CHIP_LG100)
 		r = loonggpu_ih_ring_init(adev, 4 * 1024, true);
-	else if (adev->family_type == CHIP_LG200) 
+	else if (adev->family_type == CHIP_LG200 ||
+		 adev->family_type == CHIP_LG210) 
 		r = loonggpu_ih_ring_init(adev, 8 * 4096, true);
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -425,6 +427,7 @@ static void loonggpu_ih_set_interrupt_funcs(struct loonggpu_device *adev)
 		adev->irq.ih_funcs = &loonggpu_ih_funcs;
 		break;
 	case CHIP_LG200:
+	case CHIP_LG210:
 		adev->irq.ih_funcs = &loonggpu_ih_lg2xx_funcs;
 		break;
 	default:
@@ -568,7 +571,8 @@ int loonggpu_ih_process(struct loonggpu_device *adev)
 	if (adev->family_type == CHIP_LG100) {
 		if (!adev->irq.msi_enabled)
 			WREG32(LOONGGPU_HOST_INT, 0);
-	} else if (adev->family_type == CHIP_LG200) {
+	} else if (adev->family_type == CHIP_LG200 ||
+		   adev->family_type == CHIP_LG210) {
 		;
 	} else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);

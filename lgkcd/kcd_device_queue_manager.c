@@ -670,10 +670,11 @@ static int create_queue_cpsch(struct device_queue_manager *dqm, struct queue *q,
 		if (retval)
 			goto out;
 	}
-
-	retval = allocate_doorbell(qpd, q, NULL);
-	if (retval)
-		goto out_deallocate_sdma_queue;
+	if (dqm->dev->kcd->has_doorbells) {
+		retval = allocate_doorbell(qpd, q, NULL);
+		if (retval)
+			goto out_deallocate_sdma_queue;
+	}
 
 	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
 			q->properties.type)];
@@ -727,7 +728,8 @@ cleanup_queue:
 	mqd_mgr->free_mqd(mqd_mgr, q->mqd, q->mqd_mem_obj);
 	dqm_unlock(dqm);
 out_deallocate_doorbell:
-	deallocate_doorbell(qpd, q);
+	if (dqm->dev->kcd->has_doorbells)
+		deallocate_doorbell(qpd, q);
 out_deallocate_sdma_queue:
 	if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 		dqm_lock(dqm);
@@ -826,7 +828,8 @@ static int unmap_queues_cpsch(struct device_queue_manager *dqm,
 	 * check those fields
 	 */
 	mqd_mgr = dqm->mqd_mgrs[KCD_MQD_TYPE_HIQ];
-	if (mqd_mgr->read_doorbell_id(dqm->packet_mgr.priv_queue->queue->mqd)) {
+	if (dqm->dev->kcd->has_doorbells &&
+		mqd_mgr->read_doorbell_id(dqm->packet_mgr.priv_queue->queue->mqd)) {
 		pr_err("HIQ MQD's queue_doorbell_id0 is not 0, Queue preemption time out\n");
 		while (halt_if_hws_hang)
 			schedule();
@@ -926,7 +929,8 @@ static int destroy_queue_cpsch(struct device_queue_manager *dqm,
 	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
 			q->properties.type)];
 
-	deallocate_doorbell(qpd, q);
+	if (dqm->dev->kcd->has_doorbells)
+		deallocate_doorbell(qpd, q);
 
 	if (q->properties.type == KCD_QUEUE_TYPE_SDMA) {
 		deallocate_sdma_queue(dqm, q);
@@ -1112,6 +1116,7 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 
 	switch (dev->adev->family_type) {
 	case CHIP_LG200:
+	case CHIP_LG210:
 		dqm->sched_policy = KCD_SCHED_POLICY_HWS;
 		break;
 	default:
@@ -1147,6 +1152,7 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 
 	switch (dev->adev->family_type) {
 	case CHIP_LG200:
+	case CHIP_LG210:
 		device_queue_manager_init_lg2xx(&dqm->asic_ops);
 		break;
 

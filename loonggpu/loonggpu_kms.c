@@ -51,7 +51,8 @@ int loonggpu_driver_load_kms(struct drm_device *dev, unsigned long flags)
 	struct pci_dev *pdev = loongson_gpu_pdev;
 	int r;
 
-	*(int *)(0x80000e0010010444) |= 0x10;
+	if (pdev->device != 0x9a10)
+		*(int *)(0x80000e0010010444) |= 0x10;
 
 	adev = kzalloc(sizeof(struct loonggpu_device), GFP_KERNEL);
 	if (adev == NULL) {

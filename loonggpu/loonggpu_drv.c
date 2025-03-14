@@ -340,6 +340,7 @@ module_param_named(noretry, loonggpu_noretry, int, 0644);
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},
 	{0x0014, 0x7A35, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG200},
+	{0x0014, 0x9A10, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG210},
 	{0, 0, 0}
 };
 
@@ -349,6 +350,8 @@ struct pci_dev *loongson_gpu_pdev;
 static unsigned long pci_gpu_flags;
 
 static struct drm_driver kms_driver;
+static int loongson_vga_pci_register(struct pci_dev *pdev,
+				 const struct pci_device_id *ent);
 
 static int loonggpu_pci_probe(struct pci_dev *pdev,
 			    const struct pci_device_id *ent)
@@ -367,6 +370,9 @@ static int loonggpu_pci_probe(struct pci_dev *pdev,
 
 	loongson_gpu_pdev = pdev;
 	pci_gpu_flags = flags;
+
+	if (pdev->device == 0x9a10)
+		loongson_vga_pci_register(pdev, ent);
 
 	return 0;
 }
@@ -498,7 +504,7 @@ EXPORT_SYMBOL(loongson_dc_pdev);
  * @ent pci device id
  */
 static int loongson_vga_pci_register(struct pci_dev *pdev,
-				 const struct pci_device_id *ent)
+			const struct pci_device_id *ent)
 
 {
 	int ret;
@@ -517,27 +523,29 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	if (loongson_gpu_pdev->device == 0x7a35)
 		pdev->device = 0x7a46;
 
-	loongson_dc_pdev = pdev;
-	dc_rmmio_base = pci_resource_start(pdev, 0);
-	dc_rmmio_size = pci_resource_len(pdev, 0);
-	dc_rmmio = pci_iomap(pdev, 0, dc_rmmio_size);
-
 	if (pdev->device == 0x7a36) {
 		gdc_reg = &ls7a2000_dc_reg;
 	} else if (pdev->device == 0x7a46) {
 		gdc_reg = &ls2k3000_dc_reg;
 	}
 
-	for (i = 0; i < 2; i++) {
-		crtc_cfg = readl(dc_rmmio + gdc_reg->crtc_reg[i].cfg);
-		crtc_cfg &= ~CRTC_CFG_ENABLE;
-		writel(crtc_cfg, dc_rmmio + gdc_reg->crtc_reg[i].cfg);
-	}
+	if (pdev->device != 0x9a10) {
+		loongson_dc_pdev = pdev;
+		dc_rmmio_base = pci_resource_start(pdev, 0);
+		dc_rmmio_size = pci_resource_len(pdev, 0);
+		dc_rmmio = pci_iomap(pdev, 0, dc_rmmio_size);
 
-	/* Get rid of things like offb */
-	ret = lg_kick_out_firmware_fb(loongson_gpu_pdev, &kms_driver);
-	if (ret)
-		return ret;
+		for (i = 0; i < 2; i++) {
+			crtc_cfg = readl(dc_rmmio + gdc_reg->crtc_reg[i].cfg);
+			crtc_cfg &= ~CRTC_CFG_ENABLE;
+			writel(crtc_cfg, dc_rmmio + gdc_reg->crtc_reg[i].cfg);
+		}
+
+		/* Get rid of things like offb */
+		ret = lg_kick_out_firmware_fb(loongson_gpu_pdev, &kms_driver);
+		if (ret)
+			return ret;
+	}
 
 	dev = drm_dev_alloc(&kms_driver, &pdev->dev);
 	if (IS_ERR(dev))

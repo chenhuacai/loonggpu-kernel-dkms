@@ -92,6 +92,10 @@ struct kcd_dev *kgd2kcd_probe(struct loonggpu_device *adev)
 		gfx_target_version = 20000;
 		f2g = &gfx_lg2xx_kcd2kgd;
 		break;
+	case CHIP_LG210:
+		gfx_target_version = 20100;
+		f2g = &gfx_lg2xx_kcd2kgd;
+		break;
 	default:
 		break;
 	}
@@ -110,6 +114,7 @@ struct kcd_dev *kgd2kcd_probe(struct loonggpu_device *adev)
 	kcd_device_info_init(kcd, gfx_target_version);
 	kcd->init_complete = false;
 	kcd->kcd2kgd = f2g;
+	kcd->has_doorbells = adev->family_type == CHIP_LG210;
 	atomic_set(&kcd->compute_profile, 0);
 	mutex_init(&kcd->doorbell_mutex);
 
@@ -246,7 +251,7 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 		goto kcd_gtt_sa_init_error;
 	}
 
-	if (kcd_doorbell_init(kcd)) {
+	if (kcd->has_doorbells && kcd_doorbell_init(kcd)) {
 		dev_err(kcd_device,
 			"Error initializing doorbell aperture\n");
 		goto kcd_doorbell_error;
@@ -298,7 +303,8 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 node_init_error:
 node_alloc_error:
 	kcd_cleanup_nodes(kcd, i);
-	kcd_doorbell_fini(kcd);
+	if (kcd->has_doorbells)
+		kcd_doorbell_fini(kcd);
 kcd_doorbell_error:
 	kcd_gtt_sa_fini(kcd);
 kcd_gtt_sa_init_error:
@@ -317,7 +323,8 @@ void kgd2kcd_device_exit(struct kcd_dev *kcd)
 		/* Cleanup KCD nodes */
 		kcd_cleanup_nodes(kcd, kcd->num_nodes);
 		/* Cleanup common/shared resources */
-		kcd_doorbell_fini(kcd);
+		if (kcd->has_doorbells)
+			kcd_doorbell_fini(kcd);
 		ida_destroy(&kcd->doorbell_ida);
 		kcd_gtt_sa_fini(kcd);
 		loonggpu_lgkcd_free_gtt_mem(kcd->adev, kcd->gtt_mem);

@@ -296,7 +296,7 @@ static int kcd_ioctl_create_queue(struct file *filep, struct kcd_process *p,
 		goto err_bind_process;
 	}
 
-	if (!pdd->qpd.proc_doorbells) {
+	if (pdd->dev->kcd->has_doorbells && !pdd->qpd.proc_doorbells) {
 		err = kcd_alloc_process_doorbells(dev->kcd, pdd);
 		if (err) {
 			pr_debug("failed to allocate process doorbells\n");
@@ -316,9 +316,12 @@ static int kcd_ioctl_create_queue(struct file *filep, struct kcd_process *p,
 	args->queue_id = queue_id;
 
 	/* Return gpu_id as doorbell offset for mmap usage */
-	args->doorbell_offset = KCD_MMAP_TYPE_DOORBELL;
-	args->doorbell_offset |= KCD_MMAP_GPU_ID(args->gpu_id);
-	args->doorbell_offset |= doorbell_offset_in_process;
+	args->doorbell_offset = 0;
+	if (dev->kcd->has_doorbells) {
+		args->doorbell_offset = KCD_MMAP_TYPE_DOORBELL;
+		args->doorbell_offset |= KCD_MMAP_GPU_ID(args->gpu_id);
+		args->doorbell_offset |= doorbell_offset_in_process;
+	}
 
 	mutex_unlock(&p->mutex);
 
@@ -780,6 +783,10 @@ static int kcd_ioctl_alloc_memory_of_gpu(struct file *filep,
 
 	if (flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL) {
 		if (args->size != kcd_doorbell_process_slice(dev->kcd)) {
+			err = -EINVAL;
+			goto err_unlock;
+		}
+		if (dev->kcd->has_doorbells) {
 			err = -EINVAL;
 			goto err_unlock;
 		}
@@ -1544,7 +1551,7 @@ static int kcd_mmap(struct file *filp, struct vm_area_struct *vma)
 
 	switch (mmap_offset & KCD_MMAP_TYPE_MASK) {
 	case KCD_MMAP_TYPE_DOORBELL:
-		if (!dev)
+		if (!dev || !dev->kcd->has_doorbells)
 			return -ENODEV;
 		return kcd_doorbell_mmap(dev, process, vma);
 	case KCD_MMAP_TYPE_EVENTS:

@@ -95,8 +95,6 @@ extern bool no_system_mem_limit;
 static const bool __maybe_unused no_system_mem_limit;
 #endif
 
-#define LOONGGPU_LG210_DEBUG 0
-
 #define GFX_RING_BUF_DWS	256
 #define XDMA_RING_BUF_DWS	256
 #define LOONGGPU_BYTES_PER_DW           4
@@ -566,6 +564,9 @@ void loonggpu_fence_slab_fini(void);
 	#define LG2XX_ICMD32_SOP_EXC_EQSZ	0x00000002
 	#define LG2XX_ICMD32_SOP_EXC_UBEQ	0x00000003
 	#define LG2XX_ICMD32_SOP_EXC_HBEQ	0x00000004
+#define LG2XX_ICMD32_MOP_DOORBELL	0x0000000a
+	#define LG2XX_ICMD32_SOP_DB_ZEN		0x00000001
+	#define LG2XX_ICMD32_SOP_DB_ZDIS	0x00000002
 
 /* Stream command mode */
 #define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)

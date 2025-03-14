@@ -38,7 +38,8 @@ static int zip_meta_enable(struct loonggpu_device *adev, bool clear)
 				lower_32_bits(adev->zip_meta.mask), upper_32_bits(adev->zip_meta.mask));
 
 		loonggpu_cmd_exec(adev, GSCMD(GSCMD_ZIP, ZIP_ENABLE), 0, 0);
-	} else if (adev->family_type == CHIP_LG200) {
+	} else if (adev->family_type == CHIP_LG200 ||
+		   adev->family_type == CHIP_LG210) {
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_ZIP, LG2XX_ICMD32_SOP_ZIP_ZDIS), 0, 0);
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_ZIP, LG2XX_ICMD32_SOP_ZIP_UTAGADDR, 0), \
 				lower_32_bits(adev->zip_meta.table_addr), upper_32_bits(adev->zip_meta.table_addr));
@@ -93,7 +94,8 @@ static int zip_meta_disable(struct loonggpu_device *adev)
 
 	if (adev->family_type == CHIP_LG100)
 		loonggpu_cmd_exec(adev, GSCMD(GSCMD_ZIP, ZIP_DISABLE), 0, 0);
-	else if (adev->family_type == CHIP_LG200)
+	else if (adev->family_type == CHIP_LG200 ||
+		 adev->family_type == CHIP_LG210)
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_ZIP, LG2XX_ICMD32_SOP_ZIP_ZDIS), 0, 0);
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
