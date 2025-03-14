@@ -359,9 +359,8 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	}
 
 	for (i = 0; i < DC_DVO_MAXLINK; i++) {
-		crtc_cfg = dc_readl(adev, gdc_reg->crtc_reg[i].cfg);
-		crtc_cfg &= CRTC_CFG_MASK;
-		if (crtc_cfg & CRTC_CFG_ENABLE) {
+		crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[i].panelcfg);
+		if (crtc_pan & CRTC_PANCFG_DE) {
 			lg_loongson_screen_state(true);
 			break;
 		}
