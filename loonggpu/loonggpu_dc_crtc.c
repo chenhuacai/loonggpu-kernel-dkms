@@ -581,6 +581,7 @@ int loonggpu_dc_crtc_init(struct loonggpu_device *adev,
 {
 	struct loonggpu_crtc *acrtc = NULL;
 	struct loonggpu_plane *cursor_plane;
+	u32 crtc_pan;
 	int res = -ENOMEM;
 
 	cursor_plane = kzalloc(sizeof(*cursor_plane), GFP_KERNEL);
@@ -614,6 +615,8 @@ int loonggpu_dc_crtc_init(struct loonggpu_device *adev,
 
 	adev->mode_info.crtcs[crtc_index] = acrtc;
 
+	crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[crtc_index].panelcfg);
+	dc_writel(adev, gdc_reg->crtc_reg[crtc_index].panelcfg, crtc_pan & (~CRTC_PANCFG_DE));
 	return 0;
 
 fail:
