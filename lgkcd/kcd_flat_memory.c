@@ -309,9 +309,10 @@
  * for now).
  */
 #define SVM_USER_BASE (u64)(2*PAGE_SIZE + 2*PAGE_SIZE)
+#define SVM_CWSR_BASE (SVM_USER_BASE - KCD_CWSR_TBA_TMA_SIZE)
 #define SVM_IB_BASE   (SVM_USER_BASE - 3*PAGE_SIZE)
 
-static void kcd_init_apertures_vi(struct kcd_process_device *pdd, uint8_t id)
+static void kcd_init_apertures_lg2xx(struct kcd_process_device *pdd, uint8_t id)
 {
 	/*
 	 * node id couldn't be 0 - the three MSB bits of
@@ -323,6 +324,8 @@ static void kcd_init_apertures_vi(struct kcd_process_device *pdd, uint8_t id)
 	pdd->gpuvm_base = MAKE_GPUVM_APP_BASE_VI(id + 1);
 	pdd->gpuvm_limit = MAKE_GPUVM_APP_LIMIT(pdd->gpuvm_base,
 			pdd->dev->kcd->shared_resources.gpuvm_size);
+
+	pdd->qpd.cwsr_base = SVM_CWSR_BASE;
 
 	pdd->scratch_base = MAKE_SCRATCH_APP_BASE_VI();
 	pdd->scratch_limit = MAKE_SCRATCH_APP_LIMIT(pdd->scratch_base);
@@ -351,7 +354,7 @@ int kcd_init_apertures(struct kcd_process *process)
 			pr_err("Failed to create process device data\n");
 			return -ENOMEM;
 		}
-		kcd_init_apertures_vi(pdd, id);
+		kcd_init_apertures_lg2xx(pdd, id);
 
 		dev_dbg(kcd_device, "node id %u\n", id);
 		dev_dbg(kcd_device, "gpu id %u\n", pdd->dev->id);
@@ -359,6 +362,7 @@ int kcd_init_apertures(struct kcd_process *process)
 		dev_dbg(kcd_device, "lds_limit %llX\n", pdd->lds_limit);
 		dev_dbg(kcd_device, "gpuvm_base %llX\n", pdd->gpuvm_base);
 		dev_dbg(kcd_device, "gpuvm_limit %llX\n", pdd->gpuvm_limit);
+		dev_dbg(kcd_device, "cwsr_base %llX\n", pdd->qpd.cwsr_base);
 		dev_dbg(kcd_device, "scratch_base %llX\n", pdd->scratch_base);
 		dev_dbg(kcd_device, "scratch_limit %llX\n", pdd->scratch_limit);
 

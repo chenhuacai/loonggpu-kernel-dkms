@@ -44,6 +44,8 @@ static int pm_map_process(struct packet_manager *pm,
 			lower_32_bits(vm_page_table_base_addr);
 	packet->pgd_base_addr_hi =
 			upper_32_bits(vm_page_table_base_addr);
+	packet->tba_lo = lower_32_bits(qpd->tba_addr);
+	packet->tba_hi = upper_32_bits(qpd->tba_addr);
 
 	return 0;
 }

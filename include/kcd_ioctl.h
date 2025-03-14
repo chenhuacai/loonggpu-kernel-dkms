@@ -65,6 +65,10 @@ struct kcd_ioctl_create_queue_args {
 	__u32 queue_percentage;	/* to KCD */
 	__u32 queue_priority;	/* to KCD */
 	__u32 queue_id;		/* from KCD */
+
+	__u64 ctx_save_restore_address; /* to KFD */
+	__u32 ctx_save_restore_size;	/* to KFD */
+	__u32 pad;
 };
 
 struct kcd_ioctl_destroy_queue_args {

@@ -32,6 +32,7 @@
 #include "kcd_svm.h"
 #include "kcd_migrate.h"
 #include "loonggpu.h"
+#include "cwsr_trap_handler.h"
 
 #define MQD_SIZE_ALIGNED 768
 
@@ -78,6 +79,7 @@ static void kcd_device_info_init(struct kcd_dev *kcd,
 	kcd_device_info_set_event_interrupt_class(kcd);
 
 	kcd->device_info.needs_pci_atomics = true;
+	kcd->device_info.supports_cwsr = kcd->adev->family_type == CHIP_LG210;
 	kcd->device_info.no_atomic_fw_version = 0;
 }
 
@@ -120,6 +122,20 @@ struct kcd_dev *kgd2kcd_probe(struct loonggpu_device *adev)
 
 	ida_init(&kcd->doorbell_ida);
 	return kcd;
+}
+
+static void kcd_cwsr_init(struct kcd_dev *kcd)
+{
+	if (loonggpu_cwsr_enable && kcd->device_info.supports_cwsr) {
+		if (kcd->adev->family_type == CHIP_LG210) {
+			BUILD_BUG_ON(sizeof(cwsr_trap_lg210_hex) > PAGE_SIZE);
+			kcd->cwsr_isa = cwsr_trap_lg210_hex;
+			kcd->cwsr_isa_size = sizeof(cwsr_trap_lg210_hex);
+			kcd->cwsr_enabled = true;
+		}
+	}
+	dev_info(kcd_device, "CWSR trap %s\n", kcd->cwsr_enabled ? 
+		"enabled" : "disabled");
 }
 
 static void kcd_smi_init(struct kcd_node *dev)
@@ -258,6 +274,8 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 	}
 
 	kcd->noretry = kcd->adev->gmc.noretry;
+
+	kcd_cwsr_init(kcd);
 
 	dev_info(kcd_device, "Total number of KCD nodes to be created: %d\n",
 				kcd->num_nodes);

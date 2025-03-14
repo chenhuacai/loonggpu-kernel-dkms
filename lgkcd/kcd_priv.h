@@ -96,6 +96,9 @@
 #define KCD_MAX_NUM_OF_PROCESSES 512
 #define KCD_MAX_NUM_OF_QUEUES_PER_PROCESS 1024
 
+#define KCD_CWSR_TBA_TMA_SIZE (PAGE_SIZE * 2)
+#define KCD_CWSR_TMA_OFFSET PAGE_SIZE
+
 #define KCD_MAX_NUM_OF_QUEUES_PER_DEVICE		\
 	(KCD_MAX_NUM_OF_PROCESSES *			\
 			KCD_MAX_NUM_OF_QUEUES_PER_PROCESS)
@@ -160,6 +163,8 @@ extern bool debug_evictions;
 
 extern struct mutex kcd_processes_mutex;
 
+extern int loonggpu_cwsr_enable;
+
 struct kcd_node;
 
 struct kcd_event_interrupt_class {
@@ -178,6 +183,7 @@ struct kcd_device_info {
 	unsigned int doorbell_size;
 	size_t ih_ring_entry_size;
 	uint16_t mqd_size_aligned;
+	bool supports_cwsr;
 	bool needs_pci_atomics;
 	uint32_t no_atomic_fw_version;
 	unsigned int num_sdma_queues_per_engine;
@@ -275,6 +281,11 @@ struct kcd_dev {
 	/* Firmware versions */
 	uint16_t fw_version;
 	uint16_t sdma_fw_version;
+
+	/* CWSR */
+	bool cwsr_enabled;
+	const void *cwsr_isa;
+	unsigned int cwsr_isa_size;
 
 	bool pci_atomic_requested;
 
@@ -421,6 +432,9 @@ struct queue_properties {
 	uint32_t sdma_queue_id;
 	uint32_t sdma_vm_addr;
 
+	uint64_t ctx_save_restore_area_address;
+	uint32_t ctx_save_restore_area_size;
+
 	uint64_t exception_status;
 };
 
@@ -521,6 +535,13 @@ struct qcm_process_device {
 
 	/* Contains page table flags such as LOONGGPU_PTE_VALID since gfx9 */
 	uint64_t page_table_base;
+
+	/* CWSR memory */
+	struct kgd_mem *cwsr_mem;
+	void *cwsr_kaddr;
+	uint64_t cwsr_base;
+	uint64_t tba_addr;
+	uint64_t tma_addr;
 
 	/* doorbells for kcd process */
 	struct loonggpu_bo *proc_doorbells;

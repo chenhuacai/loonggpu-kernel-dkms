@@ -32,6 +32,8 @@ struct pm_map_process {
 	uint32_t	reserved;
 	uint32_t pgd_base_addr_lo;
 	uint32_t pgd_base_addr_hi;
+	uint32_t tba_lo;
+	uint32_t tba_hi;
 };
 
 struct pm_map_queues {

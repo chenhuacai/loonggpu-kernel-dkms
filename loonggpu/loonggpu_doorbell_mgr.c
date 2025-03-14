@@ -126,6 +126,9 @@ int loonggpu_doorbell_enable(struct loonggpu_device *adev, bool clear)
 		 (unsigned)(adev->doorbell.size >> 20),
 		 (unsigned long long)adev->doorbell.rdb_gpu_addr);
 
+	if (loonggpu_cwsr_enable)
+		loonggpu_cmd_exec(adev, GSCMD(LG2XX_ICMD32_MOP_CWSR, LG2XX_ICMD32_SOP_CWSR_ZEN), 0, 0);
+
 	return 0;
 }
 
@@ -141,6 +144,10 @@ int loonggpu_doorbell_disable(struct loonggpu_device *adev)
 	DRM_INFO("DOORBELL of %uM disabled (table at 0x%016llX).\n",
 		 (unsigned)(adev->doorbell.size >> 20),
 		 (unsigned long long)adev->doorbell.rdb_cpu_addr);
+
+	if (loonggpu_cwsr_enable)
+		loonggpu_cmd_exec(adev, GSCMD(LG2XX_ICMD32_MOP_CWSR, LG2XX_ICMD32_SOP_CWSR_ZDIS), 0, 0);
+
 	return 0;
 }
 

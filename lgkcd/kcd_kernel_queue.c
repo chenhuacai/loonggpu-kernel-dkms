@@ -174,6 +174,7 @@ int kq_acquire_packet_buffer(struct kernel_queue *kq,
 	size_t queue_size_dwords;
 	uint32_t wptr, rptr;
 	unsigned int *queue_address;
+	int timeout = 10 * 100; /* 10 seconds */
 
 	/* When rptr == wptr, the buffer is empty.
 	 * When rptr == wptr + 1, the buffer is full.
@@ -201,16 +202,29 @@ int kq_acquire_packet_buffer(struct kernel_queue *kq,
 	}
 
 	if (wptr + packet_size_in_dwords >= queue_size_dwords) {
-		/* make sure after rolling back to position 0, there is
-		 * still enough space.
-		 */
-		if (packet_size_in_dwords >= rptr)
-			goto err_no_space;
-
 		/* fill nops, roll back and start at position 0 */
 		while (wptr > 0) {
 			queue_address[wptr] = kq->nop_packet;
 			wptr = (wptr + 1) % queue_size_dwords;
+		}
+
+		/* make sure after rolling back to position 0, there is
+		 * still enough space.
+		 */
+		if (packet_size_in_dwords >= rptr) {
+			kq->pending_wptr = wptr;
+			kq_submit_packet(kq);
+			while (1) {
+				rptr = kcd_kq_get_rptr(kq);
+				if (packet_size_in_dwords < rptr || rptr == wptr)
+					break;
+
+				msleep(10);
+				if (timeout-- <= 0) {
+					pr_err("timeout to acquire packet buffer\n");
+					goto err_no_space;
+				}
+			}
 		}
 	}
 

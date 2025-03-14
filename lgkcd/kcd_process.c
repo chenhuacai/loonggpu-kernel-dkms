@@ -71,6 +71,7 @@ static struct kcd_process *create_process(const struct task_struct *thread);
 static void evict_process_worker(struct work_struct *work);
 static void restore_process_worker(struct work_struct *work);
 
+static void kcd_process_device_destroy_cwsr_dgpu(struct kcd_process_device *pdd);
 
 struct kcd_procfs_tree {
 	struct kobject *kobj;
@@ -635,6 +636,74 @@ void kcd_process_destroy_wq(void)
 	}
 }
 
+static void kcd_process_free_gpuvm(struct kgd_mem *mem,
+			struct kcd_process_device *pdd, void **kptr)
+{
+	struct kcd_node *dev = pdd->dev;
+
+	if (kptr && *kptr) {
+		loonggpu_lgkcd_gpuvm_unmap_gtt_bo_from_kernel(mem);
+		*kptr = NULL;
+	}
+
+	loonggpu_lgkcd_gpuvm_unmap_memory_from_gpu(dev->adev, mem, pdd->drm_priv);
+	loonggpu_lgkcd_gpuvm_free_memory_of_gpu(dev->adev, mem, pdd->drm_priv,
+					       NULL);
+}
+
+/* kcd_process_alloc_gpuvm - Allocate GPU VM for the KCD process
+ *	This function should be only called right after the process
+ *	is created and when kcd_processes_mutex is still being held
+ *	to avoid concurrency. Because of that exclusiveness, we do
+ *	not need to take p->mutex.
+ */
+static int kcd_process_alloc_gpuvm(struct kcd_process_device *pdd,
+				   uint64_t gpu_va, uint32_t size,
+				   uint32_t flags, struct kgd_mem **mem, void **kptr)
+{
+	struct kcd_node *kdev = pdd->dev;
+	int err;
+
+	err = loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(kdev->adev, gpu_va, size,
+						 pdd->drm_priv, mem, NULL,
+						 flags);
+	if (err)
+		goto err_alloc_mem;
+
+	err = loonggpu_lgkcd_gpuvm_map_memory_to_gpu(kdev->adev, *mem,
+			pdd->drm_priv);
+	if (err)
+		goto err_map_mem;
+
+	err = loonggpu_lgkcd_gpuvm_sync_memory(kdev->adev, *mem, true);
+	if (err) {
+		pr_debug("Sync memory failed, wait interrupted by user signal\n");
+		goto sync_memory_failed;
+	}
+
+	if (kptr) {
+		err = loonggpu_lgkcd_gpuvm_map_gtt_bo_to_kernel(
+				(struct kgd_mem *)*mem, kptr, NULL);
+		if (err) {
+			pr_debug("Map GTT BO to kernel failed\n");
+			goto sync_memory_failed;
+		}
+	}
+
+	return err;
+
+sync_memory_failed:
+	loonggpu_lgkcd_gpuvm_unmap_memory_from_gpu(kdev->adev, *mem, pdd->drm_priv);
+
+err_map_mem:
+	loonggpu_lgkcd_gpuvm_free_memory_of_gpu(kdev->adev, *mem, pdd->drm_priv,
+					       NULL);
+err_alloc_mem:
+	*mem = NULL;
+	*kptr = NULL;
+	return err;
+}
+
 struct kcd_process *kcd_create_process(struct task_struct *thread)
 {
 	struct kcd_process *process;
@@ -858,6 +927,8 @@ static void kcd_process_destroy_pdds(struct kcd_process *p)
 
 		pr_debug("Releasing pdd (topology id %d) for process (pasid 0x%x)\n",
 				pdd->dev->id, p->pasid);
+
+		kcd_process_device_destroy_cwsr_dgpu(pdd);
 
 		if (pdd->drm_file) {
 			loonggpu_lgkcd_gpuvm_release_process_vm(
@@ -1219,6 +1290,48 @@ struct kcd_process_device *kcd_create_process_device_data(struct kcd_node *dev,
 	return pdd;
 }
 
+static int kcd_process_device_init_cwsr_dgpu(struct kcd_process_device *pdd)
+{
+	struct kcd_node *dev = pdd->dev;
+	struct qcm_process_device *qpd = &pdd->qpd;
+	uint32_t flags = KCD_IOC_ALLOC_MEM_FLAGS_GTT;
+	struct kgd_mem *mem;
+	void *kaddr;
+	int ret;
+
+	if (!dev->kcd->cwsr_enabled || qpd->cwsr_kaddr || !qpd->cwsr_base)
+		return 0;
+
+	/* cwsr_base is only set for dGPU */
+	ret = kcd_process_alloc_gpuvm(pdd, qpd->cwsr_base,
+				      KCD_CWSR_TBA_TMA_SIZE, flags, &mem, &kaddr);
+	if (ret)
+		return ret;
+
+	qpd->cwsr_mem = mem;
+	qpd->cwsr_kaddr = kaddr;
+	qpd->tba_addr = qpd->cwsr_base;
+
+	memcpy(qpd->cwsr_kaddr, dev->kcd->cwsr_isa, dev->kcd->cwsr_isa_size);
+
+	qpd->tma_addr = qpd->tba_addr + KCD_CWSR_TMA_OFFSET;
+	pr_debug("set tba :0x%llx, tma:0x%llx, cwsr_kaddr:%p for pqm.\n",
+		 qpd->tba_addr, qpd->tma_addr, qpd->cwsr_kaddr);
+
+	return 0;
+}
+
+static void kcd_process_device_destroy_cwsr_dgpu(struct kcd_process_device *pdd)
+{
+	struct kcd_node *dev = pdd->dev;
+	struct qcm_process_device *qpd = &pdd->qpd;
+
+	if (!dev->kcd->cwsr_enabled || !qpd->cwsr_kaddr || !qpd->cwsr_base)
+		return;
+
+	kcd_process_free_gpuvm(qpd->cwsr_mem, pdd, &qpd->cwsr_kaddr);
+}
+
 /**
  * kcd_process_device_init_vm - Initialize a VM for a process-device
  *
@@ -1265,6 +1378,10 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 	}
 	pdd->drm_priv = drm_file->private_data;
 
+	ret = kcd_process_device_init_cwsr_dgpu(pdd);
+	if (ret)
+		goto err_init_cwsr;
+
 	ret = loonggpu_lgkcd_gpuvm_set_vm_pasid(dev->adev, avm, p->pasid);
 	if (ret)
 		goto err_set_pasid;
@@ -1274,6 +1391,8 @@ int kcd_process_device_init_vm(struct kcd_process_device *pdd,
 	return 0;
 
 err_set_pasid:
+	kcd_process_device_destroy_cwsr_dgpu(pdd);
+err_init_cwsr:
 	pdd->drm_priv = NULL;
 	loonggpu_lgkcd_gpuvm_destroy_cb(dev->adev, avm);
 

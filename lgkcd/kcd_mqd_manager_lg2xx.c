@@ -90,6 +90,9 @@ static void update_mqd(struct mqd_manager *mm, void *mqd,
 	m->queue_id = q->queue_id;
 	m->queue_type = q->type | (q->is_active ? 0x10 : 0x00);
 	m->doorbell_offset = q->doorbell_off;
+	m->cwsr_lo = lower_32_bits((uint64_t)q->ctx_save_restore_area_address);
+	m->cwsr_hi = upper_32_bits((uint64_t)q->ctx_save_restore_area_address);
+	m->cwsr_size = q->ctx_save_restore_area_size;
 }
 
 static void restore_mqd(struct mqd_manager *mm, void **mqd,

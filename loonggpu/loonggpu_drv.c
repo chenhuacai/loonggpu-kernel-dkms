@@ -303,14 +303,14 @@ module_param(halt_if_hws_hang, int, 0644);
 MODULE_PARM_DESC(halt_if_hws_hang, "Halt if HWS hang is detected (0 = off (default), 1 = on)");
 
 /**
- * DOC: cwsr_enable (int)
+ * DOC: loonggpu_cwsr_enable (int)
  * CWSR(compute wave store and resume) allows the GPU to preempt shader execution in
  * the middle of a compute wave. Default is 1 to enable this feature. Setting 0
  * disables it.
  */
-int cwsr_enable = 1;
-module_param(cwsr_enable, int, 0444);
+int loonggpu_cwsr_enable = 1;
 MODULE_PARM_DESC(cwsr_enable, "CWSR enable (0 = Off, 1 = On (Default))");
+module_param_named(cwsr_enable, loonggpu_cwsr_enable, int, 0444);
 
 /**
  * DOC: no_system_mem_limit(bool)

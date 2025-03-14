@@ -86,6 +86,7 @@ extern int loonggpu_gpu_recovery;
 extern int loonggpu_using_ram;
 extern int loonggpu_noretry;
 extern int loonggpu_virtual_apu;
+extern int loonggpu_cwsr_enable;
 extern int loonggpu_panel_cfg_clk_pol;
 extern int loonggpu_panel_cfg_de_pol;
 
@@ -567,6 +568,9 @@ void loonggpu_fence_slab_fini(void);
 #define LG2XX_ICMD32_MOP_DOORBELL	0x0000000a
 	#define LG2XX_ICMD32_SOP_DB_ZEN		0x00000001
 	#define LG2XX_ICMD32_SOP_DB_ZDIS	0x00000002
+#define LG2XX_ICMD32_MOP_CWSR	0x0000000b
+	#define LG2XX_ICMD32_SOP_CWSR_ZEN	0x00000001
+	#define LG2XX_ICMD32_SOP_CWSR_ZDIS	0x00000002
 
 /* Stream command mode */
 #define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)

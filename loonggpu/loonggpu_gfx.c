@@ -155,7 +155,14 @@ static int gfx_gpu_get_cu_info(struct loonggpu_device *adev)
 	acu_info->max_scratch_slots_per_cu = 40;
 	acu_info->lds_size = 128;
 
-	acu_info->number = 2;
+	if (adev->family_type == CHIP_LG100)
+		acu_info->number = 1;
+	else if (adev->family_type == CHIP_LG200)
+		acu_info->number = 2;
+	else if (adev->family_type == CHIP_LG210)
+		acu_info->number = 8;
+	else
+		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 
 	for (i = 0; i < adev->gfx.config.max_shader_engines; i++) {
 		for (j = 0; j < adev->gfx.config.max_sh_per_se; j++) {
