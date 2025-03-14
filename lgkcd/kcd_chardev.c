@@ -222,7 +222,7 @@ static int set_queue_properties_from_user(struct queue_properties *q_properties,
 	}
 
 	if (args->ctx_save_restore_address &&
-		!access_ok(VERIFY_WRITE, (const void __user *) args->ctx_save_restore_address,
+		!lg_access_ok(VERIFY_WRITE, (const void __user *) args->ctx_save_restore_address,
 			sizeof(uint32_t))) {
 		pr_debug("Can't access ctx save restore buffer");
 		return -EFAULT;
