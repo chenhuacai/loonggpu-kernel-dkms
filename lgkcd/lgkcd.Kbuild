@@ -24,6 +24,7 @@ LGKCD_SOURCES += lgkcd/kcd_queue.c
 LGKCD_SOURCES += lgkcd/kcd_smi_events.c
 LGKCD_SOURCES += lgkcd/kcd_topology.c
 LGKCD_SOURCES += lgkcd/lg2xx_event_interrupt.c
+LGKCD_SOURCES += lgkcd/kcd_doorbell.c
 
 ifeq ($(CONFIG_VDD_LOONGSON_SVM),1)
 LGKCD_SOURCES += lgkcd/kcd_svm.c

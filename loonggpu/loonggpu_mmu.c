@@ -4,6 +4,7 @@
 #include "loonggpu_mmu.h"
 #include "loonggpu_irq.h"
 #include "loonggpu_helper.h"
+#include "loonggpu_doorbell.h"
 
 #define LOONGGPU_NUM_OF_VMIDS			4
 
@@ -464,6 +465,10 @@ static int mmu_hw_init(void *handle)
 	if (r)
 		return r;
 
+	r = loonggpu_doorbell_enable(adev, true);
+	if (r)
+		return r;
+
 	return r;
 }
 
@@ -472,6 +477,7 @@ static int mmu_hw_fini(void *handle)
 	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
 
 	loonggpu_irq_put(adev, &adev->gmc.vm_fault, 0);
+	loonggpu_doorbell_disable(adev);
 	mmu_gart_disable(adev);
 
 	return 0;

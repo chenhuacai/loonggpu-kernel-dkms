@@ -64,3 +64,4 @@ LOONGGPU_SOURCES += loonggpu/loonggpu_lgkcd.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_lgkcd_fence.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_lgkcd_gfx_lg2xx.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_lgkcd_gpuvm.c
+LOONGGPU_SOURCES += loonggpu/loonggpu_doorbell_mgr.c

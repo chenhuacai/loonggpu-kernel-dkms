@@ -59,6 +59,7 @@ struct kernel_queue {
 	uint32_t		pending_wptr;
 	unsigned int		nop_packet;
 
+	uint32_t		*wptr_kernel;
 	struct kcd_mem_obj	*pq;
 	uint64_t		pq_gpu_addr;
 	uint32_t		*pq_kernel_addr;

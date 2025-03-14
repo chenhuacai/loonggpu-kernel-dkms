@@ -59,18 +59,19 @@
 #define KCD_GPU_ID_HASH_WIDTH 16
 
 /* Use upper bits of mmap offset to store KCD driver specific information.
- * BITS[63:62] - Encode MMAP type
- * BITS[61:46] - Encode gpu_id. To identify to which GPU the offset belongs to
- * BITS[45:0]  - MMAP offset value
+ * BITS[62:61] - Encode MMAP type
+ * BITS[60:45] - Encode gpu_id. To identify to which GPU the offset belongs to
+ * BITS[44:0]  - MMAP offset value
  *
  * NOTE: struct vm_area_struct.vm_pgoff uses offset in pages. Hence, these
  *  defines are w.r.t to PAGE_SIZE
  */
-#define KCD_MMAP_TYPE_SHIFT	62
+#define KCD_MMAP_TYPE_SHIFT	61
 #define KCD_MMAP_TYPE_MASK	(0x3ULL << KCD_MMAP_TYPE_SHIFT)
+#define KCD_MMAP_TYPE_DOORBELL	(0x3ULL << KCD_MMAP_TYPE_SHIFT)
 #define KCD_MMAP_TYPE_EVENTS	(0x2ULL << KCD_MMAP_TYPE_SHIFT)
 
-#define KCD_MMAP_GPU_ID_SHIFT 46
+#define KCD_MMAP_GPU_ID_SHIFT 45
 #define KCD_MMAP_GPU_ID_MASK (((1ULL << KCD_GPU_ID_HASH_WIDTH) - 1) \
 				<< KCD_MMAP_GPU_ID_SHIFT)
 #define KCD_MMAP_GPU_ID(gpu_id) ((((uint64_t)gpu_id) << KCD_MMAP_GPU_ID_SHIFT)\
@@ -104,6 +105,16 @@
 #define KCD_UNMAP_LATENCY_MS	(4000)
 
 #define KCD_MAX_SDMA_QUEUES	128
+
+/*
+ * 512 = 0x200
+ * The doorbell index distance between SDMA RLC (2*i) and (2*i+1) in the
+ * same SDMA engine on SOC15, which has 8-byte doorbells for SDMA.
+ * 512 8-byte doorbell distance (i.e. one page away) ensures that SDMA RLC
+ * (2*i+1) doorbells (in terms of the lower 12 bit address) lie exactly in
+ * the OFFSET and SIZE set in registers like BIF_SDMA0_DOORBELL_RANGE.
+ */
+#define KCD_QUEUE_DOORBELL_MIRROR_OFFSET 512
 
 /*
  * Kernel module parameter to specify maximum number of supported queues per
@@ -164,6 +175,7 @@ struct kcd_device_info {
 	const struct kcd_event_interrupt_class *event_interrupt_class;
 	unsigned int max_pasid_bits;
 	unsigned int max_no_of_hqd;
+	unsigned int doorbell_size;
 	size_t ih_ring_entry_size;
 	uint16_t mqd_size_aligned;
 	bool needs_pci_atomics;
@@ -241,9 +253,14 @@ struct kcd_dev {
 
 	struct kcd_device_info device_info;
 
+	u64 __iomem *doorbell_kernel_ptr; /* This is a pointer for a doorbells
+					   * page used by kernel queue
+					   */
+
 	struct kgd2kcd_shared_resources shared_resources;
 
 	const struct kcd2kgd_calls *kcd2kgd;
+	struct mutex doorbell_mutex;
 
 	void *gtt_mem;
 	uint64_t gtt_start_gpu_addr;
@@ -263,12 +280,19 @@ struct kcd_dev {
 
 	/* Compute Profile ref. count */
 	atomic_t compute_profile;
+	struct ida doorbell_ida;
+	unsigned int max_doorbell_slices;
 
 	int noretry;
 
 	struct kcd_node *nodes[MAX_KCD_NODES];
 	unsigned int num_nodes;
 
+	/* Kernel doorbells for KFD device */
+	struct loonggpu_bo *doorbells;
+
+	/* bitmap for dynamic doorbell allocation from doorbell object */
+	unsigned long *doorbell_bitmap;
 };
 
 struct kcd_ipc_obj;
@@ -382,6 +406,8 @@ struct queue_properties {
 	uint32_t queue_percent;
 	uint32_t *read_ptr;
 	uint32_t *write_ptr;
+	void __iomem *doorbell_ptr;
+	uint32_t doorbell_off;
 	bool is_interop;
 	bool is_evicted;
 	bool is_suspended;
@@ -445,6 +471,7 @@ struct queue {
 	uint32_t queue;
 
 	unsigned int sdma_id;
+	unsigned int doorbell_id;
 
 	struct kcd_process	*process;
 	struct kcd_node		*device;
@@ -493,6 +520,12 @@ struct qcm_process_device {
 
 	/* Contains page table flags such as LOONGGPU_PTE_VALID since gfx9 */
 	uint64_t page_table_base;
+
+	/* doorbells for kfd process */
+	struct loonggpu_bo *proc_doorbells;
+
+	/* bitmap for dynamic doorbell allocation from the bo */
+	unsigned long *doorbell_bitmap;
 };
 
 /* KCD Memory Eviction */
@@ -831,6 +864,25 @@ unsigned int kcd_get_pasid_limit(void);
 u32 kcd_pasid_alloc(void);
 void kcd_pasid_free(u32 pasid);
 
+/* Doorbells */
+size_t kcd_doorbell_process_slice(struct kcd_dev *kcd);
+int kcd_doorbell_init(struct kcd_dev *kcd);
+void kcd_doorbell_fini(struct kcd_dev *kcd);
+int kcd_doorbell_mmap(struct kcd_node *dev, struct kcd_process *process,
+		      struct vm_area_struct *vma);
+void __iomem *kcd_get_kernel_doorbell(struct kcd_dev *kcd,
+					unsigned int *doorbell_off);
+void kcd_release_kernel_doorbell(struct kcd_dev *kcd, u64 __iomem *db_addr);
+void write_kernel_doorbell64(void __iomem *db, u64 value);
+unsigned int kcd_get_doorbell_dw_offset_in_bar(struct kcd_dev *kcd,
+					struct kcd_process_device *pdd,
+					unsigned int doorbell_id);
+phys_addr_t kcd_get_process_doorbells(struct kcd_process_device *pdd);
+int kcd_alloc_process_doorbells(struct kcd_dev *kcd,
+				struct kcd_process_device *pdd);
+void kcd_free_process_doorbells(struct kcd_dev *kcd,
+				struct kcd_process_device *pdd);
+
 /* GTT Sub-Allocator */
 
 int kcd_gtt_sa_allocate(struct kcd_node *node, unsigned int size,
@@ -930,7 +982,8 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    struct file *f,
 			    struct queue_properties *properties,
 			    unsigned int *qid,
-			    const void *restore_mqd);
+			    const void *restore_mqd,
+			    uint32_t *p_doorbell_offset_in_process);
 int pqm_destroy_queue(struct process_queue_manager *pqm, unsigned int qid);
 int pqm_update_queue_properties(struct process_queue_manager *pqm, unsigned int qid,
 			struct queue_properties *p);

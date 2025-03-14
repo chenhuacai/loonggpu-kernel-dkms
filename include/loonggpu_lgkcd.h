@@ -54,6 +54,7 @@ enum kcd_mem_attachment_type {
 	KCD_MEM_ATT_SHARED,	/* Share kgd_mem->bo or another attachment's */
 	KCD_MEM_ATT_USERPTR,	/* SG bo to DMA map pages from a userptr bo */
 	KCD_MEM_ATT_DMABUF,	/* DMAbuf to DMA map TTM BOs */
+	KCD_MEM_ATT_SG		/* Tag to DMA map SG BOs */
 };
 
 struct kcd_mem_attachment {

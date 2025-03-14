@@ -89,6 +89,13 @@ static int loonggpu_init_mem_type(lg_ttm_device_t *bdev, uint32_t type,
 		/* "On-card" video ram */
 		lg_init_mem_type_vram(man, &loonggpu_vram_mgr_func, adev->gmc.vram_start);
 		break;
+	case LOONGGPU_PL_DOORBELL:
+		man->func = &ttm_bo_manager_func;
+		man->gpu_offset = adev->doorbell.base;
+		man->flags = TTM_MEMTYPE_FLAG_FIXED | TTM_MEMTYPE_FLAG_MAPPABLE;
+		man->available_caching = TTM_PL_FLAG_UNCACHED;
+		man->default_caching = TTM_PL_FLAG_UNCACHED;
+		break;
 	default:
 		DRM_ERROR("Unsupported memory type %u\n", (unsigned)type);
 		return -EINVAL;
@@ -149,6 +156,10 @@ static void loonggpu_evict_flags(struct ttm_buffer_object *bo,
 	}
 
 	switch (lg_tbo_to_mem(bo)->mem_type) {
+	case LOONGGPU_PL_DOORBELL:
+		placement->num_placement = 0;
+		placement->num_busy_placement = 0;
+		return;
 	case TTM_PL_VRAM:
 		if (!adev->mman.buffer_funcs_enabled) {
 			/* Move to system memory */
@@ -650,6 +661,13 @@ static int loonggpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 		return 0;
 	}
 
+	if (old_mem->mem_type == LOONGGPU_PL_DOORBELL ||
+	    new_mem->mem_type == LOONGGPU_PL_DOORBELL) {
+		/* Nothing to save here */
+		loonggpu_move_null(bo, new_mem);
+		return 0;
+	}
+
 	if (!adev->mman.buffer_funcs_enabled)
 		goto memcpy;
 
@@ -773,6 +791,11 @@ static int loonggpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 		mem->bus.is_iomem = true;
 		lg_mem_bus_caching(mem);
 		break;
+	case LOONGGPU_PL_DOORBELL:
+		mem->bus.offset = mem->start << PAGE_SHIFT;
+		mem->bus.offset += adev->doorbell.base;
+		mem->bus.is_iomem = true;
+		break;
 	default:
 		return -EINVAL;
 	}
@@ -789,6 +812,10 @@ static unsigned long loonggpu_ttm_io_mem_pfn(struct ttm_buffer_object *bo,
 	struct drm_mm_node *mm;
 	unsigned long offset = (page_offset << PAGE_SHIFT);
 	struct loonggpu_device *adev = loonggpu_ttm_adev(bo->bdev);
+
+	if (bo->mem.mem_type == LOONGGPU_PL_DOORBELL)
+		return ((uint64_t)(adev->doorbell.base + 
+			(bo->mem.start << PAGE_SHIFT))) >> PAGE_SHIFT;
 
 	mm = loonggpu_find_mm_node(lg_tbo_to_mem(bo), &offset);
 	return (lg_get_bus_placement_base(lg_tbo_to_mem(bo), adev) >> PAGE_SHIFT) + mm->start +
@@ -1040,6 +1067,9 @@ int loonggpu_ttm_backend_bind(lg_ttm_backend_func_arg,
 		WARN(1, "nothing to bind %lu pages for mreg %p back %p!\n",
 		     (unsigned long)ttm->num_pages, bo_mem, ttm);
 	}
+
+	if (bo_mem->mem_type == LOONGGPU_PL_DOORBELL)
+		return -EINVAL;
 
 	if (!loonggpu_gtt_mgr_has_gart_addr(bo_mem)) {
 		gtt->offset = LOONGGPU_BO_INVALID_OFFSET;
@@ -1527,6 +1557,9 @@ static bool loonggpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 	if (gbo->flags & LOONGGPU_GEM_CREATE_PREEMPTIBLE)
 		return false;
 
+        if (lg_tbo_to_mem(bo)->mem_type == LOONGGPU_PL_DOORBELL)
+                return false;
+
         /* Swapout? */
         if (lg_tbo_to_mem(bo)->mem_type == TTM_PL_SYSTEM)
                 return true;
@@ -1738,6 +1771,9 @@ int loonggpu_ttm_init(struct loonggpu_device *adev)
 	int r;
 	u64 vis_vram_limit;
 
+	/* doorbell bar mapping and doorbell index init*/
+	loonggpu_doorbell_init(adev);
+
         /* initialize global references for vram/gtt */
         r = lg_loonggpu_ttm_global_init(adev);
         if (r)
@@ -1800,6 +1836,25 @@ int loonggpu_ttm_init(struct loonggpu_device *adev)
 	DRM_DEBUG("loonggpu: %uM of VRAM memory ready\n",
 		 (unsigned) (adev->gmc.real_vram_size / (1024 * 1024)));
 
+	if (adev->doorbell.size) {
+		/* Initialize DOORBELL pool with all of DOORBELL divided into pages */
+		r = ttm_bo_init_mm(&adev->mman.bdev, LOONGGPU_PL_DOORBELL,
+					adev->doorbell.size >> PAGE_SHIFT);
+		if (r) {
+			DRM_ERROR("Failed initializing DOORBELL heap.\n");
+			return r;
+		}
+		DRM_INFO("loonggpu: %uM of DOORBELL memory ready\n",
+			(unsigned) (adev->doorbell.size / (1024 * 1024)));
+
+		/* Create a boorbell page for kernel usages */
+		r = loonggpu_doorbell_create_kernel_doorbells(adev);
+		if (r) {
+			DRM_ERROR("Failed to initialize kernel doorbells.\n");
+			return r;
+		}
+	}
+
 	/* Compute GTT size, either bsaed on 3/4th the size of RAM size
 	 * or whatever the user passed on module init */
 	if (loonggpu_gtt_size == -1) {
@@ -1851,6 +1906,9 @@ void loonggpu_ttm_fini(struct loonggpu_device *adev)
 	if (!adev->mman.initialized)
 		return;
 
+	if (adev->doorbell.size)
+		loonggpu_doorbell_fini(adev);
+
 	loonggpu_ttm_debugfs_fini(adev);
 	loonggpu_ttm_fw_reserve_vram_fini(adev);
 	if (adev->mman.aper_base_kaddr)
@@ -1860,6 +1918,8 @@ void loonggpu_ttm_fini(struct loonggpu_device *adev)
 	lg_loonggpu_vram_mgr_fini(adev);
 	lg_loonggpu_gtt_mgr_fini(adev);
 	lg_ttm_bo_clean_mm(adev, TTM_PL_VRAM);
+	if (adev->doorbell.size)
+		lg_ttm_bo_clean_mm(adev, LOONGGPU_PL_DOORBELL);
 	lg_ttm_bo_clean_mm(adev, TTM_PL_TT);
 	lg_loonggpu_ttm_bo_device_fini(adev);
 	mutex_destroy(&adev->mman.gtt_window_lock);

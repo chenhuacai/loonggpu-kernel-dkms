@@ -150,6 +150,13 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 		c++;
 	}
 
+	if (domain & LOONGGPU_GEM_DOMAIN_DOORBELL) {
+		places[c].fpfn = 0;
+		places[c].lpfn = 0;
+		places[c].flags = LOONGGPU_PL_FLAG_DOORBELL | TTM_PL_FLAG_UNCACHED;
+		c++;
+	}
+
 	if (domain & LOONGGPU_GEM_DOMAIN_GTT) {
 		places[c].fpfn = 0;
 		if (flags & LOONGGPU_GEM_CREATE_SHADOW)

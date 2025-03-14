@@ -51,6 +51,7 @@
 #include "loonggpu_bo_list.h"
 #include "loonggpu_hw_sema.h"
 #include "loonggpu_lgkcd.h"
+#include "loonggpu_doorbell.h"
 
 #if defined(LG_DRM_DRM_PROBE_HELPER_H_PRESENT)
 #include <drm/drm_probe_helper.h>
@@ -93,6 +94,8 @@ extern bool no_system_mem_limit;
 #else
 static const bool __maybe_unused no_system_mem_limit;
 #endif
+
+#define LOONGGPU_LG210_DEBUG 0
 
 #define GFX_RING_BUF_DWS	256
 #define XDMA_RING_BUF_DWS	256
@@ -531,6 +534,8 @@ void loonggpu_fence_slab_fini(void);
 	#define LG2XX_ICMD32_SOP_CPIPE_BCQ	0x00000001
 	#define LG2XX_ICMD32_SOP_CPIPE_CQSZ	0x00000002
 	#define LG2XX_ICMD32_SOP_CPIPE_UBCQ	0x00000003
+	#define LG2XX_ICMD32_SOP_CPIPE_BCDB	0x00000004
+	#define LG2XX_ICMD32_SOP_CPIPE_UBCDB	0x00000005
 #define LG2XX_ICMD32_MOP_XDMA		0x00000004
 	#define LG2XX_ICMD32_SOP_XDMA_BDQ	0x00000001
 	#define LG2XX_ICMD32_SOP_XDMA_DQSZ	0x00000002
@@ -1049,6 +1054,8 @@ struct loonggpu_asic_funcs {
 	void (*set_pcie_lanes)(struct loonggpu_device *adev, int lanes);
 	/* check if the asic needs a full reset of if soft reset will work */
 	bool (*need_full_reset)(struct loonggpu_device *adev);
+	/* initialize doorbell layout for specific asic*/
+	void (*init_doorbell_index)(struct loonggpu_device *adev);
 };
 
 /*
@@ -1306,6 +1313,8 @@ struct loonggpu_device {
 	bool inited;
 
 	uint64_t	unique_id;
+	struct loonggpu_doorbell		doorbell;
+	struct loonggpu_doorbell_index doorbell_index;
 };
 
 static inline struct loonggpu_device *drm_to_adev(struct drm_device *ddev)
@@ -1435,6 +1444,7 @@ loonggpu_get_xdma_instance(struct loonggpu_ring *ring)
 #define loonggpu_asic_read_bios_from_rom(adev, b, l) ((adev)->asic_funcs->read_bios_from_rom((adev), (b), (l)))
 #define loonggpu_asic_read_register(adev, se, sh, offset, v) ((adev)->asic_funcs->read_register((adev), (se), (sh), (offset), (v)))
 #define loonggpu_asic_need_full_reset(adev) ((adev)->asic_funcs->need_full_reset((adev)))
+#define loonggpu_asic_init_doorbell_index(adev) (adev)->asic_funcs->init_doorbell_index((adev))
 #define loonggpu_gmc_flush_gpu_tlb(adev, vmid) ((adev)->gmc.gmc_funcs->flush_gpu_tlb((adev), (vmid)))
 #define loonggpu_gmc_flush_gpu_retry(adev, vmid, port) ((adev)->gmc.gmc_funcs->flush_gpu_retry((adev), (vmid), (port)))
 #define loonggpu_gmc_emit_flush_gpu_tlb(r, vmid, addr) ((r)->adev->gmc.gmc_funcs->emit_flush_gpu_tlb((r), (vmid), (addr)))
@@ -1499,6 +1509,7 @@ int loonggpu_device_resize_fb_bar(struct loonggpu_device *adev);
 void loonggpu_device_program_register_sequence(struct loonggpu_device *adev,
 					     const u32 *registers,
 					     const u32 array_size);
+bool loonggpu_device_skip_hw_access(struct loonggpu_device *adev);
 
 /*
  * KMS

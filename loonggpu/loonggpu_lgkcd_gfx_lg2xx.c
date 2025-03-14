@@ -40,6 +40,11 @@ static int kgd_hiq_mqd_load(struct loonggpu_device *adev, void *mqd,
 		       LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
 			     LG2XX_ICMD32_SOP_CPIPE_CQSZ, 0),
 		       m->length, 0);
+	loonggpu_cmd_exec(adev,
+		       LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
+			     LG2XX_ICMD32_SOP_CPIPE_BCDB, 0),
+		       m->doorbell_offset, 0);
+
 
 	WREG32(LOONGGPU_LG2XX_CPIPE_CB_WPTR_OFFSET, 0);
 	WREG32(LOONGGPU_LG2XX_CPIPE_CB_RPTR_OFFSET, 0);
@@ -59,6 +64,10 @@ static int kgd_hiq_mqd_destroy(struct loonggpu_device *adev, void *mqd,
 			     LG2XX_ICMD32_SOP_CPIPE_UBCQ, 0) |
 			       CPIPE_KERNEL,
 		       m->base_addr_lo, m->base_addr_hi);
+	loonggpu_cmd_exec(adev,
+		       LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
+			     LG2XX_ICMD32_SOP_CPIPE_UBCDB, 0),
+		       0, 0);
 
 	WREG32(LOONGGPU_LG2XX_CPIPE_CB_WPTR_OFFSET, 0);
 	WREG32(LOONGGPU_LG2XX_CPIPE_CB_RPTR_OFFSET, 0);

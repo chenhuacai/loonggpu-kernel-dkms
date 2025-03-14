@@ -7,6 +7,9 @@
 #include "loonggpu_dma_resv_helper.h"
 #include "loonggpu_ttm_resource_helper.h"
 
+#define LOONGGPU_PL_DOORBELL	(TTM_PL_PRIV + 0)
+
+#define LOONGGPU_PL_FLAG_DOORBELL		(TTM_PL_FLAG_PRIV << 0)
 #define LOONGGPU_GTT_MAX_TRANSFER_SIZE	512
 #define LOONGGPU_GTT_NUM_TRANSFER_WINDOWS	2
 uint64_t loonggpu_ttm_domain_start(struct loonggpu_device *adev, uint32_t type);

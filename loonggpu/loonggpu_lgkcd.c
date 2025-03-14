@@ -77,6 +77,36 @@ static void loonggpu_lgkcd_reset_work(struct work_struct *work)
 	loonggpu_device_gpu_recover(adev, NULL, false);
 }
 
+/**
+ * loonggpu_doorbell_get_kcd_info - Report doorbell configuration required to
+ *                                setup lgkcd
+ *
+ * @adev: loonggpu_device pointer
+ * @aperture_base: output returning doorbell aperture base physical address
+ * @aperture_size: output returning doorbell aperture size in bytes
+ * @start_offset: output returning # of doorbell bytes reserved for loonggpu.
+ *
+ * loonggpu and lgkcd share the doorbell aperture. loonggpu sets it up,
+ * takes doorbells required for its own rings and reports the setup to lgkcd.
+ * loonggpu reserved doorbells are at the start of the doorbell aperture.
+ */
+static void loonggpu_doorbell_get_kcd_info(struct loonggpu_device *adev,
+					 phys_addr_t *aperture_base,
+					 size_t *aperture_size,
+					 size_t *start_offset)
+{
+	if (adev->doorbell.size > adev->doorbell.num_kernel_doorbells *
+						sizeof(u32)) {
+		*aperture_base = adev->doorbell.base;
+		*aperture_size = adev->doorbell.size;
+		*start_offset = adev->doorbell.num_kernel_doorbells * sizeof(u32);
+	} else {
+		*aperture_base = 0;
+		*aperture_size = 0;
+		*start_offset = 0;
+	}
+}
+
 void loonggpu_lgkcd_device_init(struct loonggpu_device *adev)
 {
 	int i;
@@ -95,6 +125,7 @@ void loonggpu_lgkcd_device_init(struct loonggpu_device *adev)
 					  << LOONGGPU_GPU_PAGE_SHIFT,
 					  LOONGGPU_VA_HOLE_START),
 			.drm_render_minor = adev->ddev->render->index,
+			.sdma_doorbell_idx = adev->doorbell_index.sdma_engine,
 		};
 
 		/* this is going to have a few of the MSBs set that we need to
@@ -112,6 +143,14 @@ void loonggpu_lgkcd_device_init(struct loonggpu_device *adev)
 				* adev->gfx.mec.num_queue_per_pipe;
 		for (i = last_valid_bit; i < KGD_MAX_QUEUES; ++i)
 			clear_bit(i, gpu_resources.cp_queue_bitmap);
+
+		loonggpu_doorbell_get_kcd_info(adev,
+				&gpu_resources.doorbell_physical_address,
+				&gpu_resources.doorbell_aperture_size,
+				&gpu_resources.doorbell_start_offset);
+
+		gpu_resources.non_cp_doorbells_start = 0x00;
+		gpu_resources.non_cp_doorbells_end = 0x1f;
 
 		adev->kcd.init_complete = kgd2kcd_device_init(adev->kcd.dev,
 							&gpu_resources);

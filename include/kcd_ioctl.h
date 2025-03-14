@@ -57,6 +57,7 @@ struct kcd_ioctl_create_queue_args {
 	__u64 ring_base_address;	/* to KCD */
 	__u64 write_pointer_address;	/* from KCD */
 	__u64 read_pointer_address;	/* from KCD */
+	__u64 doorbell_offset;		/* from KFD */
 
 	__u32 ring_size;		/* to KCD */
 	__u32 gpu_id;		/* to KCD */
@@ -260,6 +261,7 @@ struct kcd_ioctl_acquire_vm_args {
 #define KCD_IOC_ALLOC_MEM_FLAGS_VRAM		(1 << 0)
 #define KCD_IOC_ALLOC_MEM_FLAGS_GTT		(1 << 1)
 #define KCD_IOC_ALLOC_MEM_FLAGS_USERPTR		(1 << 2)
+#define KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL	(1 << 3)
 /* Allocation flags: attributes/access options */
 #define KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE	(1 << 31)
 #define KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE	(1 << 30)

@@ -187,7 +187,7 @@ int loonggpu_lgkcd_reserve_mem_limit(struct loonggpu_device *adev,
 		}
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 		system_mem_needed = size;
-	} else {
+	} else if (!(alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		return -ENOMEM;
 	}
@@ -252,10 +252,11 @@ void loonggpu_lgkcd_unreserve_mem_limit(struct loonggpu_device *adev,
 		}
 	} else if (alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_USERPTR) {
 		kcd_mem_limit.system_mem_used -= size;
-	} else {
+	} else if (!(alloc_flag & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
 		pr_err("%s: Invalid BO type %#x\n", __func__, alloc_flag);
 		goto release;
 	}
+
 	WARN_ONCE(adev && adev->kcd.vram_used[0] < 0,
 		  "KCD VRAM memory accounting unbalanced");
 	WARN_ONCE(kcd_mem_limit.ttm_mem_used < 0,
@@ -299,7 +300,7 @@ create_dmamap_sg_bo(struct loonggpu_device *adev,
 		return ret;
 
 	ret = loonggpu_gem_object_create(adev, mem->bo->gem_base.size, 1,
-			LOONGGPU_GEM_DOMAIN_CPU, 0,
+			LOONGGPU_GEM_DOMAIN_CPU, LOONGGPU_GEM_CREATE_PREEMPTIBLE,
 			ttm_bo_type_sg, lg_tbo_to_resv(&mem->bo->tbo), &gem_obj);
 
 	loonggpu_bo_unreserve(mem->bo);
@@ -609,6 +610,38 @@ static uint64_t get_pte_flags(struct loonggpu_device *adev, struct kgd_mem *mem)
 	return loonggpu_gmc_get_pte_flags(adev, mapping_flags);
 }
 
+/**
+ * create_sg_table() - Create an sg_table for a contiguous DMA addr range
+ * @addr: The starting address to point to
+ * @size: Size of memory area in bytes being pointed to
+ *
+ * Allocates an instance of sg_table and initializes it to point to memory
+ * area specified by input parameters. The address used to build is assumed
+ * to be DMA mapped, if needed.
+ *
+ * DOORBELL BOs use only one scatterlist node in their sg_table
+ * because they are physically contiguous.
+ *
+ * Return: Initialized instance of SG Table or NULL
+ */
+static struct sg_table *create_sg_table(uint64_t addr, uint32_t size)
+{
+	struct sg_table *sg = kmalloc(sizeof(*sg), GFP_KERNEL);
+
+	if (!sg)
+		return NULL;
+	if (sg_alloc_table(sg, 1, GFP_KERNEL)) {
+		kfree(sg);
+		return NULL;
+	}
+	sg_dma_address(sg->sgl) = addr;
+	sg->sgl->length = size;
+#ifdef CONFIG_NEED_SG_DMA_LENGTH
+	sg->sgl->dma_length = size;
+#endif
+	return sg;
+}
+
 static int
 kcd_mem_dmamap_userptr(struct kgd_mem *mem,
 		       struct kcd_mem_attachment *attachment)
@@ -662,6 +695,59 @@ free_sg:
 }
 
 static int
+kcd_mem_dmamap_sg_bo(struct kgd_mem *mem,
+		     struct kcd_mem_attachment *attachment)
+{
+	struct ttm_operation_ctx ctx = {.interruptible = true};
+	struct loonggpu_bo *bo = attachment->bo_va->base.bo;
+	struct loonggpu_device *adev = attachment->adev;
+	struct ttm_tt *ttm = bo->tbo.ttm;
+	enum dma_data_direction dir;
+	dma_addr_t dma_addr;
+	int ret;
+
+	/* Expect SG Table of dmapmap BO to be NULL */
+	if (unlikely(ttm->sg)) {
+		pr_err("SG Table of BO for peer device is UNEXPECTEDLY NON-NULL");
+		return -EINVAL;
+	}
+
+	dir = mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
+			DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
+	dma_addr = mem->bo->tbo.sg->sgl->dma_address;
+	pr_debug("BO size: %d\n", mem->bo->tbo.sg->sgl->length);
+	pr_debug("BO address before DMA mapping: %llx\n", dma_addr);
+	dma_addr = dma_map_resource(adev->dev, dma_addr,
+			mem->bo->tbo.sg->sgl->length, dir, DMA_ATTR_SKIP_CPU_SYNC);
+	ret = dma_mapping_error(adev->dev, dma_addr);
+	if (unlikely(ret))
+		return ret;
+	pr_debug("BO address after DMA mapping: %llx\n", dma_addr);
+
+	ttm->sg = create_sg_table(dma_addr, mem->bo->tbo.sg->sgl->length);
+	if (unlikely(!ttm->sg)) {
+		ret = -ENOMEM;
+		goto unmap_sg;
+	}
+
+	loonggpu_bo_placement_from_domain(bo, LOONGGPU_GEM_DOMAIN_GTT);
+	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+	if (unlikely(ret))
+		goto free_sg;
+
+	return ret;
+
+free_sg:
+	sg_free_table(ttm->sg);
+	kfree(ttm->sg);
+	ttm->sg = NULL;
+unmap_sg:
+	dma_unmap_resource(adev->dev, dma_addr, mem->bo->tbo.sg->sgl->length,
+			   dir, DMA_ATTR_SKIP_CPU_SYNC);
+	return ret;
+}
+
+static int
 kcd_mem_dmamap_dmabuf(struct kcd_mem_attachment *attachment)
 {
 	struct ttm_operation_ctx ctx = {.interruptible = true};
@@ -688,6 +774,8 @@ kcd_mem_dmamap_attachment(struct kgd_mem *mem,
 		return kcd_mem_dmamap_userptr(mem, attachment);
 	case KCD_MEM_ATT_DMABUF:
 		return kcd_mem_dmamap_dmabuf(attachment);
+	case KCD_MEM_ATT_SG:
+		return kcd_mem_dmamap_sg_bo(mem, attachment);
 	default:
 		WARN_ON_ONCE(1);
 	}
@@ -839,6 +927,17 @@ static int kcd_mem_attach(struct loonggpu_device *adev, struct kgd_mem *mem,
 	} else if (loonggpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
 		/* Create an SG BO to DMA-map userptrs on other GPUs */
 		attachment[i]->type = KCD_MEM_ATT_USERPTR;
+	} else if (loonggpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
+		/* Create an SG BO to DMA-map userptrs on other GPUs */
+		attachment[i]->type = KCD_MEM_ATT_USERPTR;
+		ret = create_dmamap_sg_bo(adev, mem, &bo[i]);
+		if (ret)
+			goto unwind;
+	/* Handle DOORBELL BOs of peer devices and MMIO BOs of local and peer devices */
+	} else if (mem->bo->tbo.type == ttm_bo_type_sg) {
+		WARN_ONCE(!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL),
+				"Handing invalid SG BO in ATTACH request");
+		attachment[i]->type = KCD_MEM_ATT_SG;
 		ret = create_dmamap_sg_bo(adev, mem, &bo[i]);
 		if (ret)
 			goto unwind;
@@ -1595,12 +1694,63 @@ size_t loonggpu_lgkcd_get_available_memory(struct loonggpu_device *adev)
 	return available;
 }
 
+/**
+ * loonggpu_lgkcd_gpuvm_pin_bo() - Pins a BO using following criteria
+ * @bo: Handle of buffer object being pinned
+ * @domain: Domain into which BO should be pinned
+ *
+ *   - USERPTR BOs are UNPINNABLE and will return error
+ *   - All other BO types (GTT, VRAM and DOORBELL) will have their
+ *     PIN count incremented. It is valid to PIN a BO multiple times
+ *
+ * Return: ZERO if successful in pinning, Non-Zero in case of error.
+ */
+static int loonggpu_lgkcd_gpuvm_pin_bo(struct loonggpu_bo *bo, u32 domain)
+{
+	int ret = 0;
+
+	ret = loonggpu_bo_reserve(bo, false);
+	if (unlikely(ret))
+		return ret;
+
+	ret = loonggpu_bo_pin_restricted(bo, domain, 0, 0);
+	if (ret)
+		pr_err("Error in Pinning BO to domain: %d\n", domain);
+
+	ttm_bo_wait(&bo->tbo, false, false);
+	loonggpu_bo_unreserve(bo);
+
+	return ret;
+}
+
+/**
+ * loonggpu_lgkcd_gpuvm_unpin_bo() - Unpins BO using following criteria
+ * @bo: Handle of buffer object being unpinned
+ *
+ *   - Is a illegal request for USERPTR BOs and is ignored
+ *   - All other BO types (GTT, VRAM, MMIO and DOORBELL) will have their
+ *     PIN count decremented. Calls to UNPIN must balance calls to PIN
+ */
+static void loonggpu_lgkcd_gpuvm_unpin_bo(struct loonggpu_bo *bo)
+{
+	int ret = 0;
+
+	ret = loonggpu_bo_reserve(bo, false);
+	if (unlikely(ret))
+		return;
+
+	loonggpu_bo_unpin(bo);
+	loonggpu_bo_unreserve(bo);
+}
+
 int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		struct loonggpu_device *adev, uint64_t va, uint64_t size,
 		void *drm_priv, struct kgd_mem **mem,
 		uint64_t *offset, uint32_t flags)
 {
 	struct loonggpu_vm *avm = drm_priv_to_vm(drm_priv);
+	enum ttm_bo_type bo_type = ttm_bo_type_device;
+	struct sg_table *sg = NULL;
 	uint64_t user_addr = 0;
 	struct loonggpu_bo *bo;
 	struct loonggpu_bo_param bp;
@@ -1635,7 +1785,14 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 			if (!offset || !*offset)
 				return -EINVAL;
 			user_addr = *offset;
-		} else {
+		} else if (flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL) {
+			bo_type = ttm_bo_type_sg;
+			if (size > UINT_MAX)
+				return -EINVAL;
+			sg = create_sg_table(*offset, size);
+			if (!sg)
+				return -ENOMEM;
+		}else {
 			return -EINVAL;
 		}
 	}
@@ -1669,7 +1826,7 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 	bp.byte_align = 1;
 	bp.domain = alloc_domain;
 	bp.flags = alloc_flags;
-	bp.type = ttm_bo_type_device;
+	bp.type = bo_type;
 	bp.resv = NULL;
 	ret = loonggpu_bo_create(adev, &bp, &bo);
 	if (ret) {
@@ -1678,6 +1835,10 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		goto err_bo_create;
 	}
 
+	if (bo_type == ttm_bo_type_sg) {
+		bo->tbo.sg = sg;
+		bo->tbo.ttm->sg = sg;
+	}
 	bo->kcd_bo = *mem;
 	(*mem)->bo = bo;
 	if (user_addr)
@@ -1695,6 +1856,14 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		ret = init_user_pages(*mem, user_addr);
 		if (ret)
 			goto allocate_init_user_pages_failed;
+	} else  if (flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL) {
+		ret = loonggpu_lgkcd_gpuvm_pin_bo(bo, LOONGGPU_GEM_DOMAIN_GTT);
+		if (ret) {
+			pr_err("Pinning MMIO/DOORBELL BO during ALLOC FAILED\n");
+			goto err_pin_bo;
+		}
+		bo->allowed_domains = LOONGGPU_GEM_DOMAIN_GTT;
+		bo->preferred_domains = LOONGGPU_GEM_DOMAIN_GTT;
 	}
 
 	if (offset)
@@ -1702,6 +1871,7 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 
 	return 0;
 
+err_pin_bo:
 allocate_init_user_pages_failed:
 	remove_kgd_mem_from_kcd_bo_list(*mem, avm->process_info);
 	lg_drm_gem_object_put(&bo->gem_base);
@@ -1730,6 +1900,12 @@ int loonggpu_lgkcd_gpuvm_free_memory_of_gpu(
 	bool is_imported = false;
 
 	mutex_lock(&mem->lock);
+
+	/* Unpin MMIO/DOORBELL BO's that were pinned during allocation */
+	if (mem->alloc_flags &
+	    (KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
+		loonggpu_lgkcd_gpuvm_unpin_bo(mem->bo);
+	}
 
 	mapped_to_gpu_memory = mem->mapped_to_gpu_memory;
 	is_imported = mem->is_imported;
@@ -1785,6 +1961,14 @@ int loonggpu_lgkcd_gpuvm_free_memory_of_gpu(
 
 	/* Free the sync object */
 	loonggpu_sync_free(&mem->sync);
+
+	/* If the SG is not NULL, it's one we created for a doorbell or mmio
+	 * remap BO. We need to free it.
+	 */
+	if (mem->bo->tbo.sg) {
+		sg_free_table(mem->bo->tbo.sg);
+		kfree(mem->bo->tbo.sg);
+	}
 
 	/* Update the size of the BO being freed if it was allocated from
 	 * VRAM and is not imported. For APP APU VRAM allocations are done

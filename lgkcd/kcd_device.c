@@ -69,6 +69,7 @@ static void kcd_device_info_init(struct kcd_dev *kcd,
 	kcd->device_info.max_no_of_hqd = 24;
 	kcd->device_info.mqd_size_aligned = MQD_SIZE_ALIGNED;
 	kcd->device_info.gfx_target_version = gfx_target_version;
+	kcd->device_info.doorbell_size = 8;
 
 	kcd->device_info.ih_ring_entry_size = 4 * sizeof(uint32_t);
 
@@ -110,7 +111,9 @@ struct kcd_dev *kgd2kcd_probe(struct loonggpu_device *adev)
 	kcd->init_complete = false;
 	kcd->kcd2kgd = f2g;
 	atomic_set(&kcd->compute_profile, 0);
+	mutex_init(&kcd->doorbell_mutex);
 
+	ida_init(&kcd->doorbell_ida);
 	return kcd;
 }
 
@@ -243,6 +246,12 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 		goto kcd_gtt_sa_init_error;
 	}
 
+	if (kcd_doorbell_init(kcd)) {
+		dev_err(kcd_device,
+			"Error initializing doorbell aperture\n");
+		goto kcd_doorbell_error;
+	}
+
 	kcd->noretry = kcd->adev->gmc.noretry;
 
 	dev_info(kcd_device, "Total number of KCD nodes to be created: %d\n",
@@ -289,6 +298,8 @@ bool kgd2kcd_device_init(struct kcd_dev *kcd,
 node_init_error:
 node_alloc_error:
 	kcd_cleanup_nodes(kcd, i);
+	kcd_doorbell_fini(kcd);
+kcd_doorbell_error:
 	kcd_gtt_sa_fini(kcd);
 kcd_gtt_sa_init_error:
 	loonggpu_lgkcd_free_gtt_mem(kcd->adev, kcd->gtt_mem);
@@ -306,6 +317,8 @@ void kgd2kcd_device_exit(struct kcd_dev *kcd)
 		/* Cleanup KCD nodes */
 		kcd_cleanup_nodes(kcd, kcd->num_nodes);
 		/* Cleanup common/shared resources */
+		kcd_doorbell_fini(kcd);
+		ida_destroy(&kcd->doorbell_ida);
 		kcd_gtt_sa_fini(kcd);
 		loonggpu_lgkcd_free_gtt_mem(kcd->adev, kcd->gtt_mem);
 	}

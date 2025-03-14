@@ -9,6 +9,7 @@
 #include "loonggpu_gfx.h"
 #include "loonggpu_xdma.h"
 #include "loonggpu_dc_reg.h"
+#include "loonggpu_doorbell.h"
 
 static u32 loonggpu_get_clk(struct loonggpu_device *adev)
 {
@@ -100,6 +101,11 @@ static bool loonggpu_need_full_reset(struct loonggpu_device *adev)
 	}
 }
 
+static void loonggpu_init_doorbell_index(struct loonggpu_device *adev)
+{
+	adev->doorbell_index.max_assignment = LOONGGPU_DOORBELL_MAX_ASSIGNMENT;
+}
+
 static const struct loonggpu_asic_funcs loonggpu_asic_funcs = {
 	.read_bios_from_rom = &loonggpu_read_bios_from_rom,
 	.read_register = &loonggpu_read_register,
@@ -107,6 +113,7 @@ static const struct loonggpu_asic_funcs loonggpu_asic_funcs = {
 	.set_vga_state = &loonggpu_vga_set_state,
 	.get_clk = &loonggpu_get_clk,
 	.need_full_reset = &loonggpu_need_full_reset,
+	.init_doorbell_index = &loonggpu_init_doorbell_index,
 };
 
 static int loonggpu_common_early_init(void *handle)

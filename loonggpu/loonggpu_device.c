@@ -488,6 +488,14 @@ bool loonggpu_device_need_post(struct loonggpu_device *adev)
 	return true;
 }
 
+/* Check if hw access should be skipped because of hotplug or device error */
+bool loonggpu_device_skip_hw_access(struct loonggpu_device *adev)
+{
+	WARN_ON(!adev->doorbell.is_enabled);
+
+	return adev->doorbell.is_enabled;
+}
+
 /* if we get transitioned to only one device, take VGA back */
 /**
  * loonggpu_device_vga_set_decode - enable/disable vga decode

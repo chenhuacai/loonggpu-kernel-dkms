@@ -119,6 +119,27 @@ struct kgd2kcd_shared_resources {
 	/* Bit n == 1 means Queue n is available for KCD */
 	DECLARE_BITMAP(cp_queue_bitmap, KGD_MAX_QUEUES);
 
+	/* SDMA doorbell assignments (SOC15 and later chips only). Only
+	 * specific doorbells are routed to each SDMA engine. Others
+	 * are routed to IH and VCN. They are not usable by the CP.
+	 */
+	uint32_t *sdma_doorbell_idx;
+
+	/* From SOC15 onward, the doorbell index range not usable for CP
+	 * queues.
+	 */
+	uint32_t non_cp_doorbells_start;
+	uint32_t non_cp_doorbells_end;
+
+	/* Base address of doorbell aperture. */
+	phys_addr_t doorbell_physical_address;
+
+	/* Size in bytes of doorbell aperture. */
+	size_t doorbell_aperture_size;
+
+	/* Number of bytes at start of aperture reserved for KGD. */
+	size_t doorbell_start_offset;
+
 	/* GPUVM address space size in bytes */
 	uint64_t gpuvm_size;
 

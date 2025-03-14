@@ -120,6 +120,7 @@ static int init_user_queue(struct process_queue_manager *pqm,
 	int retval;
 
 	/* Doorbell initialized in user space*/
+	q_properties->doorbell_ptr = NULL;
 	q_properties->exception_status = 0;
 
 	/* let DQM handle it*/
@@ -142,7 +143,8 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 			    struct file *f,
 			    struct queue_properties *properties,
 			    unsigned int *qid,
-			    const void *restore_mqd)
+			    const void *restore_mqd,
+			    uint32_t *p_doorbell_offset_in_process)
 {
 	int retval;
 	struct kcd_process_device *pdd;
@@ -236,6 +238,21 @@ int pqm_create_queue(struct process_queue_manager *pqm,
 		pr_err("Pasid 0x%x DQM create queue type %d failed. ret %d\n",
 			pqm->process->pasid, type, retval);
 		goto err_create_queue;
+	}
+
+	if (q && p_doorbell_offset_in_process) {
+		/* Return the doorbell offset within the doorbell page
+		 * to the caller so it can be passed up to user mode
+		 * (in bytes).
+		 * relative doorbell index = Absolute doorbell index -
+		 * absolute index of first doorbell in the page.
+		 */
+		uint32_t first_db_index = loonggpu_doorbell_index_on_bar(pdd->dev->adev,
+								       pdd->qpd.proc_doorbells,
+								       0);
+
+		*p_doorbell_offset_in_process = (q->properties.doorbell_off
+						- first_db_index) * sizeof(uint64_t);
 	}
 
 	pr_debug("PQM After DQM create queue\n");

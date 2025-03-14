@@ -95,6 +95,8 @@ static inline unsigned loonggpu_mem_type_to_domain(u32 mem_type)
 		return LOONGGPU_GEM_DOMAIN_GTT;
 	case TTM_PL_SYSTEM:
 		return LOONGGPU_GEM_DOMAIN_CPU;
+	case LOONGGPU_PL_DOORBELL:
+		return LOONGGPU_GEM_DOMAIN_DOORBELL;
 	default:
 		break;
 	}

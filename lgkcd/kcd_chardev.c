@@ -267,6 +267,7 @@ static int kcd_ioctl_create_queue(struct file *filep, struct kcd_process *p,
 	int err = 0;
 	unsigned int queue_id;
 	struct kcd_process_device *pdd;
+	uint32_t doorbell_offset_in_process = 0;
 	struct queue_properties q_properties;
 
 	memset(&q_properties, 0, sizeof(struct queue_properties));
@@ -295,16 +296,29 @@ static int kcd_ioctl_create_queue(struct file *filep, struct kcd_process *p,
 		goto err_bind_process;
 	}
 
+	if (!pdd->qpd.proc_doorbells) {
+		err = kcd_alloc_process_doorbells(dev->kcd, pdd);
+		if (err) {
+			pr_debug("failed to allocate process doorbells\n");
+			goto err_bind_process;
+		}
+	}
+
 	pr_debug("Creating queue for PASID 0x%x on gpu 0x%x\n",
 			p->pasid,
 			dev->id);
 
 	err = pqm_create_queue(&p->pqm, dev, filep, &q_properties, &queue_id,
-			NULL);
+			NULL, &doorbell_offset_in_process);
 	if (err != 0)
 		goto err_create_queue;
 
 	args->queue_id = queue_id;
+
+	/* Return gpu_id as doorbell offset for mmap usage */
+	args->doorbell_offset = KCD_MMAP_TYPE_DOORBELL;
+	args->doorbell_offset |= KCD_MMAP_GPU_ID(args->gpu_id);
+	args->doorbell_offset |= doorbell_offset_in_process;
 
 	mutex_unlock(&p->mutex);
 
@@ -764,6 +778,18 @@ static int kcd_ioctl_alloc_memory_of_gpu(struct file *filep,
 		goto err_unlock;
 	}
 
+	if (flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL) {
+		if (args->size != kcd_doorbell_process_slice(dev->kcd)) {
+			err = -EINVAL;
+			goto err_unlock;
+		}
+		offset = kcd_get_process_doorbells(pdd);
+		if (!offset) {
+			err = -ENOMEM;
+			goto err_unlock;
+		}
+	}
+
 	err = loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		dev->adev, args->va_addr, args->size,
 		pdd->drm_priv, (struct kgd_mem **) &mem, &offset,
@@ -774,7 +800,8 @@ static int kcd_ioctl_alloc_memory_of_gpu(struct file *filep,
 
 	mem_type = flags & (KCD_IOC_ALLOC_MEM_FLAGS_VRAM |
 			    KCD_IOC_ALLOC_MEM_FLAGS_GTT |
-			    KCD_IOC_ALLOC_MEM_FLAGS_USERPTR);
+			    KCD_IOC_ALLOC_MEM_FLAGS_USERPTR |
+			    KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL);
 	idr_handle = kcd_process_device_create_obj_handle(pdd, mem,
 			args->va_addr, args->size, cpuva, mem_type, -1);
 	if (idr_handle < 0) {
@@ -1516,7 +1543,10 @@ static int kcd_mmap(struct file *filp, struct vm_area_struct *vma)
 		dev = kcd_device_by_id(gpu_id);
 
 	switch (mmap_offset & KCD_MMAP_TYPE_MASK) {
-
+	case KCD_MMAP_TYPE_DOORBELL:
+		if (!dev)
+			return -ENODEV;
+		return kcd_doorbell_mmap(dev, process, vma);
 	case KCD_MMAP_TYPE_EVENTS:
 		return kcd_event_mmap(process, vma);
 	}

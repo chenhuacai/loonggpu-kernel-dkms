@@ -36,6 +36,7 @@ struct lg2xx_mqd {
 	uint32_t pasid;
 	uint32_t queue_id;
 	uint32_t queue_type;
+	uint32_t doorbell_offset;
 };
 
 #endif /* KCD_MQD_MANAGER_LG2XX_H_ */

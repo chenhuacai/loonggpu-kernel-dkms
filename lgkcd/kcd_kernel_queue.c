@@ -78,6 +78,13 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 	if (!kq->mqd_mgr)
 		return false;
 
+	prop.doorbell_ptr = kcd_get_kernel_doorbell(dev->kcd, &prop.doorbell_off);
+
+	if (!prop.doorbell_ptr) {
+		pr_err("Failed to initialize doorbell");
+		goto err_get_kernel_doorbell;
+	}
+
 	retval = kcd_gtt_sa_allocate(dev, queue_size, &kq->pq);
 	if (retval != 0) {
 		pr_err("Failed to init pq queues size %d\n", queue_size);
@@ -130,6 +137,8 @@ err_allocate_mqd:
 err_init_queue:
 	kcd_gtt_sa_free(dev, kq->pq);
 err_pq_allocate_vidmem:
+	kcd_release_kernel_doorbell(dev->kcd, prop.doorbell_ptr);
+err_get_kernel_doorbell:
 	return false;
 
 }
@@ -149,6 +158,8 @@ static void kq_uninitialize(struct kernel_queue *kq, bool hanging)
 				kq->queue->mqd_mem_obj);
 
 	kcd_gtt_sa_free(kq->dev, kq->pq);
+	kcd_release_kernel_doorbell(kq->dev->kcd,
+					kq->queue->properties.doorbell_ptr);
 	uninit_queue(kq->queue);
 }
 
@@ -225,6 +236,8 @@ void kq_submit_packet(struct kernel_queue *kq)
 	pr_info("pkg_end\n");
 #endif
 	kcd_kq_set_wptr(kq, kq->pending_wptr);
+	write_kernel_doorbell64(kq->queue->properties.doorbell_ptr,
+				kq->pending_wptr);
 }
 
 void kq_rollback_packet(struct kernel_queue *kq)

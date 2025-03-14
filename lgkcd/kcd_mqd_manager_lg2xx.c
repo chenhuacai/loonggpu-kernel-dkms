@@ -89,6 +89,7 @@ static void update_mqd(struct mqd_manager *mm, void *mqd,
 	q->is_active = QUEUE_IS_ACTIVE(*q);
 	m->queue_id = q->queue_id;
 	m->queue_type = q->type | (q->is_active ? 0x10 : 0x00);
+	m->doorbell_offset = q->doorbell_off;
 }
 
 static void restore_mqd(struct mqd_manager *mm, void **mqd,
@@ -165,6 +166,15 @@ static int debugfs_show_mqd_sdma(struct seq_file *m, void *data)
 
 #endif
 
+static uint32_t read_doorbell_id(void *mqd)
+{
+	struct lg2xx_mqd *m;
+
+	m = get_mqd(mqd);
+
+	return m->doorbell_offset;
+}
+
 struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 		struct kcd_node *dev)
 {
@@ -207,6 +217,7 @@ struct mqd_manager *mqd_manager_init_lg2xx(enum KCD_MQD_TYPE type,
 #if defined(CONFIG_DEBUG_FS)
 		mqd->debugfs_show_mqd = debugfs_show_mqd;
 #endif
+		mqd->read_doorbell_id = read_doorbell_id;
 		pr_debug("%s@%i\n", __func__, __LINE__);
 		break;
 	case KCD_MQD_TYPE_SDMA:

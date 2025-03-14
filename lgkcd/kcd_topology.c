@@ -1806,6 +1806,11 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 	case CHIP_LG200:
 		dev->node_props.capability |= 0;
 		break;
+	case CHIP_LG210:
+		dev->node_props.capability |= ((VDD_CAP_DOORBELL_TYPE_1_0 <<
+			VDD_CAP_DOORBELL_TYPE_TOTALBITS_SHIFT) &
+			VDD_CAP_DOORBELL_TYPE_TOTALBITS_MASK);
+		pr_info("Adding doorbell packet type capability\n");
 	default:
 		break;
 	}
