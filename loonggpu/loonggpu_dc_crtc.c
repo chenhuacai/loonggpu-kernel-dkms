@@ -312,6 +312,7 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
 	u32 crtc_id;
+	int i;
 
 	if (IS_ERR_OR_NULL(dc_crtc))
 		return false;
@@ -356,6 +357,17 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].hsync, hsync_val);
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);
 	}
+
+	for (i = 0; i < DC_DVO_MAXLINK; i++) {
+		crtc_cfg = dc_readl(adev, gdc_reg->crtc_reg[i].cfg);
+		crtc_cfg &= CRTC_CFG_MASK;
+		if (crtc_cfg & CRTC_CFG_ENABLE) {
+			lg_loongson_screen_state(true);
+			break;
+		}
+	}
+	if (i == DC_DVO_MAXLINK)
+		lg_loongson_screen_state(false);
 
 	ls_bl = adev->mode_info.backlights[crtc_id];
 	if (ls_bl && ls_bl->power)

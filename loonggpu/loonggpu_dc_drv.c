@@ -1093,7 +1093,6 @@ static void loonggpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 	unsigned long flags;
 	bool wait_for_vblank = true;
 	int crtc_disable_count = 0;
-	bool has_active_crtc = false;
 	struct loonggpu_dc_crtc *dc_crtc;
 
 	/*
@@ -1180,14 +1179,11 @@ static void loonggpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 			dc->hw_ops->crtc_enable(dc_crtc, false);
 			dc_interface_enable(dc_crtc, false);
 		} else {
-			has_active_crtc = true;
 			dc->hw_ops->crtc_enable(dc_crtc, true);
 			dc_interface_enable(dc_crtc, true);
 		}
 		loonggpu_dc_commit_planes(state, dev, crtc, &wait_for_vblank);
 	}
-
-	lg_loongson_screen_state(has_active_crtc);
 
 	/*
 	 * send vblank event on all events not handled in flip and
