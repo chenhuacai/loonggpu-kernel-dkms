@@ -45,6 +45,7 @@ void loonggpu_res_first(struct ttm_resource *res,
 		cur->node = block;
 		break;
 	case TTM_PL_TT:
+	case LOONGGPU_PL_DOORBELL:
 		node = to_ttm_range_mgr_node(res)->mm_nodes;
 		while (start >= node->size << PAGE_SHIFT)
 			start -= node++->size << PAGE_SHIFT;
@@ -99,6 +100,7 @@ void loonggpu_res_next(struct loonggpu_res_cursor *cur, u64 size)
 		cur->size = min(loonggpu_vram_mgr_block_size(block), cur->remaining);
 		break;
 	case TTM_PL_TT:
+	case LOONGGPU_PL_DOORBELL:
 		node = cur->node;
 
 		cur->node = ++node;

@@ -815,10 +815,17 @@ static unsigned long loonggpu_ttm_io_mem_pfn(struct ttm_buffer_object *bo,
 	unsigned long offset = (page_offset << PAGE_SHIFT);
 	struct loonggpu_device *adev = loonggpu_ttm_adev(bo->bdev);
 
+	#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+	if (bo->resource->mem_type == LOONGGPU_PL_DOORBELL) {
+		struct loonggpu_res_cursor cursor;
+		loonggpu_res_first(bo->resource, 0, 0, &cursor);
+		return ((uint64_t)(adev->doorbell.base + cursor.start)) >> PAGE_SHIFT;
+	}
+	#else
 	if (bo->mem.mem_type == LOONGGPU_PL_DOORBELL)
 		return ((uint64_t)(adev->doorbell.base + 
 			(bo->mem.start << PAGE_SHIFT))) >> PAGE_SHIFT;
-
+	#endif
 	mm = loonggpu_find_mm_node(lg_tbo_to_mem(bo), &offset);
 	return (lg_get_bus_placement_base(lg_tbo_to_mem(bo), adev) >> PAGE_SHIFT) + mm->start +
 		(offset >> PAGE_SHIFT);
