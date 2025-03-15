@@ -153,7 +153,12 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 	if (domain & LOONGGPU_GEM_DOMAIN_DOORBELL) {
 		places[c].fpfn = 0;
 		places[c].lpfn = 0;
+#if defined(TTM_PL_FLAG_PRIV)
 		places[c].flags = LOONGGPU_PL_FLAG_DOORBELL | TTM_PL_FLAG_UNCACHED;
+#else
+		places[c].flags = 0;
+		places[c].mem_type = LOONGGPU_PL_DOORBELL;
+#endif
 		c++;
 	}
 
