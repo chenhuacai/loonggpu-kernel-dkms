@@ -160,7 +160,7 @@ static void loonggpu_evict_flags(struct ttm_buffer_object *bo,
 	switch (lg_tbo_to_mem(bo)->mem_type) {
 	case LOONGGPU_PL_DOORBELL:
 		placement->num_placement = 0;
-		placement->num_busy_placement = 0;
+		lg_ttm_placement_set_num_busy(placement, 0);
 		return;
 	case TTM_PL_VRAM:
 		if (!adev->mman.buffer_funcs_enabled) {
