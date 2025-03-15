@@ -586,10 +586,10 @@ void loonggpu_fence_slab_fini(void);
 #define LG2XX_SCMD32_OP_WREG				0x81
 #define LG2XX_SCMD32_OP_POLL				0x83
 #define LG2XX_SCMD32_OP_VM_BIND				0x84
-#define LG2XX_SCMD32_OP_MAP_PROCESS			0x90 /* map process */
-#define LG2XX_SCMD32_OP_MAP_QUEUE			0x92 /* map user queue, pass mqd (memory queue descriptor) to firmware */
-#define LG2XX_SCMD32_OP_UNMAP_QUEUE			0x93 /* unmap specified (by queue id) user queue */
-#define LG2XX_SCMD32_OP_DOORBELL			0x94 /* press doorbell for specified (by queue id) user queue */
+#define LG2XX_SCMD32_OP_MAP_PROCESS			0xe0 /* map process */
+#define LG2XX_SCMD32_OP_MAP_QUEUE			0xe2 /* map user queue, pass mqd (memory queue descriptor) to firmware */
+#define LG2XX_SCMD32_OP_UNMAP_QUEUE			0xe3 /* unmap specified (by queue id) user queue */
+#define LG2XX_SCMD32_OP_DOORBELL			0xe4 /* press doorbell for specified (by queue id) user queue */
 
 /* INT CFG */
 #define LG2XX_INT_CLEAR	0x80000000
