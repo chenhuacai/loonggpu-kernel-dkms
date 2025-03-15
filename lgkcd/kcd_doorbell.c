@@ -98,8 +98,11 @@ int kcd_doorbell_mmap(struct kcd_node *dev, struct kcd_process *process,
 	address = kcd_get_process_doorbells(pdd);
 	if (!address)
 		return -ENOMEM;
-
+#if defined(LG_VM_FLAGS_SET)
+	vm_flags_set(vma, VM_IO | VM_DONTCOPY | VM_DONTEXPAND | VM_NORESERVE| VM_DONTDUMP | VM_PFNMAP);
+#else
 	vma->vm_flags = VM_IO | VM_DONTCOPY | VM_DONTEXPAND | VM_NORESERVE| VM_DONTDUMP | VM_PFNMAP;
+#endif
 
 	vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
 
