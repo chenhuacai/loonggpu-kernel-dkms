@@ -282,13 +282,13 @@
 	(((uint64_t)(base) & 0xFFFF000000000000UL) + (size) - 1)
 
 #define MAKE_SCRATCH_APP_BASE_VI() \
-	(((uint64_t)(0x1UL) << 32) + 0x100000000L)
+	(((uint64_t)(0x2UL) << 48) + 0x0)
 
 #define MAKE_SCRATCH_APP_LIMIT(base) \
 	(((uint64_t)base & 0xFFFFFFFF00000000UL) | 0xFFFFFFFF)
 
 #define MAKE_LDS_APP_BASE_VI() \
-	(((uint64_t)(0x1UL) << 32) + 0x0)
+	(((uint64_t)(0x1UL) << 48) + 0x0)
 #define MAKE_LDS_APP_LIMIT(base) \
 	(((uint64_t)(base) & 0xFFFFFFFF00000000UL) | 0xFFFFFFFF)
 
