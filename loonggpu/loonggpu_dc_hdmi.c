@@ -177,7 +177,6 @@ void ls2k3000_hdmi_i2c_set(struct loonggpu_dc_crtc *crtc, int intf, bool use_gpi
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, value);
 }
 
-#define PLL_REF_CLK_MHZ		 100
 #define PCLK_PRECISION_INDICATOR 10000
 static struct mpll {
 	uint32_t multiplier;
@@ -297,8 +296,7 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	phy_clk   = ((2 * mpllcfg.multiplier * 27) / mpllcfg.tx_clkdiv / 5 / mpllcfg.tx_rate) * 10;
 	high_phy_clk = 3400;
 
-	tmds_clk_ratio = ((phy_clk < high_phy_clk) ? 0 : 1);
-	tmds_clk_ratio = 0;
+	tmds_clk_ratio = ((phy_clk <= high_phy_clk) ? 0 : 1);
 
 	DRM_INFO( "[2K3000] PhyClk %d Mhz\n", phy_clk);
 	DRM_INFO( "[2K3000] Multiplier %d\n", mpllcfg.multiplier);
@@ -382,7 +380,6 @@ static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
 	int offset;
 
 	pixclock_mhz = pixclock_khz / 1000;
-	req_freq_desi = pixclock_khz % 1000;
 	//try precsion from high to low
 	for (j = 0; j < sizeof(prec_set) / sizeof(uint32_t); j++) {
 		precision_req = prec_set[j];
@@ -393,23 +390,23 @@ static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
 			multiplier_max = (6500 / 27) / 2;  //3200 / (PLL_REF_CLK_MHZ / refc)
 			multiplier_mid = (5500 / 27) / 2;  //(loopc_min + loopc_max) / 2;
 
-			offset = -1; // -1
+			offset = 0;
 			//try each loopc
 			for (multiplier = multiplier_mid; (multiplier <= multiplier_max) && (multiplier >= multiplier_min); multiplier += offset) {
 				if (offset < 0) {
-					offset = -offset; // -(offset
+					offset = -(offset - 1);
 				} else {
 					offset = -(offset + 1);
 				}
-        		tx_rate = (2 * multiplier * 27) / tx_clkdiv / 5 / pixclock_mhz;
-        		if ((tx_rate != 1) && (tx_rate != 2) && (tx_rate != 4) && (tx_rate != 8)) continue;
+
+				tx_rate = (2 * multiplier * 27) / tx_clkdiv / 5 / pixclock_mhz;
+				if ((tx_rate != 1) && (tx_rate != 2) && (tx_rate != 4) && (tx_rate != 8)) continue;
+
 				real_dvo = (2 * multiplier * 27) / tx_clkdiv / 5 / tx_rate;
 				req_dvo  = pixclock_mhz;
 				precision = abs(real_dvo * PCLK_PRECISION_INDICATOR / req_dvo - PCLK_PRECISION_INDICATOR);
-				freq_desi = ((2 * multiplier * 27 * 1000) / tx_clkdiv / 5 / tx_rate) % 1000;
-				precision_desi = abs(freq_desi - req_freq_desi);
 
-				if ((precision < precision_req) && (precision_desi < 200)) {
+				if (precision < precision_req) {
 					mpllcfg.multiplier = multiplier;
 					mpllcfg.tx_clkdiv = tx_clkdiv;
 					mpllcfg.tx_rate   = tx_rate;
