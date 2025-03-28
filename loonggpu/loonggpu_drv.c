@@ -555,7 +555,9 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	dev->pdev = pdev;
 #endif
 
-	pci_set_drvdata(loongson_gpu_pdev, dev);
+	pci_set_drvdata(pdev, dev);
+	if (pdev->device != 0x9a10)
+		pci_set_drvdata(loongson_gpu_pdev, dev);
 
 retry_init:
 	ret = drm_dev_register(dev, pci_gpu_flags);
@@ -588,7 +590,9 @@ static void loongson_vga_pci_unregister(struct pci_dev *pdev)
 	drm_dev_unregister(dev);
 	drm_dev_put(dev);
 	pci_disable_device(pdev);
-	pci_set_drvdata(loongson_gpu_pdev, NULL);
+	pci_set_drvdata(pdev, NULL);
+	if (pdev->device != 0x9a10)
+		pci_set_drvdata(loongson_gpu_pdev, NULL);
 }
 
 static const struct dev_pm_ops loonggpu_pm_ops = {
