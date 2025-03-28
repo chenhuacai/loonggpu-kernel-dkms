@@ -386,6 +386,18 @@ static inline void mmu_set_dma_consistent(struct loonggpu_device *adev)
 	}
 
 	adev->gmc.dma_bits = dma_bits;
+
+	if (adev->family_type != CHIP_LG210) {
+		r = lg_pci_set_dma_mask(adev->loongson_dc, &adev->loongson_dc->dev, DMA_BIT_MASK(dma_bits));
+		if (r)
+			pr_warn("loonggpu dc: No suitable DMA available\n");
+
+		r = lg_pci_set_consistent_dma_mask(adev->loongson_dc, &adev->loongson_dc->dev, DMA_BIT_MASK(dma_bits));
+		if (r) {
+			lg_pci_set_consistent_dma_mask(adev->loongson_dc, &adev->loongson_dc->dev, DMA_BIT_MASK(32));
+			pr_warn("loonggpu dc: No coherent DMA available\n");
+		}
+	}
 }
 
 static inline int mmu_vm_manager_init(struct loonggpu_device *adev)
