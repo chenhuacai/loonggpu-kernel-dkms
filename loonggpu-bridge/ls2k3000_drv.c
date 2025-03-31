@@ -83,12 +83,9 @@ static struct bridge_phy_hpd_funcs ls2k3000_hpd_funcs = {
 static enum drm_mode_status ls2k3000_mode_valid(struct drm_connector *connector,
 					      struct drm_display_mode *mode)
 {
-	if ((mode->hdisplay > 1920 && connector->index == 1) ||
-			mode->hdisplay > 4096 ||
-			mode->hdisplay % 8 ||
-			(mode->vdisplay > 1200 && connector->index == 1) ||
-			mode->vdisplay > 2160 ||
-			mode->vdisplay < 480)
+	if (mode->hdisplay > 4096 ||
+	    mode->vdisplay > 2160 ||
+	    mode->vdisplay < 480)
 		return MODE_BAD;
 
 	if (mode->clock > 340000)
