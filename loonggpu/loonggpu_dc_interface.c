@@ -1,6 +1,7 @@
 #include <linux/delay.h>
 #include "loonggpu.h"
 #include "loonggpu_dc.h"
+#include "loonggpu_dc_resource.h"
 #include "loonggpu_dc_interface.h"
 #include "loonggpu_dc_crtc.h"
 #include "loonggpu_dc_reg.h"
@@ -148,7 +149,7 @@ void dc_interface_i2c_set(struct loonggpu_dc_crtc *crtc, bool use_gpio_i2c)
 		switch (crtc->intf[i].type) {
 		case INTERFACE_HDMI:
 		case INTERFACE_DVO:
-			dc->hw_ops->hdmi_i2c_set(crtc, crtc->intf[i].index, use_gpio_i2c);
+			dc->hw_ops->hdmi_i2c_set(crtc, crtc->resource->base.link, use_gpio_i2c);
 			break;
 		}
 	}

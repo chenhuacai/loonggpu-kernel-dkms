@@ -169,12 +169,12 @@ void ls2k3000_hdmi_i2c_set(struct loonggpu_dc_crtc *crtc, int intf, bool use_gpi
 	u32 value;
 	struct loonggpu_device *adev = crtc->dc->adev;
 
-	value = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+	value = dc_readl(adev, gdc_reg->hdmi_reg_v2[0].ctrl);
 	if (use_gpio_i2c)
 		value &= ~(1 << 8);
 	else
 		value |= (1 << 8);
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, value);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[0].ctrl, value);
 }
 
 #define PCLK_PRECISION_INDICATOR 10000

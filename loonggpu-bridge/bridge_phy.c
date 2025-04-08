@@ -148,20 +148,8 @@ bridge_phy_connector_detect(struct drm_connector *connector, bool force)
 	struct loonggpu_bridge_phy *phy = adev->mode_info.encoders[connector->index]->bridge;
 	struct loonggpu_bridge_phy *internal_bp = phy->res->internal_bp;
 
-	if (connector->polled == 0)
-		status = connector_status_connected;
-	else if (connector->polled == (DRM_CONNECTOR_POLL_CONNECT
-				      | DRM_CONNECTOR_POLL_DISCONNECT)) {
-		if (is_connected(connector))
-			status = connector_status_connected;
-		else
-			status = connector_status_disconnected;
-	} else if (connector->polled == DRM_CONNECTOR_POLL_HPD) {
-		if (phy->hpd_funcs && phy->hpd_funcs->get_connect_status)
-			status = phy->hpd_funcs->get_connect_status(phy);
-		else if (internal_bp->hpd_funcs && internal_bp->hpd_funcs->get_connect_status)
-			status = internal_bp->hpd_funcs->get_connect_status(phy);
-	}
+	if (internal_bp->hpd_funcs && internal_bp->hpd_funcs->get_connect_status)
+		status = internal_bp->hpd_funcs->get_connect_status(phy);
 
 	return status;
 }
@@ -397,6 +385,9 @@ static int bridge_phy_register_irq_num(struct loonggpu_bridge_phy *phy)
 	res = phy->res;
 	phy->irq_num = -1;
 
+	if(!phy->adev->dc->link_info[phy->display_pipe_index].encoder->has_ext_encoder)
+		return 0;
+
 	if (phy->hpd_funcs || phy->hpd_funcs->isr_thread || phy->hpd_funcs->irq_handler)
 		return ret;
 
@@ -444,6 +435,9 @@ static int bridge_phy_register_irq_handle(struct loonggpu_bridge_phy *phy)
 	int ret = -1;
 	irqreturn_t (*irq_handler)(int irq, void *dev);
 	irqreturn_t (*isr_thread)(int irq, void *dev);
+
+	if(!phy->adev->dc->link_info[phy->display_pipe_index].encoder->has_ext_encoder)
+		return 0;
 
 	if (phy->hpd_funcs || phy->hpd_funcs->isr_thread || phy->hpd_funcs->irq_handler)
 		return ret;

@@ -6,27 +6,42 @@
 
 static enum drm_connector_status ls2k2000_get_connect_status(struct loonggpu_bridge_phy *phy)
 {
+	struct drm_connector *connector = phy->connector;
 	struct loonggpu_device *adev = phy->res->adev;
 	struct loonggpu_dc_crtc *crtc = adev->dc->link_info[phy->connector->index].crtc;
 	enum drm_connector_status status = connector_status_disconnected;
 	u32 reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
 
 	crtc->intf[0].connected = false;
-	switch (phy->connector->index) {
-	case 0:
-		if (reg_val & 0x1) {
+	if (connector->polled == 0)
+		status = connector_status_connected;
+	else if (connector->polled == (DRM_CONNECTOR_POLL_CONNECT
+				     | DRM_CONNECTOR_POLL_DISCONNECT)) {
+		if (is_connected(connector))
 			status = connector_status_connected;
-			crtc->intf[0].connected = true;
-		}
-		break;
-	case 1:
-		if (is_connected(phy->connector)) {
-			status = connector_status_connected;
-			crtc->intf[0].connected = true;
-		} else
+		else
 			status = connector_status_disconnected;
-		break;
+	} else if (connector->polled == DRM_CONNECTOR_POLL_HPD) {
+		if (phy->hpd_funcs && phy->hpd_funcs->get_connect_status)
+			status = phy->hpd_funcs->get_connect_status(phy);
+		else {
+			switch (phy->connector->index) {
+			case 0:
+				if (reg_val & 0x1)
+					status = connector_status_connected;
+				break;
+			case 1:
+				if (reg_val & 0x2)
+					status = connector_status_connected;
+				break;
+			}
+		}
 	}
+
+	if (status == connector_status_connected)
+		crtc->intf[0].connected = true;
+	else
+		crtc->intf[0].connected = false;
 
 	return status;
 }
@@ -101,9 +116,24 @@ static const struct bridge_phy_cfg_funcs ls2k2000_cfg_funcs = {
 
 int internal_bridge_ls2k2000_register(struct loonggpu_dc_bridge *dc_bridge)
 {
-        struct loonggpu_bridge_phy *ls2k2000_phy;
+	struct loonggpu_bridge_phy *ls2k2000_phy;
+	int index = dc_bridge->display_pipe_index;
+	struct connector_resource *connector_res =
+			dc_bridge->adev->dc->link_info[index].connector;
 
-        ls2k2000_phy = bridge_phy_alloc(dc_bridge);
+	ls2k2000_phy = kzalloc(sizeof(*ls2k2000_phy), GFP_KERNEL);
+	if (IS_ERR(ls2k2000_phy)) {
+		DRM_ERROR("Failed to alloc loonggpu bridge phy!\n");
+		return -1;
+	}
+
+	ls2k2000_phy->display_pipe_index = index;
+	ls2k2000_phy->bridge.driver_private = ls2k2000_phy;
+	ls2k2000_phy->adev = dc_bridge->adev;
+	ls2k2000_phy->res = dc_bridge;
+	ls2k2000_phy->li2c = dc_bridge->adev->i2c[index];
+	ls2k2000_phy->connector_type = connector_res->type;
+
 	ls2k2000_phy->cfg_funcs = &ls2k2000_cfg_funcs;
 	ls2k2000_phy->hpd_funcs = &ls2k2000_hpd_funcs;
 
@@ -115,11 +145,9 @@ int internal_bridge_ls2k2000_register(struct loonggpu_dc_bridge *dc_bridge)
 
 int bridge_phy_ls2k2000_init(struct loonggpu_dc_bridge *dc_bridge)
 {
-        struct loonggpu_bridge_phy *ls2k2000_phy;
+	struct loonggpu_bridge_phy *ls2k2000_phy;
 
-        ls2k2000_phy = bridge_phy_alloc(dc_bridge);
-	ls2k2000_phy->cfg_funcs = &ls2k2000_cfg_funcs;
-	ls2k2000_phy->hpd_funcs = &ls2k2000_hpd_funcs;
+	ls2k2000_phy = bridge_phy_alloc(dc_bridge);
 
 	return bridge_phy_init(ls2k2000_phy);
 }
