@@ -360,7 +360,7 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);
 	}
 
-	for (i = 0; i < DC_DVO_MAXLINK; i++) {
+	for (i = 0; i < dc_crtc->dc->links; i++) {
 		lconnector = adev->mode_info.connectors[i];
 		connector = &lconnector->base;
 		if (connector->status == connector_status_connected) {
@@ -371,7 +371,7 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 			}
 		}
 	}
-	if (i == DC_DVO_MAXLINK)
+	if (i == dc_crtc->dc->links)
 		lg_loongson_screen_state(false);
 
 	ls_bl = adev->mode_info.backlights[crtc_id];
