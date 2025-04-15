@@ -520,6 +520,10 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	if (ret)
 		return ret;
 
+	/* LG100 GPU uses a "gsgpu" name for the drm driver */
+	if (loongson_gpu_pdev->device == 0x7a25)
+		kms_driver.name = "gsgpu";
+
 	if (loongson_gpu_pdev->device == 0x7a35)
 		pdev->device = 0x7a46;
 
