@@ -296,10 +296,6 @@ int loonggpu_fbdev_init(struct loonggpu_device *adev)
 	if (list_empty(&adev->ddev->mode_config.connector_list))
 		return 0;
 
-	/* select 8 bpp console on low vram cards */
-	if (adev->gmc.real_vram_size <= (32*1024*1024))
-		bpp_sel = 8;
-
 	rfbdev = kzalloc(sizeof(struct loonggpu_fbdev), GFP_KERNEL);
 	if (!rfbdev)
 		return -ENOMEM;
