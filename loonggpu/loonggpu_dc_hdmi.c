@@ -373,10 +373,10 @@ static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
 	unsigned int prec_set[] = {1, 5, 10, 50, 100, 1000};	//in 1/PCLK_PRECISION_INDICATOR
 	unsigned int tx_rate, multiplier, tx_clkdiv;
 	int i, j;
-	unsigned int precision_req, precision, precision_desi;
+	unsigned int precision_req, precision;
 	unsigned int multiplier_min, multiplier_max, multiplier_mid;
 	unsigned long long real_dvo, req_dvo;
-	unsigned int pixclock_mhz, freq_desi, req_freq_desi;
+	unsigned int pixclock_mhz;
 	int offset;
 
 	pixclock_mhz = pixclock_khz / 1000;
