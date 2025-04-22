@@ -10,6 +10,11 @@
 #include "loonggpu_xdma.h"
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_doorbell.h"
+#if defined (LG_ASM_LOONGSON_H_PRESENT)
+#include <asm/loongson.h>
+#else
+#include <loongson-pch.h>
+#endif
 
 static u32 loonggpu_get_clk(struct loonggpu_device *adev)
 {
@@ -117,13 +122,31 @@ static const struct loonggpu_asic_funcs loonggpu_asic_funcs = {
 	.init_doorbell_index = &loonggpu_init_doorbell_index,
 };
 
+static void config_gpu_uart(struct loonggpu_device *adev)
+{
+
+	switch(adev->chip) {
+	case dev_7a2000:
+		*(int *)(TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x444)) |= 0x10; /* 444: bit4 */
+		break;
+	case dev_2k2000:
+		*(int *)(TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x444)) |= 0x8000000; /* 440: bit 59 (same as 444: bit 27)*/
+		break;
+	case dev_2k3000:
+		*(int *)(TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x440)) |= 0x80000000; /* 440: bit 31*/
+		break;
+	default:
+		DRM_DEBUG_DRIVER("No matching chip!\n");
+		break;
+	}
+}
+
 static int loonggpu_common_early_init(void *handle)
 {
 	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
 
-	DRM_DEBUG_DRIVER("%s Not implemented\n", __func__);
-
 	adev->asic_funcs = &loonggpu_asic_funcs;
+	config_gpu_uart(adev);
 
 	return 0;
 }
@@ -163,6 +186,8 @@ static int loonggpu_common_suspend(void *handle)
 static int loonggpu_common_resume(void *handle)
 {
 	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
+
+	config_gpu_uart(adev);
 
 	return loonggpu_common_hw_init(adev);
 }
