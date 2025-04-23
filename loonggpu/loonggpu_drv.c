@@ -497,7 +497,7 @@ static const guid_t prp_guid =
     GUID_INIT(0xdaffd814, 0x6eba, 0x4d8c,
           0x8a, 0x91, 0xbc, 0x9b, 0xbf, 0x4a, 0xa3, 0x01);
 
-void *get_vram_info(struct device *dev, unsigned long *size)
+void *loonggpu_get_vram_info(struct device *dev, unsigned long *size)
 {
 	struct acpi_buffer buf = { ACPI_ALLOCATE_BUFFER };
 	const union acpi_object *desc, *uuid, *dcvram_desc = NULL;
@@ -613,7 +613,7 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 			base = pci_resource_start(loongson_gpu_pdev, 2);
 			size = pci_resource_len(loongson_gpu_pdev, 2);
 		} else {
-			base = (unsigned long)get_vram_info(&pdev->dev, &size);
+			base = (unsigned long)loonggpu_get_vram_info(&pdev->dev, &size);
 		}
 
 		if (base && size) {

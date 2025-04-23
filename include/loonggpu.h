@@ -1515,6 +1515,7 @@ void loonggpu_device_program_register_sequence(struct loonggpu_device *adev,
 					     const u32 *registers,
 					     const u32 array_size);
 bool loonggpu_device_skip_hw_access(struct loonggpu_device *adev);
+void *loonggpu_get_vram_info(struct device *dev, unsigned long *size);
 
 /*
  * KMS

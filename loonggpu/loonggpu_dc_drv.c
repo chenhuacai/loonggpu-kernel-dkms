@@ -33,7 +33,6 @@ static const struct loonggpu_display_funcs dc_display_funcs = {
 	.vblank_get_counter = dc_vblank_get_counter,
 	.page_flip_get_scanoutpos = dc_crtc_get_scanoutpos,
 };
-extern void *get_vram_info(struct device *dev, unsigned long *size);
 
 /* DC register offsets definition */
 /* For 7A2000, 2K2000 */
@@ -1547,7 +1546,7 @@ static int dc_sw_init(void *handle)
 
 		adev->need_swiotlb = lg_drm_need_swiotlb(adev->gmc.dma_bits);
 
-		adev->gmc.aper_base = (unsigned long)get_vram_info(adev->dev, &size);
+		adev->gmc.aper_base = (unsigned long)loonggpu_get_vram_info(adev->dev, &size);
 		if (!adev->gmc.aper_base)
 			goto error;
 		DRM_INFO("VRAM START:%llx!\n", (u64)adev->gmc.aper_base);

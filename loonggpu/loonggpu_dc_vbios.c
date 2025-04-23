@@ -1124,7 +1124,7 @@ bool check_vbios_info(void)
 	bool get_vbios = false;
 	enum desc_type desc_type;
 	resource_size_t vram_base;
-	resource_size_t vram_size;
+	resource_size_t vram_size = 0;
 	struct vbios_desc *start;
 	struct vbios_desc *desc;
 	struct vbios_header *vb_header;
@@ -1136,16 +1136,23 @@ bool check_vbios_info(void)
 	if (!pdev)
 		pdev = pci_get_device(0x0014, 0x7A35, NULL);
 
-	if (!pdev)
-		goto acpi;
+	if (!pdev) {
+		pdev = pci_get_device(0x0014, 0x7A46, NULL);
+		if (!pdev)
+			goto acpi;
 
-	support = pci_enable_device(pdev);
-	if (support != 0) {
-		DRM_ERROR("Enable loonggpu device error!\n");
-		return support;
+		vram_base = (unsigned long)loonggpu_get_vram_info(&pdev->dev, (unsigned long *)(&vram_size));
+		if (vram_base == 0 || vram_size == 0)
+			goto acpi;
+	} else {
+		support = pci_enable_device(pdev);
+		if (support != 0) {
+			DRM_ERROR("Enable loonggpu device error!\n");
+			return support;
+		}
+		vram_base = pci_resource_start(pdev, 2);
+		vram_size = pci_resource_len(pdev, 2);
 	}
-	vram_base = pci_resource_start(pdev, 2);
-	vram_size = pci_resource_len(pdev, 2);
 	vbios_addr = vram_base + vram_size - VBIOS_OFFSET;
 	vaddr = ioremap(vbios_addr, VBIOS_SIZE);
 	if (!vaddr)
