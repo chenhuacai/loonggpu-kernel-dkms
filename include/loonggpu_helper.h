@@ -834,7 +834,7 @@ static inline size_t lg_ttm_bo_dma_acc_size(struct loonggpu_device *adev, unsign
 #endif
 }
 
-static int lg_kick_out_firmware_fb(struct pci_dev *pdev, struct drm_driver *drv)
+static int lg_kick_out_firmware_fb(unsigned long base, unsigned long size, struct drm_driver *drv)
 {
 #if defined(LG_FB_INFO_HAS_APERTURES)
 	struct apertures_struct *ap;
@@ -844,20 +844,18 @@ static int lg_kick_out_firmware_fb(struct pci_dev *pdev, struct drm_driver *drv)
 	if (!ap)
 		return -ENOMEM;
 
-	ap->ranges[0].base = 0;
-	ap->ranges[0].size = ~0;
+	ap->ranges[0].base = base;
+	ap->ranges[0].size = size;
 
 	drm_fb_helper_remove_conflicting_framebuffers(ap, "loonggpudrmfb", primary);
 	kfree(ap);
 
 	return 0;
 #elif defined(LG_DRM_DRM_APERTURE_H_PRESENT)
-	drm_aperture_remove_conflicting_framebuffers(pci_resource_start(pdev, 2),
-						pci_resource_len(pdev, 2), drv);
+	drm_aperture_remove_conflicting_framebuffers(base, size, drv);
 	return 0;
 #else
-	aperture_remove_conflicting_devices(pci_resource_start(pdev, 2),
-					pci_resource_len(pdev, 2), drv->name);
+	aperture_remove_conflicting_devices(base, size, drv->name);
 	return 0;
 #endif
 }

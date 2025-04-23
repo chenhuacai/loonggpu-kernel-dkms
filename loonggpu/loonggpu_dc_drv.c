@@ -33,6 +33,7 @@ static const struct loonggpu_display_funcs dc_display_funcs = {
 	.vblank_get_counter = dc_vblank_get_counter,
 	.page_flip_get_scanoutpos = dc_crtc_get_scanoutpos,
 };
+extern void *get_vram_info(struct device *dev, unsigned long *size);
 
 /* DC register offsets definition */
 /* For 7A2000, 2K2000 */
@@ -1533,55 +1534,25 @@ static inline void dc_set_dma_consistent(struct loonggpu_device *adev)
 	adev->gmc.dma_bits = dma_bits;
 }
 
-#define MAX_VRAM_SIZE	32 << 20
-static void * dc_alloc_vram(void)
-{
-	int blk_size = 1 << (PAGE_SHIFT + MAX_ORDER - 1);
-	int blk_cnt = MAX_VRAM_SIZE >> (PAGE_SHIFT + MAX_ORDER - 1);
-	int i;
-	int size = 0;
-	void *addr = NULL;
-	void *tmp_addr;
-
-	for(i = 0; i < blk_cnt; i++) {
-		tmp_addr = alloc_pages_exact(blk_size, __GFP_ZERO);
-		if (!tmp_addr)
-			goto free_mem;
-		else if (!addr)
-			addr = tmp_addr;
-		else if (addr - size != tmp_addr) {
-			free_pages_exact(tmp_addr, blk_size);
-			goto free_mem;
-		}
-		size += blk_size;
-	}
-
-	return addr;
-
-free_mem:
-	if (addr)
-		free_pages_exact(addr, size);
-	return 0;
-}
-
 static int dc_sw_init(void *handle)
 {
 	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
 	const struct dc_sw_ops * sw_ops;
 	u64 base = 0;
 	int i, r;
+	unsigned long size = 0;
 
 	if (adev->family_type == CHIP_NO_GPU) {
 		dc_set_dma_consistent(adev);
 
 		adev->need_swiotlb = lg_drm_need_swiotlb(adev->gmc.dma_bits);
 
-		adev->gmc.aper_base = (unsigned long)dc_alloc_vram();
+		adev->gmc.aper_base = (unsigned long)get_vram_info(adev->dev, &size);
 		if (!adev->gmc.aper_base)
 			goto error;
 		DRM_INFO("VRAM START:%llx!\n", (u64)adev->gmc.aper_base);
 
-		adev->gmc.aper_size = MAX_VRAM_SIZE;
+		adev->gmc.aper_size = size;
 		adev->gmc.mc_vram_size = adev->gmc.aper_size;
 		adev->gmc.real_vram_size = adev->gmc.aper_size;
 		adev->gmc.visible_vram_size = adev->gmc.aper_size;
