@@ -569,7 +569,6 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	void __iomem *dc_rmmio;
 	struct drm_device *dev;
 	int retry = 0;
-	unsigned long base, size;
 
 	ret = pci_enable_device(pdev);
 	if (ret)
@@ -608,21 +607,11 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 			crtc_cfg &= ~CRTC_CFG_ENABLE;
 			writel(crtc_cfg, dc_rmmio + gdc_reg->crtc_reg[i].cfg);
 		}
-
-		if (loongson_gpu_pdev) {
-			base = pci_resource_start(loongson_gpu_pdev, 2);
-			size = pci_resource_len(loongson_gpu_pdev, 2);
-		} else {
-			base = (unsigned long)loonggpu_get_vram_info(&pdev->dev, &size);
-		}
-
-		if (base && size) {
-			/* Get rid of things like offb */
-			ret = lg_kick_out_firmware_fb(base, size, &kms_driver);
-			if (ret)
-				return ret;
-		}
 	}
+
+	ret = lg_kick_out_firmware_fb(0, ~0, &kms_driver);
+	if (ret)
+		return ret;
 
 	dev = drm_dev_alloc(&kms_driver, &pdev->dev);
 	if (IS_ERR(dev))
