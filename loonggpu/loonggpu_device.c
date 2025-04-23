@@ -31,6 +31,7 @@
 #define LOONGGPU_RESUME_MS		2000
 
 const char *loonggpu_family_name[] = {
+	"LoongDC",
 	"LG100",
 	"LG200",
 	"LG210",
