@@ -233,6 +233,10 @@ static const struct loonggpu_ip_block_version loonggpu_common_ip_block = {
 int loonggpu_set_ip_blocks(struct loonggpu_device *adev)
 {
 	switch (adev->family_type) {
+	case CHIP_NO_GPU:
+		loonggpu_device_ip_block_add(adev, &loonggpu_common_ip_block);
+		loonggpu_device_ip_block_add(adev, &dc_ip_block);
+		break;
 	case CHIP_LG100:
 	case CHIP_LG200:
 		loonggpu_device_ip_block_add(adev, &loonggpu_common_ip_block);

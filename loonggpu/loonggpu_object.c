@@ -486,7 +486,7 @@ static int loonggpu_bo_do_create(struct loonggpu_device *adev,
 	else
 		loonggpu_cs_report_moved_bytes(adev, ctx.bytes_moved, 0);
 
-	if (bp->flags & LOONGGPU_GEM_CREATE_VRAM_CLEARED &&
+	if (bp->flags & LOONGGPU_GEM_CREATE_VRAM_CLEARED && adev->family_type != CHIP_NO_GPU &&
 	#if defined(TTM_PL_FLAG_VRAM)
 		bo->tbo.mem.placement & TTM_PL_FLAG_VRAM
 	#else

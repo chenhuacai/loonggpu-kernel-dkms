@@ -898,6 +898,60 @@ static int dc_register_irq_handlers(struct loonggpu_device *adev)
 	return 0;
 }
 
+static irqreturn_t loonggpu_dc_irq_handler(int irq, void *arg)
+{
+	u32 int_reg;
+	unsigned long base;
+	struct loonggpu_iv_entry entry;
+	struct loonggpu_device *adev = (struct loonggpu_device *)arg;
+	int i = 1;
+
+	base = (unsigned long)(adev->loongson_dc_rmmio_base);
+
+	int_reg = dc_readl(adev, gdc_reg->global_reg.intr);
+	dc_writel(adev, gdc_reg->global_reg.intr, int_reg);
+	entry.client_id = SOC15_IH_CLIENTID_DCE;
+
+	int_reg &= 0xffff;
+	while (int_reg && (i < DC_INT_ID_MAX)) {
+		if (!(int_reg & 0x1)) {
+			int_reg = int_reg >> 1;
+			i++;
+			continue;
+		}
+
+		entry.src_id = i;
+		loonggpu_irq_dispatch(adev, &entry);
+
+		int_reg = int_reg >> 1;
+		i++;
+	}
+
+	return IRQ_HANDLED;
+}
+
+static int loonggpu_dc_irq_init(struct loonggpu_device *adev)
+{
+	int r;
+	struct pci_dev *loongson_dc = adev->loongson_dc;
+
+	adev->ddev->max_vblank_count = 0x00ffffff;
+	if (loongson_dc) {
+		u32 dc_irq = loongson_dc->irq;
+		r = request_irq(dc_irq, loonggpu_dc_irq_handler, 0,
+				loongson_dc->driver->name, adev);
+		if (r) {
+			DRM_ERROR("loonggpu register dc irq failed\n");
+			return r;
+		}
+	} else {
+		DRM_ERROR("loonggpu dc device is null\n");
+		return ENODEV;
+	}
+
+	return 0;
+}
+
 int dc_irq_sw_init(struct loonggpu_device *adev)
 {
 	int src;
@@ -924,6 +978,9 @@ int dc_irq_sw_init(struct loonggpu_device *adev)
 		return r;
 	}
 	DRM_INFO("LOONGGPU DC irq init sources number:%d\n", src - 1);
+
+	loonggpu_dc_irq_init(adev);
+
 	return 0;
 }
 

@@ -1137,7 +1137,7 @@ bool check_vbios_info(void)
 		pdev = pci_get_device(0x0014, 0x7A35, NULL);
 
 	if (!pdev)
-		return false;
+		goto acpi;
 
 	support = pci_enable_device(pdev);
 	if (support != 0) {

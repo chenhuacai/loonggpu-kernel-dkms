@@ -4,7 +4,8 @@
  * Supported FAMILY types
  */
 enum loonggpu_family_type {
-	CHIP_LG100 = 0,
+	CHIP_NO_GPU = 0,
+	CHIP_LG100,
 	CHIP_LG200,
 	CHIP_LG210,
 };

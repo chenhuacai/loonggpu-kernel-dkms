@@ -618,6 +618,9 @@ int loonggpu_gem_va_ioctl(struct drm_device *dev, void *data,
 	uint64_t va_flags;
 	int r = 0;
 
+	if (adev->family_type == CHIP_NO_GPU)
+		return 0;
+
 	if (args->va_address < LOONGGPU_VA_RESERVED_SIZE) {
 		dev_dbg(&adev->pdev->dev,
 			"va_address 0x%LX is in reserved area 0x%LX\n",

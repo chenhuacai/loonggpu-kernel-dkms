@@ -340,14 +340,11 @@ module_param_named(noretry, loonggpu_noretry, int, 0644);
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},
 	{0x0014, 0x7A35, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG200},
-	{0x0014, 0x9A10, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG210},
 	{0, 0, 0}
 };
 
-MODULE_DEVICE_TABLE(pci, pciidlist);
-
 struct pci_dev *loongson_gpu_pdev;
-static unsigned long pci_gpu_flags;
+static unsigned long pci_gpu_flags = CHIP_NO_GPU;
 
 static struct drm_driver kms_driver;
 static int loongson_vga_pci_register(struct pci_dev *pdev,
@@ -370,9 +367,6 @@ static int loonggpu_pci_probe(struct pci_dev *pdev,
 
 	loongson_gpu_pdev = pdev;
 	pci_gpu_flags = flags;
-
-	if (pdev->device == 0x9a10)
-		loongson_vga_pci_register(pdev, ent);
 
 	return 0;
 }
@@ -491,9 +485,11 @@ long loonggpu_drm_ioctl(struct file *filp,
 static struct pci_device_id loongson_vga_pci_devices[] = {
 	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a36)},
 	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a46)},
+	{0x0014, 0x9a10, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG210},
 	{0, 0, 0, 0, 0, 0, 0},
 };
 
+MODULE_DEVICE_TABLE(pci, loongson_vga_pci_devices);
 struct pci_dev *loongson_dc_pdev;
 EXPORT_SYMBOL(loongson_dc_pdev);
 
@@ -520,12 +516,21 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	if (ret)
 		return ret;
 
+	if (pdev->device == 0x9a10) {
+		loongson_gpu_pdev = pdev;
+		pci_gpu_flags = ent->driver_data;
+	}
+
 	/* LG100 GPU uses a "gsgpu" name for the drm driver */
-	if (loongson_gpu_pdev->device == 0x7a25)
+	if (loongson_gpu_pdev && loongson_gpu_pdev->device == 0x7a25)
 		kms_driver.name = "gsgpu";
 
-	if (loongson_gpu_pdev->device == 0x7a35)
+	if (!loongson_gpu_pdev) {
 		pdev->device = 0x7a46;
+		kms_driver.name = "loongdc";
+	} else if (loongson_gpu_pdev->device == 0x7a35) {
+		pdev->device = 0x7a46;
+	}
 
 	if (pdev->device == 0x7a36) {
 		gdc_reg = &ls7a2000_dc_reg;
@@ -545,10 +550,12 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 			writel(crtc_cfg, dc_rmmio + gdc_reg->crtc_reg[i].cfg);
 		}
 
-		/* Get rid of things like offb */
-		ret = lg_kick_out_firmware_fb(loongson_gpu_pdev, &kms_driver);
-		if (ret)
-			return ret;
+		if (loongson_gpu_pdev) {
+			/* Get rid of things like offb */
+			ret = lg_kick_out_firmware_fb(loongson_gpu_pdev, &kms_driver);
+			if (ret)
+				return ret;
+		}
 	}
 
 	dev = drm_dev_alloc(&kms_driver, &pdev->dev);
@@ -560,7 +567,7 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 #endif
 
 	pci_set_drvdata(pdev, dev);
-	if (pdev->device != 0x9a10)
+	if (pdev->device != 0x9a10 && loongson_gpu_pdev)
 		pci_set_drvdata(loongson_gpu_pdev, dev);
 
 retry_init:

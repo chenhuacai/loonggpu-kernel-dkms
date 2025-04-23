@@ -1507,11 +1507,113 @@ static const struct dc_sw_ops ls2k3000_dc_sw_ops = {
 	.dc_irq_sw_init = dc_irq_sw_init,
 };
 
+static inline void dc_set_dma_consistent(struct loonggpu_device *adev)
+{
+	int r;
+	int dma_bits;
+
+	/* set DMA mask + need_dma32 flags.
+	 * PCIE - can handle 40-bits.
+	 * PCI - dma32 for legacy pci gart, 40 bits on newer asics
+	 */
+	adev->need_dma32 = false;
+	dma_bits = 40;
+	r = lg_pci_set_dma_mask(adev->pdev, &adev->pdev->dev, DMA_BIT_MASK(dma_bits));
+	if (r) {
+		adev->need_dma32 = true;
+		dma_bits = 32;
+		pr_warn("loonggpu: No suitable DMA available\n");
+	}
+	r = lg_pci_set_consistent_dma_mask(adev->pdev, &adev->pdev->dev, DMA_BIT_MASK(dma_bits));
+	if (r) {
+		lg_pci_set_consistent_dma_mask(adev->pdev, &adev->pdev->dev, DMA_BIT_MASK(32));
+		pr_warn("loonggpu: No coherent DMA available\n");
+	}
+
+	adev->gmc.dma_bits = dma_bits;
+}
+
+#define MAX_VRAM_SIZE	32 << 20
+static void * dc_alloc_vram(void)
+{
+	int blk_size = 1 << (PAGE_SHIFT + MAX_ORDER - 1);
+	int blk_cnt = MAX_VRAM_SIZE >> (PAGE_SHIFT + MAX_ORDER - 1);
+	int i;
+	int size = 0;
+	void *addr = NULL;
+	void *tmp_addr;
+
+	for(i = 0; i < blk_cnt; i++) {
+		tmp_addr = alloc_pages_exact(blk_size, __GFP_ZERO);
+		if (!tmp_addr)
+			goto free_mem;
+		else if (!addr)
+			addr = tmp_addr;
+		else if (addr - size != tmp_addr) {
+			free_pages_exact(tmp_addr, blk_size);
+			goto free_mem;
+		}
+		size += blk_size;
+	}
+
+	return addr;
+
+free_mem:
+	if (addr)
+		free_pages_exact(addr, size);
+	return 0;
+}
+
 static int dc_sw_init(void *handle)
 {
 	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
 	const struct dc_sw_ops * sw_ops;
-	int i;
+	u64 base = 0;
+	int i, r;
+
+	if (adev->family_type == CHIP_NO_GPU) {
+		dc_set_dma_consistent(adev);
+
+		adev->need_swiotlb = lg_drm_need_swiotlb(adev->gmc.dma_bits);
+
+		adev->gmc.aper_base = (unsigned long)dc_alloc_vram();
+		if (!adev->gmc.aper_base)
+			goto error;
+		DRM_INFO("VRAM START:%llx!\n", (u64)adev->gmc.aper_base);
+
+		adev->gmc.aper_size = MAX_VRAM_SIZE;
+		adev->gmc.mc_vram_size = adev->gmc.aper_size;
+		adev->gmc.real_vram_size = adev->gmc.aper_size;
+		adev->gmc.visible_vram_size = adev->gmc.aper_size;
+		base = adev->gmc.aper_base;
+
+		loonggpu_device_vram_location(adev, &adev->gmc, base);
+
+		/* Memory manager via ttm*/
+		r = loonggpu_bo_init(adev);
+		if (r) {
+			DRM_INFO("bo init failed!\n");
+			goto error;
+		}
+		/* Adjust VM size here.
+		 * Currently set to 4GB ((1 << 20) 4k pages).
+		 * Max GPUVM size for cayman and SI is 40 bits.
+		 */
+		loonggpu_vm_adjust_size(adev, 64, 2, 40);
+
+		/*
+		 * number of VMs
+		 * VMID 0 is reserved for System
+		 * loonggpu graphics/compute will use VMIDs 1-7
+		 */
+		adev->vm_manager.id_mgr.num_ids = 4;
+		adev->vm_manager.first_kcd_vmid = 4;
+		loonggpu_vm_manager_init(adev);
+
+		adev->vm_manager.vram_base_offset = adev->gmc.aper_base;
+
+		loonggpu_hw_sema_mgr_init(adev);
+	}
 
 	adev->dc = dc_construct(adev);
 	if (adev->dc) {
