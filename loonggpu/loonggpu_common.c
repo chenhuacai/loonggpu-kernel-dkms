@@ -127,13 +127,13 @@ static void config_gpu_uart(struct loonggpu_device *adev)
 
 	switch(adev->chip) {
 	case dev_7a2000:
-		*(int *)(TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x444)) |= 0x10; /* 444: bit4 */
+		*(int *)(LG_TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x444)) |= 0x10; /* 444: bit4 */
 		break;
 	case dev_2k2000:
-		*(int *)(TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x444)) |= 0x8000000; /* 440: bit 59 (same as 444: bit 27)*/
+		*(int *)(LG_TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x444)) |= 0x8000000; /* 440: bit 59 (same as 444: bit 27)*/
 		break;
 	case dev_2k3000:
-		*(int *)(TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x440)) |= 0x80000000; /* 440: bit 31*/
+		*(int *)(LG_TO_UNCAC(LS7A_CHIPCFG_REG_BASE | 0x440)) |= 0x80000000; /* 440: bit 31*/
 		break;
 	default:
 		DRM_DEBUG_DRIVER("No matching chip!\n");

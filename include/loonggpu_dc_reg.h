@@ -193,8 +193,14 @@ extern struct dc_reg *gdc_reg;
 extern struct dc_reg ls7a2000_dc_reg;
 extern struct dc_reg ls2k3000_dc_reg;
 
+#if defined(TO_UNCAC)
+#define LG_TO_UNCAC TO_UNCAC
+#else
+#define LG_TO_UNCAC TO_UNCACHE
+#endif
+
 #define HT1LO_PCICFG_BASE 0xefdfe000000UL
-#define LS7A_PCH_CFG_SPACE_REG (TO_UNCAC(HT1LO_PCICFG_BASE)|0x0000a810)
+#define LS7A_PCH_CFG_SPACE_REG (LG_TO_UNCAC(HT1LO_PCICFG_BASE)|0x0000a810)
 #define LS7A_PCH_CFG_REG_BASE ((*(volatile unsigned int *)(LS7A_PCH_CFG_SPACE_REG))&0xfffffff0)
 #define LS_PIX0_PLL (LS7A_PCH_CFG_REG_BASE + 0x04b0)
 #define LS_PIX1_PLL (LS7A_PCH_CFG_REG_BASE + 0x04c0)
