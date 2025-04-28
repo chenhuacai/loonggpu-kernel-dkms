@@ -280,7 +280,6 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		cur_hsync == hsync &&
 		cur_vdisplay == vdisplay &&
 		cur_vsync == vsync &&
-		cur_panel_cfg == panel_cfg &&
 		cur_crtc_cfg == crtc_cfg &&
 		crtc->timing->clock == timing->clock)
 		return false;
