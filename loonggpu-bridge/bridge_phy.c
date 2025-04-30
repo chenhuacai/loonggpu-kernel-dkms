@@ -161,10 +161,32 @@ static void loonggpu_dc_connector_destroy(struct drm_connector *connector)
 	kfree(connector);
 }
 
+static int loonggpu_drm_helper_probe_single_connector_modes(
+				struct drm_connector *connector,
+				uint32_t maxX, uint32_t maxY)
+{
+	int count;
+	struct drm_display_mode *mode;
+
+	count = drm_helper_probe_single_connector_modes(connector, maxX, maxY);
+
+	/*
+	 * if there is no preferred mode in 'connector->modes',
+	 * chose the first one as preferred mode.
+	 */
+	if (count > 0) {
+		mode = list_first_entry(&connector->modes, struct drm_display_mode, head);
+		if (mode && !(mode->type & DRM_MODE_TYPE_PREFERRED))
+			mode->type |= DRM_MODE_TYPE_PREFERRED;
+	}
+
+	return count;
+}
+
 static const struct drm_connector_funcs bridge_phy_connector_funcs = {
 	.dpms = drm_helper_connector_dpms,
 	.detect = bridge_phy_connector_detect,
-	.fill_modes = drm_helper_probe_single_connector_modes,
+	.fill_modes = loonggpu_drm_helper_probe_single_connector_modes,
 	.destroy = loonggpu_dc_connector_destroy,
 	.reset = drm_atomic_helper_connector_reset,
 	.atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
