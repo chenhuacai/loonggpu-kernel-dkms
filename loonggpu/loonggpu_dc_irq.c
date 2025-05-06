@@ -959,7 +959,7 @@ int dc_irq_sw_init(struct loonggpu_device *adev)
 	int r;
 
 	spin_lock_init(&adev->dc->irq_handler_list_table_lock);
-
+	loonggpu_dc_irq_init(adev);
 	for (src = 0; src < DC_IRQ_SOURCES_NUMBER; src++) {
 		/* low context handler list init */
 		lh = &adev->dc->irq_handler_list_low_tab[src];
@@ -978,8 +978,6 @@ int dc_irq_sw_init(struct loonggpu_device *adev)
 		return r;
 	}
 	DRM_INFO("LOONGGPU DC irq init sources number:%d\n", src - 1);
-
-	loonggpu_dc_irq_init(adev);
 
 	return 0;
 }
