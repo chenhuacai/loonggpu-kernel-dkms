@@ -318,6 +318,7 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x20d0,	/*DP_AUX_MONITOR_4*/
 		0x20d4,	/*DP_AUX_MONITOR_5*/
 		0x20d8,	/*DP_AUX_MONITOR_6*/
+		0x20dc, /*DP_AUX_MONITOR_7*/
 		0x2034,	/*DP_HPD_STATUS*/
 		0x2038,	/*DP_HPD_ENABLE*/
 		0x2100,	/*DP_SDP_CFG_0*/
@@ -334,6 +335,12 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x212c,	/*DP_SDP_CFG_11*/
 		0x2130,	/*DP_SDP_CFG_12*/
 		0x2134,	/*DP_SDP_CFG_13*/
+		0x21f4, /*DP_SDP_CFG_61*/
+		0x21f8, /*DP_SDP_CFG_62*/
+		0x21fc, /*DP_SDP_CFG_63*/
+		0x2200, /*DP_SDP_CFG_64*/
+		0x2204, /*DP_SDP_CFG_65*/
+
 		/* TODO: DP_SDP */
 		0x4000,	/*DP_PHY_CFG_0*/
 		0x4004,	/*DP_PHY_CFG_1*/
@@ -389,6 +396,7 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x24d0,	/*DP_AUX_MONITOR_4*/
 		0x24d4,	/*DP_AUX_MONITOR_5*/
 		0x24d8,	/*DP_AUX_MONITOR_6*/
+		0x24dc, /*DP_AUX_MONITOR_7*/
 		0x2434,	/*DP_HPD_STATUS*/
 		0x2438,	/*DP_HPD_ENABLE*/
 		0x2500,	/*DP_SDP_CFG_0*/
@@ -405,6 +413,11 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x252c,	/*DP_SDP_CFG_11*/
 		0x2530,	/*DP_SDP_CFG_12*/
 		0x2534,	/*DP_SDP_CFG_13*/
+		0x25f4, /*DP_SDP_CFG_61*/
+		0x25f8, /*DP_SDP_CFG_62*/
+		0x25fc, /*DP_SDP_CFG_63*/
+		0x2600, /*DP_SDP_CFG_64*/
+		0x2604, /*DP_SDP_CFG_65*/
 		/* TODO: DP_SDP */
 		0x4400,	/*DP_PHY_CFG_0*/
 		0x4404,	/*DP_PHY_CFG_1*/
