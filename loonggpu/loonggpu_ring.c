@@ -154,7 +154,7 @@ void loonggpu_ring_priority_put(struct loonggpu_ring *ring,
 		goto out_unlock;
 
 	/* decay priority to the next level with a job available */
-#if defined(LG_DRM_SCHED_PRIORITY_KERNEL_IS_0)
+#if !defined(LG_DRM_SCHED_PRIORITY_MIN)
 	for (i = priority; i <= LG_DRM_SCHED_PRIORITY_LOW; i++) {
 #else
 	for (i = priority; i >= LG_DRM_SCHED_PRIORITY_LOW; i--) {

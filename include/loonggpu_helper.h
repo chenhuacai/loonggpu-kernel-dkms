@@ -1186,13 +1186,6 @@ static inline int lg_drm_sched_job_init(struct drm_sched_job *job,
 #endif
 }
 
-static inline void lg_define_sched_rq_priority_macro(void)
-{
-	if (DRM_SCHED_PRIORITY_KERNEL == 0) {
-	#define LG_DRM_SCHED_PRIORITY_KERNEL_IS_0 1
-	}
-}
-
 static inline void lg_ttm_placement_set_busy_place(struct ttm_placement *placement,
                                                    const struct ttm_place *busy_place,
                                                    int num_busy_place)

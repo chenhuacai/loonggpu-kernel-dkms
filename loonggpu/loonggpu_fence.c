@@ -412,7 +412,6 @@ int loonggpu_fence_driver_init_ring(struct loonggpu_ring *ring,
 
 	timeout = msecs_to_jiffies(loonggpu_lockup_timeout);
 
-	lg_define_sched_rq_priority_macro();
 	r = lg_drm_sched_init(ring, &loonggpu_sched_ops,
 			   num_hw_submission, loonggpu_job_hang_limit,
 			   timeout,
