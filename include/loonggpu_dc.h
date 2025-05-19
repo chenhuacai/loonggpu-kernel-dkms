@@ -82,6 +82,8 @@ struct dc_hw_ops {
 	int (*dc_irq_hw_init)(struct loonggpu_device *adev);
 	int (*dc_irq_hw_uninit)(struct loonggpu_device *adev);
 	void (*dc_irq_fini)(struct loonggpu_device *adev);
+	int (*dc_i2c_init)(struct loonggpu_device *adev, uint32_t link_index);
+	void (*dc_i2c_resume)(struct loonggpu_device *adev, uint32_t link_index);
 
 	/* crtc operations */
 	bool (*crtc_enable)(struct loonggpu_dc_crtc *crtc, bool enable);

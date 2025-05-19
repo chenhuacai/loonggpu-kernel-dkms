@@ -1732,7 +1732,11 @@ int loonggpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 
 	for (i = 0; i < 2; i++) {
 		dc_crtc = adev->dc->link_info[i].crtc;
-		dc_interface_i2c_set(dc_crtc, adev->i2c[i]->gpio_i2c);
+		if (adev->i2c[i]) {
+			dc_interface_i2c_set(dc_crtc, adev->i2c[i]->gpio_i2c);
+			if (dc->hw_ops->dc_i2c_resume)
+				dc->hw_ops->dc_i2c_resume(adev, i);
+		}
 		ls_bl = adev->mode_info.backlights[i];
 		if (ls_bl && ls_bl->disable)
 			ls_bl->disable(ls_bl);

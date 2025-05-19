@@ -259,7 +259,11 @@ static const struct i2c_algorithm loonggpu_dc_i2c_algo = {
 };
 
 static int loonggpu_dc_i2c_init(struct loonggpu_device *adev,
-			     int i2c_addr, uint32_t link_index)
+			     	int i2c_addr,
+				int i2c_index,
+				int prer_lo,
+				int prer_hi,
+				uint32_t link_index)
 {
 	struct loonggpu_dc_i2c *i2c;
 	struct i2c_client *ddc_client;
@@ -287,8 +291,8 @@ static int loonggpu_dc_i2c_init(struct loonggpu_device *adev,
 	i2c->adapter.nr = -1;
 	i2c->adapter.retries = 5;
 	i2c->adapter.timeout = msecs_to_jiffies(100);
-	i2c->reg_base = adev->loongson_dc_rmmio + gdc_reg->global_reg.i2c_addr + link_index*0x10;
-	snprintf(i2c->adapter.name, sizeof(i2c->adapter.name), "DC-I2C:%d", link_index);
+	i2c->reg_base = adev->loongson_dc_rmmio + gdc_reg->global_reg.i2c_addr + i2c_index*0x10;
+	snprintf(i2c->adapter.name, sizeof(i2c->adapter.name), "DC-I2C:%d", i2c_index);
 
 	init_completion(&i2c->cmd_complete);
 
@@ -298,8 +302,8 @@ static int loonggpu_dc_i2c_init(struct loonggpu_device *adev,
 
 	/* config PRER and interrupt */
 	dc_writeb(dc_readb(DC_I2C_CTR_REG) & ~0x80, DC_I2C_CTR_REG);
-	dc_writeb(0x2c, DC_I2C_PRER_LO_REG);
-	dc_writeb(0x1, DC_I2C_PRER_HI_REG);
+	dc_writeb(prer_lo, DC_I2C_PRER_LO_REG);
+	dc_writeb(prer_hi, DC_I2C_PRER_HI_REG);
 	dc_writeb(dc_readb(DC_I2C_CTR_REG) | 0xc0, DC_I2C_CTR_REG);
 
 	/* enable i2c interrupt */
@@ -415,7 +419,7 @@ out_free:
 	return ret;
 }
 
-int loonggpu_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
+int ls7a2000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
 {
 	int ret;
 	int i2c_addr;
@@ -426,7 +430,7 @@ int loonggpu_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
 		i2c_addr = DDC_ADDR;
 
 	if (adev->dc_revision != 2 && adev->dc_revision != 0x10) {
-		ret = loonggpu_dc_i2c_init(adev, i2c_addr, link_index);
+		ret = loonggpu_dc_i2c_init(adev, i2c_addr, link_index, 0x2c, 1, link_index);
 		if (ret)
 			return ret;
 		DRM_INFO("LOONGGPU DC init i2c %d addr 0x%x finish\n",
@@ -440,4 +444,48 @@ int loonggpu_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
 	}
 
 	return 0;
+}
+
+int ls2k3000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
+{
+	int ret;
+	int i2c_addr;
+	struct loonggpu_link_info *link_info = &adev->dc->link_info[link_index];
+
+	if (link_index == 0)
+		return 0;
+
+	i2c_addr = link_info->encoder->resource->chip_addr;
+	if (i2c_addr == 0 || i2c_addr == 0xff)
+		i2c_addr = DDC_ADDR;
+
+	ret = loonggpu_dc_i2c_init(adev, i2c_addr, 0, 0x5, 0x2, link_index);
+	if (ret)
+		return ret;
+	DRM_INFO("LOONGGPU DC init i2c %d addr 0x%x finish\n",
+		 link_index, i2c_addr);
+
+	return 0;
+}
+
+void ls2k3000_dc_i2c_resume(struct loonggpu_device *adev, uint32_t link_index)
+{
+	struct loonggpu_dc_i2c *i2c;
+	int value = 0;
+
+	if (link_index == 0)
+		return;
+
+	i2c = adev->i2c[link_index];
+
+	/* config PRER and interrupt */
+	dc_writeb(dc_readb(DC_I2C_CTR_REG) & ~0x80, DC_I2C_CTR_REG);
+	dc_writeb(5, DC_I2C_PRER_LO_REG);
+	dc_writeb(2, DC_I2C_PRER_HI_REG);
+	dc_writeb(dc_readb(DC_I2C_CTR_REG) | 0xc0, DC_I2C_CTR_REG);
+
+	/* enable i2c interrupt */
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
+	value |= (1 << (link_index + 27));
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
 }

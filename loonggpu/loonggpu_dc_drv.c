@@ -1314,7 +1314,7 @@ static int dc_initialize_drm_device(struct loonggpu_device *adev)
 	}
 
 	for (i = 0; i < links; i++) {
-		loonggpu_i2c_init(adev, i);
+		adev->dc->hw_ops->dc_i2c_init(adev, i);
 		if (loonggpu_dc_encoder_init(adev, i)) {
 			DRM_ERROR("KMS: Failed to initialize encoder\n");
 			goto fail;
@@ -1422,6 +1422,7 @@ static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.dc_irq_hw_init = dc_irq_hw_init,
 	.dc_irq_hw_uninit = dc_irq_hw_uninit,
 	.dc_irq_fini = dc_irq_fini,
+	.dc_i2c_init = ls7a2000_dc_i2c_init,
 
 	.crtc_enable = dc_crtc_enable,
 	.crtc_timing_set = dc_crtc_timing_set,
@@ -1449,6 +1450,7 @@ static const struct dc_hw_ops ls2k2000_dc_hw_ops = {
 	.dc_irq_hw_init = dc_irq_hw_init,
 	.dc_irq_hw_uninit = dc_irq_hw_uninit,
 	.dc_irq_fini = dc_irq_fini,
+	.dc_i2c_init = ls7a2000_dc_i2c_init,
 
 	.crtc_enable = dc_crtc_enable,
 	.crtc_timing_set = dc_crtc_timing_set,
@@ -1477,6 +1479,8 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.dc_irq_hw_init = dc_irq_hw_init,
 	.dc_irq_hw_uninit = dc_irq_hw_uninit,
 	.dc_irq_fini = dc_irq_fini,
+	.dc_i2c_init = ls2k3000_dc_i2c_init,
+	.dc_i2c_resume = ls2k3000_dc_i2c_resume,
 
 	.crtc_enable = dc_crtc_enable,
 	.crtc_timing_set = dc_crtc_timing_set,
