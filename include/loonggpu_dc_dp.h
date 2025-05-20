@@ -47,6 +47,6 @@ int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf);
 void ls2k3000_dp_suspend(struct loonggpu_dc_crtc *crtc, int intf);
 int ls2k3000_dp_resume(struct loonggpu_dc_crtc *crtc, int intf);
 bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable);
-void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, int clock);
+void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timing_info *timing);
 
 #endif /* __LOONGGPU_DP_H__ */

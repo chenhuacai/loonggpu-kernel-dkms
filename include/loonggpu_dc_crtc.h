@@ -57,6 +57,6 @@ enum drm_mode_status ls2k2000_dc_crtc_mode_valid(struct loonggpu_dc_crtc *crtc,
 enum drm_mode_status ls2k3000_dc_crtc_mode_valid(struct loonggpu_dc_crtc *crtc,
 				const struct drm_display_mode *mode);
 void ls2k2000_dc_crtc_cfg_adjust(u32 array_mode, u32 *crtc_cfg);
-bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, u32 clock);
-bool ls2k3000_dc_pll_set(struct loonggpu_dc_crtc *crtc, u32 clock);
+bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing);
+bool ls2k3000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing);
 #endif /* __DC_CRTC_H__ */

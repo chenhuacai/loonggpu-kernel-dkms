@@ -10,6 +10,7 @@
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_backlight.h"
 #include "loonggpu_helper.h"
+#include "loonggpu_dc_dp.h"
 
 static unsigned int
 cal_freq(unsigned int pixclock_khz, struct pixel_clock *pll_config)
@@ -120,7 +121,7 @@ static bool ls7a2000_pix_pll_set(struct loonggpu_device *adev, u32 clock, unsign
 	return true;
 }
 
-bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, u32 clock)
+bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
 	u32 link;
@@ -133,17 +134,30 @@ bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, u32 clock)
 		return false;
 
 	dc_interface_enable(crtc, false);
-	if (ls7a2000_pix_pll_set(adev, clock, 0x10 * link + DC_IO_PIX_PLL) == false)
+	if (ls7a2000_pix_pll_set(adev, timing->clock, 0x10 * link + DC_IO_PIX_PLL) == false)
 		return false;
 
-	dc_interface_pll_set(crtc, clock);
+	dc_interface_pll_set(crtc, timing);
 	dc_interface_enable(crtc, true);
 	return true;
 }
 
-bool ls2k3000_dc_pll_set(struct loonggpu_dc_crtc *crtc, u32 clock)
+bool ls2k3000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing)
 {
-	dc_interface_pll_set(crtc, clock);
+	struct loonggpu_device *adev = crtc->dc->adev;
+	u32 link_cfg0;
+	u32 link;
+
+	link = crtc->resource->base.link;
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[link].link_cfg0);
+	link_cfg0 &= ~0x1;
+	dc_writel(adev, gdc_reg->dp_reg[link].link_cfg0, link_cfg0);
+	dc_writel(adev, gdc_reg->crtc_reg[link].cfg, 0);
+
+	dc_interface_pll_set(crtc, timing);
 	return true;
 }
 
@@ -296,7 +310,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	dc_writel(adev, gdc_reg->crtc_reg[link].paneltim, 0);
 
 	if (crtc->timing->clock != timing->clock) {
-		if (dc->hw_ops->dc_pll_set(crtc, timing->clock))
+		if (dc->hw_ops->dc_pll_set(crtc, timing))
 			crtc->timing->clock = timing->clock;
 	}
 

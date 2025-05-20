@@ -2,6 +2,7 @@
 #include "loonggpu_dc.h"
 #include "loonggpu_dc_vbios.h"
 #include "loonggpu_dc_reg.h"
+#include "loonggpu_dc_dp.h"
 #include "bridge_phy.h"
 
 static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bridge_phy *phy)
@@ -34,7 +35,6 @@ static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bri
 						status = connector_status_connected;
 						crtc->intf[i].connected = true;
 					}
-					DRM_INFO("%s HDMI index:%d status:%d\n", __func__, connector->index, status);
 					break;
 				case INTERFACE_DP:
 				case INTERFACE_EDP:
@@ -94,7 +94,7 @@ static void ls2k3000_hpd_init(struct loonggpu_bridge_phy *phy, struct loonggpu_c
 
 static struct bridge_phy_hpd_funcs ls2k3000_hpd_funcs = {
 	.hpd_init = ls2k3000_hpd_init,
-        .get_connect_status = ls2k3000_get_connect_status,
+	.get_connect_status = ls2k3000_get_connect_status,
 };
 
 static enum drm_mode_status ls2k3000_mode_valid(struct drm_connector *connector,
@@ -108,8 +108,179 @@ static enum drm_mode_status ls2k3000_mode_valid(struct drm_connector *connector,
 	if (mode->clock > 340000)
 		return MODE_CLOCK_HIGH;
 
+	if (mode->hdisplay == 1440 &&
+	    mode->vdisplay == 900)
+		return MODE_BAD;
+
 	return MODE_OK;
 }
+
+static const u8 edid_header[] = {
+	0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00
+};
+
+int sort_edid(unsigned char internal_edid[256], unsigned char valid_edid[256])
+{
+	int header_position = 0;
+	int remaining_bytes = 0;
+	int index = -1;
+	int i;
+
+	for (i = 0; i < 256 - 7; i++) {
+		if (memcmp(&internal_edid[i], edid_header, 8) == 0) {
+			index = i;
+			break;
+		}
+	}
+
+	if (index == -1) {
+		DRM_INFO("Error: EDID header not found!\n");
+		return -1;
+	}
+
+	header_position = index;
+
+	remaining_bytes = 256 - header_position;
+	memcpy(valid_edid, &internal_edid[header_position], remaining_bytes);
+
+	memcpy(&valid_edid[remaining_bytes], internal_edid, header_position);
+
+	DRM_INFO("EDID processing complete!\n");
+
+	return 0;
+}
+
+static unsigned int dp_read_edid(struct loonggpu_device *adev, int intf, struct drm_connector *connector)
+{
+	int size = sizeof(u8) * EDID_LENGTH * 2;
+	unsigned char internal_edid[256] = {0};
+	unsigned char valid_edid[256];
+	struct edid *edid;
+	aux_msg_t aux_msg;
+	unsigned int dp_detect_flag = 0;
+	unsigned int edid_value;
+	unsigned int val32;
+	unsigned long count;
+	unsigned char i, j;
+	unsigned int value;
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel8);
+	value |= 0x3 | (0xff << 16);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, value);
+
+	DRM_DEBUG_DRIVER("read edid start.\n");
+	for (i = 0; i < 16; i++) {
+		aux_msg.addr      = 0x50;
+		aux_msg.size      = 15;
+
+		DRM_DEBUG_DRIVER("aux read addr: 0x%x\n", aux_msg.addr);
+		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
+		value |= (0x1 << 1);
+		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
+
+		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
+		value &= ~(0x1 << 3);
+		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
+
+		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel1, aux_msg.addr & 0xfffff);
+		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel2, aux_msg.size & 0xfffff);
+
+		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
+		value |= (0x1 << 2);
+		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
+
+		udelay(10000);
+
+		val32 =	dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor0);
+		count = 20;
+		while ((val32 & 0x3) == 0) {
+			val32 =	dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor0);
+			if (val32 & 0x2) {
+				DRM_DEBUG_DRIVER("dp transaction success!\n");
+				break;
+			} else if (val32 & 0x1) {
+				if ((dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7) & 0xf00) == 0) {
+					DRM_DEBUG_DRIVER("dp transaction success, MON7 is 0!\n");
+					break;
+				} else {
+					DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
+					DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
+					DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
+					DRM_DEBUG_DRIVER("dp transaction fail!\n");
+					return -1;
+				}
+			}
+			count--;
+			udelay(10000);
+
+			/* todo can't run here. */
+			if (!count) {
+				DRM_DEBUG_DRIVER("NOTE: aux read nothing, because monitor 0 val is 0\n");
+				DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
+				DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
+				DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
+				dp_detect_flag = 1;
+				return dp_detect_flag;
+			}
+		}
+
+		for (j = 0; j <= aux_msg.size; j++) {
+			DRM_DEBUG_DRIVER("aux data read: [aux base: 0x%x]: 0x%x\n", gdc_reg->dp_reg[intf].aux_monitor1 + j, \
+						readb(adev->loongson_dc_rmmio + gdc_reg->dp_reg[intf].aux_monitor1 + j));
+			edid_value = readb(adev->loongson_dc_rmmio + gdc_reg->dp_reg[intf].aux_monitor1 + j);
+			internal_edid[i * 16 + j] = edid_value;
+		}
+
+		udelay(1000);
+	}
+
+	DRM_DEBUG_DRIVER("read edid end.\n");
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel8);
+	value &= ~0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, value);
+
+	if (sort_edid(internal_edid, valid_edid) == 0) {
+		DRM_DEBUG_DRIVER("Processed EDID header:\n");
+		for (i = 0; i < 16; i++) {
+			for (j = 0; j <= 15; j++) {
+				DRM_DEBUG_DRIVER("0x%02x\n ", valid_edid[i * 16 + j]);
+			}
+		}
+		DRM_DEBUG_DRIVER("\n");
+	}
+
+	if (!drm_edid_header_is_valid(valid_edid)) {
+		DRM_ERROR("The DP/EDP edid header is invalid \n");
+		return 0;
+	}
+
+	edid = kmalloc(size, GFP_KERNEL);
+	if (edid) {
+		memcpy(edid, valid_edid, size);
+		drm_connector_update_edid_property(connector, edid);
+		count = drm_add_edid_modes(connector, edid);
+		kfree(edid);
+	}
+
+	return count;
+}
+
+static int ls2k3000_get_modes(struct loonggpu_bridge_phy *phy,
+                           struct drm_connector *connector)
+{
+       struct loonggpu_device *adev = phy->adev;
+       int index = phy->display_pipe_index;
+       unsigned int count = 0;
+
+       count = dp_read_edid(adev, index, connector);
+
+       return count;
+}
+
+static struct bridge_phy_ddc_funcs ls2k3000_ddc_funcs = {
+       .get_modes = ls2k3000_get_modes,
+};
 
 static const struct bridge_phy_cfg_funcs ls2k3000_cfg_funcs = {
         .mode_valid = ls2k3000_mode_valid,
@@ -137,6 +308,7 @@ int internal_bridge_ls2k3000_register(struct loonggpu_dc_bridge *dc_bridge)
 
 	ls2k3000_phy->cfg_funcs = &ls2k3000_cfg_funcs;
 	ls2k3000_phy->hpd_funcs = &ls2k3000_hpd_funcs;
+	ls2k3000_phy->ddc_funcs = &ls2k3000_ddc_funcs;
 
 	/* TODO:
 	 * Use VBIOS config */

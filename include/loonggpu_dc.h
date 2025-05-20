@@ -78,7 +78,7 @@ struct dc_sw_ops {
 struct dc_hw_ops {
 
 	/* dc operations */
-	bool (*dc_pll_set)(struct loonggpu_dc_crtc *crtc, u32 clock);
+	bool (*dc_pll_set)(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing);
 	int (*dc_irq_hw_init)(struct loonggpu_device *adev);
 	int (*dc_irq_hw_uninit)(struct loonggpu_device *adev);
 	void (*dc_irq_fini)(struct loonggpu_device *adev);
@@ -112,7 +112,7 @@ struct dc_hw_ops {
 	int (*dp_noaudio_init)(struct loonggpu_dc_crtc *crtc, int intf);
 	int (*dp_resume)(struct loonggpu_dc_crtc *crtc, int intf);
 	void (*dp_suspend)(struct loonggpu_dc_crtc *crtc, int intf);
-	void (*dp_pll_set)(struct loonggpu_dc_crtc *crtc, int intf, int clock);
+	void (*dp_pll_set)(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timing_info *timing);
 };
 
 struct loonggpu_dc {

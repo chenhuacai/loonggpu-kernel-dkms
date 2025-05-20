@@ -50,6 +50,7 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 	struct loonggpu_device *adev = connector->dev->dev_private;
 	struct loonggpu_bridge_phy *phy =
 		adev->mode_info.encoders[connector->index]->bridge;
+	struct loonggpu_bridge_phy *internal_bp = phy->res->internal_bp;
 	unsigned short used_method = phy->res->edid_method;
 
 	switch (used_method) {
@@ -65,6 +66,8 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 	case via_encoder:
 		if (phy->ddc_funcs && phy->ddc_funcs->get_modes)
 			count = phy->ddc_funcs->get_modes(phy, connector);
+		else if (internal_bp && internal_bp->ddc_funcs && internal_bp->ddc_funcs->get_modes)
+			count = internal_bp->ddc_funcs->get_modes(internal_bp, connector);
 		break;
 	default:
 		break;

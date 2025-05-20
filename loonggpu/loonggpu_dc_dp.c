@@ -303,7 +303,7 @@ static void dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param, int
 	DRM_INFO("dp phy ready......\n");
 }
 
-static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, int intf)
+static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, int intf, struct dc_timing_info *timing)
 {
 	uint32_t phy_rate;
 	uint32_t phy_lane;
@@ -331,6 +331,20 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	value = dc_readl(adev,  gdc_reg->dp_reg[intf].sdp_cfg0);
 	value |= (0x1 << 30);
 	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg0, value);
+
+	value = ((timing->vtotal - timing->vsync_start) << 16) | (timing->htotal - timing->hsync_start);
+	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg62, value);
+
+	value = (timing->vtotal << 16) | timing->htotal;
+	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg63, value);
+
+	value = (timing->vdisplay << 16) | timing->hdisplay;
+	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg64, value);
+
+	value = (timing->vsync_end - (timing->vsync_start << 16)) | (timing->hsync_end - timing->hsync_start);
+	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg65, value);
+
+	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg61, 0x1);
 
 	value = dc_readl(adev,  gdc_reg->dp_reg[intf].link_cfg1);
 	value &= ~(0xf << 16);
@@ -824,24 +838,8 @@ end:
 	return;
 }
 
-void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, int clock)
+static int dp_aux_init(struct loonggpu_device *adev, int intf)
 {
-	struct loonggpu_device *adev = crtc->dc->adev;
-	dp_feature_t dp_param;
-	bool ret;
-
-	ret = dp_check_bandwidth(clock, &dp_param);
-	if (!ret)
-		return;
-
-	dp_phy_init(adev, dp_param, intf);
-	dp_link_init(adev, dp_param, intf);
-	dp_soft_training(adev, dp_param, intf);
-}
-
-bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
-{
-	struct loonggpu_device *adev = crtc->dc->adev;
 	u32 value;
 
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
@@ -850,16 +848,32 @@ bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, 0x1a0ffff8);
 
-	if (enable) {
-		value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-		value |= 0x1;
-		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
-	} else {
-		value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-		value &= ~0x1;
-		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
-	}
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	value |= 0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+	msleep(50);
 
+	return 0;
+}
+
+void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timing_info *timing)
+{
+	struct loonggpu_device *adev = crtc->dc->adev;
+	dp_feature_t dp_param;
+	bool ret;
+
+	dp_aux_init(adev, intf);
+	ret = dp_check_bandwidth(timing->clock, &dp_param);
+	if (!ret)
+		return;
+
+	dp_phy_init(adev, dp_param, intf);
+	dp_link_init(adev, dp_param, intf, timing);
+	dp_soft_training(adev, dp_param, intf);
+}
+
+bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
+{
 	return true;
 }
 

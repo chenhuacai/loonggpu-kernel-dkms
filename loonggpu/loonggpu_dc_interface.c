@@ -120,7 +120,7 @@ bool dc_interface_enable(struct loonggpu_dc_crtc *crtc, bool enable)
 	return 0;
 }
 
-void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, int clock)
+void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing)
 {
 	struct loonggpu_dc *dc = crtc->dc;
 	int i;
@@ -129,11 +129,11 @@ void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, int clock)
 		if (crtc->intf[i].connected) {
 			switch (crtc->intf[i].type) {
 			case INTERFACE_HDMI:
-				dc->hw_ops->hdmi_pll_set(crtc, crtc->intf[i].index, clock);
+				dc->hw_ops->hdmi_pll_set(crtc, crtc->intf[i].index, timing->clock);
 				break;
 			case INTERFACE_DP:
 			case INTERFACE_EDP:
-				dc->hw_ops->dp_pll_set(crtc, crtc->intf[i].index, clock);
+				dc->hw_ops->dp_pll_set(crtc, crtc->intf[i].index, timing);
 				break;
 			}
 		}

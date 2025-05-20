@@ -22,7 +22,7 @@ int dc_interface_init(struct loonggpu_dc_crtc *crtc);
 void dc_interface_suspend(struct loonggpu_dc_crtc *crtc);
 int dc_interface_resume(struct loonggpu_dc_crtc *crtc);
 bool dc_interface_enable(struct loonggpu_dc_crtc *crtc, bool enable);
-void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, int clock);
-void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, int clock);
+void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing);
+void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing);
 void dc_interface_i2c_set(struct loonggpu_dc_crtc *crtc, bool use_gpio_i2c);
 #endif /* __LOONGGPU_HDMI_H__ */
