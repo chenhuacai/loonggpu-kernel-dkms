@@ -323,7 +323,7 @@ static void dc_register_i2c_handlers(struct loonggpu_device *adev)
 
 	list_for_each_entry(connector, &dev->mode_config.connector_list, head)	{
 		aconnector = to_loonggpu_connector(connector);
-		int_params.int_context = INTERRUPT_LOW_IRQ_CONTEXT;
+		int_params.int_context = INTERRUPT_HIGH_IRQ_CONTEXT;
 
 		if (DC_IRQ_SOURCE_INVALID != aconnector->irq_source_i2c) {
 			int_params.irq_source = aconnector->irq_source_i2c;

@@ -496,7 +496,7 @@ int ls2k3000_hdmi_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
 
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x288);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x388);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].zoneidle, 0x00400040);
 	return 0;
 }
@@ -512,7 +512,7 @@ int ls2k3000_hdmi_audio_init(struct loonggpu_dc_crtc *crtc, int intf)
 
 	/* enable hdmi audio, but don't touch EN bit which will be
 	 * update in loonggpu_hdmi_enable() */
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x286 | (val & 0x1));
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x386 | (val & 0x1));
 
 	/* Audio N 
 	 * 44.1KHz * 4, dynamic update N && CTS value */
@@ -540,7 +540,7 @@ int ls2k3000_hdmi_noaudio_init(struct loonggpu_dc_crtc *crtc, int intf)
 	struct loonggpu_device *adev = crtc->dc->adev;
 
 	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x288 | (val & 1));
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x388 | (val & 1));
 
 	return 0;
 }
