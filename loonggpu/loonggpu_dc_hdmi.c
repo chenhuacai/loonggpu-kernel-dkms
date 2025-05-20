@@ -275,12 +275,11 @@ static uint32_t hdmi_phy_cr_access(struct loonggpu_device *adev, uint32_t cr_wr_
 static void dc_global_reg_config(struct loonggpu_device *adev, uint32_t *dc_global_reg_save, uint8_t flag)
 {
 	if (flag == 1) {
-		dc_global_reg_save[0] = dc_readl(adev, gdc_reg->global_reg.intr);
-		dc_writel(adev, gdc_reg->global_reg.intr, 0xffff);
-		DRM_INFO("[2K3000] intr 0x%x\n", dc_readl(adev, gdc_reg->global_reg.intr));
+		dc_global_reg_save[0] = dc_readl(adev, gdc_reg->global_reg.gpio_cfg_off);
+		dc_writel(adev, gdc_reg->global_reg.gpio_cfg_off, 0xffff);
 	} else if (flag == 0) {
 		/* restore global reg value */
-		dc_writel(adev, gdc_reg->global_reg.intr, dc_global_reg_save[0]);
+		dc_writel(adev, gdc_reg->global_reg.gpio_cfg_off, dc_global_reg_save[0]);
 	}
 }
 
@@ -438,6 +437,7 @@ bool ls2k3000_hdmi_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 {
 	u32 hdmi_ctrl, phy_cfg0;
 	struct loonggpu_device *adev = crtc->dc->adev;
+	uint32_t dc_global_reg_save[6];
 
 	if (IS_ERR_OR_NULL(adev))
 		return false;
@@ -445,12 +445,14 @@ bool ls2k3000_hdmi_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 	if (intf >= MAX_DC_INTERFACES)
 		return false;
 
+	dc_global_reg_config(adev, dc_global_reg_save, 1);
+
 	phy_cfg0 = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0);
 	if (enable && (phy_cfg0 & (0x1 << 29)))
-		return true;
+		goto out;
 
 	if (!enable && (!(phy_cfg0 & (0x1 << 29))))
-		return true;
+		goto out;
 
 	if (enable) {
 		phy_cfg0 |= (0x1 << 29);
@@ -466,6 +468,8 @@ bool ls2k3000_hdmi_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, phy_cfg0);
 
+out:
+	dc_global_reg_config(adev, dc_global_reg_save, 0);
 	return true;
 }
 
