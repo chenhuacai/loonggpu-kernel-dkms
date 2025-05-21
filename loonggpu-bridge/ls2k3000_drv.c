@@ -5,42 +5,98 @@
 #include "loonggpu_dc_dp.h"
 #include "bridge_phy.h"
 
+static bool query_dp_monitor15_state(struct loonggpu_device *adev, int index)
+{
+	uint16_t high;
+	uint16_t low;
+	u32 value;
+
+	value = dc_readl(adev, gdc_reg->dp_reg[index].link_monitor15);
+
+	high  = (uint16_t)(value >> 16);
+	low = (uint16_t)(value & 0xFFFF);
+
+	if ((high == low || high - low == 1) && value) {
+		return true;
+	} else {
+		return false;
+	}
+}
+
+static bool reconfigure_dc_dp_reg(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing, u32 crtc_cfg)
+{
+	struct loonggpu_device *adev = crtc->dc->adev;
+	u32 link;
+
+	if (IS_ERR_OR_NULL(crtc) || IS_ERR_OR_NULL(timing))
+		return false;
+
+	link = crtc->resource->base.link;
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	dc_interface_pll_set(crtc, crtc->timing);
+	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
+
+	return true;
+}
+
 static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bridge_phy *phy)
 {
 	struct drm_connector *connector = phy->connector;
 	struct loonggpu_device *adev = phy->adev;
 	struct loonggpu_dc_crtc *crtc = adev->dc->link_info[phy->connector->index].crtc;
 	enum drm_connector_status status = connector_status_disconnected;
+	aux_msg_t aux_msg;
+	u32 link_cfg0;
+	u32 crtc_cfg;
 	u32 reg_val;
+	u32 ret;
+	u32 tmp;
 	int i;
 
-	if (connector->polled == 0)
+	if (connector->polled == 0) {
 		status = connector_status_connected;
-	else if (connector->polled == (DRM_CONNECTOR_POLL_CONNECT
-				| DRM_CONNECTOR_POLL_DISCONNECT)) {
-		if (is_connected(connector))
-			status = connector_status_connected;
-		else
-			status = connector_status_disconnected;
-	} else if (connector->polled == DRM_CONNECTOR_POLL_HPD) {
+		crtc->intf[phy->connector->index].connected = true;
+		/* Fixme: actually, we should not use index of contector to index intf, and should change later......*/
+	} else {
 		if (phy->hpd_funcs && phy->hpd_funcs->get_connect_status)
 			status = phy->hpd_funcs->get_connect_status(phy);
-		else {
-			for (i = 0; i < crtc->interfaces; i++) {
-				crtc->intf[i].connected = false;
-				switch (crtc->intf[i].type) {
-				case INTERFACE_HDMI:
-					reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
-					if (reg_val & 0x1) {
-						status = connector_status_connected;
-						crtc->intf[i].connected = true;
-					}
-					break;
-				case INTERFACE_DP:
-				case INTERFACE_EDP:
-					/* TODO: Don't connect dp, after dp is ok, fix me...*/
-					break;
+
+		for (i = 0; i < crtc->interfaces; i++) {
+			crtc->intf[i].connected = false;
+			switch (crtc->intf[i].type) {
+			case INTERFACE_HDMI:
+				reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
+				if (reg_val & 0x1) {
+					status = connector_status_connected;
+					crtc->intf[i].connected = true;
 				}
+				break;
+			case INTERFACE_DP:
+			case INTERFACE_EDP:
+				aux_msg.addr      = 0x0;
+				aux_msg.size      = 5;
+				ret = aux_config(adev, READ, aux_msg, i);
+
+				if (!ret) {
+					status = connector_status_connected;
+					crtc->intf[i].connected = true;
+					if (!query_dp_monitor15_state(adev, i)) {
+						tmp = dc_readl(adev, gdc_reg->crtc_reg[i].cfg);
+						crtc_cfg = tmp;
+						tmp &= ~CRTC_CFG_ENABLE;
+						dc_writel_check(adev, gdc_reg->crtc_reg[i].cfg, tmp);
+
+						link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[i].link_cfg0);
+						link_cfg0 &= ~0x1;
+						dc_writel(adev, gdc_reg->dp_reg[i].link_cfg0, link_cfg0);
+
+						dc_writel_check(adev, gdc_reg->crtc_reg[i].cfg, 0);
+						reconfigure_dc_dp_reg(crtc, crtc->timing, crtc_cfg);
+					}
+				}
+				break;
 			}
 		}
 	}
@@ -71,12 +127,7 @@ static void ls2k3000_hpd_init(struct loonggpu_bridge_phy *phy, struct loonggpu_c
 		}
 	}
 
-	/* TODO: 
-	 *
-	 * Use hotplug for dp and hdmi on 2k3000,
-	 * which should be replaced with config from VBIOS. */
-	connector_res->hotplug = IRQ;
-
+	connector_res->hotplug = POLLING;
 	switch (connector_res->hotplug) {
 	case IRQ:
 		lconnector->base.polled = DRM_CONNECTOR_POLL_HPD;

@@ -74,7 +74,7 @@ static bool dp_check_bandwidth(u32 clock, dp_feature_t *dp_param)
 	}
 }
 
-static unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_msg_t aux_msg, int intf)
+unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_msg_t aux_msg, int intf)
 {
 	unsigned int dp_detect_flag = 0;
 	unsigned int val32;
@@ -83,7 +83,7 @@ static unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr,
 	u32 value;
 
 	if (rd_wr == READ) {
-		DRM_INFO("aux read addr: 0x%x\n", aux_msg.addr);
+		DRM_DEBUG_DRIVER("aux read addr: 0x%x\n", aux_msg.addr);
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
 		value |= (0x1 << 1);
 		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
@@ -113,9 +113,9 @@ static unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr,
 					DRM_INFO("dp transaction success, MON7 is 0!\n");
 					break;
 				} else {
-					DRM_INFO("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
-					DRM_INFO("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
-					DRM_INFO("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
+					DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
+					DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
+					DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
 					DRM_INFO("dp transaction fail!\n");
 					return -1;
 				}
@@ -125,17 +125,17 @@ static unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr,
 
 			/* todo can't run here. */
 			if (!count) {
-				DRM_INFO("NOTE: aux read nothing, because monitor 0 val is 0\n");
-					DRM_INFO("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
-					DRM_INFO("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
-					DRM_INFO("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
+				DRM_DEBUG_DRIVER("NOTE: aux read nothing, because monitor 0 val is 0\n");
+				DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
+				DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
+				DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
 				dp_detect_flag = 1;
 				return dp_detect_flag;
 			}
 		}
 
 		for (i = 0; i <= aux_msg.size; i++) {
-			DRM_INFO("aux data read: [aux base: 0x%x]: 0x%x\n", gdc_reg->dp_reg[intf].aux_monitor1 + i, \
+			DRM_DEBUG_DRIVER("aux data read: [aux base: 0x%x]: 0x%x\n", gdc_reg->dp_reg[intf].aux_monitor1 + i, \
 						readb(adev->loongson_dc_rmmio + gdc_reg->dp_reg[intf].aux_monitor1 + i));
 		}
 
@@ -647,9 +647,9 @@ CR_LOOP:
 
 
 	if (dp_param.dp_link_xlane == 4)
-		cr_done = ln0_cr_done | ln1_cr_done | ln2_cr_done | ln3_cr_done;
+		cr_done = ln0_cr_done & ln1_cr_done & ln2_cr_done & ln3_cr_done;
 	else if (dp_param.dp_link_xlane == 2)
-		cr_done = ln0_cr_done | ln1_cr_done;
+		cr_done = ln0_cr_done & ln1_cr_done;
 	else if (dp_param.dp_link_xlane == 1)
 		cr_done = ln0_cr_done;
 

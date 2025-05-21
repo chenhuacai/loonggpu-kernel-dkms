@@ -311,7 +311,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 
 	if (crtc->timing->clock != timing->clock) {
 		if (dc->hw_ops->dc_pll_set(crtc, timing))
-			crtc->timing->clock = timing->clock;
+			memcpy(crtc->timing, timing, sizeof(struct dc_timing_info));
 	}
 
 	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
