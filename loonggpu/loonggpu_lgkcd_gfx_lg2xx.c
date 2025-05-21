@@ -65,10 +65,6 @@ static int kgd_hiq_mqd_destroy(struct loonggpu_device *adev, void *mqd,
 			     LG2XX_ICMD32_SOP_CPIPE_UBCQ, 0) |
 			       CPIPE_KERNEL,
 		       m->base_addr_lo, m->base_addr_hi);
-	loonggpu_cmd_exec(adev,
-		       LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
-			     LG2XX_ICMD32_SOP_CPIPE_UBCDB, 0),
-		       0, 0);
 
 	if (adev->family_type == CHIP_LG210) {
 		loonggpu_cmd_exec(adev,
