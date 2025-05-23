@@ -584,10 +584,7 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 		kms_driver.name = "gsgpu";
 
 	if (!loongson_gpu_pdev) {
-		pdev->device = 0x7a46;
 		kms_driver.name = "loongdc";
-	} else if (loongson_gpu_pdev->device == 0x7a35) {
-		pdev->device = 0x7a46;
 	}
 
 	if (pdev->device == 0x7a36) {
