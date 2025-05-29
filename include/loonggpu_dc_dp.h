@@ -41,6 +41,20 @@ typedef struct dp_feature {
 	unsigned int dp_link_xlane;
 } dp_feature_t;
 
+typedef struct {
+	int link_rate;
+	int phy_rate;
+	int clk;
+} dp_rate_info_t;
+
+typedef struct {
+	unsigned int bw;
+	unsigned int phy_rate;
+	unsigned int phy_lane;
+	unsigned int link_rate;
+	unsigned int link_lane;
+} dp_bandwidth_entry_t;
+
 unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_msg_t aux_msg, int intf);
 int ls2k3000_dp_audio_init(struct loonggpu_dc_crtc *crtc, int intf);
 int ls2k3000_dp_noaudio_init(struct loonggpu_dc_crtc *crtc, int intf);

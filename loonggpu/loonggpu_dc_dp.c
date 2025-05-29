@@ -6,72 +6,87 @@
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_helper.h"
 
+static const dp_bandwidth_entry_t bw_table[] = {
+	{ 162000 * 1 / 3, DP_PHY_1P62G, DP_PHY_X1 , DP_LINK_1P62G, DP_LINK_X1},
+	{ 162000 * 2 / 3, DP_PHY_1P62G, DP_PHY_X2 , DP_LINK_1P62G, DP_LINK_X2},
+	{ 162000 * 4 / 3, DP_PHY_1P62G, DP_PHY_X4 , DP_LINK_1P62G, DP_LINK_X4},
+	{ 270000 * 1 / 3, DP_PHY_2P7G,  DP_PHY_X1 , DP_LINK_2P7G,  DP_LINK_X1},
+	{ 270000 * 2 / 3, DP_PHY_2P7G,  DP_PHY_X2 , DP_LINK_2P7G,  DP_LINK_X2},
+	{ 270000 * 4 / 3, DP_PHY_2P7G,  DP_PHY_X4 , DP_LINK_2P7G,  DP_LINK_X4},
+	{ 540000 * 1 / 3, DP_PHY_5P4G,  DP_PHY_X1 , DP_LINK_5P4G,  DP_LINK_X1},
+	{ 540000 * 2 / 3, DP_PHY_5P4G,  DP_PHY_X2 , DP_LINK_5P4G,  DP_LINK_X2},
+	{ 540000 * 4 / 3, DP_PHY_5P4G,  DP_PHY_X4 , DP_LINK_5P4G,  DP_LINK_X4},
+};
+
+static const dp_rate_info_t  rate_table[] = {
+	{ DP_LINK_1P62G, DP_PHY_1P62G, 162 },
+	{ DP_LINK_2P16G, DP_PHY_2P16G, 216 },
+	{ DP_LINK_2P43G, DP_PHY_2P43G, 243 },
+	{ DP_LINK_2P7G,  DP_PHY_2P7G,  270 },
+	{ DP_LINK_3P24G, DP_PHY_3P24G, 324 },
+	{ DP_LINK_4P32G, DP_PHY_4P32G, 432 },
+	{ DP_LINK_5P4G,  DP_PHY_5P4G,  540 },
+};
+
+static inline int get_max_rate(unsigned int aux_rate)
+{
+	switch (aux_rate & 0xff) {
+	case 0x6:
+		return 162;
+	case 0xa:
+		return 270;
+	default:
+		return 540;
+	}
+}
+
+static inline int get_max_lane(unsigned int aux_lane)
+{
+	switch (aux_lane & 0xf) {
+	case 0x1:
+		return 1;
+	case 0x2:
+		return 2;
+	default:
+		return 4;
+	}
+}
+
+static inline int rate_lane_unsupported(int rate, int lane, int idx)
+{
+	if ((rate == 270) && (idx >= 6))
+		return 1;
+	if ((rate == 162) && (idx >= 3))
+		return 1;
+	if ((lane == 2) && (idx == 2 || idx == 5 || idx == 8))
+		return 1;
+	if ((lane == 1) && (idx == 1 || idx == 2 || idx == 4 || idx == 5 || idx == 7 || idx == 8))
+		return 1;
+
+	return 0;
+}
+
 static bool dp_check_bandwidth(u32 clock, dp_feature_t *dp_param)
 {
-	if (clock < 540000 * 4 / 3) {
-		/* 1.62G x1 */
-		if (clock < 162000 * 1 / 3) {
-			dp_param->dp_phy_rate = DP_PHY_1P62G;
-			dp_param->dp_phy_xlane = DP_PHY_X1;
-			dp_param->dp_link_rate = DP_LINK_1P62G;
-			dp_param->dp_link_xlane = DP_LINK_X1;
-		/* 1.62G x2 */
-		} else if (clock < 162000 * 2 / 3) {
-			dp_param->dp_phy_rate = DP_PHY_1P62G;
-			dp_param->dp_phy_xlane = DP_PHY_X2;
-			dp_param->dp_link_rate = DP_LINK_1P62G;
-			dp_param->dp_link_xlane = DP_LINK_X2;
-		/* 1.62G x4 */
-		} else if (clock < 162000 * 4 / 3) {
-			dp_param->dp_phy_rate = DP_PHY_1P62G;
-			dp_param->dp_phy_xlane = DP_PHY_X4;
-			dp_param->dp_link_rate = DP_LINK_1P62G;
-			dp_param->dp_link_xlane = DP_LINK_X4;
-		/* 2.7G x1 */
-		} else if (clock< 270000 * 1 / 3) {
-			dp_param->dp_phy_rate = DP_PHY_2P7G;
-			dp_param->dp_phy_xlane = DP_PHY_X1;
-			dp_param->dp_link_rate = DP_LINK_2P7G;
-			dp_param->dp_link_xlane = DP_LINK_X1;
-		/* 2.7G x2 */
-		} else if (clock < 270000 * 2 / 3) {
-			dp_param->dp_phy_rate = DP_PHY_2P7G;
-			dp_param->dp_phy_xlane = DP_PHY_X2;
-			dp_param->dp_link_rate = DP_LINK_2P7G;
-			dp_param->dp_link_xlane = DP_LINK_X2;
-		/* 2.7G x4 */
-		} else if (clock < 270000 * 4 / 3) {
-			dp_param->dp_phy_rate = DP_PHY_2P7G;
-			dp_param->dp_phy_xlane = DP_PHY_X4;
-			dp_param->dp_link_rate = DP_LINK_2P7G;
-			dp_param->dp_link_xlane = DP_LINK_X4;
-		/* 5.4G x1 */
-		} else if (clock < 540000 * 1 / 3) {
-			dp_param->dp_phy_rate = DP_PHY_5P4G;
-			dp_param->dp_phy_xlane = DP_PHY_X1;
-			dp_param->dp_link_rate = DP_LINK_5P4G;
-			dp_param->dp_link_xlane = DP_LINK_X1;
-		/* 5.4G x2 */
-		} else if (clock < 540000 * 2 / 3) {
-			dp_param->dp_phy_rate = DP_PHY_5P4G;
-			dp_param->dp_phy_xlane = DP_PHY_X2;
-			dp_param->dp_link_rate = DP_LINK_5P4G;
-			dp_param->dp_link_xlane = DP_LINK_X2;
-		/* 5.4G x4 */
-		} else {
-			dp_param->dp_phy_rate = DP_PHY_5P4G;
-			dp_param->dp_phy_xlane = DP_PHY_X4;
-			dp_param->dp_link_rate = DP_LINK_5P4G;
-			dp_param->dp_link_xlane = DP_LINK_X4;
+	unsigned int i;
+
+	for (i = 0; i < sizeof(bw_table) / sizeof(bw_table[0]); i++) {
+		if (clock <= bw_table[i].bw) {
+			dp_param->dp_phy_rate = bw_table[i].phy_rate;
+			dp_param->dp_phy_xlane = bw_table[i].phy_lane;
+			dp_param->dp_link_rate = bw_table[i].link_rate;
+			dp_param->dp_link_xlane = bw_table[i].link_lane;
+			dp_param->dp_pixclk = clock;
+
+            DRM_INFO("dp_phy_rate: %d, dp_phy_xlane: %d, dp_link_rate: %d dp_pixclk: %d\n", dp_param->dp_phy_rate,  \
+                            dp_param->dp_phy_xlane, dp_param->dp_link_rate, dp_param->dp_pixclk);
+			DRM_INFO("This pclk is within the normal range.\n");
+			return true;
 		}
-		dp_param->dp_pixclk = clock;
-		DRM_INFO("dp_phy_rate: %d, dp_phy_xlane: %d, dp_link_rate: %d dp_pixclk: %d\n", dp_param->dp_phy_rate,  \
-							dp_param->dp_phy_xlane, dp_param->dp_link_rate, dp_param->dp_pixclk);
-		return true;
-	} else {
-		DRM_INFO("NOTE: This pclk is not within the normal range!!\n");
-		return false;
 	}
+
+	DRM_INFO("NOTE: This pclk is not within the normal range!!\n");
+	return false;
 }
 
 unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_msg_t aux_msg, int intf)
@@ -204,16 +219,78 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 	return 0;
 }
 
-static void dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param, int intf)
+static void dp_recheck_bandwidth(struct loonggpu_device *adev, u32 clock, dp_feature_t *dp_param, int intf)
+{
+	unsigned int i, aux_rate = 0, aux_lane = 0, tu_size = 0;
+	unsigned int check_flag = 0;
+	unsigned int max_tu_val = 55;
+	aux_msg_t aux_data;
+	uint64_t tmp;
+	int max_rate;
+	int max_lane;
+
+	aux_data.addr = 0x1;
+	aux_data.size = 0;
+	aux_data.data_low = 0;
+	aux_data.data_high = 0;
+	aux_config(adev, READ, aux_data, intf);
+	aux_rate = dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1);
+
+	aux_data.addr = 0x2;
+	aux_data.size = 0;
+	aux_data.data_low = 0;
+	aux_data.data_high = 0;
+	aux_config(adev, READ, aux_data, intf);
+	aux_lane = dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1);
+
+	max_rate = get_max_rate(aux_rate);
+	max_lane = get_max_lane(aux_lane);
+
+	dp_param->dp_pixclk = clock;
+
+	for (i = 0; i < sizeof(bw_table) / sizeof(bw_table[0]); i++) {
+		if (bw_table[i].bw < clock)
+			continue;
+
+		if (rate_lane_unsupported(max_rate, max_lane, i))
+			continue;
+
+		dp_param->dp_phy_rate  = bw_table[i].phy_rate;
+		dp_param->dp_phy_xlane = bw_table[i].phy_lane;
+		dp_param->dp_link_rate = bw_table[i].link_rate;
+		dp_param->dp_link_xlane = bw_table[i].link_lane;
+
+		tmp = ((dp_param->dp_pixclk * 64) / bw_table[i].bw);
+		tu_size = tmp + 1;
+
+		if (tu_size <= max_tu_val) {
+			check_flag = 1;
+			break;
+		}
+
+		if (max_rate * max_lane == bw_table[i].bw * 3) {
+			dp_param->dp_pixclk = (max_tu_val * bw_table[i].bw) / 64;
+			check_flag = 1;
+			break;
+		}
+	}
+
+	if (check_flag)
+		DRM_INFO("This pclk is within the normal range.\n");
+	else
+		DRM_INFO("NOTE: This pclk is not within the normal range!!\n");
+
+	return;
+}
+
+static void dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param, int intf, uint32_t vswing, uint32_t preemp)
 {
 	uint64_t CLK_HS;
 	uint64_t pixelclk_div_N;
 	uint64_t pixelclk_div_F;
-	uint32_t ln0_vswing, ln0_preemp;
-	uint32_t ln1_vswing, ln1_preemp;
-	uint32_t ln2_vswing, ln2_preemp;
-	uint32_t ln3_vswing, ln3_preemp;
-	u32 value;
+	uint32_t ln_vswing[4]= {0}, ln_preemp[4] = {0};
+	uint32_t value;
+	uint32_t i;
 
 	/* enable phy vswing */
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0 + 0x2c);
@@ -237,27 +314,27 @@ static void dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param, int
 	value |= dp_param.dp_phy_xlane << 0x1;
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg0, value);
 
-	ln0_vswing = 0;
-	ln1_vswing = 0;
-	ln2_vswing = 0;
-	ln3_vswing = 0;
-	value = ln0_vswing | (ln1_vswing << 3) | (ln2_vswing << 6) | (ln3_vswing << 9);
-	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg7, value);
-	udelay(1000000);
+	/* set vswing
+	* 0 or 1, 1; 2, 3/4; 3, 1/2; others, 1/4
+	*/
+	for (i = 0; i < 4; i++) {
+		ln_vswing[i] = vswing;
+		ln_preemp[i] = preemp;
+	}
 
-	// set pre-emphasis
-	ln0_preemp = 0x0;
-	ln1_preemp = 0x0;
-	ln2_preemp = 0x0;
-	ln3_preemp = 0x0;
+	value = ln_vswing[0] | (ln_vswing[1] << 3) | (ln_vswing[2] << 6) | (ln_vswing[3] << 9);
+	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg7, value);
+	udelay(100000);
+
+	// set pre-emphasiss
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg2);
 	value &= 0xf;
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, value);
 
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg2);
-	value |= (ln0_preemp << 8) | (ln1_preemp << 10) | (ln2_preemp << 12) | (ln3_preemp << 14);
+	value |= (ln_preemp[0] << 8) | (ln_preemp[1] << 10) | (ln_preemp[2] << 12) | (ln_preemp[3] << 14);
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, value);
-	udelay(1000000);
+	udelay(100000);
 
 	/* 2k3000 default */
 	CLK_HS = 2700;
@@ -305,17 +382,16 @@ static void dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param, int
 
 static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, int intf, struct dc_timing_info *timing)
 {
-	uint32_t phy_rate;
-	uint32_t phy_lane;
-	uint32_t link_rate;
-	uint64_t link_lane;
-	uint32_t mode_bpc;
-	uint32_t tu_video_size;
+	uint32_t phy_rate, phy_lane;
+	uint32_t link_rate, link_lane;
+	uint32_t mode_bpc, tu_video_size;
 	uint64_t dp_link_clk;
 	uint64_t tmp;
-	uint64_t dp_color_ratio = 1;
-	uint32_t dp_color_depth = 8;
-	u32 value;
+	uint64_t dp_color_ratio = 1;	/* 2k3000_default */
+	uint32_t dp_color_depth = 8;	/* 2k3000_default */
+	uint32_t valid_rate = 0;
+	uint32_t value;
+	uint32_t i;
 
 	/* color mode */
 	if(dp_color_depth == 8)
@@ -376,13 +452,15 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	link_rate = (dc_readl(adev,  gdc_reg->dp_reg[intf].link_cfg1) & 0xff);
 	link_lane = (dc_readl(adev,  gdc_reg->dp_reg[intf].link_cfg1) >> 8) & 0xff;
 
-	if (!(((link_rate == DP_LINK_1P62G) && (phy_rate == DP_PHY_1P62G)) ||
-	     ((link_rate == DP_LINK_2P16G) && (phy_rate == DP_PHY_2P16G)) ||
-	     ((link_rate == DP_LINK_2P43G) && (phy_rate == DP_PHY_2P43G)) ||
-	     ((link_rate == DP_LINK_2P7G ) && (phy_rate == DP_PHY_2P7G )) ||
-	     ((link_rate == DP_LINK_3P24G) && (phy_rate == DP_PHY_3P24G)) ||
-	     ((link_rate == DP_LINK_4P32G) && (phy_rate == DP_PHY_4P32G)) ||
-	     ((link_rate == DP_LINK_5P4G ) && (phy_rate == DP_PHY_5P4G )))) {
+	for (i = 0; i < sizeof(rate_table) / sizeof(rate_table[0]); i++) {
+		if ((link_rate == rate_table[i].link_rate) && (phy_rate == rate_table[i].phy_rate)) {
+			dp_link_clk = rate_table[i].clk;
+			valid_rate = 1;
+			break;
+		}
+	}
+
+	if (!valid_rate) {
 		DRM_INFO("dp rate ERROR......\n");
 	}
 
@@ -390,24 +468,6 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	     ((link_lane == DP_LINK_X2) && (phy_lane == DP_PHY_X2)) ||
 	     ((link_lane == DP_LINK_X4) && (phy_lane == DP_PHY_X4)))) {
 		DRM_INFO("dp lane ERROR......\n");
-	}
-
-	if (link_rate == DP_LINK_1P62G) {
-		dp_link_clk = 162;
-	} else if (link_rate == DP_LINK_2P16G) {
-	         dp_link_clk = 216;
-	} else if (link_rate == DP_LINK_2P43G) {
-	         dp_link_clk = 243;
-	} else if (link_rate == DP_LINK_2P7G) {
-	         dp_link_clk = 270;
-	} else if (link_rate == DP_LINK_3P24G) {
-	         dp_link_clk = 324;
-	} else if (link_rate == DP_LINK_4P32G) {
-	         dp_link_clk = 432;
-	} else if (link_rate == DP_LINK_5P4G) {
-	         dp_link_clk = 540;
-	} else {
-	         DRM_INFO("dp link rate ERROR......\n");
 	}
 
 	/* set tu size */
@@ -418,12 +478,11 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	DRM_INFO("pixclk: 0x%x\n", dp_param.dp_pixclk);
 	DRM_INFO("dp_color_ratio: 0x%llx\n", dp_color_ratio);
 	DRM_INFO("dp_link_clk: 0x%llx\n", dp_link_clk);
-	DRM_INFO("link_lane: 0x%llx\n", link_lane);
+	DRM_INFO("link_lane: 0x%x\n", link_lane);
 
 	DRM_INFO("tmp: 0x%llx\n", tmp);
 	DRM_INFO("tu_video_size: 0x%x\n", tu_video_size);
 	DRM_INFO("==========================================================\n");
-
 
 	value = dc_readl(adev,  gdc_reg->dp_reg[intf].link_cfg4);
 	value &= ~(0xff);
@@ -436,37 +495,17 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 
 static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param, int intf)
 {
-	unsigned int ln0_vswing, ln0_vswing_max;
-	unsigned int ln0_preemp, ln0_preemp_max;
-	unsigned int ln1_vswing, ln1_vswing_max;
-	unsigned int ln1_preemp, ln1_preemp_max;
-	unsigned int ln2_vswing, ln2_vswing_max;
-	unsigned int ln2_preemp, ln2_preemp_max;
-	unsigned int ln3_vswing, ln3_vswing_max;
-	unsigned int ln3_preemp, ln3_preemp_max;
-	unsigned int ln0_set;
-	unsigned int ln1_set;
-	unsigned int ln2_set;
-	unsigned int ln3_set;
-	unsigned int phy_ln0_vswing;
-	unsigned int phy_ln1_vswing;
-	unsigned int phy_ln2_vswing;
-	unsigned int phy_ln3_vswing;
+	unsigned int ln_vswing[4] = {0}, ln_vswing_max[4] = {0};
+	unsigned int ln_preemp[4] = {0}, ln_preemp_max[4] = {0};
+	unsigned int ln_set[4] = {0};
 	unsigned int dp_detect_flag = 0;
-	unsigned int val;
-	unsigned int tps3_flag = 0;
+	unsigned int i, tmp, tps3_flag = 0;
+	uint32_t ln_cr_done[4] = {0}, cr_done = 0; // CR DONE
+	uint32_t ln_eq_done[4] = {0}; // CHANNEL EQ DONE
+	uint32_t ln_sl_done[4] = {0}; // SYMBOL LOCKED
+	uint32_t interlane_align_done, lt_done, lt_cnt;
 	aux_msg_t aux_data;
-	u32 value = 0;
-
-	uint32_t ln0_cr_done, ln1_cr_done, ln2_cr_done, ln3_cr_done, cr_done; // CR DONE
-	uint32_t ln0_eq_done, ln1_eq_done, ln2_eq_done, ln3_eq_done, eq_done; // CHANNEL EQ DONE
-	uint32_t ln0_sl_done, ln1_sl_done, ln2_sl_done, ln3_sl_done, sl_done; // SYMBOL LOCKED
-	uint32_t interlane_align_done, lt_done;
-	uint32_t lt_cnt = 0;
-
-	cr_done = 0; // CR DONE
-	eq_done = 0; // CHANNEL EQ DONE
-	sl_done = 0; // SYMBOL LOCKED
+	uint32_t value;
 
 	/* dp soft reset */
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
@@ -477,355 +516,235 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	/* enable dp TPS1 */
 	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, 0x3850038b);
 
-	aux_data.addr      = 0x0;
-	aux_data.size      = 5;
-	aux_data.data_low  = 0;
+	aux_data.addr = 0;
+	aux_data.size = 5;
+	aux_data.data_low = 0;
+	aux_data.data_high = 0;
 	dp_detect_flag = aux_config(adev, READ, aux_data, intf);
-
-	if (dp_detect_flag == 1)
+	if (dp_detect_flag == 1) {
+		DRM_INFO("No Dp device detected! \n");
 		goto end;
+	}
 
-	aux_data.addr      = 0x2;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
+	aux_data.addr = 0x2;
+	aux_data.size = 0;
+	aux_data.data_low = 0;
+	aux_data.data_high = 0;
 	aux_config(adev, READ, aux_data, intf);
 
 	tps3_flag = (dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1) >> 6) & 0x1;
 	if(tps3_flag == 1)
 		DRM_INFO("TPS3 supported...\n");
 
-	aux_data.addr      = 0x600;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0x2; // power down
+	aux_data.addr = 0x600;
+	aux_data.size = 0;
+	aux_data.data_low = 0x2;
+	aux_data.data_high = 0;
+	aux_config(adev,  WRITE, aux_data, intf);
+	udelay(10000);
+
+	aux_data.addr = 0x600;
+	aux_data.size = 0;
+	aux_data.data_low = 0x1;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 	udelay(10000);
 
-	aux_data.addr      = 0x600;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0x1; // power up
+	aux_data.addr = 0x600;
+	aux_data.size = 0;
+	aux_data.data_low = 0x1;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 	udelay(10000);
 
-	aux_data.addr      = 0x600;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0x1; // power up twice
-	aux_config(adev, WRITE, aux_data, intf);
-	udelay(10000);
-
-	aux_data.addr      = 0x100;
-	aux_data.size      = 0;
-	aux_data.data_low  = dp_param.dp_link_rate;
+	aux_data.addr = 0x100;
+	aux_data.size = 0;
+	aux_data.data_low = dp_param.dp_link_rate;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 
-	aux_data.addr      = 0x101;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
+	aux_data.addr = 0x101;
+	aux_data.size = 0;
+	aux_data.data_low = 0;
+	aux_data.data_high = 0;
 	aux_config(adev, READ, aux_data, intf);
 
-	aux_data.addr      = 0x101;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0xa0 | dp_param.dp_link_xlane; // link lane NUM
+	aux_data.addr = 0x101;
+	aux_data.size = 0;
+	aux_data.data_low = 0xa0 | dp_param.dp_link_xlane;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 
-	aux_data.addr      = 0x111; // MSTM_CTRL
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
+	aux_data.addr = 0x111;
+	aux_data.size = 0;
+	aux_data.data_low = 0;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 
-	aux_data.addr      = 0x107;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0x10;
+	aux_data.addr = 0x107;
+	aux_data.size = 0;
+	aux_data.data_low = 0x10;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 
-	aux_data.addr      = 0x101;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0xa0 | dp_param.dp_link_xlane; // link lane NUM
+	aux_data.addr = 0x101;
+	aux_data.size = 0;
+	aux_data.data_low = 0xa0 | dp_param.dp_link_xlane;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 
-	aux_data.addr      = 0x102;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0x21; // set TPS1, set Vswing & preemphasis = level0
+	aux_data.addr = 0x102;
+	aux_data.size = 0;
+	aux_data.data_low = 0x21;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
-
 
 	DRM_INFO("wait for CR_DONE!\n");
 	udelay(10000);
 
-CR_LOOP:
-	/* training lane req from sink */
-	aux_data.addr      = 0x206;
-	aux_data.size      = 1;
-	aux_config(adev, READ, aux_data, intf);
+	lt_cnt = 0;
 
-	ln0_vswing = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0) & 0x3;
-	ln0_preemp = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 2) & 0x3;
+	while (lt_cnt < 4) {
+		/* training lane req from sink */
+		aux_data.addr = 0x206;
+		aux_data.size = 1;
+		aux_data.data_low = 0;
+		aux_data.data_high = 0;
+		aux_config(adev, READ, aux_data, intf);
 
-	ln1_vswing = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 4) & 0x3;
-	ln1_preemp = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 6) & 0x3;
+		tmp = dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1);
+		for (i = 0; i < 4; i++) {
+			ln_preemp[i] = (tmp >> (2 + i * 4)) & 0x3;
+			ln_vswing[i] = lt_cnt;
+			ln_vswing_max[i] = (ln_vswing[i] == 0x3) ? 1 : 0;
+			ln_preemp_max[i] = (ln_preemp[i] == 0x3) ? 1 : 0;
+			ln_set[i] = ln_vswing[i] | (ln_vswing_max[i] << 2) |
+				(ln_preemp[i] << 3) | (ln_preemp_max[i] << 5);
 
-	ln2_vswing = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 8) & 0x3;
-	ln2_preemp = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 10) & 0x3;
-
-	ln3_vswing = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 12) & 0x3;
-	ln3_preemp = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 14) & 0x3;
-
-	phy_ln0_vswing = 4 - lt_cnt;
-	phy_ln1_vswing = 4 - lt_cnt;
-	phy_ln2_vswing = 4 - lt_cnt;
-	phy_ln3_vswing = 4 - lt_cnt;
-
-	ln0_vswing = lt_cnt;
-	ln1_vswing = lt_cnt;
-	ln2_vswing = lt_cnt;
-	ln3_vswing = lt_cnt;
-
-	/* vswing */
-	ln0_vswing_max = (ln0_vswing == 0x3) ? 1 : 0;
-	ln1_vswing_max = (ln1_vswing == 0x3) ? 1 : 0;
-	ln2_vswing_max = (ln2_vswing == 0x3) ? 1 : 0;
-	ln3_vswing_max = (ln3_vswing == 0x3) ? 1 : 0;
-	ln0_preemp_max = (ln0_preemp == 0x3) ? 1 : 0;
-	ln1_preemp_max = (ln1_preemp == 0x3) ? 1 : 0;
-	ln2_preemp_max = (ln2_preemp == 0x3) ? 1 : 0;
-	ln3_preemp_max = (ln3_preemp == 0x3) ? 1 : 0;
-
-	/* training lane set */
-	ln0_set = ln0_vswing | (ln0_vswing_max << 2) | (ln0_preemp << 3) | (ln0_preemp_max << 5);
-	ln1_set = ln1_vswing | (ln1_vswing_max << 2) | (ln1_preemp << 3) | (ln1_preemp_max << 5);
-	ln2_set = ln2_vswing | (ln2_vswing_max << 2) | (ln2_preemp << 3) | (ln2_preemp_max << 5);
-	ln3_set = ln3_vswing | (ln3_vswing_max << 2) | (ln3_preemp << 3) | (ln3_preemp_max << 5);
-
-
-	aux_data.addr      = 0x103;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
-	aux_data.data_low  = ln0_set;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
-	aux_data.addr      = 0x104;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
-	aux_data.data_low  = ln1_set;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
-	aux_data.addr      = 0x105;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
-	aux_data.data_low  = ln2_set;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
-	aux_data.addr      = 0x106;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
-	aux_data.data_low  = ln3_set;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
-	udelay(10000);
-
-	aux_data.addr      = 0x202;
-	aux_data.size      = 5;
-	aux_config(adev, READ, aux_data, intf);
-
-	ln0_cr_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x0) & 0x1;
-	ln1_cr_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x4) & 0x1;
-	ln2_cr_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x8) & 0x1;
-	ln3_cr_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0xc) & 0x1;
-
-	ln0_eq_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x1) & 0x1;
-	ln1_eq_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x5) & 0x1;
-	ln2_eq_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x9) & 0x1;
-	ln3_eq_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0xd) & 0x1;
-
-	ln0_sl_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x2) & 0x1;
-	ln1_sl_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x6) & 0x1;
-	ln2_sl_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0xa) & 0x1;
-	ln3_sl_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0xe) & 0x1;
-
-
-	if (dp_param.dp_link_xlane == 4)
-		cr_done = ln0_cr_done & ln1_cr_done & ln2_cr_done & ln3_cr_done;
-	else if (dp_param.dp_link_xlane == 2)
-		cr_done = ln0_cr_done & ln1_cr_done;
-	else if (dp_param.dp_link_xlane == 1)
-		cr_done = ln0_cr_done;
-
-	lt_cnt++;
-
-	if (!cr_done) {
-		if (lt_cnt == 4) { // max lt count
-			goto TPS_SEL;
-		} else {
-			goto CR_LOOP;
+			aux_data.addr = (0x103 + i);
+			aux_data.size = 0;
+			aux_data.data_low = ln_set[i];
+			aux_data.data_high = 0;
+			aux_config(adev, WRITE, aux_data,  intf);
 		}
+		udelay(10000);
+
+		aux_data.addr = 0x202;
+		aux_data.size = 5;
+		aux_data.data_low = 0;
+		aux_data.data_high = 0;
+		aux_config(adev, READ, aux_data, intf);
+		tmp = dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1);
+
+		for (i = 0; i < 4; i++)
+			ln_cr_done[i] = (tmp >> (i * 4)) & 0x1;
+
+		cr_done = (dp_param.dp_link_xlane == 4) ? (ln_cr_done[0] & ln_cr_done[1] & ln_cr_done[2] & ln_cr_done[3]) :
+					(dp_param.dp_link_xlane == 2) ? (ln_cr_done[0] & ln_cr_done[1]) :
+					(dp_param.dp_link_xlane == 1) ? (ln_cr_done[0]) : 0;
+
+		if (cr_done)
+			break;
+
+		lt_cnt++;
 	}
 
-TPS_SEL:
-	if (tps3_flag == 1)
-		goto TPS3;
-	else
-		goto TPS2;
-
-TPS2:
-	lt_cnt = 0;
-	DRM_INFO("set TPS2...\n");
-	aux_data.addr      = 0x102;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0x22; // set TPS2 for sink
-	aux_config(adev, WRITE, aux_data, intf);
-
-	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, 0x3810038b | (0x2 << 22)); // enable TPS2
-	goto EQ_SEQUENCE;
-
-TPS3:
-	lt_cnt = 0;
-	DRM_INFO("set TPS3...\n");
-	aux_data.addr      = 0x102;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0x23; // set TPS3 for sink
-	aux_config(adev, WRITE, aux_data, intf);
-
-	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, 0x3810038b | (0x4 << 22)); // enable TPS3
-	goto EQ_SEQUENCE;
-
-EQ_SEQUENCE:
-
-
-	DRM_INFO("wait a second!\n");
-	udelay(40000);
-
-	/* training lane req from sink */
-	aux_data.addr      = 0x206;
-	aux_data.size      = 1;
-	aux_config(adev, READ, aux_data, intf);
-
-	ln0_vswing = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0) & 0x3;
-	ln0_preemp = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 2) & 0x3;
-	ln1_vswing = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 4) & 0x3;
-	ln1_preemp = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 6) & 0x3;
-	ln2_vswing = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 8) & 0x3;
-	ln2_preemp = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 10) & 0x3;
-	ln3_vswing = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 12) & 0x3;
-	ln3_preemp = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 14) & 0x3;
-
-	/* 0 or 1, 1; 2, 3/4; 3, 1/2; others, 1/4 */
-	phy_ln0_vswing = 4 - ln0_vswing;
-	phy_ln1_vswing = 4 - ln1_vswing;
-	phy_ln2_vswing = 4 - ln2_vswing;
-	phy_ln3_vswing = 4 - ln3_vswing;
-
-	ln0_vswing_max = (ln0_vswing == 0x3) ? 1 : 0;
-	ln1_vswing_max = (ln1_vswing == 0x3) ? 1 : 0;
-	ln2_vswing_max = (ln2_vswing == 0x3) ? 1 : 0;
-	ln3_vswing_max = (ln3_vswing == 0x3) ? 1 : 0;
-	ln0_preemp_max = (ln0_preemp == 0x3) ? 1 : 0;
-	ln1_preemp_max = (ln1_preemp == 0x3) ? 1 : 0;
-	ln2_preemp_max = (ln2_preemp == 0x3) ? 1 : 0;
-	ln3_preemp_max = (ln3_preemp == 0x3) ? 1 : 0;
-
-	/* training lane set */
-	ln0_set = ln0_vswing | (ln0_vswing_max << 2) | (ln0_preemp << 3) | (ln0_preemp_max << 5);
-	ln1_set = ln1_vswing | (ln1_vswing_max << 2) | (ln1_preemp << 3) | (ln1_preemp_max << 5);
-	ln2_set = ln2_vswing | (ln2_vswing_max << 2) | (ln2_preemp << 3) | (ln2_preemp_max << 5);
-	ln3_set = ln3_vswing | (ln3_vswing_max << 2) | (ln3_preemp << 3) | (ln3_preemp_max << 5);
-	DRM_INFO("ln0_set = %x, ln1_set = %x, ln2_set = %x, ln3_set = %x\n", ln0_set, ln1_set, ln2_set, ln3_set);
-
-
-	aux_data.addr      = 0x103;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
-	aux_data.data_low  = ln0_set;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
-	aux_data.addr      = 0x104;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
-	aux_data.data_low  = ln1_set;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
-	aux_data.addr      = 0x105;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
-	aux_data.data_low  = ln2_set;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
-	aux_data.addr      = 0x106;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0;
-	aux_data.data_low  = ln3_set;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
-	DRM_INFO("wait a second!\n");
-	udelay(40000);
-
-	aux_data.addr      = 0x202;
-	aux_data.size      = 5;
-	val = aux_config(adev, READ, aux_data, intf);
-
-	ln0_cr_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x0) & 0x1;
-	ln1_cr_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x4) & 0x1;
-	ln2_cr_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x8) & 0x1;
-	ln3_cr_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0xc) & 0x1;
-
-	ln0_eq_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x1) & 0x1;
-	ln1_eq_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x5) & 0x1;
-	ln2_eq_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x9) & 0x1;
-	ln3_eq_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0xd) & 0x1;
-
-	ln0_sl_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x2) & 0x1;
-	ln1_sl_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0x6) & 0x1;
-	ln2_sl_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0xa) & 0x1;
-	ln3_sl_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 0xe) & 0x1;
-
-	interlane_align_done = (dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) >> 16) & 0x1;
-
-	if (dp_param.dp_link_xlane == 4)
-		lt_done = ln0_cr_done & ln1_cr_done & ln2_cr_done & ln3_cr_done
-		        & ln0_eq_done & ln1_eq_done & ln2_eq_done & ln3_eq_done
-		        & ln0_sl_done & ln1_sl_done & ln2_sl_done & ln3_sl_done
-                        & interlane_align_done;
-	else if (dp_param.dp_link_xlane == 2)
-		lt_done = ln0_cr_done & ln1_cr_done
-		        & ln0_eq_done & ln1_eq_done
-		        & ln0_sl_done & ln1_sl_done
-                        & interlane_align_done;
-	else if (dp_param.dp_link_xlane == 1)
-		lt_done = ln0_cr_done
-		        & ln0_eq_done
-		        & ln0_sl_done
-                        & interlane_align_done;
-
-	DRM_INFO("lt_done = 0x%x\n", lt_done);
-
-	if (lt_done == 1){
-		goto EQ_END;
+	if (tps3_flag == 1) {
+		DRM_INFO("set TPS3...\n");
+		aux_data.addr = 0x102;
+		aux_data.size = 0;
+		aux_data.data_low = 0x23;
+		aux_data.data_high = 0;
+		aux_config(adev, WRITE, aux_data, intf);
+		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, 0x3810038b | (0x4 << 22)); // enable TPS3
 	} else {
-		DRM_INFO("ln0_cr_done = 0x%x\n, ln1_cr_done = 0x%x\n, ln2_cr_done = 0x%x\n, ln3_cr_done = 0x%x!\n",  \
-									ln0_cr_done, ln1_cr_done, ln2_cr_done, ln3_cr_done);
-		DRM_INFO("ln0_eq_done = 0x%x\n, ln1_eq_done = 0x%x\n, ln2_eq_done = 0x%x\n, ln3_eq_done = 0x%x!\n",  \
-										ln0_eq_done, ln1_eq_done, ln2_eq_done, ln3_eq_done);
-		DRM_INFO("ln0_sl_done = 0x%x\n, ln1_sl_done = 0x%x\n, ln2_sl_done = 0x%x\n, ln3_sl_done = 0x%x!\n", \
-									ln0_sl_done, ln1_sl_done, ln2_sl_done, ln3_sl_done);
+		DRM_INFO("set TPS2...\n");
+		aux_data.addr = 0x102;
+		aux_data.size = 0;
+		aux_data.data_low = 0x22;
+		aux_data.data_high = 0;
+		aux_config(adev, WRITE, aux_data, intf);
+		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, 0x3810038b | (0x2 << 22)); // enable TPS2
+	}
+
+	lt_cnt = 0;
+	lt_done = 0;
+
+	while (lt_cnt < 4) {
+		DRM_INFO("wait a second!\n");
+		udelay(40000);
+
+		/* training lane req from sink */
+		aux_data.addr = 0x206;
+		aux_data.size = 1;
+		aux_data.data_low = 0;
+		aux_data.data_high = 0;
+		aux_config(adev, READ, aux_data, intf);
+		tmp = dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1);
+
+		for (i = 0; i < 4; i++) {
+			ln_vswing[i] = (tmp >> (i * 4)) & 0x3;
+			ln_preemp[i] = (tmp >> (2 + i * 4)) & 0x3;
+			ln_vswing_max[i] = (ln_vswing[i] == 0x3) ? 1 : 0;
+			ln_preemp_max[i] = (ln_preemp[i] == 0x3) ? 1 : 0;
+			ln_set[i] = ln_vswing[i] | (ln_vswing_max[i] << 2) |
+				(ln_preemp[i] << 3) | (ln_preemp_max[i] << 5);
+
+			DRM_INFO("ln_set[%d] = %x \n", i, ln_set[i]);
+			aux_data.addr = (0x103 + i);
+			aux_data.size = 0;
+			aux_data.data_low = ln_set[i];
+			aux_data.data_high = 0;
+			aux_config(adev, WRITE, aux_data, intf);
+		}
+
+		DRM_INFO("wait a second!\n");
+		udelay(40000);
+
+		aux_data.addr = 0x202;
+		aux_data.size = 5;
+		aux_data.data_low = 0;
+		aux_data.data_high = 0;
+		aux_config(adev, READ, aux_data, intf);
+		tmp = dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1);
+
+		for (i = 0; i < 4; i++) {
+			ln_cr_done[i] = (tmp >> (i * 4)) & 0x1;
+			ln_eq_done[i] = (tmp >> (1 + i * 4)) & 0x1;
+			ln_sl_done[i] = (tmp >> (2 + i * 4)) & 0x1;
+		}
+
+		interlane_align_done = (tmp >> 16) & 0x1;
+
+		lt_done = (dp_param.dp_link_xlane == 4) ?
+			(ln_cr_done[0] & ln_cr_done[1] & ln_cr_done[2] & ln_cr_done[3] &
+			 ln_eq_done[0] & ln_eq_done[1] & ln_eq_done[2] & ln_eq_done[3] &
+			 ln_sl_done[0] & ln_sl_done[1] & ln_sl_done[2] & ln_sl_done[3] & interlane_align_done) :
+			(dp_param.dp_link_xlane == 2) ?
+			(ln_cr_done[0] & ln_cr_done[1] &
+			 ln_eq_done[0] & ln_eq_done[1] &
+			 ln_sl_done[0] & ln_sl_done[1] & interlane_align_done) :
+			(ln_cr_done[0] & ln_eq_done[0] & ln_sl_done[0] & interlane_align_done);
+
+		DRM_INFO("lt_done = 0x%x\n", lt_done);
+
+		if (lt_done == 1)
+			break;
+
+		for (i = 0; i < 4; i++) {
+			DRM_INFO("ln_cr_done[%d] = 0x%x\n", i, ln_cr_done[i]);
+			DRM_INFO("ln_eq_done[%d] = 0x%x\n", i, ln_eq_done[i]);
+			DRM_INFO("ln_sl_done[%d] = 0x%x\n", i, ln_sl_done[i]);
+		}
 		DRM_INFO("interlane_align_done = 0x%x\n", interlane_align_done);
+
+		lt_cnt++;
 	}
 
-	lt_cnt++;
-	if (lt_cnt < 4) {
-		DRM_INFO("lt_cnt = %x\n", lt_cnt);
-		goto EQ_SEQUENCE;
-	}
-
-EQ_END:
-	aux_data.addr      = 0x102;
-	aux_data.size      = 0;
-	aux_data.data_low  = 0x0;
+	aux_data.addr = 0x102;
+	aux_data.size = 0;
+	aux_data.data_low = 0;
+	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 	udelay(10000);
 
@@ -860,6 +779,7 @@ void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timi
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
 	dp_feature_t dp_param;
+	dp_feature_t recheck_dp_param;
 	bool ret;
 
 	dp_aux_init(adev, intf);
@@ -867,9 +787,14 @@ void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timi
 	if (!ret)
 		return;
 
-	dp_phy_init(adev, dp_param, intf);
-	dp_link_init(adev, dp_param, intf, timing);
-	dp_soft_training(adev, dp_param, intf);
+	dp_phy_init(adev, dp_param, intf, 0x7, 0);
+
+	dp_recheck_bandwidth(adev, timing->clock, &recheck_dp_param, intf);
+	dp_phy_init(adev, recheck_dp_param, intf, 0, 0);
+	dp_link_init(adev, recheck_dp_param, intf, timing);
+	dp_soft_training(adev, recheck_dp_param, intf);
+
+	return;
 }
 
 bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
