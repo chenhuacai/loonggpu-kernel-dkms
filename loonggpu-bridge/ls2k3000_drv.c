@@ -204,7 +204,6 @@ static unsigned int dp_read_edid(struct loonggpu_device *adev, int intf, struct 
 	unsigned char valid_edid[256];
 	struct edid *edid;
 	aux_msg_t aux_msg;
-	unsigned int dp_detect_flag = 0;
 	unsigned int edid_value;
 	unsigned int val32;
 	unsigned long count;
@@ -254,7 +253,7 @@ static unsigned int dp_read_edid(struct loonggpu_device *adev, int intf, struct 
 					DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
 					DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
 					DRM_DEBUG_DRIVER("dp transaction fail!\n");
-					return -1;
+					return 0;
 				}
 			}
 			count--;
@@ -266,8 +265,7 @@ static unsigned int dp_read_edid(struct loonggpu_device *adev, int intf, struct 
 				DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
 				DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
 				DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
-				dp_detect_flag = 1;
-				return dp_detect_flag;
+				return 0;
 			}
 		}
 
