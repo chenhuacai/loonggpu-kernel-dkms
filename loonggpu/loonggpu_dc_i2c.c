@@ -459,7 +459,7 @@ int ls2k3000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
 	if (i2c_addr == 0 || i2c_addr == 0xff)
 		i2c_addr = DDC_ADDR;
 
-	ret = loonggpu_dc_i2c_init(adev, i2c_addr, 0, 0x5, 0x2, link_index);
+	ret = loonggpu_dc_i2c_init(adev, i2c_addr, 0, 10, 10, link_index);
 	if (ret)
 		return ret;
 	DRM_INFO("LOONGGPU DC init i2c %d addr 0x%x finish\n",
@@ -480,8 +480,8 @@ void ls2k3000_dc_i2c_resume(struct loonggpu_device *adev, uint32_t link_index)
 
 	/* config PRER and interrupt */
 	dc_writeb(dc_readb(DC_I2C_CTR_REG) & ~0x80, DC_I2C_CTR_REG);
-	dc_writeb(5, DC_I2C_PRER_LO_REG);
-	dc_writeb(2, DC_I2C_PRER_HI_REG);
+	dc_writeb(10, DC_I2C_PRER_LO_REG);
+	dc_writeb(10, DC_I2C_PRER_HI_REG);
 	dc_writeb(dc_readb(DC_I2C_CTR_REG) | 0xc0, DC_I2C_CTR_REG);
 
 	/* enable i2c interrupt */
