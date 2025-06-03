@@ -127,7 +127,9 @@ static void ls2k3000_hpd_init(struct loonggpu_bridge_phy *phy, struct loonggpu_c
 		}
 	}
 
-	connector_res->hotplug = POLLING;
+	if (connector_res->hotplug != FORCE_ON)
+		connector_res->hotplug = POLLING;
+
 	switch (connector_res->hotplug) {
 	case IRQ:
 		lconnector->base.polled = DRM_CONNECTOR_POLL_HPD;
