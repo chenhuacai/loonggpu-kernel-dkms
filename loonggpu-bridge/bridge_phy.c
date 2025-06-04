@@ -388,13 +388,18 @@ static char *get_encoder_chip_name(int encoder_obj)
 	case ENCODER_CHIP_ID_DP_LT8718:
 		return "lt8718";
 	case ENCODER_CHIP_ID_VGA_TRANSPARENT:
+	case ENCODER_CHIP_ID_INTERNAL_DVO:
 		return "vga";
 	case ENCODER_CHIP_ID_DVI_TRANSPARENT:
 		return "dvi";
 	case ENCODER_CHIP_ID_HDMI_TRANSPARENT:
+	case ENCODER_CHIP_ID_INTERNAL_HDMI:
 		return "hdmi";
 	case ENCODER_CHIP_ID_EDP_TRANSPARENT:
+	case ENCODER_CHIP_ID_INTERNAL_EDP:
 		return "edp";
+	case ENCODER_CHIP_ID_INTERNAL_DP:
+		return "dp";
 	default:
 		DRM_WARN("No ext encoder chip 0x%x.\n", encoder_obj);
 		return "Unknown";
@@ -634,6 +639,8 @@ static int bridge_phy_encoder_obj_select(struct loonggpu_dc_bridge *dc_bridge)
 		break;
 	case ENCODER_CHIP_ID_INTERNAL_DVO:
 	case ENCODER_CHIP_ID_INTERNAL_HDMI:
+	case ENCODER_CHIP_ID_INTERNAL_EDP:
+	case ENCODER_CHIP_ID_INTERNAL_DP:
 	case ENCODER_CHIP_ID_NONE:
 	case ENCODER_CHIP_ID_VGA_TRANSPARENT:
 	case ENCODER_CHIP_ID_HDMI_TRANSPARENT:
