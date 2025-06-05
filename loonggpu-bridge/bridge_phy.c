@@ -55,7 +55,9 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 
 	switch (used_method) {
 	case via_i2c:
-		edid = drm_get_edid(connector, &phy->li2c->adapter);
+		if (phy->li2c)
+			edid = drm_get_edid(connector, &phy->li2c->adapter);
+
 		if (edid) {
 			drm_connector_update_edid_property(connector, edid);
 			check_hdmi_audio(adev, connector, edid);
