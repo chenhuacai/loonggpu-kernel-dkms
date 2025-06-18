@@ -1655,6 +1655,12 @@ static int dc_hw_init(void *handle)
 		DRM_ERROR("Failed to initialize sw for display support.\n");
 		goto error;
 	}
+
+	if (drm_vblank_init(adev->ddev, adev->dc->links)) {
+		DRM_ERROR("Failed to initialize vblank.\n");
+		goto error;
+	}
+
 	if (dc_irq_sw_init(adev)) {
 		DRM_ERROR("Failed to initialize IRQ support.\n");
 		goto error;
@@ -1667,11 +1673,6 @@ static int dc_hw_init(void *handle)
 
 	adev->ddev->mode_config.cursor_width = 64;
 	adev->ddev->mode_config.cursor_height = 64;
-
-	if (drm_vblank_init(adev->ddev, adev->dc->links)) {
-		DRM_ERROR("Failed to initialize vblank.\n");
-		goto error;
-	}
 
 	drm_mode_config_reset(adev->ddev);
 	drm_kms_helper_poll_init(adev->ddev);
