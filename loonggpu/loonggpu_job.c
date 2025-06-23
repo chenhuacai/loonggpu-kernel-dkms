@@ -49,7 +49,15 @@ int loonggpu_job_alloc(struct loonggpu_device *adev, unsigned num_ibs,
 	(*job)->vram_lost_counter = atomic_read(&adev->vram_lost_counter);
 	(*job)->vm_pd_addr = LOONGGPU_BO_INVALID_OFFSET;
 
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+	if (!(&adev->mman.entity))
+		return 0;
+
+	return lg_drm_sched_job_init(&(*job)->base, &adev->mman.entity, 1,
+				  LOONGGPU_FENCE_OWNER_UNDEFINED);
+#else
 	return 0;
+#endif
 }
 
 int loonggpu_job_alloc_with_ib(struct loonggpu_device *adev, unsigned size,
@@ -62,9 +70,13 @@ int loonggpu_job_alloc_with_ib(struct loonggpu_device *adev, unsigned size,
 		return r;
 
 	r = loonggpu_ib_get(adev, NULL, size, &(*job)->ibs[0]);
-	if (r)
+	if (r) {
+#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+		if (&adev->mman.entity)
+			drm_sched_job_cleanup(&(*job)->base);
+#endif
 		kfree(*job);
-	else
+	} else
 		(*job)->vm_pd_addr = adev->gart.table_addr;
 
 	return r;
