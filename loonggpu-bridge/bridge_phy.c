@@ -52,6 +52,8 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 		adev->mode_info.encoders[connector->index]->bridge;
 	struct loonggpu_bridge_phy *internal_bp = phy->res->internal_bp;
 	unsigned short used_method = phy->res->edid_method;
+	struct connector_resource *connector_resource;
+	int size = sizeof(u8) * EDID_LENGTH * 2;
 
 	switch (used_method) {
 	case via_i2c:
@@ -71,6 +73,16 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 		else if (internal_bp && internal_bp->ddc_funcs && internal_bp->ddc_funcs->get_modes)
 			count = internal_bp->ddc_funcs->get_modes(internal_bp, connector);
 		break;
+	case via_vbios:
+		connector_resource = dc_get_vbios_resource(internal_bp->adev->dc->vbios, connector->index, LOONGGPU_RESOURCE_CONNECTOR);
+
+		edid = kmalloc(size, GFP_KERNEL);
+		if (edid && connector_resource) {
+			memcpy(edid, connector_resource->internal_edid, size);
+			drm_connector_update_edid_property(connector, edid);
+			count = drm_add_edid_modes(connector, edid);
+			kfree(edid);
+		}
 	default:
 		break;
 	}

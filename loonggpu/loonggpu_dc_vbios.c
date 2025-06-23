@@ -570,6 +570,7 @@ static bool vbios_create_connector_resource(struct loonggpu_vbios *vbios, void *
 	connector->edid_method = vb_connector.edid_method;
 	connector->irq_gpio = vb_connector.irq_gpio;
 	connector->gpio_placement = vb_connector.gpio_placement;
+	memcpy(connector->internal_edid, vb_connector.internal_edid, 256);
 
 	list_add_tail(&connector->base.node, &vbios->resource_list);
 
