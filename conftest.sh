@@ -893,6 +893,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
         ;;
 
+        mode_config_has_fb_modifiers)
+            #
+            # Determine if the mode_config has an fb_modifiers_not_supported member.
+            #
+            # Added by commit 2af104290da5e4858e8caefa068827d7392c6a09
+            # ("drm: introduce fb_modifiers_not_supported flag in mode_config")
+            # in vLinux 5.17-rc3.
+            CODE="
+            #include <drm/drm_mode_config.h>
+            int conftest_mode_config_has_fb_modifiers(void) {
+                return offsetof(struct drm_mode_config, fb_modifiers_not_supported);
+            }"
+
+            compile_check_conftest "$CODE" "LG_MODE_CONFIG_HAS_FB_MODIFIERS" "" "types"
+        ;;
+
         dma_resv_replace_fences)
             #
             # Determine if the dma_resv_replace_fences() exist.

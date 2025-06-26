@@ -139,6 +139,9 @@ int loonggpu_dc_plane_init(struct loonggpu_device *adev,
 {
 	int res = -EPERM;
 
+#if defined(LG_MODE_CONFIG_HAS_FB_MODIFIERS)
+	adev->ddev->mode_config.fb_modifiers_not_supported = true;
+#endif
 	switch (aplane->base.type) {
 	case DRM_PLANE_TYPE_PRIMARY:
 		res = drm_universal_plane_init(
