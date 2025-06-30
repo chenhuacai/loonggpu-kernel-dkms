@@ -457,7 +457,8 @@ bool ls2k3000_hdmi_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 	if (enable) {
 		phy_cfg0 |= (0x1 << 29);
 		hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
-		hdmi_ctrl |= HDMI_CTRL_ENABLE;
+                /* fixme: the hdmi ctrl reg bit 0 do not work, but it can workaround purple border issue. */
+		hdmi_ctrl &= ~HDMI_CTRL_ENABLE;
 		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, hdmi_ctrl);
 	} else {
 		hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
