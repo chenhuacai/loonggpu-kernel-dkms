@@ -417,7 +417,7 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	value = (timing->vdisplay << 16) | timing->hdisplay;
 	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg64, value);
 
-	value = (timing->vsync_end - (timing->vsync_start << 16)) | (timing->hsync_end - timing->hsync_start);
+	value = ((timing->vsync_end - timing->vsync_start) << 16) | (timing->hsync_end - timing->hsync_start);
 	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg65, value);
 
 	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg61, 0x1);
