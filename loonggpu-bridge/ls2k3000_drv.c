@@ -213,13 +213,6 @@ static unsigned int aux_transfer(struct loonggpu_device *adev,
 	u32 value;
 
 	DRM_DEBUG_DRIVER("aux read addr: 0x%x\n", aux_msg.addr);
-	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
-	value |= (0x1 << 1);
-	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
-
-	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
-	value &= ~(0x1 << 3);
-	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
 
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel1, aux_msg.addr & 0xfffff);
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel2, aux_msg.size & 0xfffff);
@@ -238,6 +231,11 @@ static unsigned int aux_transfer(struct loonggpu_device *adev,
 			DRM_DEBUG_DRIVER("dp transaction success!\n");
 			break;
 		} else if (val32 & 0x1) {
+			/* i2c deffer, wait....*/
+			if ((dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5) & 0x80)) {
+				udelay(100000);
+				return 2;
+			}
 			if ((dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7) & 0xf00) == 0) {
 				DRM_DEBUG_DRIVER("dp transaction success, MON7 is 0!\n");
 				break;
@@ -246,7 +244,7 @@ static unsigned int aux_transfer(struct loonggpu_device *adev,
 				DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
 				DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
 				DRM_DEBUG_DRIVER("dp transaction fail!\n");
-				return -1;
+				return 3;
 			}
 		}
 		count--;
@@ -264,72 +262,138 @@ static unsigned int aux_transfer(struct loonggpu_device *adev,
 	}
 
 	for (j = 0; j <= aux_msg.size; j++) {
-		DRM_DEBUG_DRIVER("aux data read: [aux base: 0x%x]: 0x%x\n", gdc_reg->dp_reg[intf].aux_monitor1 + j, \
+		DRM_DEBUG_DRIVER("aux data read: [aux base: 0x%x]: 0x%x\n", gdc_reg->dp_reg[intf].aux_monitor1 + j,
 					readb(adev->loongson_dc_rmmio + gdc_reg->dp_reg[intf].aux_monitor1 + j));
 		edid_value = readb(adev->loongson_dc_rmmio + gdc_reg->dp_reg[intf].aux_monitor1 + j);
-		internal_edid[index * 16 + j] = edid_value;
+		internal_edid[index * (aux_msg.size + 1) + j] = edid_value;
 	}
 
-	udelay(1000);
+	DRM_DEBUG_DRIVER("EDID: index=%02d, offse=0x%02x, <0x%02x, 0x%02x, 0x%02x, 0x%02x, 0x%02x, 0x%02x, 0x%02x, 0x%02x>\n",
+			index, index * (aux_msg.size + 1),
+			internal_edid[index * (aux_msg.size + 1) + 0],
+			internal_edid[index * (aux_msg.size + 1) + 1],
+			internal_edid[index * (aux_msg.size + 1) + 2],
+			internal_edid[index * (aux_msg.size + 1) + 3],
+			internal_edid[index * (aux_msg.size + 1) + 4],
+			internal_edid[index * (aux_msg.size + 1) + 5],
+			internal_edid[index * (aux_msg.size + 1) + 6],
+			internal_edid[index * (aux_msg.size + 1) + 7]);
 
 	return 0;
 }
 
-static unsigned int dp_read_edid(struct loonggpu_device *adev, int intf, struct drm_connector *connector)
-{
-	int size = sizeof(u8) * EDID_LENGTH * 2;
-	unsigned char internal_edid[256] = {0};
-	unsigned char valid_edid[256];
-	struct edid *edid;
-	aux_msg_t aux_msg;
-	unsigned long count;
-	unsigned char index;
-	unsigned int value;
-	unsigned char i, j;
-	int dp_detect;
 
-	DRM_DEBUG_DRIVER("read edid start.\n");
+static bool drm_edid_block_checksum(const unsigned char *edid)
+{
+	unsigned char checksum = 0, i;
+
+	for (i = 0; i < 128; i++) {
+		checksum += edid[i];
+	}
+
+	return !checksum;
+}
+
+static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, struct drm_connector *connector, unsigned char *edid)
+{
+	unsigned int loop_deffer, loop_head;
+	int size = sizeof(u8) * EDID_LENGTH * 2;
+	bool ret0 = true, ret1 = true;
+	unsigned char internal_edid[256] = {0};
+	unsigned char block_num;
+	aux_msg_t aux_msg;
+	unsigned int value;
+	int dp_detect;
+	int index;
+
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel8);
 	value |= 0x3 | (0xff << 16);
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, value);
 
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
+	value &= ~(0x1 << 3);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
+
+	loop_deffer = 10;
+	loop_head = 32;
+
+	/* read block0  (16*8=128byte) */
 	for (index = 0; index < 16; index++) {
 		aux_msg.addr      = 0x50;
-		aux_msg.size      = 15;
+		aux_msg.size      = 7;
 		aux_msg.data_low  = 0;
 		aux_msg.data_high = 0;
 		dp_detect = aux_transfer(adev, READ, aux_msg, intf, index, internal_edid);
+		if (index == 0 && memcmp(internal_edid, edid_header, 8) && --loop_head) {
+			index = index - 1;
+			continue;
+		}
 
 		if (dp_detect == 1)
-			DRM_INFO("No Dp device detected! \n");
+			DRM_DEBUG_DRIVER("No Dp device detected! \n");
+
+		if (dp_detect == 2 && --loop_deffer) {
+			DRM_DEBUG_DRIVER("dp read edid index %d, loop_deffer %d!\n", index, loop_deffer);
+			index = index - 1;
+			continue;
+		}
+		loop_deffer = 10;
+	}
+
+	if (!drm_edid_block_checksum(internal_edid) || memcmp(internal_edid, edid_header, 8))
+		ret0 = false;
+
+	DRM_DEBUG_DRIVER("read block 0 end. %s\n", ret0 ? "ok": "fail");
+
+	/* read other block  */
+	block_num = internal_edid[126];
+
+	if (block_num) {
+		for (index = 16; index < 32; index++) {
+			aux_msg.addr      = 0x50;
+			aux_msg.size      = 7;
+			aux_msg.data_low  = 0;
+			aux_msg.data_high = 0;
+			dp_detect = aux_transfer(adev, READ, aux_msg, intf, index, internal_edid);
+
+			if (dp_detect == 1)
+				DRM_DEBUG_DRIVER("no dp device detected! \n");
+
+			if (dp_detect == 2 && --loop_deffer) {
+				DRM_DEBUG_DRIVER("dp read edid index %d, loop_deffer %d!\n", index, loop_deffer);
+				index = index - 1;
+				continue;
+			}
+			loop_deffer = 10;
+		}
+
+		if (!drm_edid_block_checksum(&internal_edid[128]))
+			ret1 = false;
+
+		DRM_DEBUG_DRIVER("read block 1 end. %s\n", ret1 ? "ok": "fail");
 	}
 
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel8);
 	value &= ~0x1;
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, value);
-	DRM_DEBUG_DRIVER("read edid end.\n");
 
-	if (drm_edid_header_is_valid(internal_edid)) {
-		memcpy(valid_edid, internal_edid, size);
-		goto edid_valid;
-	}
+	memcpy(edid, internal_edid, size);
 
-	if (sort_edid(internal_edid, valid_edid) == 0) {
-		DRM_DEBUG_DRIVER("Processed EDID header:\n");
-		for (i = 0; i < 16; i++) {
-			for (j = 0; j <= 15; j++) {
-				DRM_DEBUG_DRIVER("0x%02x\n ", valid_edid[i * 16 + j]);
-			}
-		}
-		DRM_DEBUG_DRIVER("\n");
-	}
+	return (ret0 && ret1);
+}
 
-	if (!drm_edid_header_is_valid(valid_edid)) {
-		DRM_ERROR("The DP/EDP edid header is invalid \n");
+static unsigned int dp_read_edid(struct loonggpu_device *adev, int intf, struct drm_connector *connector)
+{
+	int size = sizeof(u8) * EDID_LENGTH * 2;
+	unsigned char valid_edid[256];
+	unsigned long count = 0;
+	struct edid *edid;
+
+	if (!read_edid_form_aux(adev, intf, connector, valid_edid)) {
+		DRM_INFO("read edid failed index-%d\n", intf);
 		return 0;
 	}
 
-edid_valid:
 	edid = kmalloc(size, GFP_KERNEL);
 	if (edid) {
 		memcpy(edid, valid_edid, size);

@@ -311,6 +311,7 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x2098,	/*DP_AUX_CHANNEL_CFG_6*/
 		0x209c,	/*DP_AUX_CHANNEL_CFG_7*/
 		0x20a0,	/*DP_AUX_CHANNEL_CFG_8*/
+		0x20a4,	/*DP_AUX_CHANNEL_CFG_9*/
 		0x20c0,	/*DP_AUX_MONITOR_0*/
 		0x20c4,	/*DP_AUX_MONITOR_1*/
 		0x20c8,	/*DP_AUX_MONITOR_2*/
@@ -389,6 +390,7 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x2498,	/*DP_AUX_CHANNEL_CFG_6*/
 		0x249c,	/*DP_AUX_CHANNEL_CFG_7*/
 		0x24a0,	/*DP_AUX_CHANNEL_CFG_8*/
+		0x24a4,	/*DP_AUX_CHANNEL_CFG_9*/
 		0x24c0,	/*DP_AUX_MONITOR_0*/
 		0x24c4,	/*DP_AUX_MONITOR_1*/
 		0x24c8,	/*DP_AUX_MONITOR_2*/

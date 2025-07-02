@@ -105,10 +105,6 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 	if (rd_wr == READ) {
 		DRM_DEBUG_DRIVER("aux read addr: 0x%x\n", aux_msg.addr);
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
-		value |= (0x1 << 1);
-		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
-
-		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
 		value &= ~(0x1 << 3);
 		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
 
@@ -160,11 +156,7 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 		}
 
 	} else if (rd_wr == WRITE) {
-		DRM_INFO("aux write addr: 0x%x\n", aux_msg.addr);
-		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
-		value |= (0x1 << 1);
-		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
-
+		DRM_DEBUG_DRIVER("aux write addr: 0x%x\n", aux_msg.addr);
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
 		value |= (0x1 << 3);
 		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
@@ -175,7 +167,7 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 		for (i = 0; i <= aux_msg.size; i++) {
 			if (i < 8) {
 				writeb((((aux_msg.data_low) >> (8*i)) & 0xff), adev->loongson_dc_rmmio + gdc_reg->dp_reg[intf].aux_channel3 + i);
-				DRM_INFO("aux data write: [aux base: 0x%x]: 0x%x\n", gdc_reg->dp_reg[intf].aux_channel3 + i,  \
+				DRM_DEBUG_DRIVER("aux data write: [aux base: 0x%x]: 0x%x\n", gdc_reg->dp_reg[intf].aux_channel3 + i,  \
 								readb(adev->loongson_dc_rmmio + gdc_reg->dp_reg[intf].aux_channel3 + i));
 			} else
 				writeb(((aux_msg.data_high >> (8 * (i - 8))) & 0xff), adev->loongson_dc_rmmio + gdc_reg->dp_reg[intf].aux_channel3 + i);
@@ -196,13 +188,13 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 				break;
 			} else if (val32 & 0x1) {
 				if ((dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7) & 0xf00) == 0) {
-					DRM_INFO("dp transaction success, MON7 is 0!\n");
+					DRM_DEBUG_DRIVER("dp transaction success, MON7 is 0!\n");
 					break;
 				} else {
-					DRM_INFO("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
-					DRM_INFO("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
-					DRM_INFO("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
-					DRM_INFO("dp transaction fail!\n");
+					DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
+					DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
+					DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
+					DRM_DEBUG_DRIVER("dp transaction fail!\n");
 					return -1;
 				}
 			}
@@ -211,10 +203,10 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 
 			/* todo can't run here. */
 			if (!count) {
-				DRM_INFO("NOTE: aux read nothing, because monitor 0 val is 0\n");
-				DRM_INFO("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
-				DRM_INFO("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
-				DRM_INFO("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
+				DRM_DEBUG_DRIVER("NOTE: aux read nothing, because monitor 0 val is 0\n");
+				DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
+				DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
+				DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
 				dp_detect_flag = 1;
 				return dp_detect_flag;
 			}
@@ -772,11 +764,6 @@ static int dp_aux_init(struct loonggpu_device *adev, int intf)
 
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, 0x1a0ffff8);
 
-	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-	value |= 0x1;
-	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
-	msleep(50);
-
 	return 0;
 }
 
@@ -818,6 +805,25 @@ int ls2k3000_dp_resume(struct loonggpu_dc_crtc *crtc, int intf)
 
 int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
+	struct loonggpu_device *adev = crtc->dc->adev;
+	unsigned int value;
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	value |= (0x1 << 31);
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+	msleep(100);
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
+	value |= (0x1 << 1);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
+
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, 0x1a0ffff8);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel9, 0x0004aeae);
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	value |= 0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+
 	return 0;
 }
 
