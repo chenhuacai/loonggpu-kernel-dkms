@@ -1697,7 +1697,7 @@ compile_test() {
             # merge offset and base in ttm_bus_placement") in v5.9-rc4
             #
             CODE="
-            #include <drm/ttm/ttm_placement.h>
+            #include <drm/ttm/ttm_bo_api.h>
             int conftest_ttm_bus_placement_has_size(void) {
                 return offsetof(struct ttm_bus_placement, size);
             }"
