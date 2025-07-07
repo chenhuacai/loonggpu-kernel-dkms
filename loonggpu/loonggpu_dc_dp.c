@@ -97,6 +97,11 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 	unsigned char i;
 	u32 value;
 
+	if (in_interrupt()) {
+		pr_warn("DP_AUX can not be used in interrupt context.\n");
+		return -1;
+	}
+
 	if (rd_wr == READ) {
 		DRM_DEBUG_DRIVER("aux read addr: 0x%x\n", aux_msg.addr);
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
@@ -114,7 +119,7 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 		value |= (0x1 << 2);
 		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
 
-		udelay(10000);
+		msleep(10);
 
 		val32 =	dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor0);
 		count = 20;
@@ -136,7 +141,7 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 				}
 			}
 			count--;
-			udelay(10000);
+			msleep(10);
 
 			/* todo can't run here. */
 			if (!count) {
@@ -180,7 +185,7 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 		value |= (0x1 << 2);
 		dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
 
-		udelay(10000);
+		msleep(10);
 
 		val32 = dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor0);
 		count = 20;
@@ -202,7 +207,7 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 				}
 			}
 			count--;
-			udelay(1000);
+			msleep(1);
 
 			/* todo can't run here. */
 			if (!count) {

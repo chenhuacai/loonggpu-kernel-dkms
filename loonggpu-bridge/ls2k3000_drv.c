@@ -75,25 +75,27 @@ static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bri
 				break;
 			case INTERFACE_DP:
 			case INTERFACE_EDP:
-				aux_msg.addr      = 0x0;
-				aux_msg.size      = 5;
-				ret = aux_config(adev, READ, aux_msg, i);
+				if (!in_interrupt()) {
+					aux_msg.addr      = 0x0;
+					aux_msg.size      = 5;
+					ret = aux_config(adev, READ, aux_msg, i);
 
-				if (!ret) {
-					status = connector_status_connected;
-					crtc->intf[i].connected = true;
-					if (!query_dp_monitor15_state(adev, i)) {
-						tmp = dc_readl(adev, gdc_reg->crtc_reg[i].cfg);
-						crtc_cfg = tmp;
-						tmp &= ~CRTC_CFG_ENABLE;
-						dc_writel_check(adev, gdc_reg->crtc_reg[i].cfg, tmp);
+					if (!ret) {
+						status = connector_status_connected;
+						crtc->intf[i].connected = true;
+						if (!query_dp_monitor15_state(adev, i)) {
+							tmp = dc_readl(adev, gdc_reg->crtc_reg[i].cfg);
+							crtc_cfg = tmp;
+							tmp &= ~CRTC_CFG_ENABLE;
+							dc_writel_check(adev, gdc_reg->crtc_reg[i].cfg, tmp);
 
-						link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[i].link_cfg0);
-						link_cfg0 &= ~0x1;
-						dc_writel(adev, gdc_reg->dp_reg[i].link_cfg0, link_cfg0);
+							link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[i].link_cfg0);
+							link_cfg0 &= ~0x1;
+							dc_writel(adev, gdc_reg->dp_reg[i].link_cfg0, link_cfg0);
 
-						dc_writel_check(adev, gdc_reg->crtc_reg[i].cfg, 0);
-						reconfigure_dc_dp_reg(crtc, crtc->timing, crtc_cfg);
+							dc_writel_check(adev, gdc_reg->crtc_reg[i].cfg, 0);
+							reconfigure_dc_dp_reg(crtc, crtc->timing, crtc_cfg);
+						}
 					}
 				}
 				break;
