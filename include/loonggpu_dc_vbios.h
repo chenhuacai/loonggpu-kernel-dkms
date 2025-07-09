@@ -120,6 +120,13 @@ struct vbios_gpu {
 	u32 shaders_freq;
 } __packed;
 
+struct vbios_panel
+{
+	u32 feature;
+	u32 count;
+	struct timing timing[16];
+} __packed;
+
 struct vbios_ext_encoder {
 	u32 data_checksum;
 	u32 data_size;
@@ -154,6 +161,7 @@ struct vbios_funcs {
 	bool (*create_connecor_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_ext_encoder_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_backlight_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
+	bool (*create_panel_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 
 	struct header_resource *(*get_header_resource)(struct loonggpu_vbios *vbios);
 	struct i2c_resource *(*get_i2c_resource)(struct loonggpu_vbios *vbios, u32 link);
@@ -165,6 +173,7 @@ struct vbios_funcs {
 	struct encoder_resource *(*get_encoder_resource)(struct loonggpu_vbios *vbios, u32 link);
 	struct ext_encoder_resources *(*get_ext_encoder_resource)(struct loonggpu_vbios *vbios, u32 link);
 	struct backlight_resource *(*get_backlight_resource)(struct loonggpu_vbios *vbios, u32 link);
+	struct panel_resource *(*get_panel_resource)(struct loonggpu_vbios *vbios, u32 link);
 };
 
 struct loonggpu_vbios {
@@ -188,6 +197,7 @@ enum desc_type {
 	desc_cfg_encoder,
 	desc_res_encoder,
 	desc_gpu,
+	desc_panel,
 	desc_max = 0xffff
 };
 

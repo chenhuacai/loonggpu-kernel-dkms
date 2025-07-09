@@ -14,6 +14,7 @@ enum resource_type {
 	LOONGGPU_RESOURCE_CRTC,
 	LOONGGPU_RESOURCE_ENCODER,
 	LOONGGPU_RESOURCE_CONNECTOR,
+	LOONGGPU_RESOURCE_PANEL,
 	LOONGGPU_RESOURCE_MAX,
 };
 
@@ -115,6 +116,19 @@ struct backlight_resource {
 	u32 feature;
 	u8 used;
 	u32 type;
+};
+
+struct timing {
+	u32 clock;
+	u32 hdisplay;
+	u32 vdisplay;
+};
+
+struct panel_resource {
+	struct resource_object base;
+	u32 feature;
+	u32 count;
+	struct timing timing[16];
 };
 
 enum gpio_placement {

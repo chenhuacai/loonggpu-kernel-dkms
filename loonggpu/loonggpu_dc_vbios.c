@@ -255,6 +255,22 @@ static bool parse_vbios_gpu(struct vbios_desc *vb_desc, struct loonggpu_vbios *v
 	return ret;
 }
 
+static bool parse_vbios_panel(struct vbios_desc *vb_desc, struct loonggpu_vbios *vbios)
+{
+	bool ret = false;
+	u8 *data;
+
+	if (IS_ERR_OR_NULL(vb_desc) || IS_ERR_OR_NULL(vbios))
+		return ret;
+
+	data = (u8 *)vbios->vbios_ptr + vb_desc->offset;
+
+	if (vbios->funcs && vbios->funcs->create_panel_resource)
+		ret = vbios->funcs->create_panel_resource(vbios, data, vb_desc->link, vb_desc->size);
+
+	return ret;
+}
+
 static bool parse_vbios_ext_encoder(struct vbios_desc *vb_desc, struct loonggpu_vbios *vbios)
 {
 	bool ret = false;
@@ -291,6 +307,7 @@ static struct desc_func tables[] = {
 	FUNC(desc_pwm, ver_v1, parse_vbios_pwm),
 	FUNC(desc_backlight, ver_v1, parse_vbios_backlight),
 	FUNC(desc_gpu, ver_v1, parse_vbios_gpu),
+	FUNC(desc_panel, ver_v1, parse_vbios_panel),
 	FUNC(desc_res_encoder, ver_v1, parse_vbios_ext_encoder),
 };
 
@@ -711,6 +728,41 @@ static bool vbios_create_ext_encoder_resource(struct loonggpu_vbios *vbios, void
 	return true;
 }
 
+static bool vbios_create_panel_resource(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size)
+{
+	struct panel_resource *panel_resource;
+	struct vbios_panel vb_panel;
+	u32 panel_size;
+	u32 index;
+
+	if (IS_ERR_OR_NULL(vbios) || IS_ERR_OR_NULL(data))
+		return false;
+
+	panel_resource = kvmalloc(sizeof(*panel_resource), GFP_KERNEL);
+	if (IS_ERR_OR_NULL(panel_resource))
+		return false;
+
+	panel_size = sizeof(struct vbios_panel);
+	memset(&vb_panel, VBIOS_DATA_INVAL, panel_size);
+	memcpy(&vb_panel, data, min(size, panel_size));
+
+	panel_resource->base.link = link;
+	panel_resource->base.type = LOONGGPU_RESOURCE_PANEL;
+
+	panel_resource->feature = vb_panel.feature;
+	panel_resource->count = vb_panel.count;
+
+	for (index = 0; index < vb_panel.count; index++) {
+		panel_resource->timing[index].clock = vb_panel.timing[index].clock;
+		panel_resource->timing[index].hdisplay = vb_panel.timing[index].hdisplay;
+		panel_resource->timing[index].vdisplay = vb_panel.timing[index].vdisplay;
+	}
+
+	list_add_tail(&panel_resource->base.node, &vbios->resource_list);
+
+	return true;
+}
+
 static struct header_resource *vbios_get_header_resource(struct loonggpu_vbios *vbios)
 {
 	struct resource_object *entry;
@@ -906,6 +958,27 @@ static struct backlight_resource *vbios_get_backlight_resource(struct loonggpu_v
 	return NULL;
 }
 
+static struct panel_resource *vbios_get_panel_resource(struct loonggpu_vbios *vbios, u32 link)
+{
+	struct resource_object *entry;
+	struct panel_resource *panel_resource;
+
+	if (IS_ERR_OR_NULL(vbios))
+		return NULL;
+
+	if (list_empty(&vbios->resource_list))
+		return NULL;
+
+	list_for_each_entry (entry, &vbios->resource_list, node) {
+		if ((entry->link == link) && (entry->type == LOONGGPU_RESOURCE_PANEL)) {
+			panel_resource = container_of(entry, struct panel_resource, base);
+			return panel_resource;
+		}
+	}
+
+	return NULL;
+}
+
 static struct vbios_funcs vbios_funcs = {
 	.resource_pool_create = vbios_resource_pool_create,
 	.resource_pool_destory = vbios_resource_pool_destory,
@@ -920,6 +993,7 @@ static struct vbios_funcs vbios_funcs = {
 	.create_gpu_resource = vbios_create_gpu_resource,
 	.create_ext_encoder_resource = vbios_create_ext_encoder_resource,
 	.create_backlight_resource = vbios_create_backlight,
+	.create_panel_resource = vbios_create_panel_resource,
 
 	.get_header_resource = vbios_get_header_resource,
 	.get_crtc_resource = vbios_get_crtc_resource,
@@ -931,6 +1005,7 @@ static struct vbios_funcs vbios_funcs = {
 	.get_gpu_resource = vbios_get_gpu_resource,
 	.get_ext_encoder_resource = vbios_get_ext_encoder_resource,
 	.get_backlight_resource = vbios_get_backlight_resource,
+	.get_panel_resource = vbios_get_panel_resource,
 };
 
 u8 loonggpu_vbios_checksum(const u8 *data, int size)
@@ -1013,6 +1088,10 @@ void *dc_get_vbios_resource(struct loonggpu_vbios *vbios, u32 link,
 	case LOONGGPU_RESOURCE_BACKLIGHT:
 		if (vbios->funcs->get_backlight_resource)
 			return (void *)vbios->funcs->get_backlight_resource(vbios, link);
+		break;
+	case LOONGGPU_RESOURCE_PANEL:
+		if (vbios->funcs->get_panel_resource)
+			return (void *)vbios->funcs->get_panel_resource(vbios, link);
 		break;
 	default:
 		return NULL;

@@ -97,6 +97,23 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 	return count;
 }
 
+bool is_resolution_valid(struct panel_resource *panel_resource, struct drm_display_mode *mode)
+{
+	u32 index;
+
+	if (!panel_resource)
+		return false;
+
+	for (index = 0; index < panel_resource->count; index++) {
+		if (panel_resource->timing[index].clock == mode->clock &&   \
+			panel_resource->timing[index].hdisplay == mode->hdisplay &&   \
+			panel_resource->timing[index].vdisplay == mode->vdisplay)
+			return true;
+	}
+
+	return false;
+}
+
 static enum drm_mode_status
 bridge_phy_connector_mode_valid(struct drm_connector *connector,
 				struct drm_display_mode *mode)
@@ -105,6 +122,14 @@ bridge_phy_connector_mode_valid(struct drm_connector *connector,
 	struct loonggpu_bridge_phy *phy =
 		adev->mode_info.encoders[connector->index]->bridge;
 	struct loonggpu_bridge_phy *internal_bp = phy->res->internal_bp;
+	struct panel_resource *panel_resource;
+	struct loonggpu_dc *dc = adev->dc;
+
+	panel_resource = dc_get_vbios_resource(dc->vbios,
+				connector->index, LOONGGPU_RESOURCE_PANEL);
+
+	if (is_resolution_valid(panel_resource, mode))
+		return MODE_BAD;
 
 	if (phy->cfg_funcs && phy->cfg_funcs->mode_valid)
 		return phy->cfg_funcs->mode_valid(connector, mode);
