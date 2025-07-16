@@ -77,10 +77,6 @@ static bool dp_check_bandwidth(u32 clock, dp_feature_t *dp_param)
 			dp_param->dp_link_rate = bw_table[i].link_rate;
 			dp_param->dp_link_xlane = bw_table[i].link_lane;
 			dp_param->dp_pixclk = clock;
-
-            DRM_INFO("dp_phy_rate: %d, dp_phy_xlane: %d, dp_link_rate: %d dp_pixclk: %d\n", dp_param->dp_phy_rate,  \
-                            dp_param->dp_phy_xlane, dp_param->dp_link_rate, dp_param->dp_pixclk);
-			DRM_INFO("This pclk is within the normal range.\n");
 			return true;
 		}
 	}
@@ -122,17 +118,17 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 		while ((val32 & 0x3) == 0) {
 			val32 =	dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor0);
 			if (val32 & 0x2) {
-				DRM_INFO("dp transaction success!\n");
+				DRM_DEBUG_DRIVER("dp transaction success!\n");
 				break;
 			} else if (val32 & 0x1) {
 				if ((dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7) & 0xf00) == 0) {
-					DRM_INFO("dp transaction success, MON7 is 0!\n");
+					DRM_DEBUG_DRIVER("dp transaction success, MON7 is 0!\n");
 					break;
 				} else {
 					DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
 					DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
 					DRM_DEBUG_DRIVER("aux monitor 7 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7));
-					DRM_INFO("dp transaction fail!\n");
+					DRM_DEBUG_DRIVER("dp transaction fail!\n");
 					return -1;
 				}
 			}
@@ -184,7 +180,7 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 		while ((val32 & 0x3) == 0) {
 			val32 = dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor0);
 			if (val32 & 0x2) {
-				DRM_INFO("dp transaction success!\n");
+				DRM_DEBUG_DRIVER("dp transaction success!\n");
 				break;
 			} else if (val32 & 0x1) {
 				if ((dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7) & 0xf00) == 0) {
@@ -272,6 +268,9 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, u32 clock, dp_fea
 		}
 	}
 
+	DRM_INFO("dp_phy_rate: %d, dp_phy_xlane: %d, dp_link_rate: %d dp_pixclk: %d\n", dp_param->dp_phy_rate,  \
+				dp_param->dp_phy_xlane, dp_param->dp_link_rate, dp_param->dp_pixclk);
+
 	if (check_flag)
 		DRM_INFO("This pclk is within the normal range.\n");
 	else
@@ -356,25 +355,25 @@ static void dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param, int
 	value |= 0x1;
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg0, value);
 
-	DRM_INFO("wait dp phy ready......\n");
-	DRM_INFO("addr_dp_phy_base + 0x0 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0));
-	DRM_INFO("addr_dp_phy_base + 0x4 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg1));
-	DRM_INFO("addr_dp_phy_base + 0x8 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg2));
-	DRM_INFO("addr_dp_phy_base + 0xc = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg3));
-	DRM_INFO("addr_dp_phy_base + 0x10 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg4));
-	DRM_INFO("addr_dp_phy_base + 0x14 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg5));
-	DRM_INFO("addr_dp_phy_base + 0x18 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg6));
-	DRM_INFO("addr_dp_phy_base + 0x1c = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg7));
-	DRM_INFO("addr_dp_phy_base + 0x20 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg8));
-	DRM_INFO("addr_dp_phy_base + 0x30 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg12));
-	DRM_INFO("addr_dp_phy_base + 0x80 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor0));
-	DRM_INFO("addr_dp_phy_base + 0x84 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor1));
-	DRM_INFO("addr_dp_phy_base + 0x88 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor2));
+	DRM_DEBUG_DRIVER("wait dp phy ready......\n");
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x0 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x4 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg1));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x8 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg2));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0xc = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg3));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x10 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg4));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x14 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg5));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x18 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg6));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x1c = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg7));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x20 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg8));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x30 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg12));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x80 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor0));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x84 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor1));
+	DRM_DEBUG_DRIVER("addr_dp_phy_base + 0x88 = %x \n", dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor2));
 
 	/* wait phy ready */
 	while ((dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor0) & 0x3) != 0x3);
 
-	DRM_INFO("dp phy ready......\n");
+	DRM_DEBUG_DRIVER("dp phy ready......\n");
 }
 
 static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, int intf, struct dc_timing_info *timing)
@@ -396,7 +395,7 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	else if(dp_color_depth == 10)
 		mode_bpc = 1;
 	else {
-		DRM_INFO("dp color depth erro! use default value\n");
+		DRM_DEBUG_DRIVER("dp color depth erro! use default value\n");
 		mode_bpc = 0;
 	}
 
@@ -471,15 +470,15 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	tmp  = ((dp_param.dp_pixclk * 3 * dp_color_ratio * 64) / (dp_link_clk * link_lane)) / 1000;
 	tu_video_size = (unsigned int)(tmp & 0xffffffff) + 1;
 
-	DRM_INFO("==========================================================\n");
-	DRM_INFO("pixclk: 0x%x\n", dp_param.dp_pixclk);
-	DRM_INFO("dp_color_ratio: 0x%llx\n", dp_color_ratio);
-	DRM_INFO("dp_link_clk: 0x%llx\n", dp_link_clk);
-	DRM_INFO("link_lane: 0x%x\n", link_lane);
+	DRM_DEBUG_DRIVER("==========================================================\n");
+	DRM_DEBUG_DRIVER("pixclk: 0x%x\n", dp_param.dp_pixclk);
+	DRM_DEBUG_DRIVER("dp_color_ratio: 0x%llx\n", dp_color_ratio);
+	DRM_DEBUG_DRIVER("dp_link_clk: 0x%llx\n", dp_link_clk);
+	DRM_DEBUG_DRIVER("link_lane: 0x%x\n", link_lane);
 
-	DRM_INFO("tmp: 0x%llx\n", tmp);
-	DRM_INFO("tu_video_size: 0x%x\n", tu_video_size);
-	DRM_INFO("==========================================================\n");
+	DRM_DEBUG_DRIVER("tmp: 0x%llx\n", tmp);
+	DRM_DEBUG_DRIVER("tu_video_size: 0x%x\n", tu_video_size);
+	DRM_DEBUG_DRIVER("==========================================================\n");
 
 	value = dc_readl(adev,  gdc_reg->dp_reg[intf].link_cfg4);
 	value &= ~(0xff);
@@ -531,7 +530,7 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 
 	tps3_flag = (dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1) >> 6) & 0x1;
 	if(tps3_flag == 1)
-		DRM_INFO("TPS3 supported...\n");
+		DRM_DEBUG_DRIVER("TPS3 supported...\n");
 
 	aux_data.addr = 0x600;
 	aux_data.size = 0;
@@ -596,7 +595,7 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 
-	DRM_INFO("wait for CR_DONE!\n");
+	DRM_DEBUG_DRIVER("wait for CR_DONE!\n");
 	udelay(10000);
 
 	lt_cnt = 0;
@@ -668,7 +667,7 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	lt_done = 0;
 
 	while (lt_cnt < 4) {
-		DRM_INFO("wait a second!\n");
+		DRM_DEBUG_DRIVER("wait a second!\n");
 		udelay(40000);
 
 		/* training lane req from sink */
@@ -687,7 +686,7 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 			ln_set[i] = ln_vswing[i] | (ln_vswing_max[i] << 2) |
 				(ln_preemp[i] << 3) | (ln_preemp_max[i] << 5);
 
-			DRM_INFO("ln_set[%d] = %x \n", i, ln_set[i]);
+			DRM_DEBUG_DRIVER("ln_set[%d] = %x \n", i, ln_set[i]);
 			aux_data.addr = (0x103 + i);
 			aux_data.size = 0;
 			aux_data.data_low = ln_set[i];
@@ -695,7 +694,7 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 			aux_config(adev, WRITE, aux_data, intf);
 		}
 
-		DRM_INFO("wait a second!\n");
+		DRM_DEBUG_DRIVER("wait a second!\n");
 		udelay(40000);
 
 		aux_data.addr = 0x202;
@@ -723,17 +722,17 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 			 ln_sl_done[0] & ln_sl_done[1] & interlane_align_done) :
 			(ln_cr_done[0] & ln_eq_done[0] & ln_sl_done[0] & interlane_align_done);
 
-		DRM_INFO("lt_done = 0x%x\n", lt_done);
+		DRM_DEBUG_DRIVER("lt_done = 0x%x\n", lt_done);
 
 		if (lt_done == 1)
 			break;
 
 		for (i = 0; i < 4; i++) {
-			DRM_INFO("ln_cr_done[%d] = 0x%x\n", i, ln_cr_done[i]);
-			DRM_INFO("ln_eq_done[%d] = 0x%x\n", i, ln_eq_done[i]);
-			DRM_INFO("ln_sl_done[%d] = 0x%x\n", i, ln_sl_done[i]);
+			DRM_DEBUG_DRIVER("ln_cr_done[%d] = 0x%x\n", i, ln_cr_done[i]);
+			DRM_DEBUG_DRIVER("ln_eq_done[%d] = 0x%x\n", i, ln_eq_done[i]);
+			DRM_DEBUG_DRIVER("ln_sl_done[%d] = 0x%x\n", i, ln_sl_done[i]);
 		}
-		DRM_INFO("interlane_align_done = 0x%x\n", interlane_align_done);
+		DRM_DEBUG_DRIVER("interlane_align_done = 0x%x\n", interlane_align_done);
 
 		lt_cnt++;
 	}
