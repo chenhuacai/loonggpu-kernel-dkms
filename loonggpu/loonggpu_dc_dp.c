@@ -763,6 +763,11 @@ static int dp_aux_init(struct loonggpu_device *adev, int intf)
 
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, 0x1a0ffff8);
 
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	value |= 0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+	msleep(50);
+
 	return 0;
 }
 
