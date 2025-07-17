@@ -160,9 +160,6 @@ static enum drm_mode_status ls2k3000_mode_valid(struct drm_connector *connector,
 	    mode->vdisplay < 480)
 		return MODE_BAD;
 
-	if (mode->clock > 340000)
-		return MODE_CLOCK_HIGH;
-
 	return MODE_OK;
 }
 
