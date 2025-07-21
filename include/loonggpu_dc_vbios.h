@@ -69,7 +69,7 @@ struct vbios_gpio {
 struct vbios_i2c {
 	u32 feature;
 	u16 id;
-	u8  speed; /* KHZ */
+	enum vbios_i2c_type type;
 } __packed;
 
 struct vbios_pwm {

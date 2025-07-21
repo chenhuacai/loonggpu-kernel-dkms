@@ -44,11 +44,16 @@ struct gpio_resource {
 	u32 dir_reg_mask; 	/* mask of reg */
 };
 
+enum vbios_i2c_type {
+	I2C_CPU,
+	I2C_GPIO,
+};
+
 struct i2c_resource {
 	struct resource_object base;
 	u32 feature;
 	u16 id;
-	u8  speed; /* KHZ */
+	enum vbios_i2c_type type;
 };
 
 struct pwm_resource {

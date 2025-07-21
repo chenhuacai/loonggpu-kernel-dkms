@@ -611,7 +611,7 @@ static bool vbios_create_i2c_resource(struct loonggpu_vbios *vbios, void *data, 
 	memset(&vb_i2c, VBIOS_DATA_INVAL, i2c_size);
 	memcpy(&vb_i2c, data, min(size, i2c_size));
 
-	i2c_resource->speed = vb_i2c.speed == VBIOS_DATA_INVAL ? 10 : vb_i2c.speed;
+	i2c_resource->type = vb_i2c.type;
 	i2c_resource->base.link = link;
 	i2c_resource->base.type = LOONGGPU_RESOURCE_I2C;
 
