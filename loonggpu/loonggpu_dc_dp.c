@@ -32,11 +32,11 @@ static inline int get_max_rate(unsigned int aux_rate)
 {
 	switch (aux_rate & 0xff) {
 	case 0x6:
-		return 162;
+		return 162000;
 	case 0xa:
-		return 270;
+		return 270000;
 	default:
-		return 540;
+		return 540000;
 	}
 }
 
@@ -54,9 +54,9 @@ static inline int get_max_lane(unsigned int aux_lane)
 
 static inline int rate_lane_unsupported(int rate, int lane, int idx)
 {
-	if ((rate == 270) && (idx >= 6))
+	if ((rate == 270000) && (idx >= 6))
 		return 1;
-	if ((rate == 162) && (idx >= 3))
+	if ((rate == 162000) && (idx >= 3))
 		return 1;
 	if ((lane == 2) && (idx == 2 || idx == 5 || idx == 8))
 		return 1;
