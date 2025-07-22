@@ -306,8 +306,8 @@ static void ncs8805_working_ctrl(struct loonggpu_bridge_phy *phy, uint8_t enable
 		/* 1:enable  idle */
 		ret = ncs8805_write_bytes(phy, addr, 0x71, reg|(0x1<<1));
 	} else {
-		if (!ls_bl || !ls_bl->hw_enabled) {
-			DRM_INFO("[%s] backlight off or not register,so working mode not set.\n",
+		if (!ls_bl) {
+			DRM_INFO("[%s] backlight not register,so working mode not set.\n",
 					PHY_NAME);
 			return;
 		} else {
@@ -380,7 +380,7 @@ static int ncs8805_bl_ctrl(struct loonggpu_bridge_phy *phy, int mode)
 		if (!legacy_handle_flags)
 			ncs8805_mode_config(phy, &mode_current);
 		/* Edp power on */
-		BACKLIGHT_DEFAULT_METHOD_FORCE_OPEN(ls_bl);
+		loonggpu_lcd_ctrl_hw_action(ls_bl, true);
 		DRM_DEBUG("[%s] backlight power on.\n", PHY_NAME);
 		/* Exit idle mode */
 		ncs8805_working_ctrl(phy, NCS8805_WORKING_ENABLE);
@@ -388,7 +388,7 @@ static int ncs8805_bl_ctrl(struct loonggpu_bridge_phy *phy, int mode)
 		/* Enter idle mode */
 		ncs8805_working_ctrl(phy, NCS8805_WORKING_DISABLE);
 		/* Edp power dowm */
-		BACKLIGHT_DEFAULT_METHOD_FORCE_CLOSE(ls_bl);
+		loonggpu_lcd_ctrl_hw_action(ls_bl, false);
 		DRM_DEBUG("[%s] backlight power off.\n", PHY_NAME);
 	}
 	return 0;

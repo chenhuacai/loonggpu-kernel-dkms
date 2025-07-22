@@ -1738,8 +1738,8 @@ int loonggpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 				dc->hw_ops->dc_i2c_resume(adev, i);
 		}
 		ls_bl = adev->mode_info.backlights[i];
-		if (ls_bl && ls_bl->disable)
-			ls_bl->disable(ls_bl);
+		if (ls_bl && ls_bl->power)
+			ls_bl->power(ls_bl, false);
 		acrtc = adev->mode_info.crtcs[i];
 		dc->hw_ops->crtc_enable(dc_crtc, false);
 	}
@@ -1805,8 +1805,8 @@ int loonggpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 	for (i = 0; i < 2; i++) {
 		dc_crtc = adev->dc->link_info[i].crtc;
 		ls_bl = adev->mode_info.backlights[i];
-		if (ls_bl && ls_bl->enable)
-			ls_bl->enable(ls_bl);
+		if (ls_bl && ls_bl->power)
+			ls_bl->power(ls_bl, true);
 		acrtc = adev->mode_info.crtcs[i];
 		dc->hw_ops->crtc_enable(dc_crtc, true);
 	}

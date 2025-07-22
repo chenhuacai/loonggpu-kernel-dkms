@@ -5,68 +5,183 @@
 #include "loonggpu.h"
 #include "loonggpu_dc_vbios.h"
 #include "loonggpu_backlight.h"
+#include "loonggpu_dc_encoder.h"
 #include "bridge_phy.h"
 #include "loonggpu_helper.h"
 
 static bool loonggpu_backlight_get_hw_status(struct loonggpu_backlight *ls_bl)
 {
-	return (gpio_get_value(GPIO_LCD_VDD) && gpio_get_value(GPIO_LCD_EN)
+	return (gpio_get_value(ls_bl->pin_vdd) && gpio_get_value(ls_bl->pin_en)
 		&& pwm_is_enabled(ls_bl->pwm));
 }
 
-static void loonggpu_backlight_enable(struct loonggpu_backlight *ls_bl)
+static int loonggpu_lcd_ctrl_open_detect(struct loonggpu_backlight *ls_bl)
 {
-	struct loonggpu_device *adev = ls_bl->driver_private;
-	struct loonggpu_bridge_phy *phy =
-		adev->mode_info.encoders[ls_bl->display_pipe_index]->bridge;
-
-	if (IS_ERR(ls_bl->pwm))
-		return;
-
-	if (phy && phy->cfg_funcs && phy->cfg_funcs->backlight_ctrl)
-		phy->cfg_funcs->backlight_ctrl(phy, DRM_MODE_DPMS_ON);
-	else {
-		BACKLIGHT_DEFAULT_METHOD_OPEN(ls_bl);
-		DRM_DEBUG("%s set backlight enable.\n",
-			 phy ? phy->res->chip_name : "");
-	}
-
-	ls_bl->device->props.power = FB_BLANK_UNBLANK;
+	gpio_direction_input(ls_bl->lcd_ctrl->gpio_detect_open_pin);
+	return gpio_get_value(ls_bl->lcd_ctrl->gpio_detect_open_pin);
 }
 
-static void loonggpu_backlight_disable(struct loonggpu_backlight *ls_bl)
+static int loonggpu_lcd_ctrl_vdd(struct loonggpu_backlight *ls_bl, unsigned int delay_ms, bool open)
 {
-	struct loonggpu_device *adev = ls_bl->driver_private;
-	struct loonggpu_bridge_phy *phy =
-		adev->mode_info.encoders[ls_bl->display_pipe_index]->bridge;
+	gpio_direction_output(ls_bl->pin_vdd, 1);
+	gpio_set_value(ls_bl->pin_vdd, open);
+	mdelay(delay_ms);
 
-	if (IS_ERR(ls_bl->pwm))
+	return 0;
+}
+
+static int loonggpu_lcd_ctrl_en(struct loonggpu_backlight *ls_bl, unsigned int delay_ms, bool open)
+{
+	gpio_direction_output(ls_bl->pin_en, 1);
+	gpio_set_value(ls_bl->pin_en, open);
+	mdelay(delay_ms);
+
+	return 0;
+}
+
+static int loonggpu_lcd_ctrl_pwm(struct loonggpu_backlight *ls_bl, unsigned int delay_ms, bool open)
+{
+	if (open)
+		pwm_enable(ls_bl->pwm);
+	else
+		pwm_disable(ls_bl->pwm);
+
+	mdelay(delay_ms);
+
+	return 0;
+}
+
+static int loonggpu_lcd_ctrl_reset(struct loonggpu_backlight *ls_bl, unsigned int delay_ms, bool open)
+{
+	int ret;
+	struct loonggpu_device *adev = ls_bl->driver_private;
+	struct loonggpu_dc_encoder *dc_encoder;
+
+	dc_encoder = adev->dc->link_info[ls_bl->display_pipe_index].encoder;
+	if (dc_encoder) {
+		ret = loonggpu_dc_encoder_hw_reset(dc_encoder, open, 0);
+		mdelay(delay_ms);
+		return ret;
+	}
+	return -EPERM;
+}
+
+void loonggpu_lcd_ctrl_hw_action(struct loonggpu_backlight *ls_bl, bool open)
+{
+	struct loonggpu_device *adev;
+	struct loonggpu_bridge_phy *bridge_phy;
+	struct lcd_hw_signal_node *signal_node;
+	struct list_head  *list;
+
+	if (!ls_bl)
 		return;
 
-	if (phy && phy->cfg_funcs && phy->cfg_funcs->backlight_ctrl)
-		phy->cfg_funcs->backlight_ctrl(phy, DRM_MODE_DPMS_OFF);
-	else {
-		BACKLIGHT_DEFAULT_METHOD_CLOSE(ls_bl);
-		DRM_DEBUG("%s set backlight disable.\n",
-			 phy ? phy->res->chip_name : "");
+	adev = ls_bl->driver_private;
+	bridge_phy = adev->mode_info.encoders[ls_bl->display_pipe_index]->bridge;
+
+	/* If there is no lcd_ctrl (struct loonggpu_lcd_ctrl *), use the default signal
+	 * control timing to turn the screen on and off. */
+	if (!ls_bl->lcd_ctrl) {
+		if (open) {
+			if (bridge_phy->res->encoder_obj == ENCODER_CHIP_ID_EDP_NCS8805 )
+				loonggpu_lcd_ctrl_vdd(ls_bl, 160, open);
+			loonggpu_lcd_ctrl_pwm(ls_bl, 10, open);
+			loonggpu_lcd_ctrl_en(ls_bl, 0, open);
+		} else {
+			loonggpu_lcd_ctrl_en(ls_bl, 10, open);
+			loonggpu_lcd_ctrl_pwm(ls_bl, 160, open);
+			if (bridge_phy->res->encoder_obj == ENCODER_CHIP_ID_EDP_NCS8805 )
+				loonggpu_lcd_ctrl_vdd(ls_bl, 0, open);
+		}
+	} else {
+		if (open) {
+			list = &ls_bl->lcd_ctrl->open_signal_list;
+			mdelay(ls_bl->lcd_ctrl->pre_open_delay);
+		} else {
+			list = &ls_bl->lcd_ctrl->close_signal_list;
+			mdelay(ls_bl->lcd_ctrl->pre_close_delay);
+		}
+
+		list_for_each_entry(signal_node, list, node) {
+			signal_node->signal_func(ls_bl, signal_node->delay_ms, open);
+		}
 	}
 
-	ls_bl->device->props.power = !FB_BLANK_UNBLANK;
+	ls_bl->hw_enabled = open;
+}
+
+static void timer_power_ctrl_callback(struct timer_list *timer)
+{
+	struct bl_timer *open_timer;
+
+	open_timer = container_of(timer, struct bl_timer, timer);
+
+	if (loonggpu_lcd_ctrl_open_detect(open_timer->ls_bl) ==
+			open_timer->ls_bl->lcd_ctrl->gpio_detect_open_polarity) {
+		loonggpu_lcd_ctrl_hw_action(open_timer->ls_bl, true);
+		del_timer(&open_timer->timer);
+		open_timer->running = false;
+		return;
+	}
+	mod_timer(&open_timer->timer, jiffies +
+			msecs_to_jiffies(open_timer->ls_bl->lcd_ctrl->gpio_detect_open_timer));
+}
+
+static void loonggpu_lcd_ctrl_hw_action_timer(struct loonggpu_backlight *ls_bl,  bool open)
+{
+	if (open) {
+		if (ls_bl->lcd_ctrl->open_timer.running)
+			return;
+		timer_setup(&ls_bl->lcd_ctrl->open_timer.timer, timer_power_ctrl_callback, 0);
+		mod_timer(&ls_bl->lcd_ctrl->open_timer.timer, jiffies +
+				msecs_to_jiffies(ls_bl->lcd_ctrl->gpio_detect_open_timer));
+		ls_bl->lcd_ctrl->open_timer.running = true;
+	} else {
+		if (ls_bl->lcd_ctrl->open_timer.running)
+			del_timer(&ls_bl->lcd_ctrl->open_timer.timer);
+		else
+			loonggpu_lcd_ctrl_hw_action(ls_bl, false);
+		ls_bl->lcd_ctrl->open_timer.running = false;
+	}
 }
 
 static void loonggpu_backlight_power(struct loonggpu_backlight *ls_bl, bool enable)
 {
+ 	struct loonggpu_device *adev;
+	struct loonggpu_bridge_phy *bridge_phy;
+
+	if (IS_ERR(ls_bl))
+		return;
+
+ 	if (IS_ERR(ls_bl->pwm))
+ 		return;
+
 	DRM_DEBUG("Request backlight power: %s->%s.\n",
 		  ls_bl->hw_enabled ? "open" : "close",
 		  enable ? "open" : "close");
 
-	if (enable && !ls_bl->hw_enabled) {
-		if (ls_bl->enable)
-			ls_bl->enable(ls_bl);
-	} else if (!enable && ls_bl->hw_enabled) {
-		if (ls_bl->disable)
-			ls_bl->disable(ls_bl);
+	if (enable == ls_bl->hw_enabled)
+		return;
+
+	adev = ls_bl->driver_private;
+	bridge_phy = adev->mode_info.encoders[ls_bl->display_pipe_index]->bridge;
+
+	if (bridge_phy && bridge_phy->cfg_funcs && bridge_phy->cfg_funcs->backlight_ctrl) {
+		bridge_phy->cfg_funcs->backlight_ctrl(bridge_phy,
+				enable ? DRM_MODE_DPMS_ON :DRM_MODE_DPMS_OFF);
+		ls_bl->hw_enabled = enable;
+	} else {
+		/* Some display adapter chips have timing requirements for lighting up the screen.
+		 * Such chips often have a gpio to indicate whether the state of turning on
+		 * the screen is ready. */
+		if (ls_bl->lcd_ctrl && ls_bl->lcd_ctrl->gpio_detect_open_pin) {
+			loonggpu_lcd_ctrl_hw_action_timer(ls_bl, enable);
+		} else {
+			loonggpu_lcd_ctrl_hw_action(ls_bl, enable);
+		}
 	}
+
+	return;
 }
 
 static int loonggpu_backlight_update(struct backlight_device *bd)
@@ -184,8 +299,6 @@ static int loonggpu_backlight_hw_request_init(struct loonggpu_backlight *ls_bl)
 	gpio_direction_output(GPIO_LCD_VDD, 1);
 	gpio_direction_output(GPIO_LCD_EN, 1);
 
-	loonggpu_backlight_power(ls_bl, 0);
-
 	return ret;
 
 ERROR_EN:
@@ -194,6 +307,106 @@ ERROR_VDD:
 	lg_pwm_free(ls_bl->pwm);
 ERROR_PWM:
 	return -ENODEV;
+}
+
+static void loonggpu_lcd_ctrl_init_sequence_list(struct loonggpu_device *adev,
+		struct loonggpu_lcd_ctrl *lcd_ctrl, struct lcd_ctrl_resource *lcd_ctrl_res, unsigned int action)
+{
+	struct lcd_hw_signal_node *signal_node;
+	struct list_head *list;
+	u32 sequence, i;
+
+	if (action == LCD_CTRL_ACTION_CLOSE) {
+		sequence = lcd_ctrl_res->close_sequence;
+		list = &lcd_ctrl->close_signal_list;
+		lcd_ctrl->pre_close_delay = lcd_ctrl_res->pre_close_delay;
+	} else if (action == LCD_CTRL_ACTION_OPEN) {
+		sequence = lcd_ctrl_res->open_sequence;
+		list = &lcd_ctrl->open_signal_list;
+		lcd_ctrl->pre_open_delay = lcd_ctrl_res->pre_open_delay;
+	}
+
+	for (i = 0; i < LCD_HW_SIGNAL_MAX; i++) {
+		signal_node = kzalloc(sizeof(struct lcd_hw_signal_node), GFP_KERNEL);
+		if (!signal_node)
+			continue;
+
+		signal_node->signal = LCD_CTRL_SIGNAL_GET(sequence, i);
+		signal_node->delay_ms =
+			LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[signal_node->signal], action);
+
+		switch (signal_node->signal) {
+		case LCD_HW_SIGNAL_VDD:
+			signal_node->signal_func = loonggpu_lcd_ctrl_vdd;
+			break;
+		case LCD_HW_SIGNAL_EN:
+			signal_node->signal_func = loonggpu_lcd_ctrl_en;
+			break;
+		case LCD_HW_SIGNAL_PWM:
+			signal_node->signal_func = loonggpu_lcd_ctrl_pwm;
+			break;
+		case LCD_HW_SIGNAL_RESET:
+			signal_node->signal_func = loonggpu_lcd_ctrl_reset;
+			break;
+		case LCD_HW_SIGNAL_NULL:
+		default:
+			kfree(signal_node);
+			continue; /* Invalid node is not required list_add_tail() */
+		}
+		signal_node->adev = adev;
+		list_add_tail(&signal_node->node, list);
+	}
+}
+
+static struct loonggpu_lcd_ctrl * loonggpu_lcd_ctrl_init(struct loonggpu_device *adev,
+		struct loonggpu_backlight *ls_bl, int index)
+{
+	struct loonggpu_lcd_ctrl *lcd_ctrl;
+	struct lcd_ctrl_resource *lcd_ctrl_res;
+
+	lcd_ctrl_res = dc_get_vbios_resource(adev->dc->vbios, index,
+			LOONGGPU_RESOURCE_LCD_CTRL);
+
+	if (lcd_ctrl_res) {
+		lcd_ctrl = kzalloc(sizeof(*lcd_ctrl), GFP_KERNEL);
+		if (!lcd_ctrl) {
+			DRM_ERROR("loonggpu backlight alloc loonggpu_lcd failed.\n");
+			return NULL;
+		}
+		DRM_INFO("loonggpu backlight-%d will use lcd_ctrl signal order info.\n", index);
+
+		/* struct vbios_lcd  --> struct loonggpu_lcd */
+		INIT_LIST_HEAD(&lcd_ctrl->open_signal_list);
+		INIT_LIST_HEAD(&lcd_ctrl->close_signal_list);
+		loonggpu_lcd_ctrl_init_sequence_list(adev, lcd_ctrl, lcd_ctrl_res, LCD_CTRL_ACTION_CLOSE);
+		loonggpu_lcd_ctrl_init_sequence_list(adev, lcd_ctrl, lcd_ctrl_res, LCD_CTRL_ACTION_OPEN);
+
+		lcd_ctrl->gpio_detect_open_pin = lcd_ctrl_res->gpio_detect_open_pin;
+		lcd_ctrl->gpio_detect_open_timer = lcd_ctrl_res->gpio_detect_open_timer;
+		lcd_ctrl->gpio_detect_open_polarity = lcd_ctrl_res->gpio_detect_open_polarity;
+		lcd_ctrl->gpio_ctrl_vdd = lcd_ctrl_res->gpio_ctrl_vdd;
+		lcd_ctrl->gpio_ctrl_en = lcd_ctrl_res->gpio_ctrl_en;
+
+		lcd_ctrl->open_timer.ls_bl = ls_bl;
+		lcd_ctrl->open_timer.running = false;
+
+		if (!lcd_ctrl->gpio_ctrl_vdd)
+			lcd_ctrl->gpio_ctrl_vdd = GPIO_LCD_VDD;
+		if (!lcd_ctrl->gpio_ctrl_en)
+			lcd_ctrl->gpio_ctrl_vdd = GPIO_LCD_EN;
+		if (lcd_ctrl->gpio_detect_open_pin) {
+			if (gpio_request(lcd_ctrl->gpio_detect_open_pin, "GPIO_BL_DETECT")) {
+				DRM_ERROR("loonggpu backlight BL_DETECT request error!\n");
+			}
+			if (!lcd_ctrl->gpio_detect_open_timer)
+				lcd_ctrl->gpio_detect_open_timer = 200;
+		}
+
+		return lcd_ctrl;
+	} else {
+		DRM_INFO("loonggpu backlight-%d not will use lcd_ctrl signal order info.\n", index);
+		return NULL;
+	}
 }
 
 static struct loonggpu_backlight
@@ -217,12 +430,13 @@ static struct loonggpu_backlight
 	ls_bl->display_pipe_index = index;
 	ls_bl->get_brightness = loonggpu_backlight_get;
 	ls_bl->set_brightness = loonggpu_backlight_set;
-	ls_bl->enable = loonggpu_backlight_enable;
-	ls_bl->disable = loonggpu_backlight_disable;
 	ls_bl->power = loonggpu_backlight_power;
 
 	pwm_res = dc_get_vbios_resource(adev->dc->vbios,
 					index, LOONGGPU_RESOURCE_PWM);
+	if (pwm_res == NULL) {
+		goto ERROR_PWM;
+	}
 	ls_bl->pwm_id = pwm_res->pwm;
 	/* 0:low start, 1:high start */
 	ls_bl->pwm_polarity = pwm_res->polarity;
@@ -230,6 +444,11 @@ static struct loonggpu_backlight
 
 	DRM_INFO("pwm: id=%d, period=%dns, polarity=%d.\n",
 		 ls_bl->pwm_id, ls_bl->pwm_period, ls_bl->pwm_polarity);
+
+	/* init lcd_ctrl */
+	ls_bl->lcd_ctrl = loonggpu_lcd_ctrl_init(adev, ls_bl, index);
+	ls_bl->pin_vdd =  ls_bl->lcd_ctrl ? ls_bl->lcd_ctrl->gpio_ctrl_vdd: GPIO_LCD_VDD;
+	ls_bl->pin_en  =  ls_bl->lcd_ctrl ? ls_bl->lcd_ctrl->gpio_ctrl_en: GPIO_LCD_EN;
 
 	ret = loonggpu_backlight_hw_request_init(ls_bl);
 	if (ret)
@@ -255,6 +474,7 @@ static struct loonggpu_backlight
 
 	return ls_bl;
 
+ERROR_PWM:
 ERROR_HW:
 ERROR_REG:
 	kfree(ls_bl);
@@ -295,15 +515,4 @@ int loonggpu_backlight_register(struct drm_connector *connector)
 		 ls_bl->hw_enabled ? "on" : "off");
 
 	return ret;
-}
-
-int loonggpu_late_register(struct drm_connector *connector)
-{
-	int ret;
-
-	ret = loonggpu_backlight_register(connector);
-	if (ret)
-		DRM_INFO("backlight is not supported, err_no: %d\n",ret);
-
-	return 0;
 }

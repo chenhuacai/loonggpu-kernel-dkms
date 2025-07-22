@@ -1,5 +1,7 @@
 #ifndef __DC_RESOURCE_H__
 #define __DC_RESOURCE_H__
+#include "loonggpu_backlight.h"
+
 #define ENCODER_DATA_MAX  (1024*8)
 
 enum resource_type {
@@ -15,6 +17,7 @@ enum resource_type {
 	LOONGGPU_RESOURCE_ENCODER,
 	LOONGGPU_RESOURCE_CONNECTOR,
 	LOONGGPU_RESOURCE_PANEL,
+	LOONGGPU_RESOURCE_LCD_CTRL,
 	LOONGGPU_RESOURCE_MAX,
 };
 
@@ -31,6 +34,7 @@ struct header_resource {
 	u8 ver_majro;
 	u8 ver_minor;
 	u8 name[16];
+	char information[20];
 	u8 oem_vendor[32];
 	u8 oem_product[32];
 };
@@ -84,6 +88,7 @@ struct encoder_resource {
 	u32 config_type;
 	u32 chip;
 	u8 chip_addr;
+	u32 reset_gpio;
 };
 
 struct connector_resource {
@@ -134,6 +139,21 @@ struct panel_resource {
 	u32 feature;
 	u32 count;
 	struct timing timing[16];
+};
+
+struct lcd_ctrl_resource {
+  struct resource_object base;
+	u32 feature;
+	u32 open_sequence;
+	u32 close_sequence;
+	u32 pre_open_delay;
+	u32 pre_close_delay;
+	u32 signal_delay[LCD_HW_SIGNAL_MAX];
+	u32 gpio_detect_open_pin;
+	u32 gpio_detect_open_timer;
+	u8  gpio_detect_open_polarity;
+	u32 gpio_ctrl_vdd;
+	u32 gpio_ctrl_en;
 };
 
 enum gpio_placement {

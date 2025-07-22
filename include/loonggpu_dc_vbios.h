@@ -3,6 +3,7 @@
 
 #include <linux/acpi.h>
 #include "loonggpu_dc_resource.h"
+#include "loonggpu_backlight.h"
 
 struct loonggpu_vbios;
 struct vbios_desc;
@@ -87,6 +88,7 @@ struct vbios_encoder {
 	enum vbios_encoder_config config_type;
 	enum vbios_encoder_chip chip;
 	u8 chip_addr;
+	u32 reset_gpio; /* feature = 1  */
 } __packed;
 
 struct vbios_connector {
@@ -145,6 +147,20 @@ struct vbios_backlight {
 	enum vbios_backlight_type type;
 } __packed;
 
+struct vbios_lcd_ctrl {
+	u32 feature;
+	u32 open_sequence;
+	u32 close_sequence;
+	u32 pre_open_delay;
+	u32 pre_close_delay;
+	u32 signal_delay[LCD_HW_SIGNAL_MAX];
+	u32 gpio_detect_open_pin;
+	u32 gpio_detect_open_timer;
+	u8  gpio_detect_open_polarity;
+	u32 gpio_ctrl_vdd;
+	u32 gpio_ctrl_en;
+} __packed;
+
 struct loonggpu_vbios;
 
 struct vbios_funcs {
@@ -162,6 +178,7 @@ struct vbios_funcs {
 	bool (*create_ext_encoder_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_backlight_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_panel_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
+	bool (*create_lcd_ctrl_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 
 	struct header_resource *(*get_header_resource)(struct loonggpu_vbios *vbios);
 	struct i2c_resource *(*get_i2c_resource)(struct loonggpu_vbios *vbios, u32 link);
@@ -174,6 +191,7 @@ struct vbios_funcs {
 	struct ext_encoder_resources *(*get_ext_encoder_resource)(struct loonggpu_vbios *vbios, u32 link);
 	struct backlight_resource *(*get_backlight_resource)(struct loonggpu_vbios *vbios, u32 link);
 	struct panel_resource *(*get_panel_resource)(struct loonggpu_vbios *vbios, u32 link);
+	struct lcd_ctrl_resource *(*get_lcd_ctrl_resource)(struct loonggpu_vbios *vbios, u32 link);
 };
 
 struct loonggpu_vbios {
@@ -198,6 +216,7 @@ enum desc_type {
 	desc_res_encoder,
 	desc_gpu,
 	desc_panel,
+	desc_lcd_ctrl,
 	desc_max = 0xffff
 };
 

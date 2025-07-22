@@ -233,7 +233,7 @@ static const struct drm_connector_funcs bridge_phy_connector_funcs = {
 	.reset = drm_atomic_helper_connector_reset,
 	.atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
-	.late_register = loonggpu_late_register
+	.late_register = loonggpu_backlight_register
 };
 
 /**
@@ -787,13 +787,14 @@ struct loonggpu_dc_bridge
 			break;
 	}
 
-	DRM_INFO("Encoder Parse: #0x%02x-%s type:%s hotplug:%s.\n",
-		 dc_bridge->encoder_obj, dc_bridge->chip_name,
+	DRM_INFO("Encoder Parse: #0x%02x-%s feature:%d type:%s hotplug:%s.\n",
+		 dc_bridge->encoder_obj, dc_bridge->chip_name, encoder_res->feature,
 		 encoder_type_to_str(encoder_res->type),
 		 hotplug_to_str(dc_bridge->hotplug));
-	DRM_INFO("Encoder Parse: config_type:%s, edid_method:%s.\n",
+	DRM_INFO("Encoder Parse: config_type:%s edid_method:%s reset_gpio:%d.\n",
 		 encoder_config_to_str(encoder_res->config_type),
-		 edid_method_to_str(dc_bridge->edid_method));
+		 edid_method_to_str(dc_bridge->edid_method),
+		 (encoder_res->feature >= 1) ? encoder_res->reset_gpio : 0);
 
 	return dc_bridge;
 }

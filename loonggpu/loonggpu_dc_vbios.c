@@ -286,6 +286,22 @@ static bool parse_vbios_ext_encoder(struct vbios_desc *vb_desc, struct loonggpu_
 	return ret;
 }
 
+static bool parse_vbios_lcd_ctrl(struct vbios_desc *vb_desc, struct loonggpu_vbios *vbios)
+{
+	bool ret = false;
+	u8 *data;
+
+	if (IS_ERR_OR_NULL(vb_desc) || IS_ERR_OR_NULL(vbios))
+		return ret;
+
+	data = (u8 *)vbios->vbios_ptr + vb_desc->offset;
+
+	if (vbios->funcs && vbios->funcs->create_lcd_ctrl_resource)
+		ret = vbios->funcs->create_lcd_ctrl_resource(vbios, data, vb_desc->link, vb_desc->size);
+
+	return ret;
+}
+
 static bool parse_vbios_default(struct vbios_desc *vb_desc, struct loonggpu_vbios *vbios)
 {
 	DRM_ERROR("Current descriptor[T-%d][V-%d] cannot be interprete.\n",
@@ -309,6 +325,7 @@ static struct desc_func tables[] = {
 	FUNC(desc_gpu, ver_v1, parse_vbios_gpu),
 	FUNC(desc_panel, ver_v1, parse_vbios_panel),
 	FUNC(desc_res_encoder, ver_v1, parse_vbios_ext_encoder),
+	FUNC(desc_lcd_ctrl, ver_v1, parse_vbios_lcd_ctrl),
 };
 
 static inline parse_func *get_parse_func(struct vbios_desc *desc)
@@ -346,6 +363,7 @@ static inline void parse_vbios_info(struct loonggpu_vbios *vbios)
 	header->ver_majro = vb_info->version_major;
 	header->ver_minor = vb_info->version_minor;
 	memcpy(header->name, vb_info->title, 16);
+	memcpy(header->information, vb_info->information, 20);
 }
 
 static bool dc_vbios_parse(struct loonggpu_vbios *vbios)
@@ -553,6 +571,8 @@ static bool vbios_create_encoder_resource(struct loonggpu_vbios *vbios, void *da
 	encoder->config_type = vb_encoder.config_type;
 	encoder->chip_addr = vb_encoder.chip_addr;
 	encoder->chip = vb_encoder.chip;
+	if (encoder->feature >= 1)
+		encoder->reset_gpio = vb_encoder.reset_gpio;
 
 	list_add_tail(&encoder->base.node, &vbios->resource_list);
 
@@ -759,6 +779,46 @@ static bool vbios_create_panel_resource(struct loonggpu_vbios *vbios, void *data
 	}
 
 	list_add_tail(&panel_resource->base.node, &vbios->resource_list);
+
+	return true;
+}
+
+static bool vbios_create_lcd_ctrl_resource(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size)
+{
+	struct lcd_ctrl_resource *lcd_ctrl_resource;
+	struct vbios_lcd_ctrl vb_lcd_ctrl;
+	u32 lcd_ctrl_size;
+	u32 index;
+
+	if (IS_ERR_OR_NULL(vbios) || IS_ERR_OR_NULL(data))
+		return false;
+
+	lcd_ctrl_resource = kvmalloc(sizeof(*lcd_ctrl_resource), GFP_KERNEL);
+	if (IS_ERR_OR_NULL(lcd_ctrl_resource))
+		return false;
+
+	lcd_ctrl_size = sizeof(struct vbios_lcd_ctrl);
+	memset(&vb_lcd_ctrl, VBIOS_DATA_INVAL, lcd_ctrl_size);
+	memcpy(&vb_lcd_ctrl, data, min(size, lcd_ctrl_size));
+
+	lcd_ctrl_resource->base.link = link;
+	lcd_ctrl_resource->base.type = LOONGGPU_RESOURCE_LCD_CTRL;
+
+	lcd_ctrl_resource->feature = vb_lcd_ctrl.feature;
+	lcd_ctrl_resource->open_sequence = vb_lcd_ctrl.open_sequence;
+	lcd_ctrl_resource->close_sequence = vb_lcd_ctrl.close_sequence;
+	lcd_ctrl_resource->pre_open_delay = vb_lcd_ctrl.pre_open_delay;
+	lcd_ctrl_resource->pre_close_delay = vb_lcd_ctrl.pre_close_delay;
+	for (index = 0; index < LCD_HW_SIGNAL_MAX; index++) {
+		lcd_ctrl_resource->signal_delay[index] = vb_lcd_ctrl.signal_delay[index];
+	}
+	lcd_ctrl_resource->gpio_detect_open_pin = vb_lcd_ctrl.gpio_detect_open_pin;
+	lcd_ctrl_resource->gpio_detect_open_timer = vb_lcd_ctrl.gpio_detect_open_timer;
+	lcd_ctrl_resource->gpio_detect_open_polarity = vb_lcd_ctrl.gpio_detect_open_polarity;
+	lcd_ctrl_resource->gpio_ctrl_vdd = vb_lcd_ctrl.gpio_ctrl_vdd;
+	lcd_ctrl_resource->gpio_ctrl_en = vb_lcd_ctrl.gpio_ctrl_en;
+
+	list_add_tail(&lcd_ctrl_resource->base.node, &vbios->resource_list);
 
 	return true;
 }
@@ -979,6 +1039,27 @@ static struct panel_resource *vbios_get_panel_resource(struct loonggpu_vbios *vb
 	return NULL;
 }
 
+static struct lcd_ctrl_resource *vbios_get_lcd_ctrl_resource(struct loonggpu_vbios *vbios, u32 link)
+{
+	struct resource_object *entry;
+	struct lcd_ctrl_resource *lcd_ctrl_resource;
+
+	if (IS_ERR_OR_NULL(vbios))
+		return NULL;
+
+	if (list_empty(&vbios->resource_list))
+		return NULL;
+
+	list_for_each_entry (entry, &vbios->resource_list, node) {
+		if ((entry->link == link) && (entry->type == LOONGGPU_RESOURCE_LCD_CTRL)) {
+			lcd_ctrl_resource = container_of(entry, struct lcd_ctrl_resource, base);
+			return lcd_ctrl_resource;
+		}
+	}
+
+	return NULL;
+}
+
 static struct vbios_funcs vbios_funcs = {
 	.resource_pool_create = vbios_resource_pool_create,
 	.resource_pool_destory = vbios_resource_pool_destory,
@@ -994,6 +1075,7 @@ static struct vbios_funcs vbios_funcs = {
 	.create_ext_encoder_resource = vbios_create_ext_encoder_resource,
 	.create_backlight_resource = vbios_create_backlight,
 	.create_panel_resource = vbios_create_panel_resource,
+	.create_lcd_ctrl_resource = vbios_create_lcd_ctrl_resource,
 
 	.get_header_resource = vbios_get_header_resource,
 	.get_crtc_resource = vbios_get_crtc_resource,
@@ -1006,6 +1088,7 @@ static struct vbios_funcs vbios_funcs = {
 	.get_ext_encoder_resource = vbios_get_ext_encoder_resource,
 	.get_backlight_resource = vbios_get_backlight_resource,
 	.get_panel_resource = vbios_get_panel_resource,
+	.get_lcd_ctrl_resource = vbios_get_lcd_ctrl_resource,
 };
 
 u8 loonggpu_vbios_checksum(const u8 *data, int size)
@@ -1093,6 +1176,10 @@ void *dc_get_vbios_resource(struct loonggpu_vbios *vbios, u32 link,
 		if (vbios->funcs->get_panel_resource)
 			return (void *)vbios->funcs->get_panel_resource(vbios, link);
 		break;
+	case LOONGGPU_RESOURCE_LCD_CTRL:
+		if (vbios->funcs->get_lcd_ctrl_resource)
+			return (void *)vbios->funcs->get_lcd_ctrl_resource(vbios, link);
+		break;
 	default:
 		return NULL;
 		break;
@@ -1106,6 +1193,7 @@ void dc_vbios_show(struct loonggpu_vbios *vbios)
 	struct header_resource *header_res = NULL;
 	struct crtc_resource *crtc_res;
 	struct gpu_resource *gpu_res;
+	struct lcd_ctrl_resource *lcd_ctrl_res;
 	char *vram_type[] = {"DDR3", "DDR4", "DDR5"};
 	int i;
 
@@ -1114,15 +1202,15 @@ void dc_vbios_show(struct loonggpu_vbios *vbios)
 		return;
 
 	DRM_INFO("LOONGGPU vbios header info:\n");
-	DRM_INFO("ver:%d.%d links%d max_planes%d name %s\n",
-		header_res->ver_majro, header_res->ver_minor,
-		header_res->links, header_res->max_planes, header_res->name);
-	DRM_INFO("oem-vendor %s oem-product %s\n", header_res->oem_vendor,
+	DRM_INFO("ver:%d.%d links:%d max_planes:%d name:%s info:%s\n",
+		header_res->ver_majro, header_res->ver_minor, header_res->links,
+		header_res->max_planes, header_res->name, header_res->information);
+	DRM_INFO("oem-vendor:%s oem-product:%s\n", header_res->oem_vendor,
 		 header_res->oem_product);
 
 	for (i = 0; i < header_res->links; i++) {
 		crtc_res = dc_get_vbios_resource(vbios, i, LOONGGPU_RESOURCE_CRTC);
-		DRM_INFO("LOONGGPU vbios crtc%d max frep%d width%d height%d\n",
+		DRM_INFO("LOONGGPU vbios crtc-%d max_frep:%d width:%d height:%d\n",
 			 i, crtc_res->max_freq,
 			 crtc_res->max_width, crtc_res->max_height);
 	}
@@ -1135,6 +1223,38 @@ void dc_vbios_show(struct loonggpu_vbios *vbios)
 			gpu_res->cap, vram_type[gpu_res->vram_type], gpu_res->bit_width, gpu_res->freq);
 		dev_info(vbios->dc->adev->dev, "LOONGGPU: shaders_num: %d, shaders_freq: %d, freq_count: %d.\n",
 			gpu_res->shaders_num, gpu_res->shaders_freq, gpu_res->count_freq);
+	}
+
+	for (i = 0; i < header_res->links; i++) {
+		lcd_ctrl_res = dc_get_vbios_resource(vbios, i, LOONGGPU_RESOURCE_LCD_CTRL);
+		if (lcd_ctrl_res) {
+			DRM_INFO("Vbios lcd ctrl_%d open detect gpio: func:%s pin:%d timer:%dms polarity:%s\n", i,
+					lcd_ctrl_res->gpio_detect_open_pin ? "enable": "disable",
+					lcd_ctrl_res->gpio_detect_open_pin, lcd_ctrl_res->gpio_detect_open_timer,
+					lcd_ctrl_res->gpio_detect_open_polarity ? "high": "low");
+			DRM_INFO("Vbios lcd ctrl_%d gpio pin: vdd_pin:%d en_pin:%d\n", i, lcd_ctrl_res->gpio_ctrl_vdd,
+					lcd_ctrl_res->gpio_ctrl_en);
+			DRM_INFO("Vbios lcd ctrl_%d open signal: %d->%s:%d->%s:%d->%s:%d->%s:%d\n", i,
+					lcd_ctrl_res->pre_open_delay,
+					lcd_sig_to_str(LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->open_sequence, 0)),
+					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->open_sequence, 0)], LCD_CTRL_ACTION_OPEN),
+					lcd_sig_to_str(LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->open_sequence, 1)),
+					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->open_sequence, 1)], LCD_CTRL_ACTION_OPEN),
+					lcd_sig_to_str(LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->open_sequence, 2)),
+					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->open_sequence, 2)], LCD_CTRL_ACTION_OPEN),
+					lcd_sig_to_str(LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->open_sequence, 3)),
+					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->open_sequence, 3)], LCD_CTRL_ACTION_OPEN));
+			DRM_INFO("Vbios lcd ctrl_%d close signal: %d->%s:%d->%s:%d->%s:%d->%s:%d\n", i,
+					lcd_ctrl_res->pre_open_delay,
+					lcd_sig_to_str(LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 0)),
+					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 0)], LCD_CTRL_ACTION_CLOSE),
+					lcd_sig_to_str(LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 1)),
+					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 1)], LCD_CTRL_ACTION_CLOSE),
+					lcd_sig_to_str(LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 2)),
+					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 2)], LCD_CTRL_ACTION_CLOSE),
+					lcd_sig_to_str(LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 3)),
+					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 3)], LCD_CTRL_ACTION_CLOSE));
+		}
 	}
 }
 

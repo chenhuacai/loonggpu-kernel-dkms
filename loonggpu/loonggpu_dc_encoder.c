@@ -5,6 +5,25 @@
 #include "loonggpu_dc_encoder.h"
 #include "bridge_phy.h"
 
+int loonggpu_dc_encoder_hw_reset(struct loonggpu_dc_encoder *dc_encoder, bool signal_level, unsigned int delay_ms)
+{
+	int ret = 0;
+
+	if ((dc_encoder->resource->feature >= 1) && dc_encoder->resource->reset_gpio) {
+		if (gpio_is_valid(dc_encoder->resource->reset_gpio)) {
+			gpio_direction_output(dc_encoder->resource->reset_gpio, 1);
+			gpio_set_value(dc_encoder->resource->reset_gpio, signal_level);
+			mdelay(delay_ms);
+		} else {
+			DRM_INFO("encoder-%d hw_reset gpio %d is invalid.\n",dc_encoder->resource->base.link,
+					dc_encoder->resource->reset_gpio);
+			ret = -EPERM;
+		}
+	}
+
+	return ret;
+}
+
 static void dc_encoder_destroy(struct drm_encoder *encoder)
 {
 	struct loonggpu_encoder *lencoder = to_loonggpu_encoder(encoder);
