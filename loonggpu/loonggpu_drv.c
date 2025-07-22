@@ -51,7 +51,7 @@ int loonggpu_gpu_recovery = 1; /* auto */
 int loonggpu_using_ram; /* using system memory for gpu*/
 int loonggpu_noretry = -1;
 int loonggpu_virtual_apu = 0;
-int loonggpu_lg100_support = 1;
+int loonggpu_support = 1;
 int loonggpu_panel_cfg_clk_pol = -1;
 int loonggpu_panel_cfg_de_pol = -1;
 
@@ -69,8 +69,8 @@ module_param_named(panel_cfg_clk_pol, loonggpu_panel_cfg_clk_pol, int, 0600);
 MODULE_PARM_DESC(panel_cfg_de_pol, "Panel config register de pol");
 module_param_named(panel_cfg_de_pol, loonggpu_panel_cfg_de_pol, int, 0600);
 
-MODULE_PARM_DESC(LG100_support, "LG100 support (1 = enabled (default), 0 = disabled");
-module_param_named(LG100_support, loonggpu_lg100_support, int, 0444);
+MODULE_PARM_DESC(support, "LOONGGPU support (1 = enabled (default), 0 = disabled");
+module_param_named(support, loonggpu_support, int, 0444);
 
 /**
  * DOC: vramlimit (int)
@@ -798,7 +798,7 @@ static int __init loonggpu_init(void)
 		return -EINVAL;
 	}
 
-	if (!loonggpu_lg100_support)
+	if (!loonggpu_support)
 		return -EINVAL;
 
 	if (!check_vbios_info()) {
