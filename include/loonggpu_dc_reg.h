@@ -149,8 +149,6 @@ struct dc_dp_reg {
        u32 aux_monitor5;
        u32 aux_monitor6;
        u32 aux_monitor7;
-       u32 hpd_status;
-       u32 hpd_enable;
        u32 sdp_cfg0;
        u32 sdp_cfg1;
        u32 sdp_cfg2;

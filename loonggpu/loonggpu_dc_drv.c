@@ -322,8 +322,6 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x20d4,	/*DP_AUX_MONITOR_5*/
 		0x20d8,	/*DP_AUX_MONITOR_6*/
 		0x20dc, /*DP_AUX_MONITOR_7*/
-		0x2034,	/*DP_HPD_STATUS*/
-		0x2038,	/*DP_HPD_ENABLE*/
 		0x2100,	/*DP_SDP_CFG_0*/
 		0x2104,	/*DP_SDP_CFG_1*/
 		0x2108,	/*DP_SDP_CFG_2*/
@@ -401,8 +399,6 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x24d4,	/*DP_AUX_MONITOR_5*/
 		0x24d8,	/*DP_AUX_MONITOR_6*/
 		0x24dc, /*DP_AUX_MONITOR_7*/
-		0x2434,	/*DP_HPD_STATUS*/
-		0x2438,	/*DP_HPD_ENABLE*/
 		0x2500,	/*DP_SDP_CFG_0*/
 		0x2504,	/*DP_SDP_CFG_1*/
 		0x2508,	/*DP_SDP_CFG_2*/
