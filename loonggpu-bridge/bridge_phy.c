@@ -24,7 +24,9 @@ static int check_hdmi_audio(struct loonggpu_device *adev, struct drm_connector *
 		return -EINVAL;
 	}
 
-	if (connector->connector_type != DRM_MODE_CONNECTOR_HDMIA) {
+	/* This function must be called under i2c_method condition, where some notebook use eDP transferred
+	 * from hdmi interface to connect display. So we count on it here. */
+	if ((connector->connector_type != DRM_MODE_CONNECTOR_HDMIA) && (connector->connector_type != DRM_MODE_CONNECTOR_eDP)) {
 		DRM_DEBUG("This monitor does not support audio. \n");
 		return -EINVAL;
 	}
