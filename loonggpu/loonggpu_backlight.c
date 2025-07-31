@@ -486,16 +486,14 @@ int loonggpu_backlight_register(struct drm_connector *connector)
 {
 	struct loonggpu_backlight *ls_bl;
 	struct loonggpu_device *adev = connector->dev->dev_private;
+	struct backlight_resource *bl_res;
 	int ret = 0;
 	bool ls_bl_status = false;
 
-	switch (connector->connector_type) {
-	case DRM_MODE_CONNECTOR_eDP:
-	case DRM_MODE_CONNECTOR_LVDS:
-		break;
-	default:
+	bl_res = dc_get_vbios_resource(adev->dc->vbios, connector->index,
+			LOONGGPU_RESOURCE_BACKLIGHT);
+	if (!bl_res)
 		return ret;
-	}
 
 	ls_bl = loonggpu_backlight_init(adev, connector->index);
 	if (!ls_bl)
