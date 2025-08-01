@@ -233,9 +233,16 @@ static unsigned int aux_transfer(struct loonggpu_device *adev,
 				udelay(100000);
 				return 2;
 			}
+
+			/* After stress test for reading edid on several boards
+			 * (for dp, edp and edp to hdmi cases),
+			 * only once case of aux_monitor7 & 0xf00 == 0 is found when reading
+			 * edid error. Once the case occured, one more aux_transfer call
+			 * will be ok. So, return 2 to indicate more aux_transfer call.
+			 * */
 			if ((dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7) & 0xf00) == 0) {
-				DRM_DEBUG_DRIVER("dp transaction success, MON7 is 0!\n");
-				break;
+				udelay(100000);
+				return 2;
 			} else {
 				DRM_DEBUG_DRIVER("aux monitor 5 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5));
 				DRM_DEBUG_DRIVER("aux monitor 6 date:0x%x\n", dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6));
