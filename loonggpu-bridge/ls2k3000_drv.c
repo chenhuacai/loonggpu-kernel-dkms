@@ -122,7 +122,7 @@ static void ls2k3000_hpd_init(struct loonggpu_bridge_phy *phy, struct loonggpu_c
 	} else {
 		if (lconnector->connector_id == 0) {
 			lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C0;
-			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI0;
+			lconnector->irq_source_hpd = DC_IRQ_SOURCE_INVALID;
 		} else if (lconnector->connector_id == 1) {
 			lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C1;
 			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI0;
