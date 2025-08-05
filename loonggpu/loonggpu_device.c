@@ -1253,6 +1253,35 @@ static int loonggpu_device_ip_resume(struct loonggpu_device *adev)
 	return r;
 }
 
+/**
+ * loonggpu_device_prepare_dpm - prepare the dpm func
+ *
+ * @adev: loonggpu_device pointer
+ *
+ * get bios gpu dpm suppport state.
+ */
+static int loonggpu_device_prepare_dpm(struct loonggpu_device *adev)
+{
+	uint32_t state;
+
+	if (!loonggpu_dpm) {
+		DRM_INFO("The GPU DPM function is disabled.\n");
+		return 0;
+	}
+
+	state = RREG32(LOONGGPU_LG2XX_DPM_STATE);
+	if ((state & LG2XX_DPM_STATE_READY) == LG2XX_DPM_STATE_READY) {
+		DRM_INFO("The current BIOS support the GPU DPM function.\n");
+		return 0;
+	}
+
+	/* The current BIOS does not support the DPM function */
+	loonggpu_dpm = 0;
+	DRM_INFO("The current BIOS not support the GPU DPM function.\n");
+
+	return 0;
+}
+
 extern struct pci_dev *loongson_dc_pdev;
 
 /**
@@ -1383,6 +1412,8 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 		DRM_INFO("loonggpu dc io base: 0x%lx\n", (unsigned long)adev->io_base);
 	}
  
+	if (adev->family_type == CHIP_LG200)
+		loonggpu_device_prepare_dpm(adev);
 
 	/* early init functions */
 	r = loonggpu_device_ip_early_init(adev);

@@ -36,6 +36,7 @@ int loonggpu_testing;
 int loonggpu_disp_priority;
 int loonggpu_msi = -1;
 int loonggpu_lockup_timeout = 10000;
+int loonggpu_dpm = -1;
 int loonggpu_runtime_pm = -1;
 int loonggpu_vm_size = -1;
 int loonggpu_vm_block_size = -1;
@@ -145,6 +146,13 @@ module_param_named(msi, loonggpu_msi, int, 0444);
  */
 MODULE_PARM_DESC(lockup_timeout, "GPU lockup timeout in ms > 0 (default 10000)");
 module_param_named(lockup_timeout, loonggpu_lockup_timeout, int, 0444);
+
+/**
+ * DOC: dpm (int)
+ * Override for dynamic power management setting (1 = enable, 0 = disable). The default is -1 (auto).
+ */
+MODULE_PARM_DESC(dpm, "DPM support (1 = enable, 0 = disable, -1 = auto)");
+module_param_named(dpm, loonggpu_dpm, int, 0444);
 
 /**
  * DOC: runpm (int)
