@@ -372,6 +372,9 @@ static int gfx_cp_gfx_resume(struct loonggpu_device *adev)
 	/* Set ring buffer size */
 	ring = &adev->gfx.gfx_ring[0];
 
+	/* clear the ring */
+	loonggpu_ring_clear_ring(ring);
+
 	/* Initialize the ring buffer's read and write pointers */
 	ring->wptr = 0;
 	WREG32(gfx_cb_wptr_offset, lower_32_bits(ring->wptr));
@@ -396,9 +399,6 @@ static int gfx_cp_gfx_resume(struct loonggpu_device *adev)
 	} else {
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
 	}
-
-	/* start the ring */
-	loonggpu_ring_clear_ring(ring);
 
 	ring->ready = true;
 
