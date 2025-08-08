@@ -108,6 +108,16 @@ bool is_resolution_valid(struct panel_resource *panel_resource, struct drm_displ
 		return false;
 
 	vrefresh = drm_mode_vrefresh(mode);
+
+	if (mode->hdisplay > panel_resource->max_hdisplay &&    \
+					mode->vdisplay > panel_resource->max_vdisplay)
+			return true;
+	else if (mode->hdisplay == panel_resource->max_hdisplay &&      \
+					mode->vdisplay == panel_resource->max_vdisplay) {
+			if (vrefresh > panel_resource->max_vrefresh)
+					return true;
+	}
+
 	for (index = 0; index < panel_resource->count; index++) {
 		if (panel_resource->timing[index].vrefresh == mode->vrefresh &&   \
 			panel_resource->timing[index].hdisplay == mode->hdisplay &&   \

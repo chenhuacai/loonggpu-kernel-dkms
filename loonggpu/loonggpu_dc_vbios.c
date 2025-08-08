@@ -772,6 +772,10 @@ static bool vbios_create_panel_resource(struct loonggpu_vbios *vbios, void *data
 	panel_resource->feature = vb_panel.feature;
 	panel_resource->count = vb_panel.count;
 
+	panel_resource->max_vrefresh = vb_panel.max_vrefresh;
+	panel_resource->max_hdisplay = vb_panel.max_hdisplay;
+	panel_resource->max_vdisplay = vb_panel.max_vdisplay;
+
 	for (index = 0; index < vb_panel.count; index++) {
 		panel_resource->timing[index].vrefresh = vb_panel.timing[index].vrefresh;
 		panel_resource->timing[index].hdisplay = vb_panel.timing[index].hdisplay;
