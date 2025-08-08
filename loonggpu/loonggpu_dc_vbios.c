@@ -1422,7 +1422,7 @@ sysconf:
 	desc = (struct vbios_desc *)(vbios_ptr + vb_header->desc_offset);
 	while (1) {
 		desc_type = desc->type;
-		if (desc_type != desc_encoder) {
+		if (desc_type != desc_encoder && desc_type != desc_max) {
 			desc++;
 			continue;
 		}
