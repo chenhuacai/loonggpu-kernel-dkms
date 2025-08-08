@@ -129,7 +129,7 @@ struct backlight_resource {
 };
 
 struct timing {
-	u32 clock;
+	u32 vrefresh;
 	u32 hdisplay;
 	u32 vdisplay;
 };
