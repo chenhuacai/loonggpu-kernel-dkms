@@ -1653,6 +1653,10 @@ static int dc_hw_init(void *handle)
 	else if (adev->chip == dev_2k3000)
 		adev->dc->hw_ops = &ls2k3000_dc_hw_ops;
 
+	for (i = 0; i < adev->dc->links; i++) {
+		dc_interface_init(adev->dc->link_info[i].crtc);
+	}
+
 	if (dc_initialize_drm_device(adev)) {
 		DRM_ERROR("Failed to initialize sw for display support.\n");
 		goto error;
@@ -1668,9 +1672,6 @@ static int dc_hw_init(void *handle)
 		goto error;
 	}
 
-	for (i = 0; i < adev->dc->links; i++) {
-		dc_interface_init(adev->dc->link_info[i].crtc);
-	}
 	loonggpu_display_print_display_setup(adev->ddev);
 
 	adev->ddev->mode_config.cursor_width = 64;
