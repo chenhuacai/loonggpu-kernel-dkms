@@ -119,7 +119,7 @@ bool is_resolution_valid(struct panel_resource *panel_resource, struct drm_displ
 	}
 
 	for (index = 0; index < panel_resource->count; index++) {
-		if (panel_resource->timing[index].vrefresh == mode->vrefresh &&   \
+		if (panel_resource->timing[index].vrefresh == vrefresh &&   \
 			panel_resource->timing[index].hdisplay == mode->hdisplay &&   \
 			panel_resource->timing[index].vdisplay == mode->vdisplay)
 			return true;
