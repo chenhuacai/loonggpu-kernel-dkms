@@ -23,36 +23,13 @@ static bool query_dp_monitor15_state(struct loonggpu_device *adev, int index)
 	}
 }
 
-static bool reconfigure_dc_dp_reg(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing, u32 crtc_cfg)
-{
-	struct loonggpu_device *adev = crtc->dc->adev;
-	u32 link;
-
-	if (IS_ERR_OR_NULL(crtc) || IS_ERR_OR_NULL(timing))
-		return false;
-
-	link = crtc->resource->base.link;
-	if (link >= DC_DVO_MAXLINK)
-		return false;
-
-	dc_interface_pll_set(crtc, crtc->timing);
-	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
-
-	return true;
-}
-
 static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bridge_phy *phy)
 {
 	struct drm_connector *connector = phy->connector;
 	struct loonggpu_device *adev = phy->adev;
 	struct loonggpu_dc_crtc *crtc = adev->dc->link_info[phy->connector->index].crtc;
 	enum drm_connector_status status = connector_status_disconnected;
-	aux_msg_t aux_msg;
-	u32 link_cfg0;
-	u32 crtc_cfg;
 	u32 reg_val;
-	u32 ret;
-	u32 tmp;
 	int i;
 
 	if (connector->polled == 0) {
@@ -69,38 +46,32 @@ static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bri
 			case INTERFACE_HDMI:
 				reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
 				if (reg_val & 0x1) {
-					status = connector_status_connected;
 					crtc->intf[i].connected = true;
 				}
 				break;
 			case INTERFACE_DP:
+				/*
+				* Don't clear dp_status, which is set by interrupt asynchronously.
+				* */
+				if (adev->dp_status[1] & 0x2) {
+					crtc->intf[i].connected = true;
+				}
+				break;
 			case INTERFACE_EDP:
-				if (!in_interrupt()) {
-					aux_msg.addr      = 0x0;
-					aux_msg.size      = 5;
-					ret = aux_config(adev, READ, aux_msg, i);
-
-					if (!ret) {
-						status = connector_status_connected;
-						crtc->intf[i].connected = true;
-						if (!query_dp_monitor15_state(adev, i)) {
-							tmp = dc_readl(adev, gdc_reg->crtc_reg[i].cfg);
-							crtc_cfg = tmp;
-							tmp &= ~CRTC_CFG_ENABLE;
-							dc_writel_check(adev, gdc_reg->crtc_reg[i].cfg, tmp);
-
-							link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[i].link_cfg0);
-							link_cfg0 &= ~0x1;
-							dc_writel(adev, gdc_reg->dp_reg[i].link_cfg0, link_cfg0);
-
-							dc_writel_check(adev, gdc_reg->crtc_reg[i].cfg, 0);
-							reconfigure_dc_dp_reg(crtc, crtc->timing, crtc_cfg);
-						}
-					}
+				/*
+				* Don't clear dp_status, which is set by interrupt asynchronously.
+				* */
+				if (adev->dp_status[0] & 0x1) {
+					crtc->intf[i].connected = true;
 				}
 				break;
 			}
 		}
+	}
+
+	for (i = 0; i < crtc->interfaces; i++) {
+		if (crtc->intf[i].connected == true)
+			status = connector_status_connected;
 	}
 
 	return status;
@@ -114,23 +85,25 @@ static void ls2k3000_hpd_init(struct loonggpu_bridge_phy *phy, struct loonggpu_c
 	if (has_ext_encoder) {
 		if (lconnector->connector_id == 0) {
 			lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C0;
-			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI0_NULL;
+			lconnector->irq_source_hpd[0] = DC_IRQ_SOURCE_HPD_EDP_NULL;
 		} else if (lconnector->connector_id == 1) {
 			lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C1;
-			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI1_NULL;
+			lconnector->irq_source_hpd[0] = DC_IRQ_SOURCE_HPD_HDMI0_NULL;
+			lconnector->irq_source_hpd[1] = DC_IRQ_SOURCE_HPD_DP_NULL;
 		}
 	} else {
 		if (lconnector->connector_id == 0) {
 			lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C0;
-			lconnector->irq_source_hpd = DC_IRQ_SOURCE_INVALID;
+			lconnector->irq_source_hpd[0] = DC_IRQ_SOURCE_HPD_EDP;
 		} else if (lconnector->connector_id == 1) {
 			lconnector->irq_source_i2c = DC_IRQ_SOURCE_I2C1;
-			lconnector->irq_source_hpd = DC_IRQ_SOURCE_HPD_HDMI0;
+			lconnector->irq_source_hpd[0] = DC_IRQ_SOURCE_HPD_HDMI0;
+			lconnector->irq_source_hpd[1] = DC_IRQ_SOURCE_HPD_DP;
 		}
 	}
 
 	if (connector_res->hotplug != FORCE_ON)
-		connector_res->hotplug = POLLING;
+		connector_res->hotplug = IRQ;
 
 	switch (connector_res->hotplug) {
 	case IRQ:

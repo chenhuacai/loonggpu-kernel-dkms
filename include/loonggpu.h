@@ -1212,6 +1212,7 @@ struct loonggpu_device {
 
 	/* clock/pll info */
 	struct loonggpu_clock            clock;
+	unsigned int 			dp_status[2];
 
 	/* MC */
 	struct loonggpu_gmc		gmc;

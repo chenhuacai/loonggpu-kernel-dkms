@@ -34,7 +34,9 @@ typedef void *irq_handler_idx;
 #define DC_INT_ID_HPD_HDMI0 14
 #define DC_INT_ID_HPD_HDMI1 15
 #define DC_INT_ID_HPD_VGA 16
-#define DC_INT_ID_MAX 17
+#define DC_INT_ID_HPD_EDP 17
+#define DC_INT_ID_HPD_DP 18
+#define DC_INT_ID_MAX 19
 
 enum dc_irq_source {
 	DC_IRQ_SOURCE_INVALID = 0,
@@ -51,6 +53,11 @@ enum dc_irq_source {
 
 	DC_IRQ_SOURCE_HPD_HDMI0_NULL,
 	DC_IRQ_SOURCE_HPD_HDMI1_NULL,
+
+	DC_IRQ_SOURCE_HPD_EDP,
+	DC_IRQ_SOURCE_HPD_DP,
+	DC_IRQ_SOURCE_HPD_EDP_NULL,
+	DC_IRQ_SOURCE_HPD_DP_NULL,
 	DC_IRQ_SOURCES_NUMBER
 };
 
@@ -86,4 +93,6 @@ int dc_irq_hw_init(struct loonggpu_device *adev);
 int dc_irq_hw_uninit(struct loonggpu_device *adev);
 void dc_irq_fini(struct loonggpu_device *adev);
 
+bool ls7a2000_dc_hpd_enable(struct loonggpu_device *adev, uint32_t link, bool enable);
+bool ls2k3000_dc_hpd_enable(struct loonggpu_device *adev, uint32_t link, bool enable);
 #endif /* __LOONGGPU_DM_IRQ_H__ */
