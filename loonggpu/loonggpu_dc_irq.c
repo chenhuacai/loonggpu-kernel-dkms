@@ -737,6 +737,8 @@ static bool dc_interrupt_enable(struct loonggpu_dc *dc, enum dc_irq_source src, 
 		if (dc->link_info)
 			ret = dc_hpd_enable(dc->link_info[1].crtc, false);
 		break;
+	case DC_IRQ_SOURCE_INVALID:
+		break;
 	default:
 		DRM_ERROR("%s Can not support this irq %d \n", __func__, src);
 		break;
