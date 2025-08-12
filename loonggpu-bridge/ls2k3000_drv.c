@@ -333,6 +333,9 @@ static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, struct dr
 			continue;
 		}
 
+		if (!loop_head)
+			return false;
+
 		if (dp_detect == 1)
 			DRM_DEBUG_DRIVER("No Dp device detected! \n");
 
@@ -341,6 +344,10 @@ static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, struct dr
 			index = index - 1;
 			continue;
 		}
+
+		if (!loop_deffer)
+			return false;
+
 		loop_deffer = 10;
 	}
 
@@ -368,6 +375,10 @@ static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, struct dr
 				index = index - 1;
 				continue;
 			}
+
+			if (!loop_deffer)
+				return false;
+
 			loop_deffer = 10;
 		}
 
