@@ -755,17 +755,24 @@ end:
 
 static int dp_aux_init(struct loonggpu_device *adev, int intf)
 {
-	u32 value;
+	unsigned int value;
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	value |= (0x1 << 31);
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+	msleep(100);
 
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
 	value |= (0x1 << 1);
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
 
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, 0x1a0ffff8);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel9, 0x0004aeae);
 
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
 	value |= 0x1;
 	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+
 	msleep(50);
 
 	return 0;
@@ -810,25 +817,8 @@ int ls2k3000_dp_resume(struct loonggpu_dc_crtc *crtc, int intf)
 int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
-	unsigned int value;
 
-	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-	value |= (0x1 << 31);
-	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
-	msleep(100);
-
-	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
-	value |= (0x1 << 1);
-	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
-
-	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, 0x1a0ffff8);
-	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel9, 0x0004aeae);
-
-	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-	value |= 0x1;
-	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
-
-	return 0;
+	return dp_aux_init(adev, intf);
 }
 
 int ls2k3000_dp_audio_init(struct loonggpu_dc_crtc *crtc, int intf)
