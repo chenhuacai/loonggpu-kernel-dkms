@@ -19,10 +19,10 @@ cal_freq(unsigned int pixclock_khz, struct pixel_clock *pll_config)
 	unsigned long a, b, c;
 	unsigned long min = 50;
 
-	for (pstdiv = 1; pstdiv < 64; pstdiv++) {
+	for (pstdiv = 63; pstdiv >= 1; pstdiv--) {
 		a = (unsigned long)pixclock_khz * pstdiv;
-		for (frefc = 3; frefc < 6; frefc++) {
-			for (loopc = 24; loopc < 161; loopc++) {
+		for (frefc = 5; frefc >= 3; frefc--) {
+			for (loopc = 160; loopc >= 24; loopc--) {
 				if ((loopc < 12 * frefc) ||
 				    (loopc > 32 * frefc))
 					continue;
