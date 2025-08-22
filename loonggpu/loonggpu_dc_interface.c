@@ -113,16 +113,14 @@ bool dc_interface_enable(struct loonggpu_dc_crtc *crtc, bool enable)
 	int i;
 
 	for (i = 0; i < crtc->interfaces; i++) {
-		if (crtc->intf[i].connected) {
-			switch (crtc->intf[i].type) {
-			case INTERFACE_HDMI:
-				dc->hw_ops->hdmi_enable(crtc, crtc->intf[i].index, enable);
-				break;
-			case INTERFACE_DP:
-			case INTERFACE_EDP:
-				dc->hw_ops->dp_enable(crtc, crtc->intf[i].index, enable);
-				break;
-			}
+		switch (crtc->intf[i].type) {
+		case INTERFACE_HDMI:
+			dc->hw_ops->hdmi_enable(crtc, crtc->intf[i].index, enable);
+			break;
+		case INTERFACE_DP:
+		case INTERFACE_EDP:
+			dc->hw_ops->dp_enable(crtc, crtc->intf[i].index, enable);
+			break;
 		}
 	}
 	return 0;
