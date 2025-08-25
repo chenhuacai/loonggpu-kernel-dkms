@@ -1835,6 +1835,12 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 		goto err_bo_create;
 	}
 
+	ret = drm_vma_node_allow(&lg_gbo_to_gem_obj(bo).vma_node, drm_priv);
+	if (ret) {
+		pr_debug("Failed to allow vma node access. ret %d\n", ret);
+		goto err_node_allow;
+	}
+
 	if (bo_type == ttm_bo_type_sg) {
 		bo->tbo.sg = sg;
 		bo->tbo.ttm->sg = sg;
@@ -1876,6 +1882,8 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 err_pin_bo:
 allocate_init_user_pages_failed:
 	remove_kgd_mem_from_kcd_bo_list(*mem, avm->process_info);
+	drm_vma_node_revoke(&lg_gbo_to_gem_obj(bo).vma_node, drm_priv);
+err_node_allow:
 	lg_drm_gem_object_put(&lg_gbo_to_gem_obj(bo));
 	/* Don't unreserve system mem limit twice */
 	goto err_out;
@@ -1988,6 +1996,7 @@ int loonggpu_lgkcd_gpuvm_free_memory_of_gpu(
 
 	/* Unreference the ipc_obj if applicable */
 	kcd_ipc_obj_put(&mem->ipc_obj);
+	drm_vma_node_revoke(&lg_gbo_to_gem_obj(mem->bo).vma_node, drm_priv);
 
 	if (mem->dmabuf)
 		dma_buf_put(mem->dmabuf);
