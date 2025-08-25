@@ -1848,7 +1848,9 @@ int loonggpu_lgkcd_gpuvm_alloc_memory_of_gpu(
 	(*mem)->domain = domain;
 	(*mem)->mapped_to_gpu_memory = 0;
 	(*mem)->process_info = avm->process_info;
-
+#if !defined(LG_DRM_DRIVER_HAS_GEM_FREE)
+	lg_gbo_to_gem_obj(bo).funcs = &loonggpu_gem_object_funcs;
+#endif
 	add_kgd_mem_to_kcd_bo_list(*mem, avm->process_info, user_addr);
 
 	if (user_addr) {

@@ -86,7 +86,7 @@ void loonggpu_gem_object_free(struct drm_gem_object *gobj)
 }
 
 #if !defined(LG_DRM_DRIVER_HAS_GEM_FREE)
-static const struct drm_gem_object_funcs loonggpu_gem_object_funcs = {
+const struct drm_gem_object_funcs loonggpu_gem_object_funcs = {
 	.free = loonggpu_gem_object_free,
 	.open = loonggpu_gem_object_open,
 	.close = loonggpu_gem_object_close,
