@@ -4,6 +4,7 @@
 #include "loonggpu_dc_dp.h"
 #include "loonggpu_dc_crtc.h"
 #include "loonggpu_dc_reg.h"
+#include "loonggpu_dc_resource.h"
 #include "loonggpu_helper.h"
 
 static const dp_bandwidth_entry_t bw_table[] = {
@@ -802,6 +803,32 @@ void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timi
 
 bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 {
+	struct loonggpu_device *adev = crtc->dc->adev;
+	u32 link_cfg0;
+
+	if (IS_ERR_OR_NULL(adev))
+		return false;
+
+	if (intf >= MAX_DC_INTERFACES)
+		return false;
+
+	link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	if (enable && (link_cfg0 & 0x1))
+		return true;
+
+	if (!enable && (!(link_cfg0 & 0x1)))
+		return true;
+
+	if (enable) {
+		link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+		link_cfg0 |= 0x1;
+		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
+	} else {
+		link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+		link_cfg0 &= ~0x1;
+		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
+	}
+
 	return true;
 }
 
