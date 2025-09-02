@@ -335,7 +335,7 @@ void loonggpu_lgkcd_get_local_mem_info(struct loonggpu_device *adev,
 			mem_info->local_mem_size_private);
 
 	/* TODO */
-	mem_info->mem_clk_max = 2400;
+	mem_info->mem_clk_max = adev->clock.default_mclk * 10;
 }
 
 uint64_t loonggpu_lgkcd_get_gpu_clock_counter(struct loonggpu_device *adev)
@@ -347,8 +347,7 @@ uint64_t loonggpu_lgkcd_get_gpu_clock_counter(struct loonggpu_device *adev)
 
 uint32_t loonggpu_lgkcd_get_max_engine_clock_in_mhz(struct loonggpu_device *adev)
 {
-	/* TODO */
-	return 600;
+	return adev->clock.default_sclk * 10;
 }
 
 void loonggpu_lgkcd_get_cu_info(struct loonggpu_device *adev, struct kcd_cu_info *cu_info)
