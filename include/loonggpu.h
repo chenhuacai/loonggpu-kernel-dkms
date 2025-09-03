@@ -89,6 +89,7 @@ extern int loonggpu_virtual_apu;
 extern int loonggpu_cwsr_enable;
 extern int loonggpu_panel_cfg_clk_pol;
 extern int loonggpu_panel_cfg_de_pol;
+extern int loonggpu_gpu_uart;
 
 #ifdef CONFIG_VDD_LOONGSON
 extern bool no_system_mem_limit;
