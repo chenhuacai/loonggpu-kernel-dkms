@@ -804,31 +804,35 @@ void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timi
 bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
-	u32 link_cfg0;
+        aux_msg_t aux_data;
+        u32 ret;
 
-	if (IS_ERR_OR_NULL(adev))
+	if (!crtc->intf[intf].connected)
 		return false;
 
-	if (intf >= MAX_DC_INTERFACES)
-		return false;
-
-	link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-	if (enable && (link_cfg0 & 0x1))
-		return true;
-
-	if (!enable && (!(link_cfg0 & 0x1)))
+	if ((enable && crtc->intf[intf].enabled) ||
+		(!enable && !crtc->intf[intf].enabled))
 		return true;
 
 	if (enable) {
-		link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-		link_cfg0 |= 0x1;
-		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
+		aux_data.addr = 0x600;
+		aux_data.size = 0;
+		aux_data.data_low = 0x1;
+		aux_data.data_high = 0;
+		ret = aux_config(adev,  WRITE, aux_data, intf);
+		if (!ret)
+			crtc->intf[intf].enabled = true;
 	} else {
-		link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-		link_cfg0 &= ~0x1;
-		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
+		aux_data.addr = 0x600;
+		aux_data.size = 0;
+		aux_data.data_low = 2;
+		aux_data.data_high = 0;
+		ret = aux_config(adev,  WRITE, aux_data, intf);
+		if (!ret)
+			crtc->intf[intf].enabled = false;
 	}
 
+	DRM_INFO("SWITCH DISPLAY THROUGH AUX: %d-%d\n", enable, ret);
 	return true;
 }
 
