@@ -92,16 +92,14 @@ int dc_interface_resume(struct loonggpu_dc_crtc *crtc)
 	int i;
 
 	for (i = 0; i < crtc->interfaces; i++) {
-		if (crtc->intf[i].connected) {
-			switch (crtc->intf[i].type) {
-			case INTERFACE_HDMI:
-				dc->hw_ops->hdmi_resume(crtc, crtc->intf[i].index);
-				break;
-			case INTERFACE_DP:
-			case INTERFACE_EDP:
-				dc->hw_ops->dp_resume(crtc, crtc->intf[i].index);
-				break;
-			}
+		switch (crtc->intf[i].type) {
+		case INTERFACE_HDMI:
+			dc->hw_ops->hdmi_resume(crtc, crtc->intf[i].index);
+			break;
+		case INTERFACE_DP:
+		case INTERFACE_EDP:
+			dc->hw_ops->dp_resume(crtc, crtc->intf[i].index);
+			break;
 		}
 	}
 	return 0;

@@ -5,24 +5,6 @@
 #include "loonggpu_dc_dp.h"
 #include "bridge_phy.h"
 
-static bool query_dp_monitor15_state(struct loonggpu_device *adev, int index)
-{
-	uint16_t high;
-	uint16_t low;
-	u32 value;
-
-	value = dc_readl(adev, gdc_reg->dp_reg[index].link_monitor15);
-
-	high  = (uint16_t)(value >> 16);
-	low = (uint16_t)(value & 0xFFFF);
-
-	if ((high == low || high - low == 1) && value) {
-		return true;
-	} else {
-		return false;
-	}
-}
-
 static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bridge_phy *phy)
 {
 	struct drm_connector *connector = phy->connector;

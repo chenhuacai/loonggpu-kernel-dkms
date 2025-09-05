@@ -1517,6 +1517,8 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.hdmi_suspend = ls2k3000_hdmi_suspend,
 	.hdmi_i2c_set = ls2k3000_hdmi_i2c_set,
 
+	.first_hpd_detect = l2k3000_dp_first_hdp_detect,
+	.dp_hpd_handler = l2k3000_hpd_irq_handler,
 	.dp_pll_set = ls2k3000_dp_pll_set,
 	.dp_enable = ls2k3000_dp_enable,
 	.dp_init = ls2k3000_dp_init,
@@ -1770,16 +1772,17 @@ static int dc_resume(void *handle)
 		memset(kptr, 0, afb->base.height * afb->base.pitches[0]);
 	}
 
+	for (i = 0; i < dc->links; i++) {
+		dc_crtc = dc->link_info[i].crtc;
+		dc_interface_resume(dc_crtc);
+	}
+
 	drm_atomic_helper_resume(ddev, dc->cached_state);
 
 	dc->cached_state = NULL;
 
 	loonggpu_dc_meta_enable(adev, true);
 	dc_irq_hw_init(adev);
-	for (i = 0; i < dc->links; i++) {
-		dc_crtc = dc->link_info[i].crtc;
-		dc_interface_resume(dc_crtc);
-	}
 	loonggpu_bridge_resume(adev);
 
 	return 0;

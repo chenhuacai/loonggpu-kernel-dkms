@@ -144,18 +144,11 @@ bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *t
 
 bool ls2k3000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing)
 {
-	struct loonggpu_device *adev = crtc->dc->adev;
-	u32 link_cfg0;
 	u32 link;
 
 	link = crtc->resource->base.link;
 	if (link >= DC_DVO_MAXLINK)
 		return false;
-
-	link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[link].link_cfg0);
-	link_cfg0 &= ~0x1;
-	dc_writel(adev, gdc_reg->dp_reg[link].link_cfg0, link_cfg0);
-	dc_writel(adev, gdc_reg->crtc_reg[link].cfg, 0);
 
 	dc_interface_pll_set(crtc, timing);
 	return true;

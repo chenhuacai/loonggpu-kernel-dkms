@@ -3,6 +3,7 @@
 
 #include "loonggpu_dc_irq.h"
 #include "loonggpu_dc_i2c.h"
+#include "loonggpu_ih.h"
 #include "loonggpu_dc_interface.h"
 
 #define DC_VER "1.0"
@@ -113,7 +114,9 @@ struct dc_hw_ops {
 	int (*dp_noaudio_init)(struct loonggpu_dc_crtc *crtc, int intf);
 	int (*dp_resume)(struct loonggpu_dc_crtc *crtc, int intf);
 	void (*dp_suspend)(struct loonggpu_dc_crtc *crtc, int intf);
+	void (*dp_hpd_handler)(struct loonggpu_device *adev, struct loonggpu_iv_entry *entry);
 	void (*dp_pll_set)(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timing_info *timing);
+	void (*first_hpd_detect) (struct loonggpu_dc_crtc *crtc, int intf);
 };
 
 struct loonggpu_dc {

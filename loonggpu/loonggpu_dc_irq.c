@@ -957,21 +957,17 @@ static int dc_register_irq_handlers(struct loonggpu_device *adev)
 
 static irqreturn_t loonggpu_dc_irq_handler(int irq, void *arg)
 {
-	u32 int_reg, int_reg1 = 0;
-	unsigned long base;
-	struct loonggpu_iv_entry entry;
 	struct loonggpu_device *adev = (struct loonggpu_device *)arg;
+	struct loonggpu_dc *dc = adev->dc;
+	struct loonggpu_iv_entry entry;
+	unsigned long base;
+	u32 int_reg;
 	int i = 1;
 
 	base = (unsigned long)(adev->loongson_dc_rmmio_base);
-
 	int_reg = dc_readl(adev, gdc_reg->global_reg.intr);
 	dc_writel(adev, gdc_reg->global_reg.intr, int_reg);
-	if (gdc_reg->global_reg.intr_1) {
-		int_reg1 = dc_readl(adev, gdc_reg->global_reg.intr_1);
-		if (int_reg1)
-			dc_writel(adev, gdc_reg->global_reg.intr_1, int_reg1);
-	}
+
 	entry.client_id = SOC15_IH_CLIENTID_DCE;
 
 	int_reg &= 0xffff;
@@ -989,18 +985,8 @@ static irqreturn_t loonggpu_dc_irq_handler(int irq, void *arg)
 		i++;
 	}
 
-	int_reg1 &= 0xffff;
-	if ((int_reg1 == 1) || (int_reg1 == 4)) {
-		adev->dp_status[0] = int_reg1;
-		entry.src_id = DC_INT_ID_HPD_EDP;
-		loonggpu_irq_dispatch(adev, &entry);
-	}
-
-	if ((int_reg1 == 2) || (int_reg1 == 8)) {
-		adev->dp_status[1] = int_reg1;
-		entry.src_id = DC_INT_ID_HPD_DP;
-		loonggpu_irq_dispatch(adev, &entry);
-	}
+	if (dc->hw_ops->dp_hpd_handler)
+		dc->hw_ops->dp_hpd_handler(adev, &entry);
 
 	return IRQ_HANDLED;
 }

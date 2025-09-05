@@ -99,13 +99,15 @@ int ls7a2000_hdmi_resume(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
 
-	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, crtc->hdmi_ctrl[intf]);
-	if (crtc->hdmi_ctrl[intf] & HDMI_CTRL_AUDIO_ENABLE) {
-		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].zoneidle, 0x00400040);
-		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].audio_ncfg, 6272);
-		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].audio_ctscfg, 0x80000000);
-		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].audio_infoframe, 0x15);
-		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].audio_sample, 0x1);
+	if (crtc->intf[intf].connected) {
+		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, crtc->hdmi_ctrl[intf]);
+		if (crtc->hdmi_ctrl[intf] & HDMI_CTRL_AUDIO_ENABLE) {
+			dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].zoneidle, 0x00400040);
+			dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].audio_ncfg, 6272);
+			dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].audio_ctscfg, 0x80000000);
+			dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].audio_infoframe, 0x15);
+			dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].audio_sample, 0x1);
+		}
 	}
 
 	return 0;
@@ -484,14 +486,15 @@ void ls2k3000_hdmi_suspend(struct loonggpu_dc_crtc *crtc, int intf)
 int ls2k3000_hdmi_resume(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
-
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, crtc->hdmi_ctrl[intf]);
-	if (crtc->hdmi_ctrl[intf] & HDMI_CTRL_AUDIO_ENABLE) {
-		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].zoneidle, 0x00400040);
-		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ncfg, 6272);
-		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ctscfg, 0x80000000);
-		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_infoframe, 0x15);
-		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_sample, 0x1);
+	if (crtc->intf[intf].connected) {
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, crtc->hdmi_ctrl[intf]);
+		if (crtc->hdmi_ctrl[intf] & HDMI_CTRL_AUDIO_ENABLE) {
+			dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].zoneidle, 0x00400040);
+			dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ncfg, 6272);
+			dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ctscfg, 0x80000000);
+			dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_infoframe, 0x15);
+			dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_sample, 0x1);
+		}
 	}
 
 	return 0;
