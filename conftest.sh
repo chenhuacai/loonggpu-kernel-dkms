@@ -481,6 +481,13 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_DRIVER_PRIME_FLAG_PRESENT" "" "types"
         ;;
 
+        pwm_add_table)
+            #
+            # Determine whether pwm_add_table function is exported in kernel.
+            #
+            export_symbol_gpl_conftest "pwm_add_table"
+        ;;
+
         drm_driver_irq_shared_flag_present)
             #
             # Determine whether driver feature flag DRIVER_IRQ_SHARED is present.
