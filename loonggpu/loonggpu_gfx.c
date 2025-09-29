@@ -195,7 +195,7 @@ static uint32_t gfx_compute_clock_common(struct loonggpu_device *adev,
 
 	clk = 100 * pll_loopc / pll_div_ref / pll_div_out;
 
-	/* return all clocks in 10KHz */
+	/* return all clocks in 100KHz */
 	return clk * 100;
 }
 
