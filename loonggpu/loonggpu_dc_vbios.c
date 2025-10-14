@@ -1457,6 +1457,7 @@ sysconf:
 		case ENCODER_CHIP_ID_EDP_NCS8805:
 		case ENCODER_CHIP_ID_DP_LT8718:
 		case ENCODER_CHIP_ID_HDMI_LT8618:
+		case ENCODER_CHIP_ID_HDMI_IT66121:
 			support = true;
 			break;
 		default:
