@@ -148,7 +148,7 @@ struct bridge_phy_cfg_funcs {
 	int (*video_output_cfg)(struct loonggpu_bridge_phy *phy);
 	int (*video_output_timing)(struct loonggpu_bridge_phy *phy,
 				   const struct drm_display_mode *mode);
-	int (*hdmi_output_mode)(struct loonggpu_bridge_phy *phy);
+	int (*hdmi_output_mode)(struct loonggpu_bridge_phy *phy, int mode);
 	int (*hdmi_audio)(struct loonggpu_bridge_phy *phy);
 	int (*hdmi_csc)(struct loonggpu_bridge_phy *phy);
 	int (*hdmi_hdcp_init)(struct loonggpu_bridge_phy *phy);
@@ -275,4 +275,6 @@ void bridge_phy_reg_update_bits(struct loonggpu_bridge_phy *phy, unsigned int re
 				unsigned int mask, unsigned int val);
 int bridge_phy_reg_dump(struct loonggpu_bridge_phy *phy, size_t start,
 			size_t count);
+int bridge_phy_lt8618_init(struct loonggpu_dc_bridge *dc_bridge);
+int bridge_phy_lt8618_remove(struct loonggpu_bridge_phy *phy);
 #endif /* __BRIDGE_PHY_H__ */
