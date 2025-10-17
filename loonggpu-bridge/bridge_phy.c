@@ -457,6 +457,8 @@ static char *get_encoder_chip_name(int encoder_obj)
 		return "lt8618";
 	case ENCODER_CHIP_ID_HDMI_IT66121:
 		return "it66121";
+	case ENCODER_CHIP_ID_HDMI_MS7210:
+		return "ms7210";
 	default:
 		DRM_WARN("No ext encoder chip 0x%x.\n", encoder_obj);
 		return "Unknown";
@@ -702,6 +704,9 @@ static int bridge_phy_encoder_obj_select(struct loonggpu_dc_bridge *dc_bridge)
 	case ENCODER_CHIP_ID_HDMI_IT66121:
 		ret = bridge_phy_it66121_init(dc_bridge);
 		break;
+	case ENCODER_CHIP_ID_HDMI_MS7210:
+		ret = bridge_phy_ms7210_init(dc_bridge);
+		break;
 	case ENCODER_CHIP_ID_INTERNAL_DVO:
 	case ENCODER_CHIP_ID_INTERNAL_HDMI:
 	case ENCODER_CHIP_ID_INTERNAL_EDP:
@@ -808,6 +813,7 @@ struct loonggpu_dc_bridge
 		case ENCODER_CHIP_ID_DP_LT8718:
 		case ENCODER_CHIP_ID_HDMI_IT66121:
 		case ENCODER_CHIP_ID_HDMI_LT8618:
+		case ENCODER_CHIP_ID_HDMI_MS7210:
 			dc->link_info[link].encoder->has_ext_encoder = true;
 			break;
 		default:

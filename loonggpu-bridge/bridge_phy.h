@@ -279,4 +279,6 @@ int bridge_phy_lt8618_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_lt8618_remove(struct loonggpu_bridge_phy *phy);
 int bridge_phy_it66121_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_it66121_remove(struct loonggpu_bridge_phy *phy);
+int bridge_phy_ms7210_init(struct loonggpu_dc_bridge *dc_bridge);
+int bridge_phy_ms7210_remove(struct loonggpu_bridge_phy *phy);
 #endif /* __BRIDGE_PHY_H__ */

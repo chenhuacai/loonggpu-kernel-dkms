@@ -1458,6 +1458,7 @@ sysconf:
 		case ENCODER_CHIP_ID_DP_LT8718:
 		case ENCODER_CHIP_ID_HDMI_LT8618:
 		case ENCODER_CHIP_ID_HDMI_IT66121:
+		case ENCODER_CHIP_ID_HDMI_MS7210:
 			support = true;
 			break;
 		default:
