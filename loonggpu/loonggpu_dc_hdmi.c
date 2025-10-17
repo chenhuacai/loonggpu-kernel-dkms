@@ -6,6 +6,13 @@
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_helper.h"
 
+void ls7a1000_hdmi_i2c_set(struct loonggpu_dc_crtc *crtc, int intf, bool use_gpio_i2c)
+{
+	/* 7a1000 has no hdmi interface */
+	return;
+}
+
+
 void ls7a2000_hdmi_i2c_set(struct loonggpu_dc_crtc *crtc, int intf, bool use_gpio_i2c)
 {
 	u32 value;

@@ -391,6 +391,13 @@ u32 dc_vblank_get_counter(struct loonggpu_device *adev, int crtc_num)
 {
 	if (crtc_num >= adev->mode_info.num_crtc)
 		return 0;
+	/*
+	 * In 7a1000, we should use software vaule to emulate vsync counter,
+	 * the counter pluse in drm_handle_vblank when vsync irq occoured.
+	 * using drm_crtc_vblank_count() to get vblank counter.
+	 */
+	else if (adev->chip == dev_7a1000)
+		return drm_crtc_vblank_count(&adev->mode_info.crtcs[crtc_num]->base);
 	else {
 		return dc_readl(adev, gdc_reg->crtc_reg[crtc_num].vsync_counter);
 	}
@@ -588,6 +595,17 @@ static const struct drm_crtc_funcs loonggpu_dc_crtc_funcs = {
 	.get_vblank_counter = loonggpu_get_vblank_counter_crtc
 };
 
+static const struct drm_crtc_funcs loonggpu_7a1000_dc_crtc_funcs = {
+	.set_config = drm_atomic_helper_set_config,
+	.page_flip = drm_atomic_helper_page_flip,
+	.reset = drm_atomic_helper_crtc_reset,
+	.destroy = drm_crtc_cleanup,
+	.atomic_duplicate_state = drm_atomic_helper_crtc_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_crtc_destroy_state,
+	.enable_vblank = dc_enable_vblank,
+	.disable_vblank = dc_disable_vblank,
+};
+
 int loonggpu_dc_crtc_init(struct loonggpu_device *adev,
 		       struct drm_plane *plane, uint32_t crtc_index)
 {
@@ -607,8 +625,13 @@ int loonggpu_dc_crtc_init(struct loonggpu_device *adev,
 	if (!acrtc)
 		goto fail;
 
-	res = drm_crtc_init_with_planes(adev->ddev, &acrtc->base, plane,
+	if (adev->chip == dev_7a1000)
+		res = drm_crtc_init_with_planes(adev->ddev, &acrtc->base, plane,
+			&cursor_plane->base, &loonggpu_7a1000_dc_crtc_funcs, NULL);
+	else
+		res = drm_crtc_init_with_planes(adev->ddev, &acrtc->base, plane,
 			&cursor_plane->base, &loonggpu_dc_crtc_funcs, NULL);
+
 	if (!res)
 		acrtc->crtc_id = crtc_index;
 	else {

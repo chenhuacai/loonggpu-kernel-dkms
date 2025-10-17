@@ -238,6 +238,7 @@ struct loonggpu_bridge_phy {
 	const struct bridge_phy_hdmi_aux_funcs *hdmi_aux_funcs;
 };
 
+int ls7a1000_dc_chip_init(struct loonggpu_device *adev);
 struct loonggpu_dc_bridge
 *dc_bridge_construct(struct loonggpu_dc *dc,
 		     struct encoder_resource *encoder_res,
@@ -253,7 +254,9 @@ int bridge_phy_ncs8805_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_ncs8805_remove(struct loonggpu_dc_bridge *phy);
 int bridge_phy_lt8718_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_ls7a2000_init(struct loonggpu_dc_bridge *dc_bridge);
+int bridge_phy_ls7a1000_init(struct loonggpu_dc_bridge *dc_bridge);
 int internal_bridge_ls7a2000_register(struct loonggpu_dc_bridge *dc_bridge);
+int internal_bridge_ls7a1000_register(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_ls2k2000_init(struct loonggpu_dc_bridge *dc_bridge);
 int internal_bridge_ls2k2000_register(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_ls2k3000_init(struct loonggpu_dc_bridge *dc_bridge);

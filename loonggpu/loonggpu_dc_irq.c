@@ -43,6 +43,7 @@ static void dc_handle_vsync_irq(void *interrupt_params)
 {
 	struct loonggpu_crtc *loonggpu_crtc = interrupt_params;
 	struct drm_device *dev = loonggpu_crtc->base.dev;
+	struct loonggpu_device *adev = dev->dev_private;
 	unsigned long flags;
 
 	if (loonggpu_crtc == NULL) {
@@ -593,11 +594,24 @@ static bool dc_hpd_ack(struct loonggpu_dc_crtc *crtc)
 
 	switch (link) {
 	case 0:
-		value |= (1 << 13);
-		value |= (1 << 15);
+		/*
+		 * write "0" to clear the interrupt status in 7a1000,
+		 * Bits 0-15 of the reg are the irqs status flags,
+		 * Bits 16-31 of the reg are the irqs enabled status flags.
+		 */
+		if (adev->chip == dev_7a1000) {
+			value &= ~(1 << 13);
+			value &= ~(1 << 15);
+		} else {
+			value |= (1 << 13);
+			value |= (1 << 15);
+		}
 		break;
 	case 1:
-		value |= (1 << 14);
+		if (adev->chip == dev_7a1000)
+			value &= ~(1 << 14);
+		else
+			value |= (1 << 14);
 		break;
 	}
 
@@ -623,10 +637,16 @@ static bool dc_i2c_ack(struct loonggpu_dc_crtc *crtc)
 
 	switch (link) {
 	case 0:
-		value |= (1 << 11);
+		if (adev->chip == dev_7a1000)
+			value &= ~(1 << 11);
+		else
+			value |= (1 << 11);
 		break;
 	case 1:
-		value |= (1 << 12);
+		if (adev->chip == dev_7a1000)
+			value &= ~(1 << 12);
+		else
+			value |= (1 << 12);
 		break;
 	}
 
@@ -652,10 +672,16 @@ static bool dc_crtc_vblank_ack(struct loonggpu_dc_crtc *crtc)
 
 	switch (link) {
 	case 0:
-		value |= INT_VSYNC0_ENABLE;
+		if (adev->chip == dev_7a1000)
+			value &= ~(1 << 2);
+		else
+			value |= INT_VSYNC0_ENABLE;
 		break;
 	case 1:
-		value |= INT_VSYNC1_ENABLE;
+		if (adev->chip == dev_7a1000)
+			value &= ~(1 << 0);
+		else
+			value |= INT_VSYNC1_ENABLE;
 		break;
 	}
 
@@ -996,7 +1022,8 @@ static int loonggpu_dc_irq_init(struct loonggpu_device *adev)
 	int r;
 	struct pci_dev *loongson_dc = adev->loongson_dc;
 
-	adev->ddev->max_vblank_count = 0x00ffffff;
+	if (adev->chip != dev_7a1000)
+		adev->ddev->max_vblank_count = 0x00ffffff;
 	if (loongson_dc) {
 		u32 dc_irq = loongson_dc->irq;
 		r = request_irq(dc_irq, loonggpu_dc_irq_handler, 0,

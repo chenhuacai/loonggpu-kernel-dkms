@@ -437,6 +437,90 @@ struct dc_reg ls2k3000_dc_reg = {
 	},
 };
 
+/* For 7A1000, it has two DVOs and has no hdmi interface */
+struct dc_reg ls7a1000_dc_reg = {
+	.global_reg = {
+		0x1570, /* DI_INT_REG */
+		0x1BA0, /* DI_HDMI_HOTPLUG_STATUS */
+		0x1BB0, /* DI_VGA_HOTPULG_CFG */
+		0x1F00, /* DI_I2C_ADDR */
+		0x1660, /* DI_GPIO_CFG_OFFSET */
+		0x1650, /* DI_GPIO_IN_OFFSET */
+		0x1650, /* DI_GPIO_OUT_OFFSET */
+	},
+	.crtc_reg[0] = {
+		0x1240, /* DI_CRTC_CFG_REG */
+		0x1260, /* DI_CRTC_FBADDR0_LO_REG */
+		0x1580, /* DI_CRTC_FBADDR1_LO_REG */
+		0x15A0, /* DI_CRTC_FBADDR0_HI_REG */
+		0x15C0, /* DI_CRTC_FBADDR1_HI_REG */
+		0x1280, /* DI_CRTC_STRIDE_REG */
+		0x1300, /* DI_CRTC_FBORIGIN_REG */
+		0x1360, /* DI_CRTC_DITCFG_REG */
+		0x1380, /* DI_CRTC_DITTAB_LO_REG */
+		0x13A0, /* DI_CRTC_DITTAB_HI_REG */
+		0x13C0, /* DI_CRTC_PANELCFG_REG */
+		0x13E0, /* DI_CRTC_PANELTIM_REG */
+		0x1400, /* DI_CRTC_HDISPLAY_REG */
+		0x1420, /* DI_CRTC_HSYNC_REG */
+		0x1480, /* DI_CRTC_VDISPLAY_REG */
+		0x14A0, /* DI_CRTC_VSYNC_REG */
+		0x14E0, /* DI_CRTC_GAMINDEX_REG */
+		0x1500, /* DI_CRTC_GAMDATA_REG */
+		0x1B80, /* DI_CRTC_SYNCDEV_REG */
+		0x14C0, /* DI_CRTC_DISPLAY_POS_REG */
+		0x1B00, /* DI_CRTC_META0_REG_L */
+		0x1B20, /* DI_CRTC_META0_REG_H */
+		0x1B40, /* DI_CRTC_META1_REG_L */
+		0x1B60, /* DI_CRTC_META1_REG_H */
+		0x1A00, /* DI_VSYNC_COUNTER_REG */
+	},
+	.crtc_reg[1] = {
+		0x1250, /* DI_CRTC_CFG_REG */
+		0x1270, /* DI_CRTC_FBADDR0_LO_REG */
+		0x1590, /* DI_CRTC_FBADDR1_LO_REG */
+		0x15B0, /* DI_CRTC_FBADDR0_HI_REG */
+		0x15D0, /* DI_CRTC_FBADDR1_HI_REG */
+		0x1290, /* DI_CRTC_STRIDE_REG */
+		0x1310, /* DI_CRTC_FBORIGIN_REG */
+		0x1370, /* DI_CRTC_DITCFG_REG */
+		0x1390, /* DI_CRTC_DITTAB_LO_REG */
+		0x13B0, /* DI_CRTC_DITTAB_HI_REG */
+		0x13D0, /* DI_CRTC_PANELCFG_REG */
+		0x13F0, /* DI_CRTC_PANELTIM_REG */
+		0x1410, /* DI_CRTC_HDISPLAY_REG */
+		0x1430, /* DI_CRTC_HSYNC_REG */
+		0x1490, /* DI_CRTC_VDISPLAY_REG */
+		0x14B0, /* DI_CRTC_VSYNC_REG */
+		0x14F0, /* DI_CRTC_GAMINDEX_REG */
+		0x1510, /* DI_CRTC_GAMDATA_REG */
+		0x1B90, /* DI_CRTC_SYNCDEV_REG */
+		0x14D0, /* DI_CRTC_DISPLAY_POS_REG */
+		0x1B10, /* DI_CRTC_META0_REG_L */
+		0x1B30, /* DI_CRTC_META0_REG_H */
+		0x1B50, /* DI_CRTC_META1_REG_L */
+		0x1B70, /* DI_CRTC_META1_REG_H */
+		0x1A10, /* DI_VSYNC_COUNTER_REG */
+	},
+	.cursor_reg[0] = {
+		0x1520, /* DI_CURSOR0_CFG_REG */
+		0x1530, /* DI_CURSOR0_LADDR_REG */
+		0x15E0, /* DI_CURSOR0_HADDR_REG */
+		0x1540, /* DI_CURSOR0_POSITION_REG */
+		0x1550, /* DI_CURSOR0_BACK_REG */
+		0x1560, /* DI_CURSOR0_FORE_REG */
+	},
+	.cursor_reg[1] = {
+		0x1670, /* DI_CURSOR1_CFG_REG */
+		0x1680, /* DI_CURSOR1_LADDR_REG */
+		0x16E0, /* DI_CURSOR1_HADDR_REG */
+		0x1690, /* DI_CURSOR1_POSITION_REG */
+		0x16A0, /* DI_CURSOR1_BACK_REG */
+		0x16B0, /* DI_CURSOR1_FORE_REG */
+	},
+};
+
+
 u32 dc_readl(struct loonggpu_device *adev, u32 reg)
 {
 	return readl(adev->loongson_dc_rmmio + reg);
@@ -1399,6 +1483,14 @@ static void ls7a2000_dc_topology_init(struct loonggpu_dc_crtc *crtc)
 	crtc->interfaces = 1;
 }
 
+static void ls7a1000_dc_topology_init(struct loonggpu_dc_crtc *crtc)
+{
+	crtc->cursor = crtc->resource->base.link;
+	crtc->intf[0].type = INTERFACE_DVO;
+	crtc->intf[0].index = crtc->resource->base.link;
+	crtc->interfaces = 1;
+}
+
 static void ls2k2000_dc_topology_init(struct loonggpu_dc_crtc *crtc)
 {
 	crtc->cursor = crtc->resource->base.link;
@@ -1458,8 +1550,31 @@ static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.hdmi_i2c_set = ls7a2000_hdmi_i2c_set,
 };
 
+static const struct dc_hw_ops ls7a1000_dc_hw_ops = {
+	.dc_pll_set = ls7a2000_dc_pll_set,
+	.dc_irq_hw_init = dc_irq_hw_init,
+	.dc_irq_hw_uninit = dc_irq_hw_uninit,
+	.dc_irq_fini = dc_irq_fini,
+	.dc_i2c_init = ls7a1000_dc_i2c_init,
+	.dc_hpd_enable = ls7a2000_dc_hpd_enable,
+
+	.crtc_enable = dc_crtc_enable,
+	.crtc_timing_set = dc_crtc_timing_set,
+
+	.cursor_move = dc_cursor_move,
+	.cursor_set = dc_cursor_set,
+
+	/* 7a1000 has two DVOs and has no hdmi interface */
+	.hdmi_i2c_set = ls7a1000_hdmi_i2c_set,
+};
+
 static const struct dc_sw_ops ls7a2000_dc_sw_ops = {
 	.dc_topology_init = ls7a2000_dc_topology_init,
+	.dc_irq_sw_init = dc_irq_sw_init,
+};
+
+static const struct dc_sw_ops ls7a1000_dc_sw_ops = {
+	.dc_topology_init = ls7a1000_dc_topology_init,
 	.dc_irq_sw_init = dc_irq_sw_init,
 };
 
@@ -1533,7 +1648,7 @@ static const struct dc_sw_ops ls2k3000_dc_sw_ops = {
 	.dc_irq_sw_init = dc_irq_sw_init,
 };
 
-static inline void dc_set_dma_consistent(struct loonggpu_device *adev)
+void dc_set_dma_consistent(struct loonggpu_device *adev)
 {
 	int r;
 	int dma_bits;
@@ -1609,6 +1724,12 @@ static int dc_sw_init(void *handle)
 		adev->vm_manager.vram_base_offset = adev->gmc.aper_base;
 
 		loonggpu_hw_sema_mgr_init(adev);
+	} else if (adev->family_type == CHIP_7A1000) {
+		r = ls7a1000_dc_chip_init(adev);
+		if (r) {
+			DRM_INFO("ls7a1000 dc chip init failed!\n");
+			goto error;
+		}
 	}
 
 	adev->dc = dc_construct(adev);
@@ -1625,7 +1746,9 @@ static int dc_sw_init(void *handle)
 		adev->dc->sw_ops = &ls2k2000_dc_sw_ops;
 	else if (adev->chip == dev_2k3000)
 		adev->dc->sw_ops = &ls2k3000_dc_sw_ops;
-
+	else if (adev->chip == dev_7a1000) {
+		adev->dc->sw_ops = &ls7a1000_dc_sw_ops;
+	}
 	sw_ops = adev->dc->sw_ops;
 	for (i = 0; i < adev->dc->links; i++) {
 		sw_ops->dc_topology_init(adev->dc->link_info[i].crtc);
@@ -1659,6 +1782,8 @@ static int dc_hw_init(void *handle)
 		adev->dc->hw_ops = &ls2k2000_dc_hw_ops;
 	else if (adev->chip == dev_2k3000)
 		adev->dc->hw_ops = &ls2k3000_dc_hw_ops;
+	else if (adev->chip == dev_7a1000)
+		adev->dc->hw_ops = &ls7a1000_dc_hw_ops;
 
 	for (i = 0; i < adev->dc->links; i++) {
 		dc_interface_init(adev->dc->link_info[i].crtc);
@@ -1681,8 +1806,13 @@ static int dc_hw_init(void *handle)
 
 	loonggpu_display_print_display_setup(adev->ddev);
 
-	adev->ddev->mode_config.cursor_width = 64;
-	adev->ddev->mode_config.cursor_height = 64;
+	if (adev->chip == dev_7a1000) {
+		adev->ddev->mode_config.cursor_width = 32;
+		adev->ddev->mode_config.cursor_height = 32;
+	} else {
+		adev->ddev->mode_config.cursor_width = 64;
+		adev->ddev->mode_config.cursor_height = 64;
+	}
 
 	drm_mode_config_reset(adev->ddev);
 	drm_kms_helper_poll_init(adev->ddev);

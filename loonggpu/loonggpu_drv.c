@@ -348,6 +348,7 @@ module_param_named(gpu_uart, loonggpu_gpu_uart, int, 0644);
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},
 	{0x0014, 0x7A35, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG200},
+	{0x0014, 0x7A15, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_7A1000},
 	{0, 0, 0}
 };
 
@@ -493,6 +494,7 @@ long loonggpu_drm_ioctl(struct file *filp,
 static struct pci_device_id loongson_vga_pci_devices[] = {
 	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a36)},
 	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a46)},
+	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a06)},
 	{0x0014, 0x9a10, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG210},
 	{0, 0, 0, 0, 0, 0, 0},
 };
@@ -599,6 +601,8 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 		gdc_reg = &ls7a2000_dc_reg;
 	} else if (pdev->device == 0x7a46) {
 		gdc_reg = &ls2k3000_dc_reg;
+	} else if (pdev->device == 0x7a06) {
+		gdc_reg = &ls7a1000_dc_reg;
 	}
 
 	if (pdev->device != 0x9a10) {

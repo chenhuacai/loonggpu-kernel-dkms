@@ -1340,6 +1340,9 @@ bool check_vbios_info(void)
 	if (!pdev)
 		pdev = pci_get_device(0x0014, 0x7A35, NULL);
 
+	if (!pdev)
+		pdev = pci_get_device(0x0014, 0x7A15, NULL);
+
 	if (!pdev) {
 		pdev = pci_get_device(0x0014, 0x7A46, NULL);
 		if (!pdev)

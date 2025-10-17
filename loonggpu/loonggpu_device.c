@@ -887,7 +887,7 @@ static int loonggpu_device_ip_init(struct loonggpu_device *adev)
 		}
 	}
 
-	if (adev->family_type != CHIP_NO_GPU)
+	if (adev->family_type != CHIP_NO_GPU && adev->family_type != CHIP_7A1000)
 		r = loonggpu_ib_pool_init(adev);
 
 	for (i = 0; i < adev->num_ip_blocks; i++) {
@@ -904,7 +904,7 @@ static int loonggpu_device_ip_init(struct loonggpu_device *adev)
 		adev->ip_blocks[i].status.hw = true;
 	}
 
-	if (adev->family_type != CHIP_NO_GPU)
+	if (adev->family_type != CHIP_NO_GPU && adev->family_type != CHIP_7A1000)
 		loonggpu_lgkcd_device_init(adev);
 
 	return 0;
@@ -973,7 +973,7 @@ static int loonggpu_device_ip_late_init(struct loonggpu_device *adev)
 	queue_delayed_work(system_wq, &adev->late_init_work,
 			   msecs_to_jiffies(LOONGGPU_RESUME_MS));
 
-	if (adev->family_type != CHIP_NO_GPU)
+	if (adev->family_type != CHIP_NO_GPU && adev->family_type != CHIP_7A1000)
 		loonggpu_device_fill_reset_magic(adev);
 
 	return 0;
@@ -1341,6 +1341,9 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 		} else if (adev->loongson_dc->device == 0x7a46) {
 			adev->chip = dev_2k3000;
 			DRM_INFO("Set 2K3000 device in loonggpu driver\n");
+		} else if (adev->loongson_dc->device == 0x7a06) {
+			adev->chip = dev_7a1000;
+			DRM_INFO("Set 7A1000 device in loonggpu driver\n");
 		}
 	} else
 		DRM_INFO("Set 9A1000 device in loonggpu driver\n");
@@ -1405,7 +1408,7 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 	/* init the mode config */
 	drm_mode_config_init(adev->ddev);
 
-	if (adev->family_type != CHIP_NO_GPU) {
+	if (adev->family_type != CHIP_NO_GPU && adev->family_type != CHIP_7A1000) {
 		r = loonggpu_cp_init(adev);
 		if (r) {
 			/* failed in exclusive mode due to timeout */
@@ -1430,7 +1433,7 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 		max_MBps = 8; /* Allow 8 MB/s. */
 	/* Get a log2 for easy divisions. */
 	adev->mm_stats.log2_max_MBps = ilog2(max(1u, max_MBps));
-	if (adev->family_type != CHIP_NO_GPU) {
+	if (adev->family_type != CHIP_NO_GPU && adev->family_type != CHIP_7A1000) {
 		r = loonggpu_ib_pool_init(adev);
 		if (r) {
 			dev_err(adev->dev, "IB initialization failed (%d).\n", r);
@@ -1485,7 +1488,7 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 		goto failed;
 	}
 
-	if (adev->family_type != CHIP_NO_GPU)
+	if (adev->family_type != CHIP_NO_GPU && adev->family_type != CHIP_7A1000)
 		xdma_ring_test_xdma_loop(&adev->xdma.instance[0].ring, msecs_to_jiffies(5000));
 
 	return 0;
@@ -1751,7 +1754,7 @@ int loonggpu_device_resume(struct drm_device *dev, bool resume, bool fbcon)
 		if (r)
 			return r;
 	}
-	if (adev->family_type != CHIP_NO_GPU) {
+	if (adev->family_type != CHIP_NO_GPU && adev->family_type != CHIP_7A1000) {
 		r = loonggpu_cp_gfx_load_microcode(adev);
 		if (r) {
 			DRM_ERROR(" loonggpu_cp_gfx_load_microcode fail\n");

@@ -144,7 +144,8 @@ extern const char *loonggpu_family_name[];
 enum loonggpu_chip {
 	dev_7a2000,
 	dev_2k2000,
-	dev_2k3000
+	dev_2k3000,
+	dev_7a1000
 };
 
 enum loonggpu_cp_irq {
