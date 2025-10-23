@@ -796,6 +796,10 @@ void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timi
 	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
 	dc_writel(adev, gdc_reg->crtc_reg[intf].cfg, 0);
 
+	link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	link_cfg0 |= 0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
+
 	dp_recheck_bandwidth(adev, timing->clock, &recheck_dp_param, intf);
 	dp_phy_init(adev, recheck_dp_param, intf, 0, 0);
 	dp_link_init(adev, recheck_dp_param, intf, timing);
