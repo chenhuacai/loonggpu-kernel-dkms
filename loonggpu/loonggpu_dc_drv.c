@@ -1528,6 +1528,16 @@ static void ls2k3000_dc_topology_init(struct loonggpu_dc_crtc *crtc)
 	}
 }
 
+static u32 loonggpu_dc_vblank_get_counter(struct loonggpu_device *adev, int crtc_num)
+{
+	return dc_readl(adev, gdc_reg->crtc_reg[crtc_num].vsync_counter);
+}
+
+static u32 ls7a1000_dc_vblank_get_counter(struct loonggpu_device *adev, int crtc_num)
+{
+	return drm_crtc_vblank_count(&adev->mode_info.crtcs[crtc_num]->base);
+}
+
 static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.dc_pll_set = ls7a2000_dc_pll_set,
 	.dc_irq_hw_init = dc_irq_hw_init,
@@ -1550,6 +1560,10 @@ static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.hdmi_resume = ls7a2000_hdmi_resume,
 	.hdmi_suspend = ls7a2000_hdmi_suspend,
 	.hdmi_i2c_set = ls7a2000_hdmi_i2c_set,
+	.dc_hpd_ack = dc_hpd_ack,
+	.dc_i2c_ack = dc_i2c_ack,
+	.dc_crtc_vblank_ack = dc_crtc_vblank_ack,
+	.dc_vblank_get_counter = loonggpu_dc_vblank_get_counter,
 };
 
 static const struct dc_hw_ops ls7a1000_dc_hw_ops = {
@@ -1568,6 +1582,10 @@ static const struct dc_hw_ops ls7a1000_dc_hw_ops = {
 
 	/* 7a1000 has two DVOs and has no hdmi interface */
 	.hdmi_i2c_set = ls7a1000_hdmi_i2c_set,
+	.dc_hpd_ack = ls7a1000_dc_hpd_ack,
+	.dc_i2c_ack = ls7a1000_dc_i2c_ack,
+	.dc_crtc_vblank_ack = ls7a1000_dc_crtc_vblank_ack,
+	.dc_vblank_get_counter = ls7a1000_dc_vblank_get_counter,
 };
 
 static const struct dc_sw_ops ls7a2000_dc_sw_ops = {
@@ -1603,6 +1621,10 @@ static const struct dc_hw_ops ls2k2000_dc_hw_ops = {
 	.hdmi_resume = ls7a2000_hdmi_resume,
 	.hdmi_suspend = ls7a2000_hdmi_suspend,
 	.hdmi_i2c_set = ls7a2000_hdmi_i2c_set,
+	.dc_hpd_ack = dc_hpd_ack,
+	.dc_i2c_ack = dc_i2c_ack,
+	.dc_crtc_vblank_ack = dc_crtc_vblank_ack,
+	.dc_vblank_get_counter = loonggpu_dc_vblank_get_counter,
 };
 
 static const struct dc_sw_ops ls2k2000_dc_sw_ops = {
@@ -1643,6 +1665,10 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.dp_resume = ls2k3000_dp_resume,
 	.dp_noaudio_init = ls2k3000_dp_noaudio_init,
 	.dp_suspend = ls2k3000_dp_suspend,
+	.dc_hpd_ack = dc_hpd_ack,
+	.dc_i2c_ack = dc_i2c_ack,
+	.dc_crtc_vblank_ack = dc_crtc_vblank_ack,
+	.dc_vblank_get_counter = loonggpu_dc_vblank_get_counter,
 };
 
 static const struct dc_sw_ops ls2k3000_dc_sw_ops = {
@@ -1779,14 +1805,20 @@ static int dc_hw_init(void *handle)
 	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
 	int i;
 
+	adev->ddev->mode_config.cursor_width = 64;
+	adev->ddev->mode_config.cursor_height = 64;
+
 	if (adev->chip == dev_7a2000)
 		adev->dc->hw_ops = &ls7a2000_dc_hw_ops;
 	else if (adev->chip == dev_2k2000)
 		adev->dc->hw_ops = &ls2k2000_dc_hw_ops;
 	else if (adev->chip == dev_2k3000)
 		adev->dc->hw_ops = &ls2k3000_dc_hw_ops;
-	else if (adev->chip == dev_7a1000)
+	else if (adev->chip == dev_7a1000) {
 		adev->dc->hw_ops = &ls7a1000_dc_hw_ops;
+		adev->ddev->mode_config.cursor_width = 32;
+		adev->ddev->mode_config.cursor_height = 32;
+	}
 
 	for (i = 0; i < adev->dc->links; i++) {
 		dc_interface_init(adev->dc->link_info[i].crtc);
@@ -1808,14 +1840,6 @@ static int dc_hw_init(void *handle)
 	}
 
 	loonggpu_display_print_display_setup(adev->ddev);
-
-	if (adev->chip == dev_7a1000) {
-		adev->ddev->mode_config.cursor_width = 32;
-		adev->ddev->mode_config.cursor_height = 32;
-	} else {
-		adev->ddev->mode_config.cursor_width = 64;
-		adev->ddev->mode_config.cursor_height = 64;
-	}
 
 	drm_mode_config_reset(adev->ddev);
 	drm_kms_helper_poll_init(adev->ddev);

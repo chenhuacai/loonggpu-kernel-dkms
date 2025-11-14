@@ -117,6 +117,10 @@ struct dc_hw_ops {
 	void (*dp_hpd_handler)(struct loonggpu_device *adev, struct loonggpu_iv_entry *entry);
 	void (*dp_pll_set)(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timing_info *timing);
 	void (*first_hpd_detect) (struct loonggpu_dc_crtc *crtc, int intf);
+	bool (*dc_hpd_ack) (struct loonggpu_dc_crtc *crtc);
+	bool (*dc_i2c_ack) (struct loonggpu_dc_crtc *crtc);
+	bool (*dc_crtc_vblank_ack) (struct loonggpu_dc_crtc *crtc);
+	u32 (*dc_vblank_get_counter) (struct loonggpu_device *adev, int crtc_num);
 };
 
 struct loonggpu_dc {

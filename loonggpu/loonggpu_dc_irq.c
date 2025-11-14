@@ -43,7 +43,6 @@ static void dc_handle_vsync_irq(void *interrupt_params)
 {
 	struct loonggpu_crtc *loonggpu_crtc = interrupt_params;
 	struct drm_device *dev = loonggpu_crtc->base.dev;
-	struct loonggpu_device *adev = dev->dev_private;
 	unsigned long flags;
 
 	if (loonggpu_crtc == NULL) {
@@ -557,7 +556,57 @@ static enum dc_irq_source dc_interrupt_to_irq_source(u32 src_id)
 	return dc_irq_source;
 }
 
-static bool dc_hpd_ack(struct loonggpu_dc_crtc *crtc)
+bool dc_hpd_ack(struct loonggpu_dc_crtc *crtc)
+{
+	u32 link;
+	u32 value;
+	u32 vga_reg;
+	struct loonggpu_device *adev = crtc->dc->adev;
+
+	if (IS_ERR_OR_NULL(crtc))
+		return false;
+
+	link = crtc->resource->base.link;
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
+
+	if (value & (1 << 15)) {
+		vga_reg = dc_readl(adev, gdc_reg->global_reg.vga_hp_cfg);
+		if ((vga_reg & DC_VGA_HPD_STATUS_MASK) == 1) {
+			adev->vga_hpd_status = connector_status_connected;
+			vga_reg &= ~0x3;
+			vga_reg |= 0x2;
+		} else if ((vga_reg & DC_VGA_HPD_STATUS_MASK) == 2) {
+			adev->vga_hpd_status = connector_status_disconnected;
+			vga_reg &= ~0x3;
+			vga_reg |= 0x1;
+		} else {
+			adev->vga_hpd_status = connector_status_disconnected;
+			dc_writel(adev, gdc_reg->global_reg.vga_hp_cfg, 0x0);
+			DRM_ERROR("Error VGA HPD status\n");
+			return false;
+		}
+		dc_writel(adev, gdc_reg->global_reg.vga_hp_cfg, vga_reg);
+	}
+
+	switch (link) {
+	case 0:
+		value |= (1 << 13);
+		value |= (1 << 15);
+		break;
+	case 1:
+		value |= (1 << 14);
+		break;
+	}
+
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
+
+	return true;
+}
+
+bool ls7a1000_dc_hpd_ack(struct loonggpu_dc_crtc *crtc)
 {
 	u32 link;
 	u32 value;
@@ -599,19 +648,11 @@ static bool dc_hpd_ack(struct loonggpu_dc_crtc *crtc)
 		 * Bits 0-15 of the reg are the irqs status flags,
 		 * Bits 16-31 of the reg are the irqs enabled status flags.
 		 */
-		if (adev->chip == dev_7a1000) {
-			value &= ~(1 << 13);
-			value &= ~(1 << 15);
-		} else {
-			value |= (1 << 13);
-			value |= (1 << 15);
-		}
+		value &= ~(1 << 13);
+		value &= ~(1 << 15);
 		break;
 	case 1:
-		if (adev->chip == dev_7a1000)
-			value &= ~(1 << 14);
-		else
-			value |= (1 << 14);
+		value &= ~(1 << 14);
 		break;
 	}
 
@@ -620,7 +661,8 @@ static bool dc_hpd_ack(struct loonggpu_dc_crtc *crtc)
 	return true;
 }
 
-static bool dc_i2c_ack(struct loonggpu_dc_crtc *crtc)
+
+bool dc_i2c_ack(struct loonggpu_dc_crtc *crtc)
 {
 	u32 link;
 	u32 value;
@@ -637,16 +679,10 @@ static bool dc_i2c_ack(struct loonggpu_dc_crtc *crtc)
 
 	switch (link) {
 	case 0:
-		if (adev->chip == dev_7a1000)
-			value &= ~(1 << 11);
-		else
-			value |= (1 << 11);
+		value |= (1 << 11);
 		break;
 	case 1:
-		if (adev->chip == dev_7a1000)
-			value &= ~(1 << 12);
-		else
-			value |= (1 << 12);
+		value |= (1 << 12);
 		break;
 	}
 
@@ -655,7 +691,7 @@ static bool dc_i2c_ack(struct loonggpu_dc_crtc *crtc)
 	return true;
 }
 
-static bool dc_crtc_vblank_ack(struct loonggpu_dc_crtc *crtc)
+bool ls7a1000_dc_i2c_ack(struct loonggpu_dc_crtc *crtc)
 {
 	u32 link;
 	u32 value;
@@ -672,16 +708,68 @@ static bool dc_crtc_vblank_ack(struct loonggpu_dc_crtc *crtc)
 
 	switch (link) {
 	case 0:
-		if (adev->chip == dev_7a1000)
-			value &= ~(1 << 2);
-		else
-			value |= INT_VSYNC0_ENABLE;
+		value &= ~(1 << 11);
 		break;
 	case 1:
-		if (adev->chip == dev_7a1000)
-			value &= ~(1 << 0);
-		else
-			value |= INT_VSYNC1_ENABLE;
+		value &= ~(1 << 12);
+		break;
+	}
+
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
+
+	return true;
+}
+
+bool dc_crtc_vblank_ack(struct loonggpu_dc_crtc *crtc)
+{
+	u32 link;
+	u32 value;
+	struct loonggpu_device *adev = crtc->dc->adev;
+
+	if (IS_ERR_OR_NULL(crtc))
+		return false;
+
+	link = crtc->resource->base.link;
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
+
+	switch (link) {
+	case 0:
+		value |= INT_VSYNC0_ENABLE;
+		break;
+	case 1:
+		value |= INT_VSYNC1_ENABLE;
+		break;
+	}
+
+	dc_writel(adev, gdc_reg->global_reg.intr, value);
+
+	return true;
+}
+
+bool ls7a1000_dc_crtc_vblank_ack(struct loonggpu_dc_crtc *crtc)
+{
+	u32 link;
+	u32 value;
+	struct loonggpu_device *adev = crtc->dc->adev;
+
+	if (IS_ERR_OR_NULL(crtc))
+		return false;
+
+	link = crtc->resource->base.link;
+	if (link >= DC_DVO_MAXLINK)
+		return false;
+
+	value = dc_readl(adev, gdc_reg->global_reg.intr);
+
+	switch (link) {
+	case 0:
+		value &= ~(1 << 2);
+		break;
+	case 1:
+		value &= ~(1 << 0);
 		break;
 	}
 
@@ -700,28 +788,28 @@ static bool dc_submit_interrupt_ack(struct loonggpu_dc *dc, enum dc_irq_source s
 	switch (src) {
 	case DC_IRQ_SOURCE_VSYNC0:
 		if (dc->link_info)
-			ret = dc_crtc_vblank_ack(dc->link_info[0].crtc);
+			ret = dc->hw_ops->dc_crtc_vblank_ack(dc->link_info[0].crtc);
 		break;
 	case DC_IRQ_SOURCE_VSYNC1:
 		if (dc->link_info)
-			ret = dc_crtc_vblank_ack(dc->link_info[1].crtc);
+			ret = dc->hw_ops->dc_crtc_vblank_ack(dc->link_info[1].crtc);
 		break;
 	case DC_IRQ_SOURCE_I2C0:
 		if (dc->link_info)
-			ret = dc_i2c_ack(dc->link_info[0].crtc);
+			ret = dc->hw_ops->dc_i2c_ack(dc->link_info[0].crtc);
 		break;
 	case DC_IRQ_SOURCE_I2C1:
 		if (dc->link_info)
-			ret = dc_i2c_ack(dc->link_info[1].crtc);
+			ret = dc->hw_ops->dc_i2c_ack(dc->link_info[1].crtc);
 		break;
 	case DC_IRQ_SOURCE_HPD_HDMI0:
 	case DC_IRQ_SOURCE_HPD_HDMI1:
 		if (dc->link_info)
-			ret = dc_hpd_ack(dc->link_info[0].crtc);
+			ret = dc->hw_ops->dc_hpd_ack(dc->link_info[0].crtc);
 		break;
 	case DC_IRQ_SOURCE_HPD_VGA:
 		if (dc->link_info)
-			ret = dc_hpd_ack(dc->link_info[1].crtc);
+			ret = dc->hw_ops->dc_hpd_ack(dc->link_info[1].crtc);
 		break;
 	case DC_IRQ_SOURCE_HPD_EDP:
 	case DC_IRQ_SOURCE_HPD_DP:
@@ -1022,8 +1110,8 @@ static int loonggpu_dc_irq_init(struct loonggpu_device *adev)
 	int r;
 	struct pci_dev *loongson_dc = adev->loongson_dc;
 
-	if (adev->chip != dev_7a1000)
-		adev->ddev->max_vblank_count = 0x00ffffff;
+	adev->ddev->max_vblank_count = 0x00ffffff;
+
 	if (loongson_dc) {
 		u32 dc_irq = loongson_dc->irq;
 		r = request_irq(dc_irq, loonggpu_dc_irq_handler, 0,
