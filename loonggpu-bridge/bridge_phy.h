@@ -238,7 +238,6 @@ struct loonggpu_bridge_phy {
 	const struct bridge_phy_hdmi_aux_funcs *hdmi_aux_funcs;
 };
 
-int ls7a1000_dc_chip_init(struct loonggpu_device *adev);
 struct loonggpu_dc_bridge
 *dc_bridge_construct(struct loonggpu_dc *dc,
 		     struct encoder_resource *encoder_res,

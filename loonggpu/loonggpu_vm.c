@@ -327,7 +327,7 @@ static int loonggpu_vm_clear_bo(struct loonggpu_device *ldev,
 	u64 addr;
 	int r;
 
-	if (ldev->family_type == CHIP_NO_GPU || ldev->family_type == CHIP_7A1000)
+	if (ldev->family_type == CHIP_NO_GPU)
 		return 0;
 
 	entries = loonggpu_bo_size(bo) / loonggpu_get_pde_pte_size(ldev);
@@ -2224,7 +2224,7 @@ int loonggpu_vm_init(struct loonggpu_device *ldev, struct loonggpu_vm *vm,
 	ring = ldev->vm_manager.vm_pte_rings[ring_instance];
 	rq = lg_sched_to_sched_rq(&ring->sched, DRM_SCHED_PRIORITY_KERNEL);
 	sched = &ring->sched;
-	if (ldev->family_type != CHIP_NO_GPU  && ldev->family_type != CHIP_7A1000)
+	if (ldev->family_type != CHIP_NO_GPU)
 		r = lg_drm_sched_entity_init(&vm->entity, DRM_SCHED_PRIORITY_KERNEL,
 					&sched, 1, &rq, 1, NULL);
 	if (r)
@@ -2434,7 +2434,7 @@ void loonggpu_vm_fini(struct loonggpu_device *ldev, struct loonggpu_vm *vm)
 		spin_unlock_irqrestore(&ldev->vm_manager.pasid_lock, flags);
 	}
 
-	if (ldev->family_type != CHIP_NO_GPU && ldev->family_type != CHIP_7A1000)
+	if (ldev->family_type != CHIP_NO_GPU)
 		drm_sched_entity_destroy(&vm->entity);
 
 	if (!RB_EMPTY_ROOT(&vm->va.rb_root)) {

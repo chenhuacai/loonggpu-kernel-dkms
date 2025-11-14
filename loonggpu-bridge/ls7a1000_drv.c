@@ -5,47 +5,6 @@
 #include "loonggpu_dc_reg.h"
 #include "bridge_phy.h"
 
-int ls7a1000_dc_chip_init(struct loonggpu_device *adev)
-{
-	int r;
-	u64 base;
-
-	dc_set_dma_consistent(adev);
-	adev->need_swiotlb = lg_drm_need_swiotlb(adev->gmc.dma_bits);
-
-	adev->gmc.aper_base = pci_resource_start(adev->pdev, 2);
-	adev->gmc.aper_size = pci_resource_len(adev->pdev, 2);
-	adev->gmc.mc_vram_size = adev->gmc.aper_size;
-	adev->gmc.real_vram_size = adev->gmc.aper_size;
-	adev->gmc.visible_vram_size = adev->gmc.aper_size;
-	base = adev->gmc.aper_base & 0xffffffffff;
-
-	loonggpu_device_vram_location(adev, &adev->gmc, base);
-
-	/* Memory manager via ttm*/
-	r = loonggpu_bo_init(adev);
-	if (r) {
-		DRM_INFO("bo init failed!\n");
-		return -1;
-	}
-	loonggpu_vm_adjust_size(adev, 64, 2, 40);
-
-	/*
-	 * number of VMs
-	 * VMID 0 is reserved for System
-	 * loonggpu graphics/compute will use VMIDs 1-7
-	 */
-	adev->vm_manager.id_mgr.num_ids = 4;
-	adev->vm_manager.first_kcd_vmid = 4;
-	loonggpu_vm_manager_init(adev);
-
-	adev->vm_manager.vram_base_offset = adev->gmc.aper_base;
-
-	loonggpu_hw_sema_mgr_init(adev);
-
-	return 0;
-}
-
 static enum drm_connector_status ls7a1000_get_connect_status(struct loonggpu_bridge_phy *phy)
 {
 	struct drm_connector *connector = phy->connector;

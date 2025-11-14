@@ -7,7 +7,6 @@ enum loonggpu_family_type {
 	CHIP_NO_GPU = 0,
 	CHIP_LG100,
 	CHIP_LG200,
-	CHIP_7A1000,
 	CHIP_LG210,
 };
 

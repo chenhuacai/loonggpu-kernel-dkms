@@ -27,6 +27,8 @@
 #include <drm/drm_dp_mst_helper.h>
 #endif
 
+extern resource_size_t g_vram_base;
+extern resource_size_t g_vram_size;
 struct dc_reg *gdc_reg;
 
 static const struct loonggpu_display_funcs dc_display_funcs = {
@@ -1687,16 +1689,23 @@ static int dc_sw_init(void *handle)
 
 		adev->need_swiotlb = lg_drm_need_swiotlb(adev->gmc.dma_bits);
 
-		adev->gmc.aper_base = (unsigned long)loonggpu_get_vram_info(adev->dev, &size);
-		if (!adev->gmc.aper_base)
-			goto error;
+		if (g_vram_base && g_vram_size) {
+			adev->gmc.aper_base = g_vram_base;
+			adev->gmc.aper_size = g_vram_size;
+			base = adev->gmc.aper_base & 0xffffffffff;
+		} else {
+			adev->gmc.aper_base = (unsigned long)loonggpu_get_vram_info(adev->dev, &size);
+			if (!adev->gmc.aper_base)
+				goto error;
+			base = adev->gmc.aper_base;
+			adev->gmc.aper_size = size;
+		}
+
 		DRM_INFO("VRAM START:%llx!\n", (u64)adev->gmc.aper_base);
 
-		adev->gmc.aper_size = size;
 		adev->gmc.mc_vram_size = adev->gmc.aper_size;
 		adev->gmc.real_vram_size = adev->gmc.aper_size;
 		adev->gmc.visible_vram_size = adev->gmc.aper_size;
-		base = adev->gmc.aper_base;
 
 		loonggpu_device_vram_location(adev, &adev->gmc, base);
 
@@ -1724,12 +1733,6 @@ static int dc_sw_init(void *handle)
 		adev->vm_manager.vram_base_offset = adev->gmc.aper_base;
 
 		loonggpu_hw_sema_mgr_init(adev);
-	} else if (adev->family_type == CHIP_7A1000) {
-		r = ls7a1000_dc_chip_init(adev);
-		if (r) {
-			DRM_INFO("ls7a1000 dc chip init failed!\n");
-			goto error;
-		}
 	}
 
 	adev->dc = dc_construct(adev);

@@ -618,7 +618,7 @@ int loonggpu_gem_va_ioctl(struct drm_device *dev, void *data,
 	uint64_t va_flags;
 	int r = 0;
 
-	if (adev->family_type == CHIP_NO_GPU || adev->family_type == CHIP_7A1000)
+	if (adev->family_type == CHIP_NO_GPU)
 		return 0;
 
 	if (args->va_address < LOONGGPU_VA_RESERVED_SIZE) {
