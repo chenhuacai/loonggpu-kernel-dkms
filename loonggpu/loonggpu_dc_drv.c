@@ -1542,6 +1542,7 @@ static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.dc_irq_fini = dc_irq_fini,
 	.dc_i2c_init = ls7a2000_dc_i2c_init,
 	.dc_hpd_enable = ls7a2000_dc_hpd_enable,
+	.dc_get_modes = loonggpu_dc_get_modes,
 
 	.crtc_enable = dc_crtc_enable,
 	.crtc_timing_set = dc_crtc_timing_set,
@@ -1602,6 +1603,7 @@ static const struct dc_hw_ops ls2k2000_dc_hw_ops = {
 	.dc_irq_fini = dc_irq_fini,
 	.dc_i2c_init = ls7a2000_dc_i2c_init,
 	.dc_hpd_enable = ls7a2000_dc_hpd_enable,
+	.dc_get_modes = loonggpu_dc_get_modes,
 
 	.crtc_enable = dc_crtc_enable,
 	.crtc_timing_set = dc_crtc_timing_set,
@@ -1637,6 +1639,7 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.dc_i2c_init = ls2k3000_dc_i2c_init,
 	.dc_i2c_resume = ls2k3000_dc_i2c_resume,
 	.dc_hpd_enable = ls2k3000_dc_hpd_enable,
+	.dc_get_modes = ls2k3000_dc_get_mdoes,
 
 	.crtc_enable = dc_crtc_enable,
 	.crtc_timing_set = dc_crtc_timing_set,
@@ -1654,6 +1657,7 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.hdmi_i2c_set = ls2k3000_hdmi_i2c_set,
 
 	.first_hpd_detect = l2k3000_dp_first_hdp_detect,
+	.interface_status_changed = ls2k3000_interface_status_changed,
 	.dp_hpd_handler = l2k3000_hpd_irq_handler,
 	.dp_pll_set = ls2k3000_dp_pll_set,
 	.dp_enable = ls2k3000_dp_enable,

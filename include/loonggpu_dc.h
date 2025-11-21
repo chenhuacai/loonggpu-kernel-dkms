@@ -14,6 +14,7 @@ extern const struct loonggpu_ip_block_version dc_ip_block;
 struct loonggpu_device;
 struct drm_device;
 struct dc_cursor_info;
+struct loonggpu_bridge_phy;
 
 struct dc_cursor_position {
 	uint32_t x;
@@ -87,6 +88,8 @@ struct dc_hw_ops {
 	int (*dc_i2c_init)(struct loonggpu_device *adev, uint32_t link_index);
 	void (*dc_i2c_resume)(struct loonggpu_device *adev, uint32_t link_index);
 	bool (*dc_hpd_enable)(struct loonggpu_device *adev, uint32_t link, bool enable);
+	int (*dc_get_modes)(struct loonggpu_bridge_phy *phy, int used_method,
+					struct drm_connector *connector, struct edid *edid);
 
 	/* crtc operations */
 	bool (*crtc_enable)(struct loonggpu_dc_crtc *crtc, bool enable);
@@ -122,6 +125,7 @@ struct dc_hw_ops {
 	bool (*dc_i2c_ack) (struct loonggpu_dc_crtc *crtc);
 	bool (*dc_crtc_vblank_ack) (struct loonggpu_dc_crtc *crtc);
 	u32 (*dc_vblank_get_counter) (struct loonggpu_device *adev, int crtc_num);
+	bool (*interface_status_changed)(struct drm_connector *connector, struct loonggpu_dc_crtc *crtc);
 };
 
 struct loonggpu_dc {
