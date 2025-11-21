@@ -17,7 +17,12 @@ static void dc_handle_hpd_irq(void *param)
 	struct loonggpu_connector *aconnector = (struct loonggpu_connector *)param;
 	struct drm_connector *connector = &aconnector->base;
 	struct drm_device *dev = connector->dev;
+	struct loonggpu_device *adev = dev->dev_private;
 	enum drm_connector_status old_status;
+
+	/* when driver in resume not process hotplug event */
+	if (adev->dc->cached_state)
+		return;
 
 	mutex_lock(&aconnector->hpd_lock);
 	old_status = connector->status;
