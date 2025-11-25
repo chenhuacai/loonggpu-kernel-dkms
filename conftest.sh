@@ -920,6 +920,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BUFFER_OBJECT_HAS_BASE" "" "types"
         ;;
 
+        drm_driver_has_date)
+            #
+            # Determine if the drm_driver has an date member.
+            #
+            # drm: remove driver date from struct drm_driver and all drivers
+            # commit: 7fb8af6798e8d013017e4607505f58d9942fd671
+            # in v6.14
+            CODE="
+            #include <drm/drm_drv.h>
+            int conftest_drm_driver_has_date(void) {
+                return offsetof(struct drm_driver, date);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_DRIVER_HAS_DATE" "" "types"
+        ;;
+
         mode_config_has_fb_modifiers)
             #
             # Determine if the mode_config has an fb_modifiers_not_supported member.
