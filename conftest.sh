@@ -542,6 +542,26 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_POPULATE" "" "type"
         ;;
 
+        drm_do_get_edid)
+            #
+            # Determine if the drm_do_get_edid() function is present.
+            #
+            # commit id: 3dbfbd101a5844f851da9ae6e90f59753c10ff42
+            # drm/edid: remove drm_do_get_edid()
+            # in v6.13
+            #
+            CODE="
+            #include <drm/drm_edid.h>
+            typeof(drm_do_get_edid) conftest_drm_do_get_edid;
+            struct edid *conftest_drm_do_get_edid(struct drm_connector *connector,
+                      int (*get_edid_block) (void *data, u8 *buf, unsigned int block, size_t len),
+                      void *context) {
+                return NULL;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_DO_GET_EDID" "" "type"
+        ;;
+
         drm_sched_job_cleanup)
             #
             # Determine if the drm_sched_job_cleanup() function is present.
