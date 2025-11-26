@@ -436,7 +436,12 @@ bool is_resolution_valid(struct panel_resource *panel_resource, struct drm_displ
 
 static enum drm_mode_status
 bridge_phy_connector_mode_valid(struct drm_connector *connector,
-				struct drm_display_mode *mode)
+#if defined(LG_MODE_VALID_HAS_CONST_MODE_ARG)
+				const struct drm_display_mode *mode
+#else
+				struct drm_display_mode *mode
+#endif
+				)
 {
 	struct loonggpu_device *adev = connector->dev->dev_private;
 	struct loonggpu_bridge_phy *phy =

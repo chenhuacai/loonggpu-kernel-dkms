@@ -2478,6 +2478,26 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_MAN_FUNC_ALLOC_HAS_RES" "" "types"
         ;;
 
+        mode_valid_has_const_mode_arg)
+            #
+            # Determine if drm_connector_helper_funcs->mode_valid() has const mode member.
+            #
+            # Changed by commit 26d6fd81916e62d2b0568d9756e5f9c33f0f9b7a ("drm/connector:
+            # make mode_valid take a const struct drm_display_mode") in v6.15
+            #
+            CODE="
+            #include <drm/drm_modeset_helper_vtables.h>
+            struct drm_connector_helper_funcs *func;
+            typeof(*func->mode_valid) conftest_mode_valid_has_const_mode_arg;
+            enum drm_mode_status conftest_mode_valid_has_const_mode_arg(
+                                      struct drm_connector *connector,
+                                      const struct drm_display_mode *mode) {
+                return MODE_OK;
+            }"
+            compile_check_conftest "$CODE" "LG_MODE_VALID_HAS_CONST_MODE_ARG" "" "types"
+        ;;
+
+
     bo_pin_count)
             #
             # Determine if ttm_buffer_object->pin_count exists.
