@@ -203,3 +203,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_init_has_drm_sched_init_args
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_fb_helper_funcs_has_fb_probe
 LG_CONFTEST_TYPE_COMPILE_TESTS += del_timer
 LG_CONFTEST_TYPE_COMPILE_TESTS += mode_valid_has_const_mode_arg
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_funcs_attach_has_drm_encoder

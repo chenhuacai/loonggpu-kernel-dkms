@@ -327,8 +327,9 @@ static inline int lg_drm_bridge_attach(struct drm_encoder *encoder,
 #endif
 }
 
-
-#if defined(LG_DRM_BRIDGE_ATTACH_HAS_FLAGS_ARG)
+#if defined(LG_DRM_BRIDGE_FUNCS_ATTACH_HAS_DRM_ENCODER)
+#define lg_bridge_phy_attach_args struct drm_bridge *bridge, struct drm_encoder *encoder, enum drm_bridge_attach_flags flags
+#elif defined(LG_DRM_BRIDGE_ATTACH_HAS_FLAGS_ARG)
 #define lg_bridge_phy_attach_args struct drm_bridge *bridge, enum drm_bridge_attach_flags flags
 #else
 #define lg_bridge_phy_attach_args struct drm_bridge *bridge

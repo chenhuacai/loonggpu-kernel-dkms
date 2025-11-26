@@ -2497,6 +2497,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_MODE_VALID_HAS_CONST_MODE_ARG" "" "types"
         ;;
 
+        drm_bridge_funcs_attach_has_drm_encoder)
+            #
+            # Determine if drm_bridge_funcs->attach() has drm_encoder member.
+            #
+            # Changed by commit 98007a0d56b07605c626c9bdb550b5ae5ce71453 ("drm/bridge:
+            # Add encoder parameter to drm_bridge_funcs.attach") in v6.16
+            #
+            CODE="
+            #include <drm/drm_bridge.h>
+            struct drm_bridge_funcs *func;
+            typeof(*func->attach) conftest_drm_bridge_funcs_attach_has_drm_encoder;
+            int conftest_drm_bridge_funcs_attach_has_drm_encoder(
+                                      struct drm_bridge *bridge, struct drm_encoder *encoder,
+                                      enum drm_bridge_attach_flags flags) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_BRIDGE_FUNCS_ATTACH_HAS_DRM_ENCODER" "" "types"
+        ;;
 
     bo_pin_count)
             #
