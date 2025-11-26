@@ -2291,6 +2291,20 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_FB_INFO_HAS_APERTURES" "" "types"
         ;;
 
+        drm_fb_helper_funcs_has_fb_probe)
+            #
+            # Determine if the drm_fb_helper_funcs has fb_probe member.
+            #
+            # Added by commit 41ff0b424d81b7936bc4d96e8957aa7f454c3527 ("drm/fb-helper:
+            # Remove struct drm_fb_helper.fb_probe") in v6.15
+            CODE="
+            #include <drm/drm_fb_helper.h>
+            int conftest_drm_fb_helper_funcs_has_fb_probe(void) {
+                return offsetof(struct drm_fb_helper_funcs, fb_probe);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_FUNCS_HAS_FB_PROBE" "" "types"
+        ;;
+
         drm_fb_helper_prepare)
             #
             # Determine if the drm_fb_helper_prepare has preferred_bpp argument.

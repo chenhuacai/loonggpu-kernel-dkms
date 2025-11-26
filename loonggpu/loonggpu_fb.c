@@ -164,7 +164,7 @@ out_unref:
 	return ret;
 }
 
-static int loonggpufb_create(struct drm_fb_helper *helper,
+int loonggpufb_create(struct drm_fb_helper *helper,
 			   struct drm_fb_helper_surface_size *sizes)
 {
 	struct loonggpu_fbdev *rfbdev = (struct loonggpu_fbdev *)helper;
@@ -279,7 +279,9 @@ static int loonggpu_fbdev_destroy(struct drm_device *dev, struct loonggpu_fbdev 
 }
 
 static const struct drm_fb_helper_funcs loonggpu_fb_helper_funcs = {
+#if defined(LG_DRM_FB_HELPER_FUNCS_HAS_FB_PROBE)
 	.fb_probe = loonggpufb_create,
+#endif
 };
 
 int loonggpu_fbdev_init(struct loonggpu_device *adev)

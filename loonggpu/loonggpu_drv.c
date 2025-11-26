@@ -773,6 +773,9 @@ static struct drm_driver kms_driver = {
 	lg_drm_driver_gem_close_setting(loonggpu_gem_object_close)
 	.dumb_create = loonggpu_mode_dumb_create,
 	.dumb_map_offset = loonggpu_mode_dumb_mmap,
+#if !defined(LG_DRM_FB_HELPER_FUNCS_HAS_FB_PROBE)
+	.fbdev_probe = loonggpufb_create,
+#endif
 	.fops = &loonggpu_driver_kms_fops,
 
 	lg_drm_driver_prime_handle_to_fd_setting(drm_gem_prime_handle_to_fd)
