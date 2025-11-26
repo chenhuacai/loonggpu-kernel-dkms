@@ -1289,6 +1289,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_CRTC_STATE_HAS_ASYNC_FLIP" "" "types"
         ;;
 
+        drm_gpu_scheduler_has_num_rqs)
+            #
+            # Determine if the drm_gpu_scheduler has an num_rqs member.
+            #
+            # Added by commit 56e449603f0ac580700621a356d35d5716a62ce5
+            # ("drm/sched: Convert the GPU scheduler to variable number of run-queues)
+            # in v6.15.
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            int conftest_drm_gpu_scheduler_has_num_rqs(void) {
+                return offsetof(struct drm_gpu_scheduler, num_rqs);
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_GPU_SCHEDULER_HAS_NUM_RQS" "" "types"
+        ;;
+
+
         drm_mode_config_funcs_has_output_poll_changed)
             #
             # Determine if the drm_mode_config_funcs has output_poll_changed member.

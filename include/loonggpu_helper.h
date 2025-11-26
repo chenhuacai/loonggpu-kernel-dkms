@@ -738,7 +738,9 @@ static inline long lg_get_user_pages(uint64_t userptr, unsigned num_pages,
 static inline struct drm_sched_rq *lg_sched_to_sched_rq(struct drm_gpu_scheduler *sched,
 					enum drm_sched_priority priority)
 {
-#if defined(LG_DRM_SCHED_INIT_HAS_DEVICE_RQ) || defined (LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
+#if defined(LG_DRM_SCHED_INIT_HAS_DEVICE_RQ) || \
+    defined (LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ) || \
+    defined(LG_DRM_GPU_SCHEDULER_HAS_NUM_RQS)
 	return sched->sched_rq[priority];
 #else
 	return &sched->sched_rq[priority];
