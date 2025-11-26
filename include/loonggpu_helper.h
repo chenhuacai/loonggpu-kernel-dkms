@@ -1317,4 +1317,21 @@ static inline const struct edid *lg_drm_do_get_edid(struct drm_connector *connec
 #endif
 }
 
+static inline int lg_del_timer(struct timer_list *timer)
+{
+#if defined(LG_DEL_TIMER)
+	return del_timer(timer);
+#else
+	return timer_delete(timer);
+#endif
+}
+
+static inline int lg_del_timer_sync(struct timer_list *timer)
+{
+#if defined(LG_DEL_TIMER)
+	return del_timer_sync(timer);
+#else
+	return timer_delete_sync(timer);
+#endif
+}
 #endif /* __LOONGGPU_HELPER_H__ */

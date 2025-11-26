@@ -2411,6 +2411,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DMA_RESV_GET_EXCL_PRESENT" "" "types"
         ;;
 
+	del_timer)
+            #
+            # Determine if del_timer() is present.
+            #
+            # treewide: Switch/rename to timer_delete[_sync]()
+            # by commit 8fa7292fee5c5240402371ea89ab285ec856c916 in v6.15
+            #
+            CODE="
+            #include <linux/timer.h>
+            typeof(del_timer) conftest_del_timer;
+            int conftest_del_timer(struct timer_list *timer) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_DEL_TIMER" "" "types"
+        ;;
+
         drm_plane_helper_destroy)
             #
             # Determine if drm_plane_helper_destroy exists.
