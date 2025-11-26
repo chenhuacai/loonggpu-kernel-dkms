@@ -199,3 +199,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += pwm_add_table
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_do_get_edid
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_driver_has_date
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_gpu_scheduler_has_num_rqs
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_init_has_drm_sched_init_args

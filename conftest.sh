@@ -1644,6 +1644,24 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_PRIME_PAGES_TO_SG_HAS_DRM_DEVICE" "" "types"
         ;;
 
+        drm_sched_init_has_drm_sched_init_args)
+            #
+            # Determine if drm_sched_init function contains the drm_sched_init_args argument.
+            #
+            # Changed by commit 796a9f55a8d1d85387b973df9a06cbf4bc2d6327 ("drm/sched:
+            # Use struct for drm_sched_init() params") in v6.15
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            typeof(drm_sched_init) conftest_drm_sched_init_has_drm_sched_init_args;
+            int conftest_drm_sched_init_has_drm_sched_init_args(struct drm_gpu_scheduler *sched,
+                                               const struct drm_sched_init_args *args)
+            {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_INIT_HAS_DRM_SCHED_INIT_ARGS" "" "types"
+        ;;
+
         ttm_fbdev_mmap)
             #
             # Determine if ttm_fbdev_mmap function exists.

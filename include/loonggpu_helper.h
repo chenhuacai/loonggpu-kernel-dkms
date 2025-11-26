@@ -753,7 +753,21 @@ static inline int lg_drm_sched_init(struct loonggpu_ring *ring,
 				unsigned hang_limit,
 				long timeout, struct loonggpu_device *adev)
 {
-#if defined(LG_DRM_SCHED_INIT_HAS_DEVICE)
+#if defined(LG_DRM_SCHED_INIT_HAS_DRM_SCHED_INIT_ARGS)
+	const struct drm_sched_init_args args = {
+		.ops = ops,
+		.submit_wq = NULL,
+		.num_rqs = DRM_SCHED_PRIORITY_COUNT,
+		.credit_limit = num_hw_submission,
+		.hang_limit = hang_limit,
+		.timeout = timeout,
+		.timeout_wq = NULL,
+		.score = NULL,
+		.name = ring->name,
+		.dev = adev->dev,
+	};
+	return drm_sched_init(&ring->sched, &args);
+#elif defined(LG_DRM_SCHED_INIT_HAS_DEVICE)
 	return drm_sched_init(&ring->sched, ops,
 			   num_hw_submission, hang_limit,
 			   timeout, NULL,
@@ -1174,7 +1188,7 @@ static inline bool lg_ring_sched_thread_avai(struct loonggpu_ring *ring)
 {
 	if (!ring)
 		return false;
-#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
+#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ) || defined(LG_DRM_SCHED_INIT_HAS_DRM_SCHED_INIT_ARGS)
 	if (!drm_sched_wqueue_ready(&ring->sched))
 		return false;
 #else
@@ -1186,7 +1200,7 @@ static inline bool lg_ring_sched_thread_avai(struct loonggpu_ring *ring)
 
 static inline void lg_ring_sched_thread_park(struct loonggpu_ring *ring)
 {
-#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
+#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ) || defined(LG_DRM_SCHED_INIT_HAS_DRM_SCHED_INIT_ARGS)
 	drm_sched_wqueue_stop(&ring->sched);
 #else
 	kthread_park(ring->sched.thread);
@@ -1195,7 +1209,7 @@ static inline void lg_ring_sched_thread_park(struct loonggpu_ring *ring)
 
 static inline void lg_ring_sched_thread_unpark(struct loonggpu_ring *ring)
 {
-#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ)
+#if defined(LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ) || defined(LG_DRM_SCHED_INIT_HAS_DRM_SCHED_INIT_ARGS)
 	drm_sched_wqueue_start(&ring->sched);
 #else
 	kthread_unpark(ring->sched.thread);
