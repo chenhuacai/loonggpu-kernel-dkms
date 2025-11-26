@@ -1334,4 +1334,12 @@ static inline int lg_del_timer_sync(struct timer_list *timer)
 	return timer_delete_sync(timer);
 #endif
 }
+
+#if defined(from_timer)
+#define lg_from_timer(var, callback_timer, timer_fieldname) \
+		from_timer(var, callback_timer, timer_fieldname);
+#else
+#define lg_from_timer(var, callback_timer, timer_fieldname) \
+		timer_container_of(var, callback_timer, timer_fieldname);
+#endif
 #endif /* __LOONGGPU_HELPER_H__ */
