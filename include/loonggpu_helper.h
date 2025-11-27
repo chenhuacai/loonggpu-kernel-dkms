@@ -1217,11 +1217,22 @@ static inline void lg_ring_sched_thread_unpark(struct loonggpu_ring *ring)
 #endif
 }
 
+static inline uint64_t lg_drm_file_get_client_id(struct drm_file *filp)
+{
+#if defined(LG_DRM_SCHED_JOB_INIT_HAS_DRM_CLIENT_ID)
+	return filp->client_id;
+#else
+	return 0;
+#endif
+}
+
 static inline int lg_drm_sched_job_init(struct drm_sched_job *job,
 					struct drm_sched_entity *entity,
-					u32 credits, void *owner)
+					u32 credits, void *owner, uint64_t drm_client_id)
 {
-#if defined(LG_DRM_SCHED_JOB_INIT_HAS_CREDITS)
+#if defined(LG_DRM_SCHED_JOB_INIT_HAS_DRM_CLIENT_ID)
+	return drm_sched_job_init(job, entity, credits, owner, drm_client_id);
+#elif defined(LG_DRM_SCHED_JOB_INIT_HAS_CREDITS)
 	return drm_sched_job_init(job, entity, credits, owner);
 #else
 	return drm_sched_job_init(job, entity, owner);

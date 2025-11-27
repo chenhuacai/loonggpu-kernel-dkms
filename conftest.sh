@@ -1273,6 +1273,26 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_INIT_HAS_CREDITS" "" "types"
         ;;
 
+        drm_sched_job_init_has_drm_client_id)
+            #
+            # Determine if drm_sched_job_init has drm_client_id arg.
+            #
+            # Changed by commit 2956554823cedb390b7ec4534afa898176317638
+            # drm/sched: Store the drm client_id in drm_sched_fence") in v6.17
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            typeof(drm_sched_job_init) conftest_drm_sched_job_init_has_drm_client_id;
+            int conftest_drm_sched_job_init_has_drm_client_id(struct drm_sched_job *job,
+                                                   struct drm_sched_entity *entity,
+                                                   u32 credits, void *owner, uint64_t drm_client_id
+                                                   ) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_INIT_HAS_DRM_CLIENT_ID" "" "types"
+        ;;
+
+
         drm_crtc_state_has_async_flip)
             #
             # Determine if the drm_crtc_state has an async_flip member.
