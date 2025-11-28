@@ -935,7 +935,7 @@ static void loonggpu_dc_do_flip(struct drm_crtc *crtc,
 
 	/* Wait for all fences on this FB */
 	resv = to_dma_resv(abo);
-	WARN_ON(lg_dma_resv_wait_timeout_rcu(resv, true, false,
+	WARN_ON(lg_dma_resv_wait_timeout_rcu(resv, LG_DMA_RESV_USAGE_READ, true, false,
 					     MAX_SCHEDULE_TIMEOUT) < 0);
 
 	loonggpu_bo_unreserve(abo);

@@ -185,7 +185,7 @@ static void loonggpu_mn_invalidate_node(struct loonggpu_mn_node *node,
 			continue;
 
 		resv = to_dma_resv(bo);
-		r = lg_dma_resv_wait_timeout_rcu(resv, true, false,
+		r = lg_dma_resv_wait_timeout_rcu(resv, LG_DMA_RESV_USAGE_READ, true, false,
 						 MAX_SCHEDULE_TIMEOUT);
 		if (r <= 0)
 			DRM_ERROR("(%ld) failed to wait for user bo\n", r);
