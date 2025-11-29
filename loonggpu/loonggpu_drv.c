@@ -55,6 +55,7 @@ int loonggpu_support = 1;
 int loonggpu_panel_cfg_clk_pol = -1;
 int loonggpu_panel_cfg_de_pol = -1;
 int loonggpu_gpu_uart = 0;
+int loonggpu_ls7a2000_mode_limit = 0;
 
 /**
  * DOC: panel_cfg_clk_pol (int)
@@ -344,6 +345,14 @@ module_param_named(noretry, loonggpu_noretry, int, 0644);
  */
 MODULE_PARM_DESC(gpu_uart, "Debug GPU UART (0 = disabled (default), 1 = enabled)");
 module_param_named(gpu_uart, loonggpu_gpu_uart, int, 0644);
+
+/**
+ * DOC: ls7a2000_mode_limit (bool)
+ * Limit the maximum resolution to 1920x1080 for 7A2000.
+ * (0 = disabled, 1 = enabled). The default is 0 (Disabled).
+ */
+MODULE_PARM_DESC(ls7a2000_mode_limit, "Mode limit (0 = disabled (default), 1 = enabled)");
+module_param_named(ls7a2000_mode_limit, loonggpu_ls7a2000_mode_limit, int, 0644);
 
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},
