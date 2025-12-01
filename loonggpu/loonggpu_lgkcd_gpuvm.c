@@ -516,7 +516,8 @@ static int loonggpu_lgkcd_bo_validate(struct loonggpu_bo *bo, uint32_t domain,
 		lg_ttm_bo_wait(&bo->tbo, false, false);
 		loonggpu_lgkcd_add_eviction_fence(bo, ef_list, ef_count);
 #else
-		lg_ttm_bo_wait(&bo->tbo, false, false);
+		/* not waitting for kcd fence */
+		loonggpu_bo_sync_wait(bo, LOONGGPU_SYNC_NE_OWNER, LOONGGPU_FENCE_OWNER_KCD, false, false);
 #endif
 	}
 
