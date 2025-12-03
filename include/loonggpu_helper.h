@@ -39,6 +39,7 @@
 #if defined(LG_DRM_DRM_IRQ_H_PRESENT)
 #include <drm/drm_irq.h>
 #endif
+#include <drm/drm_modeset_helper.h>
 
 /*
  * drm_sched_hw_job_reset() was replaced with drm_seched_stop.
@@ -1362,6 +1363,18 @@ static inline const struct drm_format_info *lg_drm_get_format_info(struct drm_de
 	return drm_get_format_info(dev, mode_cmd->pixel_format, mode_cmd->modifier[0]);
 #else
 	return drm_get_format_info(dev, mode_cmd);
+#endif
+}
+
+static inline void lg_drm_helper_mode_fill_fb_struct(struct drm_device *dev,
+						struct drm_framebuffer *fb,
+						const struct drm_format_info *info,
+						const struct drm_mode_fb_cmd2 *mode_cmd)
+{
+#if defined(LG_DRM_MODE_CONFIG_FUNCS_FB_CREATE_HAS_INFO)
+	return drm_helper_mode_fill_fb_struct(dev, fb, info, mode_cmd);
+#else
+	return drm_helper_mode_fill_fb_struct(dev, fb, mode_cmd);
 #endif
 }
 #endif /* __LOONGGPU_HELPER_H__ */

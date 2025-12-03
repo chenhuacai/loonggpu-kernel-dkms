@@ -204,8 +204,9 @@ int loonggpufb_create(struct drm_fb_helper *helper,
 	info->par = rfbdev;
 	info->skip_vt_switch = false;
 
-	ret = loonggpu_display_framebuffer_init(adev->ddev, &rfbdev->rfb,
-					      &mode_cmd, gobj);
+	ret = loonggpu_display_framebuffer_init(adev->ddev, &rfbdev->rfb, &mode_cmd,
+						lg_drm_get_format_info(adev->ddev, &mode_cmd), gobj);
+
 	if (ret) {
 		DRM_ERROR("failed to initialize framebuffer %d\n", ret);
 		goto out;

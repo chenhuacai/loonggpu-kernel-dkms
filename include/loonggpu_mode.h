@@ -167,6 +167,7 @@ int loonggpu_display_get_crtc_scanoutpos(struct drm_device *dev,
 int loonggpu_display_framebuffer_init(struct drm_device *dev,
 				   struct loonggpu_framebuffer *rfb,
 				   const struct drm_mode_fb_cmd2 *mode_cmd,
+				   const struct drm_format_info *info,
 				   struct drm_gem_object *obj);
 
 int loonggpu_fbdev_init(struct loonggpu_device *adev);

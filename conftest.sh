@@ -1364,6 +1364,29 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_MODE_CFG_FUNC_HAS_OUTPUT_POLL_CHANGED" "" "types"
         ;;
 
+        drm_mode_config_funcs_fb_create_has_info)
+            #
+            # Determine if the drm_mode_config_funcs->fb_create has info member.
+            #
+            # Added by commit 81112eaac559ccd451b3dce3bbb64d6b69083961 ("
+            # drm: Pass the format info to .fb_create()
+            # ") in v6.17
+            #
+            CODE="
+            #include <drm/drm_mode_config.h>
+            static const struct drm_mode_config_funcs *ops;
+            typeof(*ops->fb_create) conftest_drm_mode_config_funcs_fb_create_has_info;
+            struct drm_framebuffer *conftest_drm_mode_config_funcs_fb_create_has_info(
+                                             struct drm_device *dev,
+                                             struct drm_file *file_priv,
+                                             const struct drm_format_info *info,
+                                             const struct drm_mode_fb_cmd2 *mode_cmd) {
+                return NULL;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_MODE_CONFIG_FUNCS_FB_CREATE_HAS_INFO" "" "types"
+        ;;
+
         drm_driver_has_lastclose)
             #
             # Determine if the drm_driver has lastclose member.
