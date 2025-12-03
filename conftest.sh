@@ -1155,6 +1155,23 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_ZONE_MANAGED_PAGES" "" "types"
         ;;
 
+        zone_managed_pages_has_const_zone)
+            #
+            # Determine if zone_managed_pages has const zone argument.
+            #
+            # Changed by commit 959b0886256b6896b44633e0e07c5464169087c1
+            # mm: constify zone related test/getter functions") in v6.18
+            #
+            CODE="
+            #include <linux/mmzone.h>
+            typeof(zone_managed_pages) conftest_zone_managed_pages;
+            unsigned long conftest_zone_managed_pages(const struct zone *zone) {
+                return 1;
+            }"
+            compile_check_conftest "$CODE" "LG_ZONE_MANAGED_PAGES_HAS_CONST_ZONE" "" "types"
+        ;;
+
+
         use_mm)
             #
             # Determine if use_mm exist.
