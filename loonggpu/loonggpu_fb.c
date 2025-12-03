@@ -102,7 +102,7 @@ static int loonggpufb_create_pinned_object(struct loonggpu_fbdev *rfbdev,
 	int height = mode_cmd->height;
 	u32 cpp;
 
-	info = drm_get_format_info(adev->ddev, mode_cmd);
+	info = lg_drm_get_format_info(adev->ddev, mode_cmd);
 	cpp = info->cpp[0];
 
 	/* need to align pitch with crtc limits */

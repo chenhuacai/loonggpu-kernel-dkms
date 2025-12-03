@@ -1354,4 +1354,14 @@ static inline int lg_del_timer_sync(struct timer_list *timer)
 #define lg_from_timer(var, callback_timer, timer_fieldname) \
 		timer_container_of(var, callback_timer, timer_fieldname);
 #endif
+
+static inline const struct drm_format_info *lg_drm_get_format_info(struct drm_device *dev,
+						const struct drm_mode_fb_cmd2 *mode_cmd)
+{
+#if defined(LG_DRM_GET_FORMAT_INFO_HAS_PIXEL_FORMAT)
+	return drm_get_format_info(dev, mode_cmd->pixel_format, mode_cmd->modifier[0]);
+#else
+	return drm_get_format_info(dev, mode_cmd);
+#endif
+}
 #endif /* __LOONGGPU_HELPER_H__ */

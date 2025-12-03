@@ -562,6 +562,26 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_DO_GET_EDID" "" "type"
         ;;
 
+        drm_get_format_info_has_pixel_format)
+            #
+            # Determine if the drm_get_format_info() has pixel_format argument.
+            #
+            # commit id: 0e7d5874fb6b80c44be3cfbcf1cf356e81d91232
+            # drm: Pass pixel_format+modifier directly to drm_get_format_info()
+            # in v6.17
+            #
+            CODE="
+            #include <drm/drm_fourcc.h>
+            typeof(drm_get_format_info) conftest_drm_get_format_info;
+            const struct drm_format_info *conftest_drm_get_format_info(struct drm_device *dev,
+                                                             u32 pixel_format, u64 modifier) {
+                return NULL;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_GET_FORMAT_INFO_HAS_PIXEL_FORMAT" "" "type"
+        ;;
+
+
         drm_sched_job_cleanup)
             #
             # Determine if the drm_sched_job_cleanup() function is present.
