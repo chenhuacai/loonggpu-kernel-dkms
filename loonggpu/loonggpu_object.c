@@ -813,7 +813,7 @@ struct loonggpu_bo *loonggpu_bo_ref(struct loonggpu_bo *bo)
 	if (bo == NULL)
 		return NULL;
 
-	ttm_bo_get(&bo->tbo);
+	kref_get(&bo->tbo.kref);
 	return bo;
 }
 
