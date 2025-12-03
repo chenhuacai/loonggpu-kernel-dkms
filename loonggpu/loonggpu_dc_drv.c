@@ -544,7 +544,7 @@ void dc_writel_check(struct loonggpu_device *adev, u32 reg, u32 val)
 		val_reg &= CRTC_CFG_MASK;
 	} while ((val_reg != val) && (count--));
 	if (val_reg != val)
-		DRM_INFO("LOONGGPU DC: write reg %x failed, target value is %x, but read-back value is %x\n", reg, val, val_reg);
+		DRM_INFO("LOONGGPU DC: write reg %x not matched, target value is %x, but read-back value is %x\n", reg, val, val_reg);
 }
 
 u32 dc_readl_locked(struct loonggpu_device *adev, u32 reg)
