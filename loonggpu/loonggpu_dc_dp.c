@@ -217,7 +217,7 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, u32 clock, dp_fea
 {
 	unsigned int i, aux_rate = 0, aux_lane = 0, tu_size = 0;
 	unsigned int check_flag = 0;
-	unsigned int max_tu_val = 55;
+	unsigned int max_tu_val = 61;
 	aux_msg_t aux_data;
 	uint64_t tmp;
 	int max_rate;
