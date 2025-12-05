@@ -294,6 +294,11 @@ static void dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param, int
 	value |= (0xf << 6);
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg0 + 0x2c, value);
 
+	/* make sure that vswing and preemp settings take effect immediately */
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0);
+	value |= (0x1 << 31);
+	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg0, value);
+
 	/* set phy rate & lane */
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0);
 	value &= ~(0x7 << 0x8);
