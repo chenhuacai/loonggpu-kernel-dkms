@@ -1383,4 +1383,23 @@ static inline void lg_drm_helper_mode_fill_fb_struct(struct drm_device *dev,
 	return drm_helper_mode_fill_fb_struct(dev, fb, mode_cmd);
 #endif
 }
+
+static inline int lg_ida_simple_get(struct ida *ida, unsigned int bits)
+{
+#if defined(ida_simple_get)
+	return ida_simple_get(ida, 1U << (bits - 1), 1U << bits, GFP_KERNEL);
+#else
+	return ida_alloc_range(ida, 1U << (bits - 1), (1U << bits) - 1, GFP_KERNEL);
+#endif
+}
+
+static inline void lg_ida_simple_remove(struct ida *ida, unsigned int pasid)
+{
+#if defined(ida_simple_remove)
+	return ida_simple_remove(ida, pasid);
+#else
+	return ida_free(ida, pasid);
+#endif
+}
+
 #endif /* __LOONGGPU_HELPER_H__ */
