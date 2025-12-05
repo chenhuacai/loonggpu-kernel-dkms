@@ -2160,6 +2160,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_BACKEND_OPS_TIMEDOUT_JOB_RET_SCHED_STAT" "" "types"
         ;;
 
+        drm_gpu_sched_stat_has_stat_reset)
+            #
+            # Determine if the enum drm_gpu_sched_stat has DRM_GPU_SCHED_STAT_RESET.
+            #
+            # commit 0a5dc1b67ef5c7e851b57764a2aab8cc4341a7b7 ("drm/scheduler:
+            # Rename DRM_GPU_SCHED_STAT_NOMINAL to DRM_GPU_SCHED_STAT_RESET") in v6.17.
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            enum drm_gpu_sched_stat conftest_drm_gpu_sched_stat_has_stat_reset(void) {
+                return DRM_GPU_SCHED_STAT_RESET;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DRM_GPU_SCHED_STAT_HAS_STAT_RESET" "" "types"
+        ;;
+
         drm_sched_entity_push_job)
             #
             # Determine if drm_sched_entity_push_job function removes entity argument.
