@@ -55,6 +55,7 @@ union plane_address {
 };
 
 struct dc_timing_info {
+	u32 vrefresh;
 	s32 clock;		/* from drm_display_mode::clock*/
 	s32 hdisplay;
 	s32 hsync_start;

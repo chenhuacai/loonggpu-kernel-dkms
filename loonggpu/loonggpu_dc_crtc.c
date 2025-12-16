@@ -288,7 +288,8 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		cur_vdisplay == vdisplay &&
 		cur_vsync == vsync &&
 		cur_crtc_cfg == crtc_cfg &&
-		crtc->timing->clock == timing->clock)
+		crtc->timing->clock == timing->clock &&
+		crtc->timing->vrefresh == timing->vrefresh)
 		return false;
 
 	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
@@ -302,7 +303,8 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	dc_writel(adev, gdc_reg->crtc_reg[link].panelcfg, panel_cfg);
 	dc_writel(adev, gdc_reg->crtc_reg[link].paneltim, 0);
 
-	if (crtc->timing->clock != timing->clock) {
+	if (crtc->timing->clock != timing->clock ||
+		crtc->timing->vrefresh != timing->vrefresh) {
 		if (dc->hw_ops->dc_pll_set(crtc, timing))
 			memcpy(crtc->timing, timing, sizeof(struct dc_timing_info));
 	}
