@@ -125,6 +125,7 @@ int ls7a2000_hdmi_init(struct loonggpu_dc_crtc *crtc, int intf)
 	struct loonggpu_device *adev = crtc->dc->adev;
 
 	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, 0x282);
+	msleep(50);
 	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_ctrl, 0xf02);
 	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].zoneidle, 0x00400040);
 
