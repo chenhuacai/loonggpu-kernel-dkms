@@ -147,7 +147,7 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 		else
 			places[c].flags |= TTM_PL_FLAG_TOPDOWN;
 
-		if (flags & LOONGGPU_GEM_CREATE_VRAM_CONTIGUOUS)
+		if (flags & LOONGGPU_GEM_CREATE_VRAM_CONTIGUOUS || adev->family_type == CHIP_NO_GPU)
 			places[c].flags |= TTM_PL_FLAG_CONTIGUOUS;
 		c++;
 	}
