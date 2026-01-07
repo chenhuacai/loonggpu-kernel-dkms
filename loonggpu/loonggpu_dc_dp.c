@@ -915,6 +915,8 @@ int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 	struct loonggpu_device *adev = crtc->dc->adev;
 
 	dp_aux_init(adev, intf);
+	ls2k3000_dp_noaudio_init(crtc, intf);
+
 	return ls2k3000_dp_aux_detect_status(crtc, intf);
 }
 
@@ -1051,10 +1053,22 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 
 int ls2k3000_dp_audio_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
+	ls2k3000_dp_noaudio_init(crtc, intf);
 	return 0;
 }
 
 int ls2k3000_dp_noaudio_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
+	struct loonggpu_device *adev = crtc->dc->adev;
+	u32 value;
+
+	value = dc_readl(adev,  gdc_reg->dp_reg[intf].sdp_cfg5);
+	value &= ~(0x1 << 31);
+	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg5, value);
+
+	value = dc_readl(adev,  gdc_reg->dp_reg[intf].sdp_cfg7);
+	value &= ~(0x3 << 30);
+	dc_writel(adev,  gdc_reg->dp_reg[intf].sdp_cfg7, value);
+
 	return 0;
 }
