@@ -185,6 +185,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	u32 vdisplay, cur_vdisplay;
 	u32 vsync, cur_vsync;
 	u32 panel_cfg, cur_panel_cfg;
+	u32 fixed_vsync_end = 0;
 
 	if (IS_ERR_OR_NULL(crtc) || IS_ERR_OR_NULL(timing))
 		return false;
@@ -262,7 +263,6 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 
 	vsync = CRTC_VSYNC_POLSE;
 	vsync |= ((timing->vsync_start  & CRTC_VSYNC_START_MASK) << CRTC_VSYNC_START_SHIFT);
-	vsync |= ((timing->vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
 
 	panel_cfg = CRTC_PANCFG_BASE | CRTC_PANCFG_DE | CRTC_PANCFG_CLKEN;
 	if (loonggpu_panel_cfg_clk_pol != -1)
@@ -286,7 +286,6 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		cur_hdisplay == hdisplay &&
 		cur_hsync == hsync &&
 		cur_vdisplay == vdisplay &&
-		cur_vsync == vsync &&
 		cur_crtc_cfg == crtc_cfg &&
 		crtc->timing->clock == timing->clock &&
 		crtc->timing->vrefresh == timing->vrefresh)
@@ -299,7 +298,6 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	dc_writel(adev, gdc_reg->crtc_reg[link].hdisplay, hdisplay);
 	dc_writel(adev, gdc_reg->crtc_reg[link].hsync, hsync);
 	dc_writel(adev, gdc_reg->crtc_reg[link].vdisplay, vdisplay);
-	dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	dc_writel(adev, gdc_reg->crtc_reg[link].panelcfg, panel_cfg);
 	dc_writel(adev, gdc_reg->crtc_reg[link].paneltim, 0);
 
@@ -309,6 +307,19 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 			memcpy(crtc->timing, timing, sizeof(struct dc_timing_info));
 	}
 
+	/*
+		Some 2K3000 laptops and cloud terminal devices exhibit screen flickering.
+		This is resolved by adjusting the vsync_end value. This workaround is
+		limited to EDP interfaces.
+	*/
+	if (crtc->timing->fixed_vsync_width) {
+		fixed_vsync_end = crtc->timing->fixed_vsync_width + crtc->timing->vsync_start;
+		vsync |= ((fixed_vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
+	} else {
+		vsync |= ((timing->vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
+	}
+
+	dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
 	return true;
 }
