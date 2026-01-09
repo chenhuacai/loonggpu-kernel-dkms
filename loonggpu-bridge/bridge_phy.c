@@ -11,6 +11,73 @@
 
 #define DEBUG_FILTERED_MODES 0
 
+static u16 drm_get_product_code(const struct edid *edid)
+{
+    if (!edid) {
+		DRM_INFO( "edid is NULL \n");
+		return -1;
+    }
+
+   return ((uint16_t)edid->prod_code[1] << 8) |
+                    (uint16_t)edid->prod_code[0];
+}
+
+static const char *drm_get_edid_manufacturer(const struct edid *edid)
+{
+    char mfg[3];
+
+    mfg[0] = ((edid->mfg_id[0] >> 2) & 0x1f) + 'A' - 1;
+    mfg[1] = (((edid->mfg_id[0] & 0x03) << 3) |
+              ((edid->mfg_id[1] >> 5) & 0x07)) + 'A' - 1;
+    mfg[2] = (edid->mfg_id[1] & 0x1f) + 'A' - 1;
+
+    return kasprintf(GFP_KERNEL, "%c%c%c", mfg[0], mfg[1], mfg[2]);
+}
+
+static bool is_eat_special_display(const struct edid *edid)
+{
+    const char *manufacturer;
+    u16 product_code;
+    u32 serial;
+
+    if (!edid)
+        return false;
+
+    manufacturer = drm_get_edid_manufacturer(edid);
+    if (!manufacturer)
+        return false;
+
+    if (strncmp(manufacturer, "EAT", 3) != 0)
+        return false;
+
+    product_code = drm_get_product_code(edid);
+    serial = edid->serial;
+
+    return (product_code == 9984 && serial == 1);
+}
+
+static bool is_hpn_special_display(const struct edid *edid)
+{
+    const char *manufacturer;
+    u16 product_code;
+    u32 serial;
+
+    if (!edid)
+        return false;
+
+    manufacturer = drm_get_edid_manufacturer(edid);
+    if (!manufacturer)
+        return false;
+
+    if (strncmp(manufacturer, "HPN", 3) != 0)
+        return false;
+
+    product_code = drm_get_product_code(edid);
+    serial = edid->serial;
+
+    return (product_code == 14467 && serial == 2);
+}
+
 /**
  * @section Bridge-phy connector functions
  */
@@ -342,7 +409,11 @@ int loonggpu_dc_get_modes(struct loonggpu_bridge_phy *phy, int used_method,
 {
 	struct loonggpu_device *adev = connector->dev->dev_private;
 	struct loonggpu_bridge_phy *internal_bp = phy->res->internal_bp;
+	struct loonggpu_connector *aconnector;
 	unsigned int count = 0;
+
+	aconnector = to_loonggpu_connector(connector);
+	aconnector->special_display = false;
 
 	switch (used_method) {
 	case via_i2c:
@@ -350,6 +421,9 @@ int loonggpu_dc_get_modes(struct loonggpu_bridge_phy *phy, int used_method,
 			edid = drm_get_edid(connector, &phy->li2c->adapter);
 
 		if (edid) {
+			if (is_hpn_special_display(edid) || is_eat_special_display(edid))
+				aconnector->special_display = true;
+
 			drm_connector_update_edid_property(connector, edid);
 			check_hdmi_audio(adev, connector, edid);
 			count = drm_add_edid_modes(connector, edid);

@@ -174,6 +174,7 @@ void ls2k2000_dc_crtc_cfg_adjust(u32 array_mode, u32 *crtc_cfg)
 bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
+	struct loonggpu_connector * aconnector;
 	struct loonggpu_dc *dc = adev->dc;
 	u32 depth;
 	u32 link;
@@ -215,6 +216,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		break;
 	}
 
+	aconnector = adev->mode_info.connectors[link];
 	if (dc->hw_ops->crtc_cfg_adjust)
 		dc->hw_ops->crtc_cfg_adjust(crtc->array_mode, &crtc_cfg);
 
@@ -321,6 +323,17 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 
 	dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
+
+	/*
+		To address display corruption (offset) issues on certain HP and PanSheng monitors
+		when using HDMI, implement a software workaround for this hardware-specific problem.
+	*/
+	if (aconnector->special_display) {
+		msleep(300);
+		vsync = (vsync & ~0x7FF) | (((vsync & 0x7FF) + 1) & 0x7FF);
+		dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
+	}
+
 	return true;
 }
 
