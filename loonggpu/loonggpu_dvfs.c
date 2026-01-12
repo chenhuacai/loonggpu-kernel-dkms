@@ -241,34 +241,12 @@ static int dvfs_update_dpm_state(struct loonggpu_device *adev, uint32_t level)
 	return ret;
 }
 
-/*
-     Freq     | Voltage  | Level
-----------------------------------
-     1000 Mhz | 1200 Mv  | 0
-     857 Mhz  | 1200 Mv  | 1
-     750 Mhz  | 1000 Mv  | 2
-     666 Mhz  | 1000 Mv  | 3
-     600 Mhz  | 850 Mv   | 4
-     545 Mhz  | 850 Mv   | 5
-     500 Mhz  | 850 Mv   | 6
-     461 Mhz  | 850 Mv   | 7
-     428 Mhz  | 800 Mv   | 8
-     400 Mhz  | 800 Mv   | 9
-     375 Mhz  | 800 Mv   | 10
-     352 Mhz  | 800 Mv   | 11
-     333 Mhz  | 800 Mv   | 12
-     315 Mhz  | 800 Mv   | 13
-     300 Mhz  | 800 Mv   | 14
-     285 Mhz  | 800 Mv   | 15
-----------------------------------
-*/
-
-static const struct loonggpu_dvfs_single_table default_sclk = {
+static struct loonggpu_dvfs_single_table default_sclk = {
 	.count = 4,
-	.dvfs_levels[0] = { true, 300, 2000, 14 },  // 300Mhz, 800mV
-	.dvfs_levels[1] = { true, 600, 4000, 4 },   // 600Mhz, 850mV
-	.dvfs_levels[2] = { true, 750, 5000, 2 },  // 750Mhz, 1000mV
-	.dvfs_levels[3] = { true, 1000, 7000, 0 }, // 1000Mhz, 1200mV
+	.dvfs_levels[0] = { true, 321, 2000, 9 }, // freq = 4500 / (5 + 9)
+	.dvfs_levels[1] = { true, 500, 4000, 4 },
+	.dvfs_levels[2] = { true, 750, 5000, 1 },
+	.dvfs_levels[3] = { true, 900, 7000, 0 },
 };
 
 static void dvfs_init_single_table(struct loonggpu_device *adev)
@@ -277,11 +255,21 @@ static void dvfs_init_single_table(struct loonggpu_device *adev)
 		&adev->pm.dpm.dvfs.sclk_table;
 	struct loonggpu_dvfs_single_table *mclk_table =
 		&adev->pm.dpm.dvfs.mclk_table;
+	u32 sclk = adev->clock.default_sclk / 100;
 	int i, j;
 
 	for (i = 0, j = 0; i < default_sclk.count; i++) {
 		if (!default_sclk.dvfs_levels[i].enabled)
 			continue;
+
+		/* driver module default config sclk = 900 Mhz.
+		 * If the obtained frequency is not 900 MHz, it
+		 * needs to be corrected.
+		 */
+		if (sclk != 900)
+			default_sclk.dvfs_levels[i].value = sclk * 5 /
+				(5 + default_sclk.dvfs_levels[i].level);
+
 		sclk_table->dvfs_levels[j++] = default_sclk.dvfs_levels[i];
 	}
 	sclk_table->count = j;
@@ -289,22 +277,20 @@ static void dvfs_init_single_table(struct loonggpu_device *adev)
 	mclk_table->count = 1;
 	for (i = 0; i < mclk_table->count; i++) {
 		mclk_table->dvfs_levels[i].enabled = true;
-		mclk_table->dvfs_levels[i].value = 2400;
+		mclk_table->dvfs_levels[i].value = adev->clock.default_mclk / 100;
 	}
 }
 
 static void dvfs_init_default_para(struct loonggpu_device *adev)
 {
-	adev->pm.dpm.dvfs.cur_mclk = 2400;
+	adev->pm.dpm.dvfs.cur_mclk = adev->clock.default_mclk / 100;
 	adev->pm.dpm.forced_level = loonggpu_dpm? LOONGGPU_DPM_FORCED_LEVEL_AUTO :
 				    LOONGGPU_DPM_FORCED_LEVEL_HIGH;
 	adev->pm.dpm.state = POWER_STATE_TYPE_ONDEMAND;
 	adev->pm.dpm_enabled = true;
 	adev->pm.dpm.dvfs.capture_period = 500; // 500Hz
-	adev->pm.dpm.dvfs.max_sclk = 1000; // 1.0G
-	adev->pm.dpm.dvfs.max_mclk = 2400; // 2.4G
-	adev->clock.default_sclk = adev->pm.dpm.dvfs.max_sclk;
-	adev->clock.default_mclk = adev->pm.dpm.dvfs.max_mclk;
+	adev->pm.dpm.dvfs.max_sclk = adev->clock.default_sclk / 100;
+	adev->pm.dpm.dvfs.max_mclk = adev->clock.default_mclk / 100;
 	adev->pm.dpm.dvfs.max_power_level = adev->pm.dpm.dvfs.sclk_table.count;
 }
 
