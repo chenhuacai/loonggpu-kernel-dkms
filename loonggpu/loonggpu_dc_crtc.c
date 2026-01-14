@@ -265,6 +265,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 
 	vsync = CRTC_VSYNC_POLSE;
 	vsync |= ((timing->vsync_start  & CRTC_VSYNC_START_MASK) << CRTC_VSYNC_START_SHIFT);
+	vsync |= ((timing->vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
 
 	panel_cfg = CRTC_PANCFG_BASE | CRTC_PANCFG_DE | CRTC_PANCFG_CLKEN;
 	if (loonggpu_panel_cfg_clk_pol != -1)
@@ -300,6 +301,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	dc_writel(adev, gdc_reg->crtc_reg[link].hdisplay, hdisplay);
 	dc_writel(adev, gdc_reg->crtc_reg[link].hsync, hsync);
 	dc_writel(adev, gdc_reg->crtc_reg[link].vdisplay, vdisplay);
+	dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	dc_writel(adev, gdc_reg->crtc_reg[link].panelcfg, panel_cfg);
 	dc_writel(adev, gdc_reg->crtc_reg[link].paneltim, 0);
 
@@ -314,16 +316,13 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		This is resolved by adjusting the vsync_end value. This workaround is
 		limited to EDP interfaces.
 	*/
-	if (crtc->timing->fixed_vsync_width) {
-		fixed_vsync_end = crtc->timing->fixed_vsync_width + crtc->timing->vsync_start;
-		vsync |= ((fixed_vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
-	} else {
-		vsync |= ((timing->vsync_end & CRTC_VSYNC_END_MASK) << CRTC_VSYNC_END_SHIFT);
+	if (timing->fixed_vsync_width && !link) {
+		fixed_vsync_end = timing->vsync_start + timing->fixed_vsync_width;
+		vsync = (vsync & ~(0xFFF << 16)) | ((fixed_vsync_end & 0xFFF) << 16);
+		dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	}
 
-	dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
-
 	/*
 		To address display corruption (offset) issues on certain HP and PanSheng monitors
 		when using HDMI, implement a software workaround for this hardware-specific problem.
