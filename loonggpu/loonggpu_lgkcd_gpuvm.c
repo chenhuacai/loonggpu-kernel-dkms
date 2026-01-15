@@ -203,7 +203,7 @@ int loonggpu_lgkcd_reserve_mem_limit(struct loonggpu_device *adev,
 	    (kcd_mem_limit.ttm_mem_used + ttm_mem_needed >
 	     kcd_mem_limit.max_ttm_mem_limit) ||
 	    (adev && adev->kcd.vram_used[0] + vram_needed >
-	     vram_size - reserved_for_pt)) {
+	     vram_size - reserved_for_pt - atomic64_read(&adev->vram_pin_size))) {
 		ret = -ENOMEM;
 		goto release;
 	}
