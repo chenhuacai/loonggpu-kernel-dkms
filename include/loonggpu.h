@@ -1129,6 +1129,7 @@ struct loonggpu_dvfs {
 
 struct loonggpu_dpm {
 	struct loonggpu_dvfs dvfs;
+	bool bios_support;
 	void *handle;
 	enum loonggpu_pm_state_type state;
 	enum loonggpu_dpm_forced_level forced_level;

@@ -33,7 +33,7 @@ static int dvfs_set_gpu_power_level(struct loonggpu_device *adev,
 {
 	struct loonggpu_dvfs *dvfs = &adev->pm.dpm.dvfs;
 
-	if (!loonggpu_dpm)
+	if (!loonggpu_dpm && adev->pm.dpm.bios_support)
 		return 0;
 
 	if (!level)

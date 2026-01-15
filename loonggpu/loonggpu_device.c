@@ -1264,19 +1264,17 @@ static int loonggpu_device_prepare_dpm(struct loonggpu_device *adev)
 {
 	uint32_t state;
 
-	if (!loonggpu_dpm) {
-		DRM_INFO("The GPU DPM function is disabled.\n");
-		return 0;
-	}
-
 	state = RREG32(LOONGGPU_LG2XX_DPM_STATE);
 	if ((state & LG2XX_DPM_STATE_READY) == LG2XX_DPM_STATE_READY) {
+		adev->pm.dpm.bios_support = true;
 		DRM_INFO("The current BIOS support the GPU DPM function.\n");
+		DRM_INFO("The GPU DPM function is %s.\n", loonggpu_dpm? "enabled":"disabled");
 		return 0;
 	}
 
 	/* The current BIOS does not support the DPM function */
 	loonggpu_dpm = 0;
+	adev->pm.dpm.bios_support = false;
 	DRM_INFO("The current BIOS not support the GPU DPM function.\n");
 
 	return 0;
