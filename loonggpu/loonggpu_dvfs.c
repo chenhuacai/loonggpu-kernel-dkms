@@ -635,9 +635,14 @@ static int dvfs_sw_init(void *handle)
 
 	spin_lock_init(&adev->pm.dpm.dvfs.capture_lock);
 
+#if defined(LG_HRTIMER_INIT)
 	hrtimer_init(&adev->pm.dpm.dvfs.capture_htimer, CLOCK_MONOTONIC,
 		     HRTIMER_MODE_REL);
 	adev->pm.dpm.dvfs.capture_htimer.function = &dvfs_capture_htimer_handle;
+#else
+	hrtimer_setup(&adev->pm.dpm.dvfs.capture_htimer, &dvfs_capture_htimer_handle,
+			CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+#endif
 
 	size *= adev->pm.dpm.dvfs.capture_period;
 	adev->pm.dpm.dvfs.capture_data = kzalloc(size, GFP_KERNEL);

@@ -542,6 +542,25 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_POPULATE" "" "type"
         ;;
 
+        hrtimer_init)
+            #
+            # Determine if the hrtimer_init() function is present.
+            #
+            # commit id: 9779489a31d77a7b9cb6f20d2d2caced4e29dbe6
+            # commit msg: hrtimers: Delete hrtimer_init()
+            # in v6.15-rc1
+            #
+            CODE="
+            #include <linux/hrtimer.h>
+            typeof(hrtimer_init) conftest_hrtimer_init;
+            void conftest_hrtimer_init(struct hrtimer *timer, clockid_t which_clock,
+                                      enum hrtimer_mode mode) {
+                return;
+            }"
+
+            compile_check_conftest "$CODE" "LG_HRTIMER_INIT" "" "type"
+        ;;
+
         drm_do_get_edid)
             #
             # Determine if the drm_do_get_edid() function is present.

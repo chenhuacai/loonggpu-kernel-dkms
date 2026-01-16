@@ -209,3 +209,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += drm_get_format_info_has_pixel_format
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_mode_config_funcs_fb_create_has_info
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_gpu_sched_stat_has_stat_reset
 LG_CONFTEST_TYPE_COMPILE_TESTS += zone_managed_pages_has_const_zone
+LG_CONFTEST_TYPE_COMPILE_TESTS += hrtimer_init
