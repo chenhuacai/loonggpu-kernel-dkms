@@ -316,8 +316,8 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		This is resolved by adjusting the vsync_end value. This workaround is
 		limited to EDP interfaces.
 	*/
-	if (timing->fixed_vsync_width && !link) {
-		fixed_vsync_end = timing->vsync_start + timing->fixed_vsync_width;
+	if (crtc->timing->fixed_vsync_width && !link) {
+		fixed_vsync_end = crtc->timing->vsync_start + crtc->timing->fixed_vsync_width;
 		vsync = (vsync & ~(0xFFF << 16)) | ((fixed_vsync_end & 0xFFF) << 16);
 		dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	}
