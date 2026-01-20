@@ -220,9 +220,9 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 	unsigned int i, aux_rate = 0, aux_lane = 0, tu_size = 0;
 	unsigned int link_speed = 0, fix_pixclk = 0, allow_fix = 0;
 	unsigned int check_flag = 0;
-	unsigned int max_tu_val = 55;
+	unsigned int max_tu_val = 61;
+	unsigned int vback_porch = 0;
 	aux_msg_t aux_data;
-	uint64_t tmp;
 	int max_rate;
 	int max_lane;
 
@@ -245,14 +245,12 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 
 	dp_param->fixed_vsync_width = 0;
 	dp_param->dp_pixclk = timing->clock;
+	vback_porch = timing->vtotal - timing->vsync_start;
 
 	for (i = 0; i < ARRAY_SIZE(bw_table); ) {
-		if (bw_table[i].bw < timing->clock) {
-			i++;
-			continue;
-		}
+		const dp_bandwidth_entry_t *bw = &bw_table[i];
 
-		if (rate_lane_unsupported(max_rate, max_lane, i)) {
+		if (bw->bw < timing->clock || rate_lane_unsupported(max_rate, max_lane, i)) {
 			i++;
 			continue;
 		}
@@ -263,51 +261,61 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 		dp_param->dp_link_xlane = bw_table[i].link_lane;
 
 		/* link speed */
-		if (dp_param->dp_link_rate == DP_LINK_1P62G) {
+		switch (dp_param->dp_link_rate) {
+		case DP_LINK_1P62G:
 			link_speed = 162000;
-		} else if (dp_param->dp_link_rate == DP_LINK_2P7G) {
+			break;
+		case DP_LINK_2P7G:
 			link_speed = 270000;
-		} else if (dp_param->dp_link_rate == DP_LINK_5P4G) {
+			break;
+		case DP_LINK_5P4G:
 			link_speed = 540000;
+			break;
+		default:
+			break;
 		}
 
-		/* fixed_vsync_width check */
-		dp_param->fixed_vsync_width = (u32)((u64)65536 * 2 * timing->clock / link_speed / timing->htotal);
-		if (dp_param->fixed_vsync_width >= (timing->vtotal - timing->vsync_start)) {
-			if (!allow_fix) {
+		/* Calculate and check fixed vsync width */
+		dp_param->fixed_vsync_width = (u32)((u64)65536 * 2 * 	\
+							timing->clock / link_speed / timing->htotal);
+
+		if (dp_param->fixed_vsync_width >= vback_porch) {
+			if ((max_rate * max_lane != bw_table[i].bw * 3) && (!allow_fix)) {
 				i++;
 				continue;
 			}
 
-			/* second-pass fix */
-			dp_param->fixed_vsync_width = timing->vtotal - timing->vsync_start - 1;
-			fix_pixclk = dp_param->fixed_vsync_width * timing->htotal *
-				link_speed / 65536 / 2;
+			if (allow_fix) {
+				/* second-pass fix */
+				dp_param->fixed_vsync_width = vback_porch - 1;
+				fix_pixclk = (u32)((u64)dp_param->fixed_vsync_width * timing->htotal *
+					link_speed / 65536 / 2);
 
-			if (fix_pixclk < (unsigned int)(timing->clock - 1))
-				timing->clock = fix_pixclk;
+				if (fix_pixclk < (unsigned int)(timing->clock - 1) && fix_pixclk)
+					dp_param->dp_pixclk = fix_pixclk;
+			}
 		}
 
-		tmp = ((dp_param->dp_pixclk * 64) / bw_table[i].bw);
-		tu_size = tmp + 1;
+		tu_size = ((dp_param->dp_pixclk * 64) / bw_table[i].bw) + 1;
 
-		if (tu_size <= max_tu_val) {
+		if ((tu_size <= max_tu_val) && (dp_param->fixed_vsync_width < vback_porch)) {
 			check_flag = 1;
 			break;
 		}
 
-		if (max_rate * max_lane == bw_table[i].bw * 3) {
+		if ((max_rate * max_lane == bw_table[i].bw * 3) && allow_fix) {
 			dp_param->dp_pixclk = (max_tu_val * bw_table[i].bw) / 64;
 
-			if (fix_pixclk < (unsigned int)(timing->clock - 1))
-				timing->clock = fix_pixclk;
+			if (fix_pixclk < (dp_param->dp_pixclk - 1) && fix_pixclk)
+				dp_param->dp_pixclk = fix_pixclk;
+
 			check_flag = 1;
 			break;
 		}
 
 		i++;
 		/* first pass failed, retry with fix enabled */
-		if (i == ARRAY_SIZE(bw_table) && !check_flag && !allow_fix) {
+		if ((max_rate * max_lane == bw_table[i-1].bw * 3) && !check_flag && !allow_fix) {
 			allow_fix = 1;
 			i = 0;
 		}
