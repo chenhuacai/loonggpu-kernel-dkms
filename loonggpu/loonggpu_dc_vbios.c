@@ -1266,17 +1266,8 @@ static bool dc_vbios_default(struct loonggpu_vbios *vbios)
 {
 	struct header_resource *header;
 	struct crtc_resource *crtc_0;
-	struct crtc_resource *crtc_1;
-	struct crtc_resource *crtc_2;
-	struct crtc_resource *crtc_3;
 	struct encoder_resource *encoder_0;
-	struct encoder_resource *encoder_1;
-	struct encoder_resource *encoder_2;
-	struct encoder_resource *encoder_3;
 	struct connector_resource *connector_0;
-	struct connector_resource *connector_1;
-	struct connector_resource *connector_2;
-	struct connector_resource *connector_3;
 	struct gpu_resource *gpu_resource;
 
 	DRM_INFO("Add vbios default!!\n");
@@ -1328,6 +1319,16 @@ static bool dc_vbios_default(struct loonggpu_vbios *vbios)
 	encoder_0->chip = ENCODER_CHIP_ID_INTERNAL_DVO;
 	list_add_tail(&encoder_0->base.node, &vbios->resource_list);
 #if 0
+	struct crtc_resource *crtc_1;
+	struct crtc_resource *crtc_2;
+	struct crtc_resource *crtc_3;
+	struct encoder_resource *encoder_1;
+	struct encoder_resource *encoder_2;
+	struct encoder_resource *encoder_3;
+	struct connector_resource *connector_1;
+	struct connector_resource *connector_2;
+	struct connector_resource *connector_3;
+
 	crtc_1 = kvmalloc(sizeof(*crtc_1), GFP_KERNEL);
 	crtc_1->base.link = 1;
 	crtc_1->base.type = LOONGGPU_RESOURCE_CRTC;
