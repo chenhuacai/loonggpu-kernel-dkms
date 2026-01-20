@@ -1203,3 +1203,39 @@ bool is_ls2k3000_laptop(struct loonggpu_dc_crtc *crtc)
 
 	return false;
 }
+
+/* 9A1000 */
+int ls9a1000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
+{
+	return 0;
+}
+
+void ls9a1000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timing_info *timing)
+{
+	return;
+}
+
+bool ls9a1000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
+{
+	return true;
+}
+
+void ls9a1000_dp_suspend(struct loonggpu_dc_crtc *crtc, int intf)
+{
+	return;
+}
+
+int ls9a1000_dp_resume(struct loonggpu_dc_crtc *crtc, int intf)
+{
+	return 0;
+}
+
+int ls9a1000_dp_audio_init(struct loonggpu_dc_crtc *crtc, int intf)
+{
+	return 0;
+}
+
+int ls9a1000_dp_noaudio_init(struct loonggpu_dc_crtc *crtc, int intf)
+{
+	return 0;
+}

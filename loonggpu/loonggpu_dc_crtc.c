@@ -474,7 +474,7 @@ static bool dc_crtc_fb_address_update(struct loonggpu_dc_crtc *crtc,
 	return true;
 }
 
-static bool crtc_primary_plane_set(struct loonggpu_dc_crtc *crtc,
+bool crtc_primary_plane_set(struct loonggpu_dc_crtc *crtc,
 					 struct dc_primary_plane *primary)
 {
 	if (IS_ERR_OR_NULL(crtc) || IS_ERR_OR_NULL(primary))
@@ -496,7 +496,7 @@ bool dc_crtc_plane_update(struct loonggpu_dc_crtc *crtc, struct dc_plane_update 
 		ret = dc->hw_ops->cursor_set(crtc, &update->cursor);
 		break;
 	case DC_PLANE_PRIMARY:
-		ret = crtc_primary_plane_set(crtc, &update->primary);
+		ret = dc->hw_ops->crtc_plane_set(crtc, &update->primary);
 		break;
 	case DC_PLANE_OVERLAY:
 	default:
@@ -524,6 +524,8 @@ struct loonggpu_dc_crtc *dc_crtc_construct(struct loonggpu_dc *dc, struct crtc_r
 
 	crtc->dc = dc;
 	crtc->resource = resource;
+	crtc->dc_video.dp_num = 0xf;
+	crtc->dc_video.hdmi_num = 0xf;
 
 	link = crtc->resource->base.link;
 	if (link >= DC_DVO_MAXLINK)
@@ -567,7 +569,7 @@ static const struct drm_crtc_helper_funcs loonggpu_dc_crtc_helper_funcs = {
 	lg_get_scanout_position_setting(loonggpu_crtc_helper_scanout_position)
 };
 
-static inline int dc_set_vblank(struct drm_crtc *crtc, bool enable)
+int dc_set_vblank(struct drm_crtc *crtc, bool enable)
 {
 	enum dc_irq_source irq_source;
 	struct loonggpu_crtc *acrtc = to_loonggpu_crtc(crtc);
@@ -582,12 +584,16 @@ static inline int dc_set_vblank(struct drm_crtc *crtc, bool enable)
 
 static int dc_enable_vblank(struct drm_crtc *crtc)
 {
-	return dc_set_vblank(crtc, true);
+	struct loonggpu_device *adev = crtc->dev->dev_private;
+
+	return adev->dc->hw_ops->crtc_set_vblank(crtc, true);
 }
 
 static void dc_disable_vblank(struct drm_crtc *crtc)
 {
-	dc_set_vblank(crtc, false);
+	struct loonggpu_device *adev = crtc->dev->dev_private;
+
+	adev->dc->hw_ops->crtc_set_vblank(crtc, false);
 }
 
 static u32 loonggpu_get_vblank_counter_crtc(struct drm_crtc *crtc)
@@ -596,6 +602,15 @@ static u32 loonggpu_get_vblank_counter_crtc(struct drm_crtc *crtc)
 	unsigned int pipe = crtc->index;
 
 	return loonggpu_get_vblank_counter_kms(dev, pipe);
+}
+
+static int loonggpu_crtc_gamma_set(struct drm_crtc *crtc, u16 *red, u16 *green,
+				    u16 *blue, uint32_t size,
+				    struct drm_modeset_acquire_ctx *ctx)
+{
+	struct loonggpu_device *adev = crtc->dev->dev_private;
+
+	return adev->dc->hw_ops->crtc_gamma_set(crtc, red, green, blue);
 }
 
 static const struct drm_crtc_funcs loonggpu_dc_crtc_funcs = {
@@ -607,7 +622,8 @@ static const struct drm_crtc_funcs loonggpu_dc_crtc_funcs = {
 	.atomic_destroy_state = drm_atomic_helper_crtc_destroy_state,
 	.enable_vblank = dc_enable_vblank,
 	.disable_vblank = dc_disable_vblank,
-	.get_vblank_counter = loonggpu_get_vblank_counter_crtc
+	.get_vblank_counter = loonggpu_get_vblank_counter_crtc,
+	.gamma_set = loonggpu_crtc_gamma_set
 };
 
 int loonggpu_dc_crtc_init(struct loonggpu_device *adev,
@@ -650,8 +666,12 @@ int loonggpu_dc_crtc_init(struct loonggpu_device *adev,
 
 	adev->mode_info.crtcs[crtc_index] = acrtc;
 
-	crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[crtc_index].panelcfg);
-	dc_writel(adev, gdc_reg->crtc_reg[crtc_index].panelcfg, crtc_pan & (~CRTC_PANCFG_DE));
+	if (adev->chip != dev_9a1000) {
+		crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[crtc_index].panelcfg);
+		dc_writel(adev, gdc_reg->crtc_reg[crtc_index].panelcfg, crtc_pan & (~CRTC_PANCFG_DE));
+	} else
+		drm_mode_crtc_set_gamma_size(&acrtc->base, 256);
+
 	return 0;
 
 fail:

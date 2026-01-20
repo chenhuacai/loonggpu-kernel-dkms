@@ -148,7 +148,8 @@ enum loonggpu_chip {
 	dev_7a2000,
 	dev_2k2000,
 	dev_2k3000,
-	dev_7a1000
+	dev_7a1000,
+	dev_9a1000
 };
 
 enum loonggpu_cp_irq {
@@ -625,6 +626,7 @@ void loonggpu_fence_slab_fini(void);
 #define LG2XX_INT_CFG0_VMID		(0x0 << 9)
 
 #define LG2XX_DPM_STATE_READY		(0x80000000)
+#define LG2XX_EC132_OFFSET		(0x100000)
 /*
  * IRQS.
  */
@@ -1321,6 +1323,7 @@ struct loonggpu_device {
 	resource_size_t			rmmio_base;
 	resource_size_t			rmmio_size;
 	void __iomem			*rmmio;
+	void __iomem			*rmmio_sc;
 
 	/* loongson dc mmio */
 	resource_size_t			loongson_dc_rmmio_base;
@@ -1378,6 +1381,7 @@ struct loonggpu_device {
 	struct loonggpu_irq_src		vsync_irq;
 	struct loonggpu_irq_src		i2c_irq;
 	struct loonggpu_irq_src		hpd_irq;
+	struct loonggpu_irq_src		dc_irq_msg;
 
 	/* rings */
 	u64				fence_context;

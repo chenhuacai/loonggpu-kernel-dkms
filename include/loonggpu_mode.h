@@ -25,7 +25,7 @@ struct loonggpu_encoder;
 #define to_loonggpu_plane(x)	container_of(x, struct loonggpu_plane, base)
 
 #define LOONGGPU_MAX_HPD_PINS 3
-#define LOONGGPU_MAX_CRTCS 2
+#define LOONGGPU_MAX_CRTCS 4
 #define LOONGGPU_MAX_PLANES 4
 
 enum loonggpu_rmx_type {
@@ -134,8 +134,8 @@ struct loonggpu_mode_info {
 	bool mode_config_initialized;
 	struct loonggpu_crtc *crtcs[LOONGGPU_MAX_CRTCS];
 	struct loonggpu_plane *planes[LOONGGPU_MAX_PLANES];
-	struct loonggpu_connector *connectors[2];
-	struct loonggpu_encoder *encoders[2];
+	struct loonggpu_connector *connectors[4];
+	struct loonggpu_encoder *encoders[4];
 	struct loonggpu_backlight *backlights[2];
 	/* underscan */
 	struct drm_property *underscan_property;

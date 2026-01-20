@@ -627,7 +627,9 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 		gpu_pdev = pci_get_device(0x0014, 0x7A15, NULL);
 		g_vram_base = pci_resource_start(gpu_pdev, 2);
 		g_vram_size = pci_resource_len(gpu_pdev, 2);
-	}
+	} else if (pdev->device == 0x9a10) {
+		gdc_reg = &ls9a1000_dc_reg;
+ 	}
 
 	if (pdev->device != 0x9a10) {
 		loongson_dc_pdev = pdev;

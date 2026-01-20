@@ -45,7 +45,7 @@ static void dc_handle_i2c_irq(void *param)
 	loonggpu_dc_i2c_irq(i2c);
 }
 
-static void dc_handle_vsync_irq(void *interrupt_params)
+void dc_handle_vsync_irq(void *interrupt_params)
 {
 	struct loonggpu_crtc *loonggpu_crtc = interrupt_params;
 	struct drm_device *dev = loonggpu_crtc->base.dev;

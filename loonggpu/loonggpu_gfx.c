@@ -9,6 +9,7 @@
 
 MODULE_FIRMWARE("loonggpu/lg100_cp.bin");
 MODULE_FIRMWARE("loonggpu/lg200_cp.bin");
+MODULE_FIRMWARE("loonggpu/lg210_cp.bin");
 
 static void gfx_set_ring_funcs(struct loonggpu_device *adev);
 static void gfx_set_irq_funcs(struct loonggpu_device *adev);

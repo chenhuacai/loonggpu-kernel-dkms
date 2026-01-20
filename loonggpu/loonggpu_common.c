@@ -262,7 +262,7 @@ int loonggpu_set_ip_blocks(struct loonggpu_device *adev)
 		loonggpu_device_ip_block_add(adev, &mmu_ip_block);
 		loonggpu_device_ip_block_add(adev, &zip_ip_block);
 		loonggpu_device_ip_block_add(adev, &loonggpu_ih_ip_block);
-		// loonggpu_device_ip_block_add(adev, &dc_ip_block);
+		loonggpu_device_ip_block_add(adev, &dc_ip_block);
 		loonggpu_device_ip_block_add(adev, &gfx_ip_block);
 		loonggpu_device_ip_block_add(adev, &xdma_ip_block);
 		break;

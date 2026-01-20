@@ -1055,6 +1055,8 @@ static int bridge_phy_internal_init(struct loonggpu_dc_bridge *dc_bridge)
 		return bridge_phy_ls2k3000_init(dc_bridge);
 	case dev_7a1000:
 		return bridge_phy_ls7a1000_init(dc_bridge);
+	case dev_9a1000:
+		return bridge_phy_ls9a1000_init(dc_bridge);
 	default:
 		DRM_DEBUG_DRIVER("No matching chip! Skip internal bridge phy init\n");
 		break;
@@ -1231,6 +1233,8 @@ static int bridge_phy_internal_register(struct loonggpu_dc_bridge *dc_bridge)
 		return internal_bridge_ls2k3000_register(dc_bridge);
 	case dev_7a1000:
 		return internal_bridge_ls7a1000_register(dc_bridge);
+	case dev_9a1000:
+		return internal_bridge_ls9a1000_register(dc_bridge);
 	default:
 		DRM_DEBUG_DRIVER("No matching chip! Skip internal bridge phy register\n");
 		break;
@@ -1245,7 +1249,7 @@ int loonggpu_dc_bridge_init(struct loonggpu_device *adev, int link_index)
 					adev->dc->link_info[link_index].bridge;
 	int ret;
 
-	if (link_index >= 2)
+	if (link_index >= 4)
 		return -1;
 
 	bridge_phy_internal_register(dc_bridge);

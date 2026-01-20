@@ -269,6 +269,8 @@ int loonggpu_dc_get_modes(struct loonggpu_bridge_phy *phy, int used_method,
 					struct drm_connector *connector, struct edid *edid);
 int ls2k3000_dc_get_mdoes(struct loonggpu_bridge_phy *phy, int used_method,
 					struct drm_connector *connector, struct edid *edid);
+int bridge_phy_ls9a1000_init(struct loonggpu_dc_bridge *dc_bridge);
+int internal_bridge_ls9a1000_register(struct loonggpu_dc_bridge *dc_bridge);
 
 void show_filtered_modes(struct drm_connector *connector);
 void filter_unique_progressive_modes(struct drm_connector *connector);
