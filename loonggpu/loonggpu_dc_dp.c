@@ -698,12 +698,6 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	aux_data.data_high = 0;
 	aux_config(adev, WRITE, aux_data, intf);
 
-	aux_data.addr = 0x111;
-	aux_data.size = 0;
-	aux_data.data_low = 0;
-	aux_data.data_high = 0;
-	aux_config(adev, WRITE, aux_data, intf);
-
 	aux_data.addr = 0x107;
 	aux_data.size = 0;
 	aux_data.data_low = 0x10;
