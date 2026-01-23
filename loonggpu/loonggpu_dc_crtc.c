@@ -56,6 +56,37 @@ static void dc_io_wreg(void *base, u32 offset, u32 val)
 	writel(val, base + offset);
 }
 
+static void dc_crtc_reset(struct loonggpu_device *adev, int link)
+{
+	int retry_count = 0;
+	u32 value;
+
+	DRM_INFO("Reset crtc-%d\n", link);
+
+retry:
+	retry_count++;
+
+	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
+	value &= ~(CRTC_CFG_RESET | CRTC_CFG_ENABLE);
+	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, value);
+	mdelay(10);
+
+	value |= CRTC_CFG_RESET | CRTC_CFG_ENABLE;
+	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, value);
+	mdelay(30);
+
+	/* check buffer overflow */
+	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
+
+	if (retry_count > 1000) {
+		DRM_INFO("Can not reset crtc-%d !!\n", link);
+		return;
+	}
+
+	if(value & 0x1000000)
+		goto retry;
+}
+
 static bool ls7a2000_pix_pll_set(struct loonggpu_device *adev, u32 clock, unsigned long pll_reg)
 {
 	u32 val;
@@ -332,6 +363,10 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		vsync = (vsync & ~0x7FF) | (((vsync & 0x7FF) + 1) & 0x7FF);
 		dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	}
+
+	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
+	if (value & 0x1000000)
+		dc_crtc_reset(adev, link);
 
 	return true;
 }
