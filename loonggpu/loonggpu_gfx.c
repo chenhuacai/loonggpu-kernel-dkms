@@ -612,7 +612,7 @@ static void gfx_ring_emit_fence_gfx(struct loonggpu_ring *ring, u64 addr,
 			loonggpu_ring_write(ring, upper_32_bits(seq));
 	} else if (ring->adev->family_type == CHIP_LG200 || ring->adev->family_type == CHIP_LG210) {
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VMID, 0));
-		loonggpu_ring_write(ring, LG2XX_SCMD32(write64bit?LG2XX_SCMD32_OP_WB32:
+		loonggpu_ring_write(ring, LG2XX_SCMD32(write64bit?LG2XX_SCMD32_OP_WB64:
 				LG2XX_SCMD32_OP_WB32, 0));
 		loonggpu_ring_write(ring, lower_32_bits(addr));
 		loonggpu_ring_write(ring, upper_32_bits(addr));
