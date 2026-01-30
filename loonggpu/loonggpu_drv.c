@@ -57,6 +57,7 @@ int loonggpu_panel_cfg_clk_pol = -1;
 int loonggpu_panel_cfg_de_pol = -1;
 int loonggpu_gpu_uart = 0;
 int loonggpu_ls7a2000_mode_limit = 0;
+int loonggpu_ls7a2000_mode_limit_soft = 0;
 
 /**
  * DOC: panel_cfg_clk_pol (int)
@@ -361,6 +362,9 @@ module_param_named(gpu_uart, loonggpu_gpu_uart, int, 0644);
  */
 MODULE_PARM_DESC(ls7a2000_mode_limit, "Mode limit (0 = disabled (default), 1 = enabled)");
 module_param_named(ls7a2000_mode_limit, loonggpu_ls7a2000_mode_limit, int, 0644);
+
+MODULE_PARM_DESC(ls7a2000_mode_limit_soft, "Mode limit (0 = disabled (default), 1 = enabled)");
+module_param_named(ls7a2000_mode_limit_soft, loonggpu_ls7a2000_mode_limit_soft, int, 0644);
 
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},
