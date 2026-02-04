@@ -33,9 +33,6 @@ static int dvfs_set_gpu_power_level(struct loonggpu_device *adev,
 {
 	struct loonggpu_dvfs *dvfs = &adev->pm.dpm.dvfs;
 
-	if (!loonggpu_dpm && adev->pm.dpm.bios_support)
-		return 0;
-
 	if (!level)
 		return 0;
 
@@ -47,6 +44,9 @@ static int dvfs_set_gpu_power_level(struct loonggpu_device *adev,
 
 	dvfs->cur_power_level = level;
 	spin_unlock(&dvfs->capture_lock);
+
+	if (!loonggpu_dpm || !adev->pm.dpm.bios_support)
+		return 0;
 
 	mb();
 
