@@ -7,6 +7,7 @@
 #include "loonggpu_dc_resource.h"
 #include "loonggpu_helper.h"
 #include "loonggpu_dc_vbios.h"
+#include "bridge_phy.h"
 
 static const dp_bandwidth_entry_t bw_table[] = {
 	{ 162000 * 1 / 3, DP_PHY_1P62G, DP_PHY_X1 , DP_LINK_1P62G, DP_LINK_X1},
@@ -29,6 +30,27 @@ static const dp_rate_info_t  rate_table[] = {
 	{ DP_LINK_4P32G, DP_PHY_4P32G, 432 },
 	{ DP_LINK_5P4G,  DP_PHY_5P4G,  540 },
 };
+
+static bool is_csw_special_display(const struct edid *edid)
+{
+    const char *manufacturer;
+    u16 product_code;
+
+    if (!edid)
+        return false;
+
+    manufacturer = drm_get_edid_manufacturer(edid);
+    if (!manufacturer) {
+        return false;
+    }
+
+    product_code = drm_get_product_code(edid);
+    if (strncmp(manufacturer, "CSW", 3) != 0) {
+        return false;
+    }
+
+    return product_code == 5209;
+}
 
 static inline int get_max_rate(unsigned int aux_rate)
 {
@@ -242,6 +264,7 @@ fatal_error:
 
 static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_info *timing, dp_feature_t *dp_param, int intf)
 {
+	struct loonggpu_connector *connector = adev->mode_info.connectors[intf];
 	unsigned int i, aux_rate = 0, aux_lane = 0, tu_size = 0;
 	unsigned int link_speed = 0, fix_pixclk = 0, allow_fix = 0;
 	unsigned int check_flag = 0;
@@ -354,6 +377,14 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 	}
 
 	timing->fixed_vsync_width = dp_param->fixed_vsync_width;
+
+	/* Workaround for bxc 2.8K (5.4G 2xlnae) resolution display issue */
+	if (is_csw_special_display(connector->base.edid_blob_ptr->data)) {
+		dp_param->dp_phy_rate  = DP_PHY_2P7G;
+		dp_param->dp_phy_xlane = DP_PHY_X4;
+		dp_param->dp_link_rate = DP_LINK_2P7G;
+		dp_param->dp_link_xlane = DP_LINK_X4;
+	}
 
 	DRM_INFO("Interface %d: dp_phy_rate: %d, dp_phy_xlane: %d, dp_link_rate: %d, dp_link_xlane: %d, dp_pixclk: %d\n",
 				intf, dp_param->dp_phy_rate, dp_param->dp_phy_xlane,

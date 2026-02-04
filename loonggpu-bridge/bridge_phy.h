@@ -300,4 +300,7 @@ int bridge_phy_it66121_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_it66121_remove(struct loonggpu_bridge_phy *phy);
 int bridge_phy_ms7210_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_ms7210_remove(struct loonggpu_bridge_phy *phy);
+
+u16 drm_get_product_code(const struct edid *edid);
+const char *drm_get_edid_manufacturer(const struct edid *edid);;
 #endif /* __BRIDGE_PHY_H__ */

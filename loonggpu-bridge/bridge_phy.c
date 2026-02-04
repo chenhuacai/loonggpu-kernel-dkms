@@ -11,7 +11,7 @@
 
 #define DEBUG_FILTERED_MODES 0
 
-static u16 drm_get_product_code(const struct edid *edid)
+u16 drm_get_product_code(const struct edid *edid)
 {
     if (!edid) {
 		DRM_INFO( "edid is NULL \n");
@@ -22,7 +22,7 @@ static u16 drm_get_product_code(const struct edid *edid)
                     (uint16_t)edid->prod_code[0];
 }
 
-static const char *drm_get_edid_manufacturer(const struct edid *edid)
+const char *drm_get_edid_manufacturer(const struct edid *edid)
 {
     char mfg[3];
 
