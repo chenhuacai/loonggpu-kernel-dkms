@@ -9,6 +9,15 @@
 #include "loonggpu_dc_vbios.h"
 #include "bridge_phy.h"
 
+#define DP_IN_MASK    BIT(24)
+#define DP_OUT_MASK   BIT(25)
+#define EDP_IN_MASK   BIT(28)
+#define EDP_OUT_MASK  BIT(29)
+#define DP_LOCK       BIT(26)
+#define DP_OWNER      BIT(27)
+#define EDP_LOCK      BIT(30)
+#define EDP_OWNER     BIT(31)
+
 static const dp_bandwidth_entry_t bw_table[] = {
 	{ 162000 * 1 / 3, DP_PHY_1P62G, DP_PHY_X1 , DP_LINK_1P62G, DP_LINK_X1},
 	{ 162000 * 2 / 3, DP_PHY_1P62G, DP_PHY_X2 , DP_LINK_1P62G, DP_LINK_X2},
@@ -673,6 +682,8 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	unsigned int bytes_to_read, active_xlane;
 	unsigned int interval_value, cr_interval, eq_interval;//ms
 
+	dp_aux_lock(adev, intf, true);
+
 	/* dp soft reset */
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
 	value |= (1 << 31);
@@ -999,7 +1010,9 @@ training_end:
 		DRM_ERROR("Interface %d: DP training aborted - no device detected\n", intf);
 	} else {
 		DRM_ERROR("Interface %d: DP training failed.\n", intf);
-   }
+	}
+
+	dp_aux_lock(adev, intf, false);
 
 	return;
 }
@@ -1075,6 +1088,7 @@ bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 		(!enable && !crtc->intf[intf].enabled))
 		return true;
 
+	dp_aux_lock(adev, intf, true);
 	if (enable) {
 		aux_data.addr = DPCD_SET_POWER_ADDR;
 		aux_data.size = 1;
@@ -1092,6 +1106,7 @@ bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 		if (!ret)
 			crtc->intf[intf].enabled = false;
 	}
+	dp_aux_lock(adev, intf, false);
 
 	DRM_INFO("SWITCH DISPLAY THROUGH AUX: %d-%d\n", enable, ret);
 	return true;
@@ -1131,12 +1146,13 @@ int ls2k3000_dp_aux_detect_status(struct loonggpu_dc_crtc *crtc, int intf)
 		* hotplug status is not required.
 		*/
 		if (connector_res->hotplug != FORCE_ON) {
+			dp_aux_lock(adev, intf, true);
 			aux_data.addr = DPCD_REV_ADDR;
 			aux_data.size = 1;
 			aux_data.data_low = 0;
 			aux_data.data_high = 0;
 			detect_flag = aux_config(adev, READ, aux_data, intf);
-
+			dp_aux_lock(adev, intf, false);
 			for (i = 0; i < crtc->interfaces; i++) {
 				switch (crtc->intf[i].type) {
 				case INTERFACE_DP:
@@ -1187,87 +1203,77 @@ int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 	return ls2k3000_dp_aux_detect_status(crtc, intf);
 }
 
-void l2k3000_hpd_irq_handler(struct loonggpu_device *adev, struct loonggpu_iv_entry *entry)
+bool is_dp_hpd_irq(u32 reg)
 {
-	u32 int_reg1 = 0;
+	uint32_t mask = DP_IN_MASK | DP_OUT_MASK | EDP_IN_MASK | EDP_OUT_MASK;
 
-	if (gdc_reg->global_reg.intr_1) {
-		int_reg1 = dc_readl(adev, gdc_reg->global_reg.intr_1);
-		if (int_reg1)
-			dc_writel(adev, gdc_reg->global_reg.intr_1, int_reg1);
+	return (mask & reg) != 0;
+}
+
+void dp_aux_lock(struct loonggpu_device *adev, int intf, bool lock)
+{
+	u32 int_reg = 0;
+	u32 lock_mask;
+
+	lock_mask = intf ? DP_LOCK : EDP_LOCK;
+	int_reg	= dc_readl(adev, gdc_reg->global_reg.intr_en);
+
+	if (int_reg & lock_mask && lock)
+		return;
+
+	if (!(int_reg & lock_mask) && !lock)
+		return;
+
+	switch (intf) {
+	case 0:
+		if (lock)
+			int_reg |= (EDP_LOCK | EDP_OWNER);
+		else
+			int_reg &= ~(EDP_LOCK | EDP_OWNER);
+		break;
+	case 1:
+		if (lock)
+			int_reg |= (DP_LOCK | DP_OWNER);
+		else
+			int_reg &= ~(DP_LOCK | DP_OWNER);
+		break;
 	}
 
-	int_reg1 &= 0xffff;
-	switch (int_reg1) {
-	case LS2K3000_EDP_IN:
-	case LS2K3000_EDP_OUT:
-		adev->dp_status[0] = int_reg1;
-		entry->src_id = DC_INT_ID_HPD_EDP;
-		loonggpu_irq_dispatch(adev, entry);
-		break;
-	case LS2K3000_DP_IN:
-	case LS2K3000_DP_OUT:
-		adev->dp_status[1] = int_reg1;
-		entry->src_id = DC_INT_ID_HPD_DP;
-		loonggpu_irq_dispatch(adev, entry);
-		break;
-	case LS2K3000_EDP_IN_DP_IN:
-		/*
-		* When both EDP and DP displays are plugged in simultaneously, their hotplug interrupts
-		* are asserted together. The value read from the interrupt status register 1 is 0x3, so
-		* the corresponding hotplug events need to be serviced separately.
-		**/
-		adev->dp_status[0] = LS2K3000_EDP_IN;
-		entry->src_id = DC_INT_ID_HPD_EDP;
-		loonggpu_irq_dispatch(adev, entry);
+	dc_writel(adev, gdc_reg->global_reg.intr_en, int_reg);
+}
 
-		adev->dp_status[1] = LS2K3000_DP_IN;
+void l2k3000_hpd_irq_handler(struct loonggpu_device *adev, struct loonggpu_iv_entry *entry)
+{
+	u32 hpd_status = 0;
+	u32 dp_hpd_en = 0;
+
+	dp_hpd_en = dc_readl(adev, gdc_reg->global_reg.intr_en);
+	hpd_status = (dp_hpd_en >> 24) & 0xff;
+
+	switch (hpd_status) {
+	case DP_HPD_IN:
+		dc_writel(adev, gdc_reg->global_reg.intr_en, dp_hpd_en & (~DP_IN_MASK));
+		adev->dp_status[1] = 0x2;
 		entry->src_id = DC_INT_ID_HPD_DP;
 		loonggpu_irq_dispatch(adev, entry);
 		break;
-	case LS2K3000_EDP_OUT_DP_IN:
-		/*
-		* When EDP unplug and DP plug-in events occur simultaneously, their hotplug interrupts
-		* are asserted together. The value read from interrupt status register 1 is 0x6, requiring
-		* separate handling of the corresponding hotplug events.
-		*/
-		adev->dp_status[0] = LS2K3000_EDP_OUT;
+	case DP_HPD_OUT:
+		dc_writel(adev, gdc_reg->global_reg.intr_en, dp_hpd_en & (~DP_OUT_MASK));
+		adev->dp_status[1] = 0x8;
+		entry->src_id = DC_INT_ID_HPD_DP;
+		loonggpu_irq_dispatch(adev, entry);
+		break;
+	case EDP_HPD_IN:
+		dc_writel(adev, gdc_reg->global_reg.intr_en, dp_hpd_en & (~EDP_IN_MASK));
+		adev->dp_status[0] = 0x1;
 		entry->src_id = DC_INT_ID_HPD_EDP;
 		loonggpu_irq_dispatch(adev, entry);
-
-		adev->dp_status[1] = LS2K3000_DP_IN;
-		entry->src_id = DC_INT_ID_HPD_DP;
-		loonggpu_irq_dispatch(adev, entry);
 		break;
-	case LS2K3000_EDP_IN_DP_OUT:
-		/*
-		* When EDP plug-in and DP unplug events occur simultaneously, their hotplug interrupts
-		* are asserted together. The value read from interrupt status register 1 is 0x9, requiring
-		* separate handling of the corresponding hotplug events.
-		*/
-		adev->dp_status[0] = LS2K3000_EDP_IN;
+	case EDP_HPD_OUT:
+		dc_writel(adev, gdc_reg->global_reg.intr_en, dp_hpd_en & (~EDP_OUT_MASK));
+		adev->dp_status[0] = 0x4;
 		entry->src_id = DC_INT_ID_HPD_EDP;
 		loonggpu_irq_dispatch(adev, entry);
-
-		adev->dp_status[1] = LS2K3000_DP_OUT;
-		entry->src_id = DC_INT_ID_HPD_DP;
-		loonggpu_irq_dispatch(adev, entry);
-		break;
-	case LS2K3000_EDP_OUT_DP_OUT:
-		/*
-		* When both EDP and DP displays are unplugged simultaneously, their hotplug interrupts
-		* are asserted together. The value read from interrupt status register 1 is 0xc, so
-		* the corresponding hotplug events need to be serviced separately.
-		**/
-		adev->dp_status[0] = LS2K3000_EDP_OUT;
-		entry->src_id = DC_INT_ID_HPD_EDP;
-		loonggpu_irq_dispatch(adev, entry);
-
-		adev->dp_status[1] = LS2K3000_DP_OUT;
-		entry->src_id = DC_INT_ID_HPD_DP;
-		loonggpu_irq_dispatch(adev, entry);
-		break;
-	default:
 		break;
 	}
 }
@@ -1301,6 +1307,7 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 	* cycle must be performed via the AUX channel. Otherwise, certain displays may fail to report
 	* the correct connection status
 	*/
+	dp_aux_lock(adev, intf, true);
 	aux_msg.addr = DPCD_SET_POWER_ADDR;
 	aux_msg.size = 1;
 	aux_msg.data_low = DP_POWER_STATE_D3;
@@ -1314,6 +1321,7 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 	aux_msg.data_high = 0;
 	aux_config(adev,  WRITE, aux_msg, intf);
 	udelay(10000);
+	dp_aux_lock(adev, intf, false);
 
 	ls2k3000_dp_aux_detect_status(crtc, intf);
 }

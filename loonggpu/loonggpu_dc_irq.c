@@ -6,6 +6,7 @@
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_dc_i2c.h"
 #include "loonggpu_dc_interface.h"
+#include "loonggpu_dc_dp.h"
 
 #define DM_IRQ_TABLE_LOCK(adev, flags) \
 	spin_lock_irqsave(&adev->dc->irq_handler_list_table_lock, flags)
@@ -1082,6 +1083,7 @@ static irqreturn_t loonggpu_dc_irq_handler(int irq, void *arg)
 	struct loonggpu_iv_entry entry;
 	unsigned long base;
 	u32 int_reg;
+	u32 int_en;
 	int i = 1;
 
 	base = (unsigned long)(adev->loongson_dc_rmmio_base);
@@ -1105,7 +1107,8 @@ static irqreturn_t loonggpu_dc_irq_handler(int irq, void *arg)
 		i++;
 	}
 
-	if (dc->hw_ops->dp_hpd_handler)
+	int_en	= dc_readl(adev, gdc_reg->global_reg.intr_en);
+	if (dc->hw_ops->dp_hpd_handler && is_dp_hpd_irq(int_en))
 		dc->hw_ops->dp_hpd_handler(adev, &entry);
 
 	return IRQ_HANDLED;

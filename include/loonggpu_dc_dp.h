@@ -88,6 +88,8 @@ typedef struct {
 	unsigned int link_lane;
 } dp_bandwidth_entry_t;
 
+bool is_dp_hpd_irq(u32 reg);
+void dp_aux_lock(struct loonggpu_device *adev, int intf, bool lock);
 bool is_ls2k3000_laptop(struct loonggpu_dc_crtc *crtc);
 unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_msg_t aux_msg, int intf);
 int ls2k3000_dp_audio_init(struct loonggpu_dc_crtc *crtc, int intf);

@@ -468,12 +468,14 @@ static unsigned int process_display_interfaces(struct loonggpu_device *adev, int
 
 	/* Process DisplayPort interface */
 	if (dc_crtc->intf[1].type == INTERFACE_DP && dc_crtc->intf[1].connected) {
+		dp_aux_lock(adev, index, true);
 		if (read_edid_form_aux(adev, index, valid_edid)) {
 			dp_connector = create_virtual_connector(adev->ddev);
 			if (!IS_ERR(dp_connector)) {
 				dp_edid = process_dp_edid(dp_connector, valid_edid);
 			}
 		}
+		dp_aux_lock(adev, index, false);
 	}
 
 	/* Combine results from both interfaces */
@@ -508,10 +510,13 @@ static unsigned int ls2k3000_dc_read_edid(struct loonggpu_device *adev, int inde
 
 	/* Primary display: direct AUX read */
 	if (!index) {
+		dp_aux_lock(adev, index, true);
 		if (!read_edid_form_aux(adev, index, valid_edid)) {
+			dp_aux_lock(adev, index, false);
 			DRM_ERROR("Primary AUX EDID read failed\n");
 			return 0;
 		}
+		dp_aux_lock(adev, index, false);
 		return process_edp_edid(connector, valid_edid);
 	}
 
