@@ -100,6 +100,7 @@ struct vbios_connector {
 	enum vbios_edid_method edid_method;
 	u32 irq_gpio;
 	enum gpio_placement gpio_placement;
+	bool multi_interface;  /* feature = 1  */
 } __packed;
 
 struct vbios_crtc {

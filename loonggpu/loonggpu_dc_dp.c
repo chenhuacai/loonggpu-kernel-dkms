@@ -1153,6 +1153,13 @@ int ls2k3000_dp_aux_detect_status(struct loonggpu_dc_crtc *crtc, int intf)
 					break;
 				}
 			}
+
+			/**
+			 * For some board designs that do not support multiple display interfaces over a single display link
+			 * and have strict power-saving requirements, the DP controller and DP PHY are powered down.
+			 */
+			if (!connector_res->multi_interface && intf)
+				adev->dp_status[1] = 0x8;
 		}
 	}
 

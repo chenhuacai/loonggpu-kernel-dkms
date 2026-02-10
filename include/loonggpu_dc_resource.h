@@ -101,6 +101,7 @@ struct connector_resource {
 	u32 edid_method;
 	u32 irq_gpio;
 	u32 gpio_placement;
+	bool multi_interface;  /* feature = 1  */
 };
 
 struct gpu_resource {
