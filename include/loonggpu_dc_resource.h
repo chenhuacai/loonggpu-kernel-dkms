@@ -18,6 +18,7 @@ enum resource_type {
 	LOONGGPU_RESOURCE_CONNECTOR,
 	LOONGGPU_RESOURCE_PANEL,
 	LOONGGPU_RESOURCE_LCD_CTRL,
+	LOONGGPU_RESOURCE_SCALE,
 	LOONGGPU_RESOURCE_MAX,
 };
 
@@ -146,7 +147,7 @@ struct panel_resource {
 };
 
 struct lcd_ctrl_resource {
-  struct resource_object base;
+	struct resource_object base;
 	u32 feature;
 	u32 open_sequence;
 	u32 close_sequence;
@@ -158,6 +159,12 @@ struct lcd_ctrl_resource {
 	u8  gpio_detect_open_polarity;
 	u32 gpio_ctrl_vdd;
 	u32 gpio_ctrl_en;
+};
+
+struct scale_resource {
+	struct resource_object base;
+	u32 feature;
+	bool enable;
 };
 
 enum gpio_placement {

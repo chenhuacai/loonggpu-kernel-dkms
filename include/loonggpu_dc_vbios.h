@@ -165,6 +165,11 @@ struct vbios_lcd_ctrl {
 	u32 gpio_ctrl_en;
 } __packed;
 
+struct vbios_scale {
+	u32 feature;
+	bool enable;
+} __packed;
+
 struct loonggpu_vbios;
 
 struct vbios_funcs {
@@ -183,6 +188,7 @@ struct vbios_funcs {
 	bool (*create_backlight_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_panel_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_lcd_ctrl_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
+	bool (*create_scale_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 
 	struct header_resource *(*get_header_resource)(struct loonggpu_vbios *vbios);
 	struct i2c_resource *(*get_i2c_resource)(struct loonggpu_vbios *vbios, u32 link);
@@ -195,6 +201,7 @@ struct vbios_funcs {
 	struct ext_encoder_resources *(*get_ext_encoder_resource)(struct loonggpu_vbios *vbios, u32 link);
 	struct backlight_resource *(*get_backlight_resource)(struct loonggpu_vbios *vbios, u32 link);
 	struct panel_resource *(*get_panel_resource)(struct loonggpu_vbios *vbios, u32 link);
+	struct scale_resource *(*get_scale_resouce)(struct loonggpu_vbios *vbios, u32 link);
 	struct lcd_ctrl_resource *(*get_lcd_ctrl_resource)(struct loonggpu_vbios *vbios, u32 link);
 };
 
@@ -221,6 +228,7 @@ enum desc_type {
 	desc_gpu,
 	desc_panel,
 	desc_lcd_ctrl,
+	desc_scale,
 	desc_max = 0xffff
 };
 
