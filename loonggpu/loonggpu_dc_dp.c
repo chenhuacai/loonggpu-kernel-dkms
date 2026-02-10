@@ -1116,6 +1116,8 @@ int ls2k3000_dp_aux_detect_status(struct loonggpu_dc_crtc *crtc, int intf)
 	struct connector_resource *connector_res;
 	unsigned int detect_flag = 1;
 	aux_msg_t aux_data;
+	u32 link_cfg0;
+	u32 phy_cfg0;
 	int i;
 
 	connector_res = adev->dc->link_info[intf].connector;
@@ -1158,8 +1160,17 @@ int ls2k3000_dp_aux_detect_status(struct loonggpu_dc_crtc *crtc, int intf)
 			 * For some board designs that do not support multiple display interfaces over a single display link
 			 * and have strict power-saving requirements, the DP controller and DP PHY are powered down.
 			 */
-			if (!connector_res->multi_interface && intf)
+			if (!connector_res->multi_interface && intf) {
 				adev->dp_status[1] = 0x8;
+
+				phy_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0);
+				phy_cfg0 &= ~0x1;
+				dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg0, phy_cfg0);
+
+				link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+				link_cfg0 &= ~0x1;
+				dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
+			}
 		}
 	}
 
