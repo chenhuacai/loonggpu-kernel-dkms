@@ -190,14 +190,14 @@ bool ls2k3000_dc_hpd_enable(struct loonggpu_device *adev, uint32_t link, bool en
 		if (enable)
 			int_reg |= 5;
 		else
-			int_reg &= 5;
+			int_reg &= ~5U;
 
 		break;
 	case 1:
 		if (enable)
 			int_reg |= 10;
 		else
-			int_reg &= 10;
+			int_reg &= ~10U;
 
 		break;
 	default:
