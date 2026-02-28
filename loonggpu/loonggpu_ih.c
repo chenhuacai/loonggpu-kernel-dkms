@@ -47,10 +47,12 @@ static uint16_t lg2xx_ih_get_hw_int_flags(struct loonggpu_device *adev)
 		flags |= LG2XX_INT_CFG0_SIZE_256;
 		break;
 	case 1024:
-		flags |= LG2XX_INT_CFG0_SIZE_1024;
+		flags |= (adev->family_type != CHIP_LG210)? LG2XX_INT_CFG0_SIZE_1024 :
+			LG210_INT_CFG0_SIZE_1024;
 		break;
 	case 2048:
-		flags |= LG2XX_INT_CFG0_SIZE_2048;
+		flags |= (adev->family_type != CHIP_LG210)? LG2XX_INT_CFG0_SIZE_2048 :
+			LG210_INT_CFG0_SIZE_2048;
 		break;
 	default:
 		DRM_ERROR("%s Illegal rb_bufsz  %d\n", __FUNCTION__, rb_bufsz);

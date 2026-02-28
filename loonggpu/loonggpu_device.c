@@ -1432,15 +1432,15 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 		adev->loongson_dc_rmmio_base = adev->rmmio_base + 0x300000; //9a1000 dc offset
 		adev->loongson_dc_rmmio_size = adev->rmmio_size - 0x300000;
 
-		adev->loongson_dc_rmmio = pci_iomap(adev->pdev, 2, adev->rmmio_size); //注意第二个参数，可能是1
+		adev->loongson_dc_rmmio = pci_iomap(adev->pdev, 2, adev->rmmio_size);
 		if (adev->loongson_dc_rmmio == NULL) {
 			return -ENOMEM;
 		}
 
 		adev->loongson_dc_rmmio += 0x300000;
-		DRM_INFO("gsgpu dc register mmio base: %#llX\n", (uint64_t)adev->loongson_dc_rmmio_base);
-		DRM_INFO("gsgpu dc rmmio: %#llX\n", (uint64_t)adev->loongson_dc_rmmio);
-		DRM_INFO("gsgpu dc register mmio size: %u\n", (unsigned)adev->loongson_dc_rmmio_size);
+		DRM_INFO("loonggpu dc register mmio base: %#llX\n", (uint64_t)adev->loongson_dc_rmmio_base);
+		DRM_INFO("loonggpu dc rmmio: %#llX\n", (uint64_t)adev->loongson_dc_rmmio);
+		DRM_INFO("loonggpu dc register mmio size: %u\n", (unsigned)adev->loongson_dc_rmmio_size);
  	}
  
 	if (adev->family_type == CHIP_LG200)

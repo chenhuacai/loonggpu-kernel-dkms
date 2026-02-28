@@ -155,6 +155,9 @@ enum loonggpu_chip {
 
 enum loonggpu_cp_irq {
 	LOONGGPU_CP_IRQ_GFX_EOP = 0,
+	LOONGGPU_CP_IRQ_BPIPE_EOP,
+	LOONGGPU_CP_IRQ_DPIPE_EOP,
+	LOONGGPU_CP_IRQ_EPIPE_EOP,
 	LOONGGPU_CP_IRQ_LAST
 };
 
@@ -534,6 +537,11 @@ void loonggpu_fence_slab_fini(void);
 #define LOONGGPU_LG2XX_CPIPE_CB_WPTR_OFFSET		0x38
 #define LOONGGPU_LG2XX_CPIPE_CB_RPTR_OFFSET		0x3c
 #define LOONGGPU_LG2XX_FW_VERSION_OFFSET			0x40
+#define LOONGGPU_LG2XX_DPIPE_CB_WPTR_OFFSET         0x44
+#define LOONGGPU_LG2XX_DPIPE_CB_RPTR_OFFSET         0x48
+#define LOONGGPU_LG2XX_EPIPE_CB_WPTR_OFFSET         0x4C
+#define LOONGGPU_LG2XX_EPIPE_CB_RPTR_OFFSET         0x50
+
 #define LOONGGPU_LG2XX_TIME_COUNT_LO			0x90
 #define LOONGGPU_LG2XX_TIME_COUNT_HI			0x94
 
@@ -591,6 +599,14 @@ void loonggpu_fence_slab_fini(void);
 #define LG2XX_ICMD32_MOP_CWSR	0x0000000b
 	#define LG2XX_ICMD32_SOP_CWSR_ZEN	0x00000001
 	#define LG2XX_ICMD32_SOP_CWSR_ZDIS	0x00000002
+#define LG2XX_ICMD32_MOP_DPIPE         0x0000000c
+	#define LG2XX_ICMD32_SOP_DPIPE_BBQ      0x00000001
+	#define LG2XX_ICMD32_SOP_DPIPE_BQSZ     0x00000002
+	#define LG2XX_ICMD32_SOP_DPIPE_UBBQ     0x00000003
+#define LG2XX_ICMD32_MOP_EPIPE         0x0000000d
+	#define LG2XX_ICMD32_SOP_EPIPE_BBQ      0x00000001
+	#define LG2XX_ICMD32_SOP_EPIPE_BQSZ     0x00000002
+	#define LG2XX_ICMD32_SOP_EPIPE_UBBQ     0x00000003
 
 /* Stream command mode */
 #define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)
@@ -620,14 +636,19 @@ void loonggpu_fence_slab_fini(void);
 #define LG2XX_INT_CFG0_SIZE_256		(0x8 << 4)
 #define LG2XX_INT_CFG0_SIZE_1024	(0xa << 4)
 #define LG2XX_INT_CFG0_SIZE_2048	(0xb << 4)
+#define LG210_INT_CFG0_SIZE_1024	(0x9 << 4)
+#define LG210_INT_CFG0_SIZE_2048	(0xa << 4)
 #define LG2XX_INT_CFG0_ENABLE		(0x1 << 0)
 #define LG2XX_INT_CFG0_DISABLE		(0x0 << 0)
 #define LG2XX_INT_CFG0_UMAP		(0x1 << 8)
 #define LG2XX_INT_CFG0_MAP		(0x0 << 8)
 #define LG2XX_INT_CFG0_VMID		(0x0 << 9)
 
-#define LG2XX_DPM_STATE_READY		(0x80000000)
+/* SC/EC/132_REG */
 #define LG2XX_EC132_OFFSET		(0x100000)
+#define LG2XX_SC132_DOORBELL_REG	(0x8)
+
+#define LG2XX_DPM_STATE_READY		(0x80000000)
 /*
  * IRQS.
  */
@@ -910,6 +931,21 @@ struct loonggpu_gfx_funcs {
 struct sq_work {
 	struct work_struct	work;
 	unsigned ih_data;
+};
+
+struct loonggpu_bpipe {
+	struct loonggpu_ring ring;
+	struct loonggpu_irq_src eop_irq;
+};
+
+struct loonggpu_dpipe {
+	struct loonggpu_ring ring;
+	struct loonggpu_irq_src eop_irq;
+};
+
+struct loonggpu_epipe {
+	struct loonggpu_ring ring;
+	struct loonggpu_irq_src eop_irq;
 };
 
 struct loonggpu_gfx {
@@ -1402,6 +1438,15 @@ struct loonggpu_device {
 
 	/* gfx */
 	struct loonggpu_gfx		gfx;
+
+	/* bpipe */
+	struct loonggpu_bpipe 		bpipe;
+
+	/* dpipe */
+	struct loonggpu_dpipe 		dpipe;
+
+	/* epipe */
+	struct loonggpu_epipe 		epipe;
 
 	/* xdma */
 	struct loonggpu_xdma		xdma;

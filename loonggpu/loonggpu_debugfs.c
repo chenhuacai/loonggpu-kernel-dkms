@@ -467,19 +467,17 @@ static int loonggpu_debugfs_test_ring(struct seq_file *m, void *data)
 	}
 
 	seq_printf(m, "run ring test:\n");
-	ring = &adev->gfx.gfx_ring[0];
-	r = loonggpu_ring_test_ring(ring);
-	if (r)
-		seq_printf(m, "%s ring tests failed (%d).\n", ring->name, r);
-	else
-		seq_printf(m, "%s ring tests passed.\n", ring->name);
 
+	for (i = 0; i < LOONGGPU_MAX_RINGS; ++i) {
+		ring = adev->rings[i];
+		if (!ring || !ring->ready)
+			continue;
 
-	for (i = 0; i < adev->xdma.num_instances; i++) {
-		ring = &adev->xdma.instance[i].ring;
 		r = loonggpu_ring_test_ring(ring);
-		if (r)
+		if (r) {
 			seq_printf(m, "%s ring tests failed (%d).\n", ring->name, r);
+			DRM_ERROR("loonggpu: failed testing IB on %s ring (%d).\n", ring->name, i);
+		}
 		else
 			seq_printf(m, "%s ring tests passed.\n", ring->name);
 	}
