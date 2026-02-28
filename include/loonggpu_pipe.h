@@ -30,4 +30,5 @@ void loonggpu_pipe_ring_emit_wreg(struct loonggpu_ring *ring, uint32_t reg,
 				  uint32_t val);
 int loonggpu_pipe_ring_test_ring(struct loonggpu_ring *ring);
 int loonggpu_pipe_ring_test_ib(struct loonggpu_ring *ring, long timeout);
+int loonggpu_pipe_ring_test_cs(struct loonggpu_ring *ring, long timeout);
 #endif /*__PIPE_H__*/

@@ -234,6 +234,7 @@ static struct loonggpu_ring_funcs epipe_ring_funcs = {
 	.emit_pipeline_sync = loonggpu_pipe_ring_emit_pipeline_sync,
 	.emit_vm_flush = loonggpu_pipe_ring_emit_vm_flush,
 	.test_ring = loonggpu_pipe_ring_test_ring,
+	.test_cs = loonggpu_pipe_ring_test_cs,
 	.test_ib = loonggpu_pipe_ring_test_ib,
 	.insert_nop = loonggpu_ring_insert_nop,
 	.pad_ib = loonggpu_ring_generic_pad_ib,

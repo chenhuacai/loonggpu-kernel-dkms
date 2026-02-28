@@ -108,7 +108,9 @@ struct loonggpu_ring_funcs {
 			      uint64_t pd_addr);
 	/* testing functions */
 	int (*test_ring)(struct loonggpu_ring *ring);
+	int (*test_cs)(struct loonggpu_ring *ring, long timeout);
 	int (*test_ib)(struct loonggpu_ring *ring, long timeout);
+	int (*test_tl_ib)(struct loonggpu_ring *ring, long timeout);
 	int (*test_xdma)(struct loonggpu_ring *ring, long timeout);
 	/* insert NOP packets */
 	void (*insert_nop)(struct loonggpu_ring *ring, uint32_t count);
