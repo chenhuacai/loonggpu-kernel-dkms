@@ -170,6 +170,12 @@ struct vbios_scale {
 	bool enable;
 } __packed;
 
+struct vbios_dpm_config {
+	u32 feature;
+	bool enable;
+	struct loonggpu_dvfs_single_table sclk_table;
+} __packed;
+
 struct loonggpu_vbios;
 
 struct vbios_funcs {
@@ -189,6 +195,7 @@ struct vbios_funcs {
 	bool (*create_panel_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_lcd_ctrl_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 	bool (*create_scale_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
+	bool (*create_dpm_config_resource)(struct loonggpu_vbios *vbios, void *data, u32 link, u32 size);
 
 	struct header_resource *(*get_header_resource)(struct loonggpu_vbios *vbios);
 	struct i2c_resource *(*get_i2c_resource)(struct loonggpu_vbios *vbios, u32 link);
@@ -202,6 +209,7 @@ struct vbios_funcs {
 	struct backlight_resource *(*get_backlight_resource)(struct loonggpu_vbios *vbios, u32 link);
 	struct panel_resource *(*get_panel_resource)(struct loonggpu_vbios *vbios, u32 link);
 	struct scale_resource *(*get_scale_resouce)(struct loonggpu_vbios *vbios, u32 link);
+	struct dpm_config_resource *(*get_dpm_config_resouce)(struct loonggpu_vbios *vbios, u32 link);
 	struct lcd_ctrl_resource *(*get_lcd_ctrl_resource)(struct loonggpu_vbios *vbios, u32 link);
 };
 
@@ -229,6 +237,7 @@ enum desc_type {
 	desc_panel,
 	desc_lcd_ctrl,
 	desc_scale,
+	desc_dpm_config,
 	desc_max = 0xffff
 };
 

@@ -19,6 +19,7 @@ enum resource_type {
 	LOONGGPU_RESOURCE_PANEL,
 	LOONGGPU_RESOURCE_LCD_CTRL,
 	LOONGGPU_RESOURCE_SCALE,
+	LOONGGPU_RESOURCE_DPM_CONFIG,
 	LOONGGPU_RESOURCE_MAX,
 };
 
@@ -165,6 +166,13 @@ struct scale_resource {
 	struct resource_object base;
 	u32 feature;
 	bool enable;
+};
+
+struct dpm_config_resource {
+	struct resource_object base;
+	u32 feature;
+	bool enable;
+	struct loonggpu_dvfs_single_table sclk_table;
 };
 
 enum gpio_placement {
