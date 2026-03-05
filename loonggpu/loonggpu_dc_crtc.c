@@ -68,11 +68,11 @@ retry:
 
 	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
 	value &= ~(CRTC_CFG_RESET | CRTC_CFG_ENABLE);
-	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, value);
+	dc_writel(adev, gdc_reg->crtc_reg[link].cfg, value);
 	mdelay(10);
 
 	value |= CRTC_CFG_RESET | CRTC_CFG_ENABLE;
-	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, value);
+	dc_writel(adev, gdc_reg->crtc_reg[link].cfg, value);
 	mdelay(30);
 
 	/* check buffer overflow */
