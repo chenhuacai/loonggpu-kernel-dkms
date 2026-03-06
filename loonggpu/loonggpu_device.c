@@ -1504,6 +1504,8 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 	}
 	loonggpu_fbdev_init(adev);
 
+	loonggpu_dc_scale_init(adev);
+
 	r = loonggpu_pm_sysfs_init(adev);
 	if (r)
 		DRM_ERROR("registering pm debugfs failed (%d).\n", r);
@@ -1582,6 +1584,7 @@ void loonggpu_device_fini(struct loonggpu_device *adev)
 
 	loonggpu_ib_pool_fini(adev);
 	loonggpu_fence_driver_fini(adev);
+	loonggpu_dc_scale_fini(adev);
 	loonggpu_fbdev_fini(adev);
 	r = loonggpu_device_ip_fini(adev);
 	if (adev->firmware.gpu_info_fw) {

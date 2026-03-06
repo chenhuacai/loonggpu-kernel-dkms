@@ -194,7 +194,8 @@ void handle_cursor_update(struct drm_plane *plane,
 	move.x = position.x;
 	move.y = position.y;
 
-	if (loonggpu_crtc->disp_scale && dc->disp_bo
+	if (loonggpu_crtc->disp_scale
+		&& dc->disp_bo[0].handle && dc->disp_bo[1].handle
 		&& ((crtc->mode.hdisplay * crtc->mode.vdisplay)
 		< (native_mode->hdisplay * native_mode->vdisplay))) {
 

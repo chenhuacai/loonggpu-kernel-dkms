@@ -282,6 +282,9 @@ static int bpipe_gart_bind_vram(struct loonggpu_device *adev, uint64_t offset,
 		return r;
 
 	mb();
+	/*
+	 * FIXME: vram map frequently flush gpu tlb.
+	*/
 	loonggpu_gmc_flush_gpu_tlb(adev, 0);
 	return 0;
 }

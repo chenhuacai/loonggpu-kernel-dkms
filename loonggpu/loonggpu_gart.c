@@ -86,6 +86,10 @@ int loonggpu_gart_table_vram_alloc(struct loonggpu_device *adev)
 		struct loonggpu_bo_param bp;
 
 		memset(&bp, 0, sizeof(bp));
+		/*
+		 * FIXME: Expand 256M at the end of gart table for bpipe hardware,
+		 * it can be optimized into the 256M gart table in the future.
+		 */
 		bp.size = adev->gart.table_size +
 			(LOONGGPU_VRAM_MAX_TRANSFER_SIZE *
 			LOONGGPU_VRAM_NUM_TRANSFER_WINDOWS *

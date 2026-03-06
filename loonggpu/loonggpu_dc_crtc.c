@@ -657,6 +657,7 @@ static void disp_work(struct work_struct *work)
 	struct loonggpu_device *adev = crtc->dev->dev_private;
 	struct loonggpu_dc *dc = adev->dc;
 	struct drm_display_mode *native_mode = &dc->native_mode;
+	struct display_bo *disp_bo = dc->scanout_bo;
 	struct dc_plane_update plane = {0};
 	struct loonggpu_bo *bo = NULL;
 	struct loonggpu_framebuffer *lfb = NULL;
@@ -758,10 +759,10 @@ static void disp_work(struct work_struct *work)
 
 	dbo.width = native_mode->hdisplay;
 	dbo.height = native_mode->vdisplay;
-	dbo.pitch = dc->disp_pitch / dc->disp_cpp;
-	dbo.bpp = (dc->disp_cpp << 3);
+	dbo.pitch = disp_bo->pitch / disp_bo->cpp;
+	dbo.bpp = (disp_bo->cpp << 3);
 
-	r = bpipe_map_vram_buffer(dc->disp_bo, 0, dc->disp_size, 1, ring, &dbo.addr);
+	r = bpipe_map_vram_buffer(disp_bo->handle, 0, disp_bo->size, 1, ring, &dbo.addr);
 	if (r) {
 		DRM_ERROR("%s : bpipe_map_vram_buffer dst error\r\n", __FUNCTION__);
 	}
@@ -788,8 +789,8 @@ static void disp_work(struct work_struct *work)
 	}
 
 	plane.type = DC_PLANE_PRIMARY;
-	plane.primary.address.low_part = lower_32_bits(dc->disp_gpu_addr);
-	plane.primary.address.high_part = upper_32_bits(dc->disp_gpu_addr);
+	plane.primary.address.low_part = lower_32_bits(disp_bo->gpu_addr);
+	plane.primary.address.high_part = upper_32_bits(disp_bo->gpu_addr);
 
 	dc_submit_plane_update(adev->dc, lcrtc->crtc_id, &plane);
 
