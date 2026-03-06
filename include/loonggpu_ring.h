@@ -112,6 +112,7 @@ struct loonggpu_ring_funcs {
 	int (*test_ib)(struct loonggpu_ring *ring, long timeout);
 	int (*test_tl_ib)(struct loonggpu_ring *ring, long timeout);
 	int (*test_xdma)(struct loonggpu_ring *ring, long timeout);
+	int (*test_bpipe)(struct loonggpu_ring *ring, long timeout);
 	/* insert NOP packets */
 	void (*insert_nop)(struct loonggpu_ring *ring, uint32_t count);
 	void (*insert_start)(struct loonggpu_ring *ring);

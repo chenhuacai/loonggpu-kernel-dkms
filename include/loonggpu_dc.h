@@ -144,6 +144,14 @@ struct loonggpu_dc {
 	struct list_head encoder_list;
 	struct loonggpu_link_info *link_info;
 
+	struct drm_display_mode native_mode;
+	u32 disp_pitch;
+	u32 disp_cpp;
+	u64 disp_gpu_addr;
+	u64 *disp_cpu_ptr;
+	struct loonggpu_bo *disp_bo;
+	unsigned int disp_size;
+
 	/* base information */
 	int chip;
 	int ip_version;

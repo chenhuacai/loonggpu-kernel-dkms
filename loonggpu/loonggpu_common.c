@@ -255,8 +255,10 @@ int loonggpu_set_ip_blocks(struct loonggpu_device *adev)
 		loonggpu_device_ip_block_add(adev, &dc_ip_block);
 		loonggpu_device_ip_block_add(adev, &gfx_ip_block);
 		loonggpu_device_ip_block_add(adev, &xdma_ip_block);
-		if (adev->family_type >= CHIP_LG200)
+		if (adev->family_type >= CHIP_LG200) {
+			loonggpu_device_ip_block_add(adev, &bpipe_ip_block);
 			loonggpu_device_ip_block_add(adev, &dvfs_ip_block_v1_0_0);
+		}
 		break;
 	case CHIP_LG210:
 		loonggpu_device_ip_block_add(adev, &loonggpu_common_ip_block);

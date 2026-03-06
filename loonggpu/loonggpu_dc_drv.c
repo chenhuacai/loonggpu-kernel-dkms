@@ -20,6 +20,8 @@
 #include "loonggpu_dc_dp.h"
 #include "bridge_phy.h"
 #include "loonggpu_helper.h"
+#include "loonggpu_bpipe.h"
+#include "loonggpu_dc_resource.h"
 #if defined(DRM_DRM_ATOMIC_UAPI_H_PRESENT)
 #include <drm/drm_atomic_uapi.h>
 #endif
@@ -1429,6 +1431,9 @@ static void loonggpu_dc_do_flip(struct drm_crtc *crtc,
 	struct loonggpu_framebuffer *afb = to_loonggpu_framebuffer(fb);
 	struct loonggpu_bo *abo = gem_to_loonggpu_bo(fb->obj[0]);
 	struct loonggpu_device *adev = crtc->dev->dev_private;
+	struct loonggpu_dc *dc = adev->dc;
+	struct drm_display_mode *native_mode = &dc->native_mode;
+	struct loonggpu_ring *ring = &adev->bpipe.ring;
 	lg_dma_resv_t *resv;
 	uint64_t crtc_array_mode, crtc_address;
 	int align = 64;
@@ -1526,6 +1531,74 @@ static void loonggpu_dc_do_flip(struct drm_crtc *crtc,
 	plane->primary.stride = afb->base.pitches[0];
 	plane->primary.unzip_mode = (abo->flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK) >> 9;
 
+	if (acrtc->disp_scale && dc->disp_bo
+		&& ((crtc->mode.hdisplay * crtc->mode.vdisplay)
+		< (native_mode->hdisplay * native_mode->vdisplay))) {
+
+		struct bpipe_box sbox = {0};
+		struct bpipe_box dbox = {0};
+		struct bpipe_buffer sbo = {0};
+		struct bpipe_buffer dbo = {0};
+
+		sbox.x1 = 0;
+		sbox.y1 = 0;
+		sbox.x2 = crtc->mode.hdisplay;
+		sbox.y2 = crtc->mode.vdisplay;
+
+		sbo.width = crtc->mode.hdisplay;
+		sbo.height = crtc->mode.vdisplay;
+		sbo.pitch = afb->base.pitches[0] / afb->base.format->cpp[0];
+		sbo.bpp = (afb->base.format->cpp[0] << 3);
+
+		r = bpipe_map_vram_buffer(abo, 0, fb->obj[0]->size, 0, ring, &sbo.addr);
+		if (r) {
+			DRM_ERROR("%s : bpipe_map_vram_buffer src error\r\n", __FUNCTION__);
+			WARN_ON(1);
+		}
+
+		sbo.addr += (afb->address - crtc_address);
+
+		dbox.x1 = 0;
+		dbox.y1 = 0;
+		dbox.x2 = native_mode->hdisplay;
+		dbox.y2 = native_mode->vdisplay;
+
+		dbo.width = native_mode->hdisplay;
+		dbo.height = native_mode->vdisplay;
+		dbo.pitch = dc->disp_pitch / dc->disp_cpp;
+		dbo.bpp = (dc->disp_cpp << 3);
+
+		r = bpipe_map_vram_buffer(dc->disp_bo, 0, dc->disp_size, 1, ring, &dbo.addr);
+		if (r) {
+			DRM_ERROR("%s : bpipe_map_vram_buffer dst error\r\n", __FUNCTION__);
+			WARN_ON(1);
+		}
+
+		switch (crtc_array_mode) {
+		case 2:
+			sbo.tiling = BPIPE_TILING_ARRAY_MODE_TILED4;
+			dbo.tiling = BPIPE_TILING_ARRAY_MODE_TILED4;
+			break;
+		case 0:
+		default:
+			sbo.tiling = BPIPE_TILING_ARRAY_MODE_LINEAR;
+			dbo.tiling = BPIPE_TILING_ARRAY_MODE_LINEAR;
+			break;
+		}
+
+		r = bpipe_draw_cs_copy(ring, &sbox, &dbox, &sbo, &dbo);
+		if (r) {
+			DRM_ERROR("%s : bpipe_draw_cs_copy error\r\n", __FUNCTION__);
+		}
+
+		plane->primary.address.low_part = lower_32_bits(dc->disp_gpu_addr);
+		plane->primary.address.high_part = upper_32_bits(dc->disp_gpu_addr);
+
+		spin_lock_irqsave(&crtc->dev->event_lock, flags);
+		acrtc->pflip_copy = LOONGGPU_FLIP_COPY_DONE;
+		spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
+	}
+
 	dc_submit_plane_update(adev->dc, acrtc->crtc_id, plane);
 
 	kfree(plane);
@@ -1615,6 +1688,9 @@ static void loonggpu_dc_commit_planes(struct drm_atomic_state *state,
 		struct drm_framebuffer *drm_fb;
 		int align = 64;
 		uint64_t address;
+
+		struct loonggpu_dc *dc = adev->dc;
+		struct drm_display_mode *native_mode = &dc->native_mode;
 
 		struct loonggpu_framebuffer *afb =
 				to_loonggpu_framebuffer(modeset_fbs[0]);
@@ -1726,6 +1802,33 @@ static void loonggpu_dc_commit_planes(struct drm_atomic_state *state,
 		plane->primary.crtc_y = y;
 		plane->primary.stride = timing->stride;
 		plane->primary.unzip_mode = (bo->flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK) >> 9;
+
+		if (acrtc->disp_scale && dc->disp_bo
+			&& ((mode->hdisplay * mode->vdisplay)
+			< (native_mode->hdisplay * native_mode->vdisplay))) {
+
+			spin_lock_irqsave(&pcrtc->dev->event_lock, flags);
+			acrtc->pflip_copy = LOONGGPU_FLIP_COPY_NONE;
+			spin_unlock_irqrestore(&pcrtc->dev->event_lock, flags);
+
+			memset(dc->disp_cpu_ptr, 0x0, dc->disp_size);
+
+			plane->primary.address.low_part = lower_32_bits(dc->disp_gpu_addr);
+			plane->primary.address.high_part = upper_32_bits(dc->disp_gpu_addr);
+
+			timing->depth = (dc->disp_cpp << 3);
+			timing->stride = dc->disp_pitch;
+			timing->hdisplay = native_mode->hdisplay;
+			timing->htotal = native_mode->htotal;
+			timing->hsync_start = native_mode->hsync_start;
+			timing->hsync_end  = native_mode->hsync_end;
+			timing->vdisplay = native_mode->vdisplay;
+			timing->vtotal = native_mode->vtotal;
+			timing->vsync_start = native_mode->vsync_start;
+			timing->vsync_end = native_mode->vsync_end;
+
+			mode = native_mode;
+		}
 
 		dc_submit_plane_update(adev->dc, acrtc->crtc_id, plane);
 
@@ -2054,7 +2157,67 @@ static int dc_early_init(void *handle)
 
 static int dc_late_init(void *handle)
 {
-	return 0;
+	int r = 0;
+	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
+	struct loonggpu_dc *dc = adev->dc;
+	struct drm_connector *connector = NULL;
+	struct drm_display_mode *mode = NULL;
+
+	if (adev->family_type != CHIP_LG200
+		&& adev->family_type != CHIP_LG210) {
+		DRM_INFO("%s: family_type:%d no bpipe, not support scaling.\n",
+									__func__, adev->family_type);
+		return 0;
+	}
+
+	if (!dc->disp_bo) {
+		list_for_each_entry(connector, &adev->ddev->mode_config.connector_list, head) {
+			struct scale_resource *scale_res = NULL;
+			scale_res = dc_get_vbios_resource(dc->vbios,
+							connector->index, LOONGGPU_RESOURCE_SCALE);
+			if (scale_res) {
+				mode = list_first_entry_or_null(&connector->modes,
+												struct drm_display_mode, head);
+				adev->mode_info.crtcs[connector->index]->disp_scale = scale_res->enable;
+				break;
+			}
+		}
+
+		if (mode) {
+			dc->native_mode = *mode;
+			dc->disp_cpp = DIV_ROUND_UP(32, 8);
+			dc->disp_pitch = loonggpu_align_pitch(adev,
+						dc->native_mode.hdisplay, dc->disp_cpp, 0);
+			dc->disp_size = (u64)dc->disp_pitch * dc->native_mode.vdisplay;
+			dc->disp_size = ALIGN(dc->disp_size, PAGE_SIZE);
+
+			DRM_INFO("%s: native_mode: hdisplay:%d vdisplay:%d vrefresh:%d\n",
+						__func__, dc->native_mode.hdisplay, dc->native_mode.vdisplay,
+						drm_mode_vrefresh(&dc->native_mode));
+
+			r = loonggpu_bo_create_kernel(adev, dc->disp_size,
+							LOONGGPU_GPU_PAGE_SIZE,
+							LOONGGPU_GEM_DOMAIN_VRAM,
+							&dc->disp_bo, &dc->disp_gpu_addr,
+							(void **)&dc->disp_cpu_ptr);
+			if (r) {
+				DRM_ERROR("%s : loonggpu_bo_create_kernel dst error\r\n", __func__);
+				return r;
+			}
+			memset(dc->disp_cpu_ptr, 0x0, dc->disp_size);
+			DRM_INFO("%s: create display bo : gpu_addr:0x%llx pitch:%d size:%d\n",
+						__func__, dc->disp_gpu_addr, dc->disp_pitch, dc->disp_size);
+		}
+	}
+	return r;
+}
+
+static void dc_late_fini(void *handle)
+{
+	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
+	struct loonggpu_dc *dc = adev->dc;
+	if (dc->disp_bo)
+		loonggpu_bo_free_kernel(&dc->disp_bo, &dc->disp_gpu_addr, (void **)&dc->disp_cpu_ptr);
 }
 
 static void ls7a2000_dc_topology_init(struct loonggpu_dc_crtc *crtc)
@@ -2642,6 +2805,7 @@ static const struct loonggpu_ip_funcs loonggpu_dc_funcs = {
 	.name = "display",
 	.early_init = dc_early_init,
 	.late_init = dc_late_init,
+	.late_fini = dc_late_fini,
 	.sw_init = dc_sw_init,
 	.sw_fini = dc_sw_fini,
 	.hw_init = dc_hw_init,

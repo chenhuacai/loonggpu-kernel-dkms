@@ -935,6 +935,7 @@ struct sq_work {
 struct loonggpu_bpipe {
 	struct loonggpu_ring ring;
 	struct loonggpu_irq_src eop_irq;
+	struct drm_sched_entity entity;
 };
 
 struct loonggpu_dpipe {
@@ -1649,6 +1650,7 @@ loonggpu_get_xdma_instance(struct loonggpu_ring *ring)
 #define loonggpu_ring_test_tl_ib(r, t) ((r)->funcs->test_tl_ib((r), (t)))
 #define loonggpu_ring_test_ib(r, t) ((r)->funcs->test_ib((r), (t)))
 #define loonggpu_ring_test_xdma(r, t) ((r)->funcs->test_xdma((r), (t)))
+#define loonggpu_ring_test_bpipe(r, t) ((r)->funcs->test_bpipe((r), (t)))
 #define loonggpu_ring_get_rptr(r) ((r)->funcs->get_rptr((r)))
 #define loonggpu_ring_get_wptr(r) ((r)->funcs->get_wptr((r)))
 #define loonggpu_ring_set_wptr(r) ((r)->funcs->set_wptr((r)))

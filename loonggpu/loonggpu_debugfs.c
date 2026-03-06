@@ -534,6 +534,44 @@ static int loonggpu_debugfs_test_xdma(struct seq_file *m, void *data)
 	return 0;
 }
 
+static int loonggpu_debugfs_test_bpipe(struct seq_file *m, void *data)
+{
+
+	struct drm_info_node *node = (struct drm_info_node *) m->private;
+	struct drm_device *dev = node->minor->dev;
+	struct loonggpu_device *adev = dev->dev_private;
+	struct loonggpu_ring *ring;
+	int r = 0, i;
+
+	/* hold on the scheduler */
+	for (i = 0; i < LOONGGPU_MAX_RINGS; i++) {
+		ring = adev->rings[i];
+
+		if (!lg_ring_sched_thread_avai(ring))
+			continue;
+		lg_ring_sched_thread_park(ring);
+	}
+
+	seq_printf(m, "run bpipe test:\n");
+	ring = &adev->bpipe.ring;
+	r = loonggpu_ring_test_bpipe(ring, msecs_to_jiffies(5000));
+	if (r)
+		seq_printf(m, "%s ring tests failed (%d).\n", ring->name, r);
+	else
+		seq_printf(m, "%s ring tests passed.\n", ring->name);
+
+	/* go on the scheduler */
+	for (i = 0; i < LOONGGPU_MAX_RINGS; i++) {
+		struct loonggpu_ring *ring = adev->rings[i];
+
+		if (!lg_ring_sched_thread_avai(ring))
+			continue;
+		lg_ring_sched_thread_unpark(ring);
+	}
+
+	return 0;
+}
+
 static int loonggpu_debugfs_test_cs(struct seq_file *m, void *data)
 {
 
@@ -660,6 +698,7 @@ static const struct drm_info_list loonggpu_debugfs_list[] = {
 	{"loonggpu_test_ib", &loonggpu_debugfs_test_ib},
 	{"loonggpu_test_ring", &loonggpu_debugfs_test_ring},
 	{"loonggpu_test_xdma", &loonggpu_debugfs_test_xdma},
+	{"loonggpu_test_bpipe", &loonggpu_debugfs_test_bpipe},
 	{"loonggpu_test_cs", &loonggpu_debugfs_test_cs},
 	{"loonggpu_test_gfx_tl_ib", &loonggpu_debugfs_test_gfx_tl_ib},
 	{"loonggpu_evict_vram", &loonggpu_debugfs_evict_vram},

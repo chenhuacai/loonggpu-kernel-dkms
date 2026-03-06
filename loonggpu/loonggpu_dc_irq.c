@@ -51,10 +51,24 @@ void dc_handle_vsync_irq(void *interrupt_params)
 	struct loonggpu_crtc *loonggpu_crtc = interrupt_params;
 	struct drm_device *dev = loonggpu_crtc->base.dev;
 	unsigned long flags;
+	struct work_struct *work = NULL;
 
 	if (loonggpu_crtc == NULL) {
 		DRM_DEBUG_DRIVER("CRTC is null, returning.\n");
 		return;
+	}
+
+	spin_lock_irqsave(&dev->event_lock, flags);
+	if (loonggpu_crtc->pflip_copy == LOONGGPU_FLIP_COPY_NONE
+					&& !loonggpu_crtc->disp_work_status) {
+		work = &loonggpu_crtc->disp_work;
+		loonggpu_crtc->disp_work_status = 1;
+	}
+	spin_unlock_irqrestore(&dev->event_lock, flags);
+
+	if (work) {
+		if (!queue_work(system_unbound_wq, work))
+			DRM_INFO("Irq schedule disp work FAILED\n");
 	}
 
 	drm_handle_vblank(dev, loonggpu_crtc->crtc_id);
