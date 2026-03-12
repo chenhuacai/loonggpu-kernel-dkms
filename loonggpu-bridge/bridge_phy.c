@@ -34,7 +34,7 @@ const char *drm_get_edid_manufacturer(const struct edid *edid)
     return kasprintf(GFP_KERNEL, "%c%c%c", mfg[0], mfg[1], mfg[2]);
 }
 
-static bool is_eat_special_display(const struct edid *edid)
+bool is_eat_special_display(const struct edid *edid)
 {
     const char *manufacturer;
     u16 product_code;
@@ -56,7 +56,7 @@ static bool is_eat_special_display(const struct edid *edid)
     return (product_code == 9984 && serial == 1);
 }
 
-static bool is_hpn_special_display(const struct edid *edid)
+bool is_hpn_special_display(const struct edid *edid)
 {
     const char *manufacturer;
     u16 product_code;

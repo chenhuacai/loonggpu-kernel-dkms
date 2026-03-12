@@ -451,14 +451,20 @@ static unsigned int process_display_interfaces(struct loonggpu_device *adev, int
                                               struct loonggpu_bridge_phy *phy)
 {
 	struct edid *hdmi_edid = NULL, *dp_edid = NULL;
+	struct loonggpu_connector *aconnector = NULL;
 	struct drm_connector *dp_connector = NULL;
 	unsigned char valid_edid[256];
 	unsigned long count = 0;
+
 
 	/* Process HDMI interface */
 	if (dc_crtc->intf[0].type == INTERFACE_HDMI && dc_crtc->intf[0].connected) {
 		hdmi_edid = drm_get_edid(connector, &phy->li2c->adapter);
 		if (hdmi_edid) {
+			aconnector = to_loonggpu_connector(connector);
+			if (is_hpn_special_display(hdmi_edid) || is_eat_special_display(hdmi_edid))
+				aconnector->special_display = true;
+
 			drm_connector_update_edid_property(connector, hdmi_edid);
 			check_hdmi_audio(adev, connector, hdmi_edid);
 			count = drm_add_edid_modes(connector, hdmi_edid);
@@ -505,8 +511,12 @@ static unsigned int ls2k3000_dc_read_edid(struct loonggpu_device *adev, int inde
 {
 	struct loonggpu_dc_crtc *dc_crtc = adev->dc->link_info[index].crtc;
 	struct loonggpu_bridge_phy *phy = adev->mode_info.encoders[connector->index]->bridge;
+	struct loonggpu_connector *aconnector = NULL;
 	unsigned char valid_edid[256];
 	unsigned long mode_count = 0;
+
+	aconnector = to_loonggpu_connector(connector);
+	aconnector->special_display = false;
 
 	/* Primary display: direct AUX read */
 	if (!index) {

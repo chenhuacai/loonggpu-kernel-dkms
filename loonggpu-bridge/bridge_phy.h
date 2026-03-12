@@ -303,4 +303,7 @@ int bridge_phy_ms7210_remove(struct loonggpu_bridge_phy *phy);
 
 u16 drm_get_product_code(const struct edid *edid);
 const char *drm_get_edid_manufacturer(const struct edid *edid);;
+bool is_hpn_special_display(const struct edid *edid);
+bool is_eat_special_display(const struct edid *edid);
+
 #endif /* __BRIDGE_PHY_H__ */
