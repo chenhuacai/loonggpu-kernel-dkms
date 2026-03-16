@@ -561,6 +561,40 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_HRTIMER_INIT" "" "type"
         ;;
 
+        get_kernel_page_size_4k)
+            #
+            # Determine gpu PAGE_SIZE.
+            #
+            CODE="
+            #include <asm/page.h>
+            #if (PAGE_SIZE == 0x1000)
+               ;
+            #else
+                void test_fail(void) {
+                    a++;
+                }
+            #endif
+            "
+            compile_check_conftest "$CODE" "LG_VM_PAGE_SIZE_4K" "" "type"
+        ;;
+
+        get_kernel_page_size_16k)
+            #
+            # Determine gpu PAGE_SIZE.
+            #
+            CODE="
+            #include <asm/page.h>
+            #if (PAGE_SIZE == 0x4000)
+               ;
+            #else
+                void test_fail(void) {
+                    a++;
+                }
+            #endif
+            "
+            compile_check_conftest "$CODE" "LG_VM_PAGE_SIZE_16K" "" "type"
+        ;;
+
         drm_do_get_edid)
             #
             # Determine if the drm_do_get_edid() function is present.

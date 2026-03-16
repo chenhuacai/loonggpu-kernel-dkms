@@ -2199,6 +2199,12 @@ int loonggpu_dc_scale_init(struct loonggpu_device *adev)
 		struct scale_resource *scale_res = NULL;
 		scale_res = dc_get_vbios_resource(dc->vbios,
 						connector->index, LOONGGPU_RESOURCE_SCALE);
+#ifdef LG_VM_PAGE_SIZE_4K
+	/* FIXME: When 4k pages, the CRTC scale function is not supported
+	 * because the virtual address only 128MB.
+	 */
+	scale_res = NULL;
+#endif
 		if (scale_res) {
 			mode = list_first_entry_or_null(&connector->modes,
 											struct drm_display_mode, head);

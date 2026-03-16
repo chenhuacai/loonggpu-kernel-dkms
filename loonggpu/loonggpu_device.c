@@ -400,7 +400,15 @@ void loonggpu_device_gart_location(struct loonggpu_device *adev,
 	}
 
 	mc->gart_start = 0;
+
+#ifdef LG_VM_PAGE_SIZE_4K
+	/* HW limit 128MB virtual address when using 1 level page-table */
+	mc->gart_size = 128ULL << 20;
+#endif
+
+#ifdef LG_VM_PAGE_SIZE_16K
 	mc->gart_size = 256ULL << 20;
+#endif
 
 	mc->gart_end = mc->gart_start + mc->gart_size - 1;
 	dev_info(adev->dev, "GART: %lluM 0x%016llX - 0x%016llX\n",
