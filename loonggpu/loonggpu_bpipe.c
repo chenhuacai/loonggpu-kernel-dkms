@@ -297,7 +297,7 @@ int bpipe_map_vram_buffer(struct loonggpu_bo *bo,
 {
 	struct loonggpu_device *adev = ring->adev;
 	lg_ttm_mem_t *mem = lg_tbo_to_mem(&bo->tbo);
-	struct drm_mm_node *mm_node = mem->mm_node;
+	struct drm_mm_node *mm_node = lg_res_to_drm_node(mem);
 	uint64_t node_start, node_size, page_offset;
 	unsigned num_pages = 0;
 	uint64_t flags = 0;
@@ -1119,11 +1119,14 @@ static int bpipe_entity_init(struct loonggpu_device *adev)
 {
 	struct loonggpu_ring *ring;
 	struct drm_sched_rq *rq;
+	struct drm_gpu_scheduler *sched;
 	int r;
 
 	ring = &adev->bpipe.ring;
-	rq = &ring->sched.sched_rq[DRM_SCHED_PRIORITY_KERNEL];
-	r = drm_sched_entity_init(&adev->bpipe.entity, &rq, 1, NULL);
+	rq = lg_sched_to_sched_rq(&ring->sched, DRM_SCHED_PRIORITY_KERNEL);
+	sched = &ring->sched;
+	r = lg_drm_sched_entity_init(&adev->bpipe.entity, DRM_SCHED_PRIORITY_KERNEL,
+						&sched, 1, &rq, 1, NULL);
 	if (r != 0) {
 		DRM_ERROR("Failed setting up BPIPE run queue.\n");
 		return r;
