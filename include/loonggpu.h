@@ -606,6 +606,10 @@ void loonggpu_fence_slab_fini(void);
 	#define LG2XX_ICMD32_SOP_EPIPE_BBQ      0x00000001
 	#define LG2XX_ICMD32_SOP_EPIPE_BQSZ     0x00000002
 	#define LG2XX_ICMD32_SOP_EPIPE_UBBQ     0x00000003
+#define LG2XX_ICMD32_MOP_VRAM         0x0000000e
+	#define LG2XX_ICMD32_SOP_VRAM_BINDADDR  0x00000001
+	#define LG2XX_ICMD32_SOP_VRAM_READ      0x00000002
+	#define LG2XX_ICMD32_SOP_VRAM_WRITE     0x00000003
 
 /* Stream command mode */
 #define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)

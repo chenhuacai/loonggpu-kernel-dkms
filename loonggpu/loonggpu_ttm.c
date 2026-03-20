@@ -2321,17 +2321,24 @@ static ssize_t loonggpu_ttm_vram_read(struct file *f, char __user *buf,
 	if (*pos >= adev->gmc.mc_vram_size)
 		return -ENXIO;
 
+	if (adev->family_type < CHIP_LG200)
+		return -EPERM;
+
 	while (size) {
 		unsigned long flags;
 		uint32_t value;
+		uint64_t tmp;
 
 		if (*pos >= adev->gmc.mc_vram_size)
 			return result;
 
 		spin_lock_irqsave(&adev->mmio_idx_lock, flags);
-		WREG32_NO_KIQ(mmMM_INDEX, ((uint32_t)*pos) | 0x80000000);
-		WREG32_NO_KIQ(mmMM_INDEX_HI, *pos >> 31);
-		value = RREG32_NO_KIQ(mmMM_DATA);
+		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_VRAM, LG2XX_ICMD32_SOP_VRAM_BINDADDR),
+			lower_32_bits(*pos + adev->gmc.vram_start),
+			upper_32_bits(*pos + adev->gmc.vram_start));
+		tmp = loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_VRAM,
+			LG2XX_ICMD32_SOP_VRAM_READ), 4, 0);
+		value = lower_32_bits(tmp);
 		spin_unlock_irqrestore(&adev->mmio_idx_lock, flags);
 
 		r = put_user(value, (uint32_t *)buf);
@@ -2365,6 +2372,9 @@ static ssize_t loonggpu_ttm_vram_write(struct file *f, const char __user *buf,
 	if (*pos >= adev->gmc.mc_vram_size)
 		return -ENXIO;
 
+	if (adev->family_type < CHIP_LG200)
+		return -EPERM;
+
 	while (size) {
 		unsigned long flags;
 		uint32_t value;
@@ -2377,9 +2387,11 @@ static ssize_t loonggpu_ttm_vram_write(struct file *f, const char __user *buf,
 			return r;
 
 		spin_lock_irqsave(&adev->mmio_idx_lock, flags);
-		WREG32_NO_KIQ(mmMM_INDEX, ((uint32_t)*pos) | 0x80000000);
-		WREG32_NO_KIQ(mmMM_INDEX_HI, *pos >> 31);
-		WREG32_NO_KIQ(mmMM_DATA, value);
+		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_VRAM, LG2XX_ICMD32_SOP_VRAM_BINDADDR),
+			lower_32_bits(*pos + adev->gmc.vram_start),
+			upper_32_bits(*pos + adev->gmc.vram_start));
+		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_VRAM,
+			LG2XX_ICMD32_SOP_VRAM_WRITE), 4, value);
 		spin_unlock_irqrestore(&adev->mmio_idx_lock, flags);
 
 		result += 4;
