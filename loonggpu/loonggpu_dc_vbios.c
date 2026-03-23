@@ -59,6 +59,8 @@ static bool read_bios_from_sysconf(struct loonggpu_dc *dc)
 #if defined(LG_LOONGSON_SYS_CONF_HAS_VGABIOS_ADDR)
 	if (!loongson_sysconf.vgabios_addr)
 		return false;
+	else if(!virt_addr_valid((void *)loongson_sysconf.vgabios_addr))
+		return false;
 #else
 	return false;
 #endif
@@ -96,6 +98,11 @@ static bool read_bios_from_acpi(struct loonggpu_dc *dc)
 	dc->vbios->vbios_ptr = kmalloc(VBIOS_SIZE, GFP_KERNEL);
 	if (!dc->vbios->vbios_ptr)
 		return false;
+
+	if (!pfn_valid(PFN_DOWN(viat->vbios_addr))) {
+		kfree(dc->vbios->vbios_ptr);
+		return false;
+	}
 
 	vaddr = phys_to_virt(viat->vbios_addr);
 	memcpy(dc->vbios->vbios_ptr, vaddr, VBIOS_SIZE);
@@ -1734,6 +1741,11 @@ acpi:
 		if (!vbios_ptr)
 			goto sysconf;
 
+		if (!pfn_valid(PFN_DOWN(viat->vbios_addr))) {
+			kfree(vbios_ptr);
+			goto sysconf;
+		}
+
 		vaddr = phys_to_virt(viat->vbios_addr);
 		memcpy(vbios_ptr, vaddr, VBIOS_SIZE);
 
@@ -1748,6 +1760,8 @@ sysconf:
 	if (!get_vbios) {
 	#if defined(LG_LOONGSON_SYS_CONF_HAS_VGABIOS_ADDR)
 		if (!loongson_sysconf.vgabios_addr)
+			return false;
+		else if(!virt_addr_valid((void *)loongson_sysconf.vgabios_addr))
 			return false;
 	#else
 		return false;
