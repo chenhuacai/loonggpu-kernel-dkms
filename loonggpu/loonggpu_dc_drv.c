@@ -1954,7 +1954,6 @@ static void loonggpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 			dc->hw_ops->crtc_enable(dc_crtc, false);
 			dc_interface_enable(dc_crtc, false);
 		} else {
-			dc->hw_ops->crtc_enable(dc_crtc, true);
 			dc_interface_enable(dc_crtc, true);
 		}
 		loonggpu_dc_commit_planes(state, dev, crtc, &wait_for_vblank);
