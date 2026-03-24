@@ -936,6 +936,8 @@ static char *get_encoder_chip_name(int encoder_obj)
 		return "it66121";
 	case ENCODER_CHIP_ID_HDMI_MS7210:
 		return "ms7210";
+	case ENCODER_CHIP_ID_INTERNAL_COMPOSITE:
+		return "composite";
 	default:
 		DRM_WARN("No ext encoder chip 0x%x.\n", encoder_obj);
 		return "Unknown";
@@ -1194,6 +1196,7 @@ static int bridge_phy_encoder_obj_select(struct loonggpu_dc_bridge *dc_bridge)
 	case ENCODER_CHIP_ID_VGA_TRANSPARENT:
 	case ENCODER_CHIP_ID_HDMI_TRANSPARENT:
 	case ENCODER_CHIP_ID_EDP_TRANSPARENT:
+	case ENCODER_CHIP_ID_INTERNAL_COMPOSITE:
 		ret = bridge_phy_internal_init(dc_bridge);
 		break;
 	default:
