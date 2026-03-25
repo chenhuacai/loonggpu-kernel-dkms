@@ -306,6 +306,7 @@ ERROR_EN:
 ERROR_VDD:
 	lg_pwm_free(ls_bl->pwm);
 ERROR_PWM:
+	lg_pwm_remove_table();
 	return -ENODEV;
 }
 

@@ -488,6 +488,13 @@ compile_test() {
             export_symbol_gpl_conftest "pwm_add_table"
         ;;
 
+        pwm_remove_table)
+            #
+            # Determine whether pwm_remove_table function is exported in kernel.
+            #
+            export_symbol_gpl_conftest "pwm_remove_table"
+        ;;
+
         drm_driver_irq_shared_flag_present)
             #
             # Determine whether driver feature flag DRIVER_IRQ_SHARED is present.

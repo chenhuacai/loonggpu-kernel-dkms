@@ -1149,6 +1149,18 @@ static inline void lg_pwm_add_table(struct pwm_lookup *table, size_t num)
 		pwm_add_table(table, num);
 }
 
+static inline void lg_pwm_remove_table(void)
+{
+	if (LG_IS_EXPORT_SYMBOL_GPL_pwm_remove_table == 1) {
+		/* make sure pwm_lookup structure is valid */
+		if (loongson_pwm_lookup.provider) {
+			pwm_remove_table(&loongson_pwm_lookup, 1);
+			/* clear pwm_lookup structure after remove it */
+			memset(&loongson_pwm_lookup, 0, sizeof(struct pwm_lookup));
+		}
+	}
+}
+
 static inline struct pwm_device *lg_pwm_request(struct device *dev,
 						const char *pwm_name,
 						int pwm, const char *lable)
