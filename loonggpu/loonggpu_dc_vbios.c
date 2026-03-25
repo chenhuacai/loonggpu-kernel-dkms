@@ -827,6 +827,9 @@ static bool vbios_create_panel_resource(struct loonggpu_vbios *vbios, void *data
 		panel_resource->timing[index].vdisplay = vb_panel.timing[index].vdisplay;
 	}
 
+	if (panel_resource->feature >= 1)
+		panel_resource->max_pixclk = vb_panel.max_pixclk;
+
 	list_add_tail(&panel_resource->base.node, &vbios->resource_list);
 
 	return true;

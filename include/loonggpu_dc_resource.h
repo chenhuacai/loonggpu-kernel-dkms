@@ -145,6 +145,7 @@ struct panel_resource {
 	u32 max_hdisplay;
 	u32 max_vdisplay;
 	struct timing timing[16];
+	u32 max_pixclk; //khz
 };
 
 struct lcd_ctrl_resource {

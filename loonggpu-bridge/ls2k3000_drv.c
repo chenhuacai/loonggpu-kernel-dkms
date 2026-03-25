@@ -111,10 +111,22 @@ static struct bridge_phy_hpd_funcs ls2k3000_hpd_funcs = {
 static enum drm_mode_status ls2k3000_mode_valid(struct drm_connector *connector,
 					      struct drm_display_mode *mode)
 {
+	struct loonggpu_device *adev = connector->dev->dev_private;
+	struct panel_resource *panel_resource;
+	struct loonggpu_dc *dc = adev->dc;
+
+	panel_resource = dc_get_vbios_resource(dc->vbios,
+				connector->index, LOONGGPU_RESOURCE_PANEL);
+
 	if (mode->hdisplay > 4096 ||
 	    mode->vdisplay > 2160 ||
 	    mode->vdisplay < 480)
 		return MODE_BAD;
+
+	if (!panel_resource || !panel_resource->feature) {
+		if (mode->clock > 360000)
+			return MODE_BAD;
+	}
 
 	return MODE_OK;
 }

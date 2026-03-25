@@ -131,6 +131,7 @@ struct vbios_panel
 	u32 max_hdisplay;
 	u32 max_vdisplay;
 	struct timing timing[16];
+	u32 max_pixclk; // feature >= 1
 } __packed;
 
 struct vbios_ext_encoder {

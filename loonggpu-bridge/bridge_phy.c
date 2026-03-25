@@ -632,13 +632,21 @@ bool is_resolution_valid(struct panel_resource *panel_resource, struct drm_displ
 
 	vrefresh = drm_mode_vrefresh(mode);
 
-	if (mode->hdisplay > panel_resource->max_hdisplay &&    \
-					mode->vdisplay > panel_resource->max_vdisplay)
-			return true;
-	else if (mode->hdisplay == panel_resource->max_hdisplay &&      \
-					mode->vdisplay == panel_resource->max_vdisplay) {
-			if (vrefresh > panel_resource->max_vrefresh)
+	if (!panel_resource->feature) {
+		if (panel_resource->max_hdisplay && panel_resource->max_vrefresh) {
+			if (mode->hdisplay > panel_resource->max_hdisplay &&    \
+				mode->vdisplay > panel_resource->max_vdisplay)
+				return true;
+			else if (mode->hdisplay == panel_resource->max_hdisplay &&      \
+				mode->vdisplay == panel_resource->max_vdisplay) {
+				if (vrefresh > panel_resource->max_vrefresh)
 					return true;
+			}
+		}
+	} else {
+		if (mode->clock > panel_resource->max_pixclk &&  \
+			panel_resource->max_pixclk)
+			return true;
 	}
 
 	for (index = 0; index < panel_resource->count; index++) {
