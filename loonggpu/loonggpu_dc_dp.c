@@ -25,9 +25,6 @@ static const dp_bandwidth_entry_t bw_table[] = {
 	{ 270000 * 1 / 3, DP_PHY_2P7G,  DP_PHY_X1 , DP_LINK_2P7G,  DP_LINK_X1},
 	{ 270000 * 2 / 3, DP_PHY_2P7G,  DP_PHY_X2 , DP_LINK_2P7G,  DP_LINK_X2},
 	{ 270000 * 4 / 3, DP_PHY_2P7G,  DP_PHY_X4 , DP_LINK_2P7G,  DP_LINK_X4},
-	{ 540000 * 1 / 3, DP_PHY_5P4G,  DP_PHY_X1 , DP_LINK_5P4G,  DP_LINK_X1},
-	{ 540000 * 2 / 3, DP_PHY_5P4G,  DP_PHY_X2 , DP_LINK_5P4G,  DP_LINK_X2},
-	{ 540000 * 4 / 3, DP_PHY_5P4G,  DP_PHY_X4 , DP_LINK_5P4G,  DP_LINK_X4},
 };
 
 static const dp_rate_info_t  rate_table[] = {
@@ -37,7 +34,6 @@ static const dp_rate_info_t  rate_table[] = {
 	{ DP_LINK_2P7G,  DP_PHY_2P7G,  270 },
 	{ DP_LINK_3P24G, DP_PHY_3P24G, 324 },
 	{ DP_LINK_4P32G, DP_PHY_4P32G, 432 },
-	{ DP_LINK_5P4G,  DP_PHY_5P4G,  540 },
 };
 
 static bool is_csw_special_display(const struct edid *edid)
@@ -97,9 +93,9 @@ static inline int rate_lane_unsupported(int rate, int lane, int idx)
 		return 1;
 	if ((rate == 162000) && (idx >= 3))
 		return 1;
-	if ((lane == 2) && (idx == 2 || idx == 5 || idx == 8))
+	if ((lane == 2) && (idx == 2 || idx == 5))
 		return 1;
-	if ((lane == 1) && (idx == 1 || idx == 2 || idx == 4 || idx == 5 || idx == 7 || idx == 8))
+	if ((lane == 1) && (idx == 1 || idx == 2 || idx == 4 || idx == 5))
 		return 1;
 
 	return 0;
@@ -332,9 +328,6 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 			break;
 		case DP_LINK_2P7G:
 			link_speed = 270000;
-			break;
-		case DP_LINK_5P4G:
-			link_speed = 540000;
 			break;
 		default:
 			break;
