@@ -78,6 +78,45 @@ bool is_hpn_special_display(const struct edid *edid)
     return (product_code == 14467 && serial == 2);
 }
 
+static void vsc_special_display_set(struct loonggpu_device *adev, struct drm_connector *connector, struct edid *edid)
+{
+	const char *manufacturer;
+	u16 product_code;
+	u32 serial;
+	u32 reg_val;
+
+	if (connector->connector_type != DRM_MODE_CONNECTOR_HDMIA)
+		return;
+
+	manufacturer = drm_get_edid_manufacturer(edid);
+	if (strncmp(manufacturer, "VSC", 3) != 0)
+		return;
+
+	product_code = drm_get_product_code(edid);
+	serial = edid->serial;
+
+	DRM_INFO("vsc manufacturer:%s product_code:%d serial:%d\n",
+		manufacturer, product_code, serial);
+
+	if (product_code == 14882 && serial == 16843009) {
+		switch (adev->chip) {
+		case dev_7a2000:
+		case dev_2k2000:
+			reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v1[connector->index].ctrl);
+			reg_val &= ~(1 << 1);
+			reg_val |= (1 << 3);
+			dc_writel(adev, gdc_reg->hdmi_reg_v1[connector->index].ctrl, reg_val);
+			break;
+		case dev_2k3000:
+			reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[connector->index].ctrl);
+			reg_val &= ~(1 << 1);
+			reg_val |= (1 << 3);
+			dc_writel(adev, gdc_reg->hdmi_reg_v2[connector->index].ctrl, reg_val);
+			break;
+		}
+	}
+}
+
 /**
  * @section Bridge-phy connector functions
  */
@@ -507,6 +546,8 @@ int loonggpu_dc_get_modes(struct loonggpu_bridge_phy *phy, int used_method,
 		if (edid) {
 			if (is_hpn_special_display(edid) || is_eat_special_display(edid))
 				aconnector->special_display = true;
+
+			vsc_special_display_set(adev, connector, edid);
 
 			drm_connector_update_edid_property(connector, edid);
 			check_hdmi_audio(adev, connector, edid);
