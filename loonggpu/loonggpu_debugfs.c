@@ -639,9 +639,9 @@ static int loonggpu_debugfs_test_gfx_tl_ib(struct seq_file *m, void *data)
 	for (i = 0; i < LOONGGPU_MAX_RINGS; i++) {
 		struct loonggpu_ring *ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
-		kthread_park(ring->sched.thread);
+		lg_ring_sched_thread_park(ring);
 	}
 
 	seq_printf(m, "run gfx two level ib test:\n");
@@ -655,9 +655,9 @@ static int loonggpu_debugfs_test_gfx_tl_ib(struct seq_file *m, void *data)
 	for (i = 0; i < LOONGGPU_MAX_RINGS; i++) {
 		struct loonggpu_ring *ring = adev->rings[i];
 
-		if (!ring || !ring->sched.thread)
+		if (!lg_ring_sched_thread_avai(ring))
 			continue;
-		kthread_unpark(ring->sched.thread);
+		lg_ring_sched_thread_unpark(ring);
 	}
 
 	return 0;
