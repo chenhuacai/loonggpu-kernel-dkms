@@ -1283,7 +1283,7 @@ struct loonggpu_bridge_phy *bridge_phy_alloc(struct loonggpu_dc_bridge *dc_bridg
 	struct connector_resource *connector_res =
 			dc_bridge->adev->dc->link_info[index].connector;
 
-	bridge_phy = kzalloc(sizeof(*bridge_phy), GFP_KERNEL);
+	bridge_phy = lg_bridge_phy_alloc(dc_bridge->adev, &bridge_funcs);
 	if (IS_ERR(bridge_phy)) {
 		DRM_ERROR("Failed to alloc loonggpu bridge phy!\n");
 		return NULL;
