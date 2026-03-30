@@ -651,6 +651,8 @@ static bool vbios_create_connector_resource(struct loonggpu_vbios *vbios, void *
 	memcpy(connector->internal_edid, vb_connector.internal_edid, 256);
 	if (connector->feature >= 1)
 		connector->multi_interface = vb_connector.multi_interface;
+	else
+		connector->multi_interface = false;
 
 	list_add_tail(&connector->base.node, &vbios->resource_list);
 
