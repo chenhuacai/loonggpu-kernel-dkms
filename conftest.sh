@@ -1350,6 +1350,21 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_SCHED_INIT_HAS_SUBMIT_WQ" "" "types"
         ;;
 
+        drm_sched_job_has_id)
+            #
+            # Determine if drm_sched_job has id member.
+            #
+            # Changed by commit 4f7fa5fa414cc2990afbdffc0333f7c7ba3756b1
+            # drm: Get rid of drm_sched_job.id") in v6.16-rc1
+            #
+            CODE="
+            #include <drm/gpu_scheduler.h>
+            int conftest_drm_sched_job_has_id(void) {
+                return offsetof(struct drm_sched_job, id);
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_SCHED_JOB_HAS_ID" "" "types"
+        ;;
+
         drm_sched_job_init_has_credits)
             #
             # Determine if drm_sched_job_init has credits arg.

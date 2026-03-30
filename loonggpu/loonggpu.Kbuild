@@ -206,6 +206,7 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += del_timer
 LG_CONFTEST_TYPE_COMPILE_TESTS += mode_valid_has_const_mode_arg
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_bridge_funcs_attach_has_drm_encoder
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_job_init_has_drm_client_id
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_sched_job_has_id
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_get_format_info_has_pixel_format
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_mode_config_funcs_fb_create_has_info
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_gpu_sched_stat_has_stat_reset
