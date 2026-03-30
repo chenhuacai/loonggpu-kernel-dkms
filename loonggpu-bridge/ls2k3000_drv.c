@@ -377,7 +377,6 @@ static struct edid *process_dp_edid(struct drm_connector *dp_connector,
 		return NULL;
 
 	memcpy(dp_edid, valid_edid, EDID_LENGTH * 2);
-	drm_connector_update_edid_property(dp_connector, dp_edid);
 	drm_add_edid_modes(dp_connector, dp_edid);
 	filter_unique_progressive_modes(dp_connector);
 
@@ -424,6 +423,20 @@ static unsigned int combine_edid_results(struct drm_connector *connector,
 	}
 
 	return current_count;
+}
+
+static void probed_modes_clean(struct drm_connector *connector)
+{
+	struct drm_display_mode *mode;
+	struct drm_display_mode *tmp;
+
+	if (!connector || list_empty(&connector->probed_modes))
+		return;
+
+	list_for_each_entry_safe(mode, tmp, &connector->probed_modes, head) {
+		list_del(&mode->head);
+		drm_mode_destroy(connector->dev, mode); /* Free the mode memory */
+	}
 }
 
 /**
@@ -476,10 +489,9 @@ static unsigned int process_display_interfaces(struct loonggpu_device *adev, int
 	if (dc_crtc->intf[1].type == INTERFACE_DP && dc_crtc->intf[1].connected) {
 		dp_aux_lock(adev, index, true);
 		if (read_edid_form_aux(adev, index, valid_edid)) {
-			dp_connector = create_virtual_connector(adev->ddev);
-			if (!IS_ERR(dp_connector)) {
-				dp_edid = process_dp_edid(dp_connector, valid_edid);
-			}
+			dp_connector = &adev->mode_info.dp_connector->base;
+			probed_modes_clean(dp_connector);
+			dp_edid = process_dp_edid(dp_connector, valid_edid);
 		}
 		dp_aux_lock(adev, index, false);
 	}
@@ -491,8 +503,8 @@ static unsigned int process_display_interfaces(struct loonggpu_device *adev, int
 	kfree(hdmi_edid);
 	kfree(dp_edid);
 
-	if (dp_connector && !IS_ERR(dp_connector))
-		destroy_virtual_connector(dp_connector);
+	if (dp_connector)
+		probed_modes_clean(dp_connector);
 
 	return count;
 }

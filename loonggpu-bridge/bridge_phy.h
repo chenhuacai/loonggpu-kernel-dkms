@@ -278,7 +278,6 @@ int drm_connector_edid_intersection(struct drm_connector *actual_connector,
                                   struct drm_connector *virtual_connector);
 
 struct drm_connector *create_virtual_connector(struct drm_device *dev);
-void destroy_virtual_connector(struct drm_connector *connector);
 
 void bridge_phy_mode_set(struct loonggpu_bridge_phy *phy,
 				struct drm_display_mode *mode,

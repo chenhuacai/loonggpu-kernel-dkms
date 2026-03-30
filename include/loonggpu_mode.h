@@ -148,6 +148,7 @@ struct loonggpu_mode_info {
 	struct loonggpu_connector *connectors[4];
 	struct loonggpu_encoder *encoders[4];
 	struct loonggpu_backlight *backlights[2];
+	struct loonggpu_connector *dp_connector;
 	/* underscan */
 	struct drm_property *underscan_property;
 	struct drm_property *underscan_hborder_property;

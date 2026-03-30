@@ -153,8 +153,33 @@ int check_hdmi_audio(struct loonggpu_device *adev, struct drm_connector *connect
 	return 0;
 }
 
+static void destroy_virtual_connector(struct drm_connector *connector)
+{
+	struct loonggpu_connector *lconnector = to_loonggpu_connector(connector);
+	drm_connector_unregister(connector);
+	drm_connector_cleanup(connector);
+	kfree(lconnector);
+}
+
+static enum drm_connector_status
+loonggpu_virtual_connector_detect(struct drm_connector *connector, bool force)
+{
+	return connector_status_disconnected;
+}
+
+static int loonggpu_virtual_connector_get_modes(struct drm_connector *connector)
+{
+	return 0;
+}
+
+static struct drm_connector_helper_funcs virtual_connector_helper_funcs = {
+	.get_modes = loonggpu_virtual_connector_get_modes,
+};
+
 static const struct drm_connector_funcs virtual_connector_funcs = {
-	.destroy = drm_connector_cleanup,
+	.destroy = destroy_virtual_connector,
+	.detect = loonggpu_virtual_connector_detect,
+	.fill_modes = drm_helper_probe_single_connector_modes,
 	.reset = drm_atomic_helper_connector_reset,
 	.atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
@@ -173,47 +198,32 @@ static const struct drm_connector_funcs virtual_connector_funcs = {
  */
 struct drm_connector *create_virtual_connector(struct drm_device *dev)
 {
-	struct drm_connector *connector;
+	struct loonggpu_device *adev = dev->dev_private;
+	struct loonggpu_connector *lconnector;
 	int ret;
 
+	if (adev->mode_info.dp_connector)
+		return &adev->mode_info.dp_connector->base;
+
 	/* Allocate connector memory */
-	connector = kzalloc(sizeof(*connector), GFP_KERNEL);
-	if (!connector)
+	lconnector = kzalloc(sizeof(*lconnector), GFP_KERNEL);
+	if (!lconnector)
 		return ERR_PTR(-ENOMEM);
 
 	/* Initialize DRM connector */
-	ret = drm_connector_init(dev, connector, &virtual_connector_funcs,
+	ret = drm_connector_init(dev, &lconnector->base, &virtual_connector_funcs,
                            DRM_MODE_CONNECTOR_VIRTUAL);
-
 	if (ret) {
 		DRM_ERROR("Failed to initialize virtual connector: %d\n", ret);
-		kfree(connector);
+		kfree(lconnector);
 		return ERR_PTR(ret);
 	}
 
-	return connector;
-}
+	adev->mode_info.dp_connector = lconnector;
 
-/**
- * destroy_virtual_connector - Safely destroy a virtual connector
- * @connector: Pointer to the connector to be destroyed
- *
- * This function safely cleans up connector resources, including checking the
- * connector state and correctly handling null pointers.
- */
-void destroy_virtual_connector(struct drm_connector *connector)
-{
-	if (!connector) {
-		DRM_DEBUG("Attempted to destroy NULL connector\n");
-		return;
-	}
+	drm_connector_helper_add(&lconnector->base, &virtual_connector_helper_funcs);
 
-	/* Only fully initialized connectors require DRM cleanup */
-	if (connector->dev) {
-		drm_connector_cleanup(connector);
-	}
-
-	kfree(connector);
+	return &lconnector->base;
 }
 
 /**

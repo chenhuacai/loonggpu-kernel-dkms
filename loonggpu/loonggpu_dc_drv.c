@@ -2065,7 +2065,8 @@ static void loonggpu_display_print_display_setup(struct drm_device *dev)
 static int dc_initialize_drm_device(struct loonggpu_device *adev)
 {
 	struct loonggpu_mode_info *mode_info = &adev->mode_info;
-	int32_t i;
+	struct loonggpu_dc_crtc *crtc = NULL;
+	int32_t i, j;
 	s32 links = adev->dc->links;
 
 	if (dc_mode_config_init(adev)) {
@@ -2097,6 +2098,16 @@ static int dc_initialize_drm_device(struct loonggpu_device *adev)
 		if (loonggpu_dc_bridge_init(adev, i)) {
 			DRM_ERROR("KMS: Failed to initialize bridge\n");
 			goto fail;
+		}
+	}
+
+	for (i = 0; i < links; i++) {
+		crtc = adev->dc->link_info[i].crtc;
+		for (j = 0; j < crtc->interfaces; j++) {
+			if (crtc->intf[j].type == INTERFACE_DP) {
+				create_virtual_connector(adev->ddev);
+				break;
+			}
 		}
 	}
 
