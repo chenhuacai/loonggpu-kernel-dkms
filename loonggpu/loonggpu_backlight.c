@@ -515,3 +515,18 @@ int loonggpu_backlight_register(struct drm_connector *connector)
 
 	return ret;
 }
+
+int loonggpu_late_register(struct drm_connector *connector)
+{
+	int ret;
+
+	/*
+	 * loonggpu driver can also be loaded,
+	 * although backlight is not supported.
+	 */
+	ret = loonggpu_backlight_register(connector);
+	if (ret)
+		DRM_INFO("backlight is not supported, err_no: %d\n",ret);
+
+	return 0;
+}
