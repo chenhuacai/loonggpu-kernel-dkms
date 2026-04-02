@@ -35,6 +35,11 @@ static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bri
 				reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
 				if (reg_val & 0x1) {
 					crtc->intf[i].connected = true;
+					if (crtc->dc->adev->loongson_hdmi_hda_rmmio)
+						writeb(0x1, crtc->dc->adev->loongson_hdmi_hda_rmmio + 0x2254);
+				} else {
+					if (crtc->dc->adev->loongson_hdmi_hda_rmmio)
+						writeb(0x0, crtc->dc->adev->loongson_hdmi_hda_rmmio + 0x2254);
 				}
 				break;
 			case INTERFACE_DP:

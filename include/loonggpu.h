@@ -1373,6 +1373,8 @@ struct loonggpu_device {
 	void __iomem			*loongson_dc_rmmio;
 	void __iomem			*io_base;
 
+	/* loongson hdmi hda mmio */
+	void __iomem			*loongson_hdmi_hda_rmmio;
 	/* protects concurrent MM_INDEX/DATA based register access */
 	spinlock_t mmio_idx_lock;
 	spinlock_t dc_mmio_lock;
