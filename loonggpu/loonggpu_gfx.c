@@ -719,6 +719,9 @@ static void gfx_ring_emit_fence_gfx(struct loonggpu_ring *ring, u64 addr,
 	
 		if (write64bit)
 			loonggpu_ring_write(ring, upper_32_bits(seq));
+		else
+			loonggpu_ring_write(ring, LG2XX_SCMD32_OP_DBAR);
+
 		if (int_sel)
 			loonggpu_ring_write(ring, GSPKT(LG2XX_SCMD32_OP_INTR, 0));
 

@@ -622,6 +622,7 @@ void loonggpu_fence_slab_fini(void);
 #define LG2XX_SCMD32_OP_WB64				0x11 /* writeback operation */
 #define LG2XX_SCMD32_OP_ENVT				0x12
 #define LG2XX_SCMD32_OP_INTR				0x14
+#define LG2XX_SCMD32_OP_DBAR				0x16
 #define LG2XX_SCMD32_OP_IB				0x80
 #define LG2XX_SCMD32_OP_WREG				0x81
 #define LG2XX_SCMD32_OP_POLL				0x83
