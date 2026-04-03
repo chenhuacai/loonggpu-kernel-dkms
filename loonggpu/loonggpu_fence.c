@@ -693,3 +693,21 @@ int loonggpu_debugfs_fence_init(struct loonggpu_device *adev)
 #endif
 }
 
+int loonggpu_soft_pipeline_sync(struct loonggpu_ring *ring)
+{
+	uint32_t seq_read;
+	uint32_t seq = ring->fence_drv.sync_seq;
+	uint32_t count = 0;
+
+	while (1) {
+		seq_read = loonggpu_fence_read(ring);
+		if (seq_read >= seq)
+			break;
+		usleep_range(100,200);
+		count++;
+		if (count > 10000)
+			break;
+	}
+
+	return 0;
+}

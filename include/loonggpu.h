@@ -1773,4 +1773,6 @@ enum loonggpu_ib_pool_type {
 };
 
 #include "loonggpu_object.h"
+
+int loonggpu_soft_pipeline_sync(struct loonggpu_ring *ring);
 #endif
