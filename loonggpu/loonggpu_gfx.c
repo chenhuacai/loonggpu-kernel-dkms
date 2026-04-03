@@ -875,6 +875,14 @@ static void gfx_set_ring_funcs(struct loonggpu_device *adev)
 	case CHIP_LG200:
 	case CHIP_LG210:
 		gfx_ring_funcs_gfx.nop = LG2XX_SCMD32(LG2XX_SCMD32_OP_NOP, 0);
+		gfx_ring_funcs_gfx.emit_frame_size =
+			7 +  /* COND_EXEC */
+			1 +  /* PIPELINE_SYNC */
+			VI_FLUSH_GPU_TLB_NUM_WREG * 5 + 9 + /* VM_FLUSH */
+			5 +  /* FENCE for VM_FLUSH */
+			3 + /* CNTX_CTRL */
+			10 + 10;/* FENCE x2 */
+		gfx_ring_funcs_gfx.emit_ib_size = 5;
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);

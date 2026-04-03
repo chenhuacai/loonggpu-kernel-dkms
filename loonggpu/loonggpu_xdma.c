@@ -1092,6 +1092,11 @@ static void xdma_set_ring_funcs(struct loonggpu_device *adev)
 	case CHIP_LG200:
 	case CHIP_LG210:
 		xdma_ring_funcs.nop = LG2XX_SCMD32(LG2XX_SCMD32_OP_NOP, 0);
+		xdma_ring_funcs.emit_frame_size =
+			3 + /* hdp invalidate */
+			6 + /* xdma_ring_emit_pipeline_sync */
+			VI_FLUSH_GPU_TLB_NUM_WREG * 3 + 6 + /* xdma_ring_emit_vm_flush */
+			6 + 6 + 6; /* xdma_ring_emit_fence x3 for user fence, vm fence */
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
