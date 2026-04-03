@@ -355,7 +355,8 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 	timing->fixed_vsync_start = dp_param->fixed_vsync_start;
 
 	/* Workaround for bxc 2.8K (5.4G 2xlnae) resolution display issue */
-	if (is_csw_special_display(connector->base.edid_blob_ptr->data) &&  \
+	if (connector && connector->base.edid_blob_ptr &&
+		is_csw_special_display(connector->base.edid_blob_ptr->data) &&  \
 		timing->hdisplay == 2880 && timing->vdisplay == 1800) {
 		dp_param->dp_phy_rate  = DP_PHY_2P7G;
 		dp_param->dp_phy_xlane = DP_PHY_X4;
