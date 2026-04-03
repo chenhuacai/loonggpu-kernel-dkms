@@ -1182,15 +1182,26 @@ void dp_aux_lock(struct loonggpu_device *adev, int intf, bool lock)
 {
 	u32 int_reg = 0;
 	u32 lock_mask;
+	u32 tries = 100;
 
-	lock_mask = intf ? DP_LOCK : EDP_LOCK;
-	int_reg	= dc_readl(adev, gdc_reg->global_reg.intr_en);
+	if (lock) {
+		lock_mask = intf ? DP_LOCK : EDP_LOCK;
+		while (tries--) {
+			int_reg	= dc_readl(adev, gdc_reg->global_reg.intr_en);
+			if (!(int_reg & lock_mask))
+				break;
 
-	if (int_reg & lock_mask && lock)
-		return;
+			msleep(1);
+		}
 
-	if (!(int_reg & lock_mask) && !lock)
-		return;
+		if (!tries)
+			DRM_ERROR("dp aux lock timeout!\n");
+	} else {
+		int_reg	= dc_readl(adev, gdc_reg->global_reg.intr_en);
+		/* TODO: use owner to determine whether to release the lock
+		 * because we cannot release the lock of the cpu firmware
+		 */
+	}
 
 	switch (intf) {
 	case 0:
