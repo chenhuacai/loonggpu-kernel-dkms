@@ -375,13 +375,10 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 {
 	struct loonggpu_device *adev = dc_crtc->dc->adev;
-	struct loonggpu_backlight *ls_bl;
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
 	u32 crtc_id;
-	struct loonggpu_connector *lconnector;
-	struct drm_connector *connector;
-	int i;
+
 
 	if (IS_ERR_OR_NULL(dc_crtc))
 		return false;
@@ -426,6 +423,36 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].hsync, hsync_val);
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);
 	}
+
+	set_screen_state(dc_crtc, enable);
+
+	return true;
+}
+
+bool set_screen_state(struct loonggpu_dc_crtc *dc_crtc, bool enable)
+{
+	struct loonggpu_device *adev = dc_crtc->dc->adev;
+	struct loonggpu_connector *lconnector;
+	struct loonggpu_backlight *ls_bl;
+	struct drm_connector *connector;
+	u32 crtc_id, crtc_pan;
+	u32 crtc_cfg;
+	int i;
+
+	if (IS_ERR_OR_NULL(dc_crtc))
+		return false;
+
+	crtc_id = dc_crtc->resource->base.link;
+	if (crtc_id >= DC_DVO_MAXLINK)
+		return false;
+
+	crtc_cfg = dc_readl(adev, gdc_reg->crtc_reg[crtc_id].cfg);
+	crtc_cfg &= CRTC_CFG_MASK;
+	if (enable && (crtc_cfg & CRTC_CFG_ENABLE))
+		return true;
+
+	if (!enable && (!(crtc_cfg & CRTC_CFG_ENABLE)))
+		return true;
 
 	for (i = 0; i < dc_crtc->dc->links; i++) {
 		lconnector = adev->mode_info.connectors[i];
