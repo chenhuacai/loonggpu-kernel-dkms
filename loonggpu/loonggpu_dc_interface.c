@@ -8,6 +8,7 @@
 #include "loonggpu_helper.h"
 
 extern struct pci_dev *loongson_gpu_pdev;
+extern struct pci_dev *loongson_dc_pdev;
 
 int dc_interface_noaudio_init(struct loonggpu_dc_crtc *crtc)
 {
@@ -33,13 +34,15 @@ int dc_interface_audio_init(struct loonggpu_dc_crtc *crtc)
 {
 	struct loonggpu_dc *dc = crtc->dc;
 	int i;
-	struct pci_dev *dev;
+	struct pci_dev *dev = loongson_gpu_pdev;
 
 	for (i = 0; i < crtc->interfaces; i++) {
 		if (crtc->intf[i].connected) {
 			switch (crtc->intf[i].type) {
 			case INTERFACE_HDMI:
-				dev = pci_get_slot(loongson_gpu_pdev->bus, (loongson_gpu_pdev->devfn & ~7) | 2);
+				if (!loongson_gpu_pdev)
+					dev = loongson_dc_pdev;
+				dev = pci_get_slot(dev->bus, (dev->devfn & ~7) | 2);
 				if (dev != NULL && !crtc->dc->adev->loongson_hdmi_hda_rmmio)
 					crtc->dc->adev->loongson_hdmi_hda_rmmio = pci_iomap(dev, 0, pci_resource_len(dev, 0));
 				dc->hw_ops->hdmi_audio_init(crtc, crtc->intf[i].index);
