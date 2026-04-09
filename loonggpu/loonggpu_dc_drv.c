@@ -1748,6 +1748,7 @@ static void loonggpu_dc_commit_planes(struct drm_atomic_state *state,
 		timing->vsync_end = mode->vsync_end;
 		timing->vrefresh = drm_mode_vrefresh(mode);
 		timing->fixed_vsync_start = 0;
+		timing->fixed_vsync_end = 0;
 		timing->use_dma = 0;
 
 

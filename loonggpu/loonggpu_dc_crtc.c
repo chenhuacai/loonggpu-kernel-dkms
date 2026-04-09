@@ -219,6 +219,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	u32 vsync, cur_vsync;
 	u32 panel_cfg, cur_panel_cfg;
 	u32 fixed_vsync_start = 0;
+	u32 fixed_vsync_end = 0;
 
 	if (IS_ERR_OR_NULL(crtc) || IS_ERR_OR_NULL(timing))
 		return false;
@@ -348,9 +349,11 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		This is resolved by adjusting the vsync_end value. This workaround is
 		limited to EDP interfaces.
 	*/
-	if (crtc->timing->fixed_vsync_start && !link) {
+	if (crtc->timing->fixed_vsync_end && !link) {
 		fixed_vsync_start = crtc->timing->fixed_vsync_start;
+		fixed_vsync_end = crtc->timing->fixed_vsync_end;
 		vsync = (vsync & ~(0xFFF)) | ((fixed_vsync_start & 0xFFF));
+		vsync = (vsync & ~(0xFFF << 16)) | ((fixed_vsync_end & 0xFFF) << 16);
 		dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	}
 

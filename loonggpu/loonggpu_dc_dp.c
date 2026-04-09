@@ -271,7 +271,7 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 {
 	struct loonggpu_connector *connector = adev->mode_info.connectors[intf];
 	unsigned int i, aux_rate = 0, aux_lane = 0, tu_size = 0;
-	unsigned int link_speed = 0;
+	unsigned int link_speed = 0, fix_pixclk = 0, allow_fix = 0;
 	unsigned int check_flag = 0;
 	unsigned int max_tu_val = 61;
 	unsigned int vback_porch = 0;
@@ -304,11 +304,10 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 	max_lane = get_max_lane(aux_lane);
 
 	dp_param->fixed_vsync_width = 0;
-	dp_param->fixed_vsync_start = 0;
 	dp_param->dp_pixclk = timing->clock;
 	vback_porch = timing->vtotal - timing->vsync_start;
 
-	for (i = 0; i < ARRAY_SIZE(bw_table); i++) {
+	for (i = 0; i < ARRAY_SIZE(bw_table); ) {
 		const dp_bandwidth_entry_t *bw = &bw_table[i];
 
 		if (bw->bw < timing->clock || rate_lane_unsupported(max_rate, max_lane, i)) {
@@ -337,22 +336,49 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 		dp_param->fixed_vsync_width = (u32)((u64)65536 * 2 * 	\
 							timing->clock / link_speed / timing->htotal);
 
-		dp_param->fixed_vsync_start = timing->vsync_end - dp_param->fixed_vsync_width;
+		if (dp_param->fixed_vsync_width >= vback_porch) {
+			if ((max_rate * max_lane != bw_table[i].bw * 3) && (!allow_fix)) {
+				i++;
+				continue;
+			}
+
+			if (allow_fix) {
+				/* second-pass fix */
+				dp_param->fixed_vsync_end = timing->vtotal - 1;
+				dp_param->fixed_vsync_start = dp_param->fixed_vsync_end - dp_param->fixed_vsync_width;
+			}
+		} else {
+			dp_param->fixed_vsync_end = timing->vsync_start + dp_param->fixed_vsync_width;
+			dp_param->fixed_vsync_start = timing->vsync_start;
+		}
+
 		tu_size = ((dp_param->dp_pixclk * 64) / bw_table[i].bw) + 1;
 
-		if (tu_size <= max_tu_val) {
+		if ((tu_size <= max_tu_val) && (dp_param->fixed_vsync_width < vback_porch)) {
 			check_flag = 1;
 			break;
 		}
 
-		if (max_rate * max_lane == bw_table[i].bw * 3) {
+		if ((max_rate * max_lane == bw_table[i].bw * 3) && allow_fix) {
 			dp_param->dp_pixclk = (max_tu_val * bw_table[i].bw) / 64;
+
+			if (fix_pixclk < (dp_param->dp_pixclk - 1) && fix_pixclk)
+				dp_param->dp_pixclk = fix_pixclk;
+
 			check_flag = 1;
 			break;
+		}
+
+		i++;
+		/* first pass failed, retry with fix enabled */
+		if ((max_rate * max_lane == bw_table[i-1].bw * 3) && !check_flag && !allow_fix) {
+			allow_fix = 1;
+			i = 0;
 		}
 	}
 
 	timing->fixed_vsync_start = dp_param->fixed_vsync_start;
+	timing->fixed_vsync_end = dp_param->fixed_vsync_end;
 
 	/* Workaround for bxc 2.8K (5.4G 2xlnae) resolution display issue */
 	if (connector && connector->base.edid_blob_ptr &&
