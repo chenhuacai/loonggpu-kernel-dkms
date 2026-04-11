@@ -505,9 +505,6 @@ static int gfx_cp_gfx_resume(struct loonggpu_device *adev)
 		break;
 	}
 
-	/* Wait a little for things to flush pipeline */
-	mdelay(1000);
-
 	/* Set ring buffer size */
 	ring = &adev->gfx.gfx_ring[0];
 
