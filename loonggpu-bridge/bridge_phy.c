@@ -10,6 +10,7 @@
 #include "loonggpu_helper.h"
 
 #define DEBUG_FILTERED_MODES 0
+extern bool hotplug_event_flag;
 
 u16 drm_get_product_code(const struct edid *edid)
 {
@@ -739,6 +740,9 @@ bridge_phy_connector_detect(struct drm_connector *connector, bool force)
 	enum drm_connector_status status = connector_status_connected;
 	struct loonggpu_bridge_phy *phy = adev->mode_info.encoders[connector->index]->bridge;
 	struct loonggpu_bridge_phy *internal_bp = phy->res->internal_bp;
+
+	if (hotplug_event_flag)
+		return connector_status_disconnected;
 
 	if (internal_bp->hpd_funcs && internal_bp->hpd_funcs->get_connect_status)
 		status = internal_bp->hpd_funcs->get_connect_status(phy);
