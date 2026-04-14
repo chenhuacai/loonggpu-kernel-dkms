@@ -676,8 +676,19 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	bool training_success = false;
 	unsigned int bytes_to_read, active_xlane;
 	unsigned int interval_value, cr_interval, eq_interval;//ms
+	struct encoder_resource *encoder_resource = NULL;
+	bool icnm7601_scale = false;
+
+	if (!intf) {
+		encoder_resource = dc_get_vbios_resource(adev->dc->vbios, intf, LOONGGPU_RESOURCE_ENCODER);
+		if (encoder_resource && (encoder_resource->chip == ENCODER_CHIP_ID_EDP_ICNM7601))
+			icnm7601_scale = true;
+	}
 
 	dp_aux_lock(adev, intf, true);
+
+	if (icnm7601_scale)
+		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, 0x3a10038b);
 
 	/* dp soft reset */
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
@@ -759,7 +770,7 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	aux_data.data_low = 0;
 	aux_data.data_high = 0;
 	aux_config(adev, READ, aux_data, intf);
-	interval_value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) & 0xFF;
+	interval_value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor1) & 0x7F;
 	DRM_DEBUG_DRIVER("Interface %d: Link Status/Adjust Request read interval: 0x%x \n", intf, interval_value);
 	if (interval_value == 0x00) {
 		cr_interval = 2;
@@ -977,12 +988,24 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	if (!lt_done) {
 		DRM_WARN("Interface %d: TPS%s training failed after %d attempts\n", intf, tps3_flag ? "3" : "2", max_retries);
 		aux_data.addr = DPCD_LANE0_1_STATUS_ADDR;
-		aux_data.size = 3;
+		if (icnm7601_scale)
+			aux_data.size = bytes_to_read;
+		else
+			aux_data.size = 3;
 		aux_data.data_low = 0;
 		aux_data.data_high = 0;
 		aux_config(adev, READ, aux_data, intf);
 		tmp = dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1);
 		DRM_WARN("Interface %d: lane status:0x%x, active_xlane:%d\n", intf, tmp, active_xlane);
+		if (icnm7601_scale) {
+			aux_data.addr = DPCD_LANE_ALIGN_STATUS_UPDATED_ADDR;
+			aux_data.size = 1;
+			aux_data.data_low = 0;
+			aux_data.data_high = 0;
+			aux_config(adev, READ, aux_data, intf);
+			interlane_align_done = dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1);
+			DRM_WARN("Interface %d: lane status:0x%x, lane align status:0x%x, active_xlane:%d\n", intf, tmp, interlane_align_done, active_xlane);
+		}
 	}
 
 skip_tps23:

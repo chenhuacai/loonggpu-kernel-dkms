@@ -990,6 +990,7 @@ static char *get_encoder_chip_name(int encoder_obj)
 		return "hdmi";
 	case ENCODER_CHIP_ID_EDP_TRANSPARENT:
 	case ENCODER_CHIP_ID_INTERNAL_EDP:
+	case ENCODER_CHIP_ID_EDP_ICNM7601:
 		return "edp";
 	case ENCODER_CHIP_ID_INTERNAL_DP:
 		return "dp";
@@ -1260,6 +1261,7 @@ static int bridge_phy_encoder_obj_select(struct loonggpu_dc_bridge *dc_bridge)
 	case ENCODER_CHIP_ID_HDMI_TRANSPARENT:
 	case ENCODER_CHIP_ID_EDP_TRANSPARENT:
 	case ENCODER_CHIP_ID_INTERNAL_COMPOSITE:
+	case ENCODER_CHIP_ID_EDP_ICNM7601:
 		ret = bridge_phy_internal_init(dc_bridge);
 		break;
 	default:
