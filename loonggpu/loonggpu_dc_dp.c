@@ -677,17 +677,18 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	unsigned int bytes_to_read, active_xlane;
 	unsigned int interval_value, cr_interval, eq_interval;//ms
 	struct encoder_resource *encoder_resource = NULL;
-	bool icnm7601_scale = false;
+	bool scale_flags = false;
 
 	if (!intf) {
 		encoder_resource = dc_get_vbios_resource(adev->dc->vbios, intf, LOONGGPU_RESOURCE_ENCODER);
-		if (encoder_resource && (encoder_resource->chip == ENCODER_CHIP_ID_EDP_ICNM7601))
-			icnm7601_scale = true;
+		if (encoder_resource && ((encoder_resource->chip == ENCODER_CHIP_ID_EDP_ICNM7601) ||  \
+			(encoder_resource->chip == ENCODER_CHIP_ID_EDP_CS5611AQ_S)))
+			scale_flags = true;
 	}
 
 	dp_aux_lock(adev, intf, true);
 
-	if (icnm7601_scale)
+	if (scale_flags)
 		dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, 0x3a10038b);
 
 	/* dp soft reset */
@@ -988,7 +989,7 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 	if (!lt_done) {
 		DRM_WARN("Interface %d: TPS%s training failed after %d attempts\n", intf, tps3_flag ? "3" : "2", max_retries);
 		aux_data.addr = DPCD_LANE0_1_STATUS_ADDR;
-		if (icnm7601_scale)
+		if (scale_flags)
 			aux_data.size = bytes_to_read;
 		else
 			aux_data.size = 3;
@@ -997,7 +998,7 @@ static void dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_param
 		aux_config(adev, READ, aux_data, intf);
 		tmp = dc_readl(adev,  gdc_reg->dp_reg[intf].aux_monitor1);
 		DRM_WARN("Interface %d: lane status:0x%x, active_xlane:%d\n", intf, tmp, active_xlane);
-		if (icnm7601_scale) {
+		if (scale_flags) {
 			aux_data.addr = DPCD_LANE_ALIGN_STATUS_UPDATED_ADDR;
 			aux_data.size = 1;
 			aux_data.data_low = 0;
