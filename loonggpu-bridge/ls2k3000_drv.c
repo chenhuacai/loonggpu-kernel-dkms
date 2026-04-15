@@ -5,6 +5,7 @@
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_dc_dp.h"
 #include "bridge_phy.h"
+#include "loonggpu_dc_encoder.h"
 
 static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bridge_phy *phy)
 {
@@ -13,12 +14,14 @@ static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bri
 	struct loonggpu_dc_crtc *crtc = adev->dc->link_info[phy->connector->index].crtc;
 	enum drm_connector_status status = connector_status_disconnected;
 	struct connector_resource *connector_res;
+	struct encoder_resource *encoder_res;
 	u32 reg_val;
 	u32 index;
 	int i;
 
 	index = phy->connector->index;
 	connector_res = adev->dc->link_info[index].connector;
+	encoder_res = adev->dc->link_info[index].encoder->resource;
 
 	if (connector->polled == 0) {
 		status = connector_status_connected;
@@ -46,7 +49,8 @@ static enum drm_connector_status ls2k3000_get_connect_status(struct loonggpu_bri
 				/*
 				* Don't clear dp_status, which is set by interrupt asynchronously.
 				* */
-				if (connector_res->multi_interface && connector_res) {
+				if ((connector_res->multi_interface && connector_res) ||
+					(encoder_res->chip == ENCODER_CHIP_ID_INTERNAL_DP && encoder_res)) {
 					if (adev->dp_status[1] & 0x2) {
 						crtc->intf[i].connected = true;
 					}

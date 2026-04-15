@@ -7,6 +7,7 @@
 #include "loonggpu_dc_resource.h"
 #include "loonggpu_helper.h"
 #include "loonggpu_dc_vbios.h"
+#include "loonggpu_dc_encoder.h"
 #include "bridge_phy.h"
 
 #define DP_IN_MASK    BIT(24)
@@ -35,6 +36,41 @@ static const dp_rate_info_t  rate_table[] = {
 	{ DP_LINK_3P24G, DP_PHY_3P24G, 324 },
 	{ DP_LINK_4P32G, DP_PHY_4P32G, 432 },
 };
+
+/**
+ * For some board designs that do not support multiple display interfaces over a single display link
+ * and have strict power-saving requirements, the DP controller and DP PHY are powered down.
+ **/
+static void ls2k3000_close_dp(struct loonggpu_device *adev, int intf)
+{
+	u32 phy_cfg0, link_cfg0;
+
+	phy_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0);
+	phy_cfg0 &= ~0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg0, phy_cfg0);
+
+	link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	link_cfg0 &= ~0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
+}
+
+
+static bool is_use_dp(struct loonggpu_device *adev, int intf, struct connector_resource *connector_res)
+{
+	struct encoder_resource *encoder_res;
+
+	encoder_res = adev->dc->link_info[intf].encoder->resource;
+	if (connector_res && intf && encoder_res) {
+		if ((encoder_res->chip != ENCODER_CHIP_ID_INTERNAL_DP)  \
+			&& !connector_res->multi_interface) {
+			adev->dp_status[1] = 0x8;
+			ls2k3000_close_dp(adev, intf);
+			return false;
+		}
+	}
+
+	return true;
+}
 
 static bool is_csw_special_display(const struct edid *edid)
 {
@@ -168,7 +204,7 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 			(dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor5) == 0) &&
 			(dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor6) == 0) &&
 			(dc_readl(adev, gdc_reg->dp_reg[intf].aux_monitor7) == 0)) {
-			DRM_WARN("AUX %s: aux monitor0,5,6,7 is 0 !, addr:0x%x size:%d\n", op_str, aux_msg.addr, aux_msg.size);
+			DRM_WARN("AUX %s: aux monitor0,5,6,7 is 0 !, addr:0x%x size:%d intf-%d\n", op_str, aux_msg.addr, aux_msg.size, intf);
 			return -1;
 		}
 
@@ -1144,67 +1180,45 @@ int ls2k3000_dp_resume(struct loonggpu_dc_crtc *crtc, int intf)
 	return 0;
 }
 
-int ls2k3000_dp_aux_detect_status(struct loonggpu_dc_crtc *crtc, int intf)
+int ls2k3000_dp_aux_detect_status(struct loonggpu_dc_crtc *crtc, int intf, struct connector_resource *resouce)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
-	struct connector_resource *connector_res;
 	unsigned int detect_flag = 1;
 	aux_msg_t aux_data;
-	u32 link_cfg0;
-	u32 phy_cfg0;
 	int i;
 
-	connector_res = adev->dc->link_info[intf].connector;
-	if (connector_res) {
-		/**
-		" When the hotplug mode is set to interrupt mode, the initial hotplug status during first boot cannot be
-		* retrieved via interrupt when only a DP display is connected. Therefore, the first hotplug connection status
-		* is probed via aux. Additionally, when both DP and EDP are connected simultaneously, the initial connection
-		* status for both EDP and DP cannot be obtained through interrupts either, necessitating AUX probing for their
-		* first connection states as well. However, when the hotplug mode is configured to FORCE_ON, AUX probing for
-		* hotplug status is not required.
-		*/
-		if (connector_res->hotplug != FORCE_ON) {
-			dp_aux_lock(adev, intf, true);
-			aux_data.addr = DPCD_REV_ADDR;
-			aux_data.size = 1;
-			aux_data.data_low = 0;
-			aux_data.data_high = 0;
-			detect_flag = aux_config(adev, READ, aux_data, intf);
-			dp_aux_lock(adev, intf, false);
-			for (i = 0; i < crtc->interfaces; i++) {
-				switch (crtc->intf[i].type) {
-				case INTERFACE_DP:
-					if (!detect_flag) {
-						adev->dp_status[1] = 0x2;
-					} else {
-						adev->dp_status[1] = 0x8;
-					}
-					break;
-				case INTERFACE_EDP:
-					if (!detect_flag) {
-						adev->dp_status[0] = 0x1;
-					} else {
-						adev->dp_status[0] = 0x4;
-					}
-					break;
+	/**
+	" When the hotplug mode is set to interrupt mode, the initial hotplug status during first boot cannot be
+	* retrieved via interrupt when only a DP display is connected. Therefore, the first hotplug connection status
+	* is probed via aux. Additionally, when both DP and EDP are connected simultaneously, the initial connection
+	* status for both EDP and DP cannot be obtained through interrupts either, necessitating AUX probing for their
+	* first connection states as well. However, when the hotplug mode is configured to FORCE_ON, AUX probing for
+	* hotplug status is not required.
+	*/
+	if (resouce->hotplug != FORCE_ON) {
+		dp_aux_lock(adev, intf, true);
+		aux_data.addr = DPCD_REV_ADDR;
+		aux_data.size = 1;
+		aux_data.data_low = 0;
+		aux_data.data_high = 0;
+		detect_flag = aux_config(adev, READ, aux_data, intf);
+		dp_aux_lock(adev, intf, false);
+		for (i = 0; i < crtc->interfaces; i++) {
+			switch (crtc->intf[i].type) {
+			case INTERFACE_DP:
+				if (!detect_flag) {
+					adev->dp_status[1] = 0x2;
+				} else {
+					adev->dp_status[1] = 0x8;
 				}
-			}
-
-			/**
-			 * For some board designs that do not support multiple display interfaces over a single display link
-			 * and have strict power-saving requirements, the DP controller and DP PHY are powered down.
-			 */
-			if (!connector_res->multi_interface && intf) {
-				adev->dp_status[1] = 0x8;
-
-				phy_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0);
-				phy_cfg0 &= ~0x1;
-				dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg0, phy_cfg0);
-
-				link_cfg0 = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-				link_cfg0 &= ~0x1;
-				dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
+				break;
+			case INTERFACE_EDP:
+				if (!detect_flag) {
+					adev->dp_status[0] = 0x1;
+				} else {
+					adev->dp_status[0] = 0x4;
+				}
+				break;
 			}
 		}
 	}
@@ -1215,11 +1229,16 @@ int ls2k3000_dp_aux_detect_status(struct loonggpu_dc_crtc *crtc, int intf)
 int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
+	struct connector_resource *connector_res;
+
+	connector_res = adev->dc->link_info[intf].connector;
+	if (!is_use_dp(adev, intf, connector_res))
+		return 0;
 
 	dp_aux_init(adev, intf);
 	ls2k3000_dp_noaudio_init(crtc, intf);
 
-	return ls2k3000_dp_aux_detect_status(crtc, intf);
+	return ls2k3000_dp_aux_detect_status(crtc, intf, connector_res);
 }
 
 bool is_dp_hpd_irq(u32 reg)
@@ -1311,8 +1330,13 @@ void l2k3000_hpd_irq_handler(struct loonggpu_device *adev, struct loonggpu_iv_en
 void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
+	struct connector_resource *connector_res;
 	dp_feature_t dp_param;
 	aux_msg_t aux_msg;
+
+	connector_res = adev->dc->link_info[intf].connector;
+	if (!is_use_dp(adev, intf, connector_res))
+		return;
 
 	/*
 	* When entering S3 or S4 states with no EDP or DP connected, the enable bits of the aux_channel0and
@@ -1353,7 +1377,7 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 	udelay(10000);
 	dp_aux_lock(adev, intf, false);
 
-	ls2k3000_dp_aux_detect_status(crtc, intf);
+	ls2k3000_dp_aux_detect_status(crtc, intf, connector_res);
 }
 
 int ls2k3000_dp_audio_init(struct loonggpu_dc_crtc *crtc, int intf)
