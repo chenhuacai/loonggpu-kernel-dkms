@@ -7,6 +7,7 @@
 #include "loonggpu_dc_i2c.h"
 #include "loonggpu_dc_interface.h"
 #include "loonggpu_dc_dp.h"
+#include "linux/delay.h"
 
 #define DM_IRQ_TABLE_LOCK(adev, flags) \
 	spin_lock_irqsave(&adev->dc->irq_handler_list_table_lock, flags)
