@@ -343,7 +343,7 @@ static bool parse_vbios_dpm_config(struct vbios_desc *vb_desc, struct loonggpu_v
 
 static bool parse_vbios_default(struct vbios_desc *vb_desc, struct loonggpu_vbios *vbios)
 {
-	DRM_ERROR("Current descriptor[T-%d][V-%d] cannot be interprete.\n",
+	DRM_WARN("Current descriptor[T-%d][V-%d] cannot be interprete.\n",
 		  vb_desc->type, vb_desc->ver);
 	return false;
 }
