@@ -214,3 +214,5 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += zone_managed_pages_has_const_zone
 LG_CONFTEST_TYPE_COMPILE_TESTS += hrtimer_init
 LG_CONFTEST_TYPE_COMPILE_TESTS += get_kernel_page_size_4k
 LG_CONFTEST_TYPE_COMPILE_TESTS += get_kernel_page_size_16k
+LG_CONFTEST_TYPE_COMPILE_TESTS += turn_on_lvds
+LG_CONFTEST_TYPE_COMPILE_TESTS += turn_off_lvds

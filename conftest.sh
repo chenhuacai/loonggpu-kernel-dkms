@@ -371,6 +371,26 @@ export_symbol_gpl_conftest() {
     fi
 }
 
+export_symbol_conftest() {
+    #
+    # Check Module.symvers to see whether the given symbol is present.
+    #
+
+    SYMBOL="$1"
+    TAB='	'
+
+    if grep -e "${TAB}${SYMBOL}${TAB}.*${TAB}EXPORT_\(UNUSED_\)*SYMBOL\s*\$" \
+               "$OUTPUT/Module.symvers" >/dev/null 2>&1; then
+        echo "#define LG_IS_EXPORT_SYMBOL_$SYMBOL 1" |
+            append_conftest "symbols"
+    else
+        # May be a false negative if Module.symvers is absent or incomplete,
+        # or if the Module.symvers format changes.
+        echo "#define LG_IS_EXPORT_SYMBOL_$SYMBOL 0" |
+            append_conftest "symbols"
+    fi
+}
+
 get_configuration_option() {
     #
     # Print the value of given configuration option, if defined
@@ -2503,6 +2523,20 @@ compile_test() {
                pwm_free();
             }"
             compile_check_conftest "$CODE" "LG_PWM_FREE" "" "functions"
+        ;;
+
+        turn_on_lvds)
+            #
+            # Determine if turn_on_lvds exist.
+            #
+            export_symbol_conftest "turn_on_lvds"
+        ;;
+
+        turn_off_lvds)
+            #
+            # Determine if turn_off_lvds exist.
+            #
+            export_symbol_conftest "turn_off_lvds"
         ;;
 
         drm_mode_config_has_fb_base)

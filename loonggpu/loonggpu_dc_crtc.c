@@ -444,6 +444,7 @@ bool set_screen_state(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	struct drm_connector *connector;
 	u32 crtc_id, crtc_pan;
 	u32 crtc_cfg;
+	int connector_type;
 	int i;
 
 	if (IS_ERR_OR_NULL(dc_crtc))
@@ -475,9 +476,18 @@ bool set_screen_state(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	if (i == dc_crtc->dc->links)
 		lg_loongson_screen_state(false);
 
+	connector_type = adev->mode_info.connectors[crtc_id]->base.connector_type;
 	ls_bl = adev->mode_info.backlights[crtc_id];
 	if (ls_bl && ls_bl->power)
 		ls_bl->power(ls_bl, enable);
+	else if (backlight_device_get_by_type(BACKLIGHT_PLATFORM) &&
+		(connector_type == DRM_MODE_CONNECTOR_eDP ||
+		 connector_type == DRM_MODE_CONNECTOR_LVDS)) {
+		if (enable)
+			lg_turn_on_lvds();
+		else
+			lg_turn_off_lvds();
+	}
 
 	return true;
 }

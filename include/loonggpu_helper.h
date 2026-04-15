@@ -583,6 +583,28 @@ static inline void lg_pwm_free(struct pwm_device *pwm)
 #endif
 }
 
+#if LG_IS_EXPORT_SYMBOL_turn_on_lvds
+extern int turn_on_lvds(void);
+#endif
+
+#if LG_IS_EXPORT_SYMBOL_turn_off_lvds
+extern int turn_off_lvds(void);
+#endif
+
+static inline void lg_turn_on_lvds(void)
+{
+#if LG_IS_EXPORT_SYMBOL_turn_on_lvds
+	turn_on_lvds();
+#endif
+}
+
+static inline void lg_turn_off_lvds(void)
+{
+#if LG_IS_EXPORT_SYMBOL_turn_off_lvds
+	turn_off_lvds();
+#endif
+}
+
 static inline void lg_dc_mode_config_init_fb_base(struct loonggpu_device *adev)
 {
 #if defined(LG_DRM_MODE_CONFIG_HAS_FB_BASE)
