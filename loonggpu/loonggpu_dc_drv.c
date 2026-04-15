@@ -1883,8 +1883,8 @@ static void loonggpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 		if (old_crtc_state->active && !new_crtc_state->active) {
 			if (drm_atomic_crtc_needs_modeset(new_crtc_state)) {
 				dc_crtc->timing->clock = 0;
-				dc->hw_ops->crtc_enable(dc_crtc, false);
 				dc_interface_enable(dc_crtc, false);
+				dc->hw_ops->crtc_enable(dc_crtc, false);
 			}
 		}
 
@@ -1952,8 +1952,8 @@ static void loonggpu_dc_atomic_commit_tail(struct drm_atomic_state *state)
 
 		if (!new_crtc_state->active) {
 			dc_crtc->timing->clock = 0;
-			dc->hw_ops->crtc_enable(dc_crtc, false);
 			dc_interface_enable(dc_crtc, false);
+			dc->hw_ops->crtc_enable(dc_crtc, false);
 		} else {
 			set_screen_state(dc_crtc, true);
 			dc_interface_enable(dc_crtc, true);
