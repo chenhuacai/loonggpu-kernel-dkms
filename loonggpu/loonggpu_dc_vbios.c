@@ -698,7 +698,7 @@ static bool vbios_create_pwm_resource(struct loonggpu_vbios *vbios, void *data, 
 {
 	struct pwm_resource *pwm_resource;
 	struct vbios_pwm vb_pwm;
-	u32 pwm_size;
+	u32 pwm_size, index;
 
 	if (IS_ERR_OR_NULL(vbios) || IS_ERR_OR_NULL(data))
 		return false;
@@ -718,6 +718,15 @@ static bool vbios_create_pwm_resource(struct loonggpu_vbios *vbios, void *data, 
 	pwm_resource->pwm = vb_pwm.pwm;
 	pwm_resource->polarity = vb_pwm.polarity;
 	pwm_resource->peroid = vb_pwm.peroid;
+
+	if (pwm_resource->feature >= 1) {
+		pwm_resource->light.used = vb_pwm.light.used;
+		pwm_resource->light.level_count = vb_pwm.light.level_count;
+		for (index = 0; index < vb_pwm.light.level_count; index++) {
+			pwm_resource->light.tables[index].level = vb_pwm.light.tables[index].level;
+			pwm_resource->light.tables[index].duty = vb_pwm.light.tables[index].duty;
+		}
+	}
 
 	list_add_tail(&pwm_resource->base.node, &vbios->resource_list);
 

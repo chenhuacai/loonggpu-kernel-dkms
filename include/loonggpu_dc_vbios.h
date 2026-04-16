@@ -78,6 +78,7 @@ struct vbios_pwm {
 	u8 pwm;
 	u8 polarity;
 	u32 peroid;
+	struct pwm_light light;  /* feature >= 1 */
 } __packed;
 
 struct vbios_encoder {
