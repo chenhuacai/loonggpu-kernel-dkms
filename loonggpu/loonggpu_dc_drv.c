@@ -1006,7 +1006,7 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x38000, /* META_BASE_LOW */
 		0x38004, /* META_BASE_HIG */
 		0x38008, /* META_MASK_LOW */
-		0x3800a, /* META_MASK_HIG */
+		0x3800c, /* META_MASK_HIG */
 		0x38010, /* ZIP_CTL */
 	},
 	.top_reg = {
