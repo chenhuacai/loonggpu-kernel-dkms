@@ -302,19 +302,21 @@ fatal_error:
 	return -1;
 }
 
-
+#define MAX_TU 52
 static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_info *timing, dp_feature_t *dp_param, int intf)
 {
 	struct loonggpu_connector *connector = adev->mode_info.connectors[intf];
 	unsigned int i, aux_rate = 0, aux_lane = 0, tu_size = 0;
-	unsigned int link_speed = 0, fix_pixclk = 0, allow_fix = 0;
+	unsigned int link_speed = 0, allow_fix = 0;
 	unsigned int check_flag = 0;
-	unsigned int max_tu_val = 61;
+	unsigned int max_tu_val = MAX_TU;
 	unsigned int vback_porch = 0;
 	aux_msg_t aux_data;
 	int max_rate;
 	int max_lane;
 	int ret = 0;
+	int range_flag = 0;
+	bool last_index = 0;
 
 	aux_data.addr = DPCD_MAX_LINK_RATE_ADDR;
 	aux_data.size = 1;
@@ -343,6 +345,9 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 	dp_param->dp_pixclk = timing->clock;
 	vback_porch = timing->vtotal - timing->vsync_start;
 
+	if (max_rate * max_lane > bw_table[ARRAY_SIZE(bw_table) - 1].bw * 3)
+		range_flag = 1;
+
 	for (i = 0; i < ARRAY_SIZE(bw_table); ) {
 		const dp_bandwidth_entry_t *bw = &bw_table[i];
 
@@ -368,12 +373,15 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 			break;
 		}
 
+		last_index = range_flag ? (i == ARRAY_SIZE(bw_table) - 1)
+							    : (max_rate * max_lane == bw_table[i].bw * 3);
+
 		/* Calculate and check fixed vsync width */
 		dp_param->fixed_vsync_width = (u32)((u64)65536 * 2 * 	\
 							timing->clock / link_speed / timing->htotal);
 
 		if (dp_param->fixed_vsync_width >= vback_porch) {
-			if ((max_rate * max_lane != bw_table[i].bw * 3) && (!allow_fix)) {
+			if (!last_index && !allow_fix) {
 				i++;
 				continue;
 			}
@@ -395,19 +403,16 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 			break;
 		}
 
-		if ((max_rate * max_lane == bw_table[i].bw * 3) && allow_fix) {
-			dp_param->dp_pixclk = (max_tu_val * bw_table[i].bw) / 64;
-
-			if (fix_pixclk < (dp_param->dp_pixclk - 1) && fix_pixclk)
-				dp_param->dp_pixclk = fix_pixclk;
-
+		if (last_index && allow_fix) {
+			if (dp_param->dp_pixclk > (max_tu_val * bw_table[i].bw / 64))
+				dp_param->dp_pixclk = (max_tu_val * bw_table[i].bw) / 64;
 			check_flag = 1;
 			break;
 		}
 
 		i++;
 		/* first pass failed, retry with fix enabled */
-		if ((max_rate * max_lane == bw_table[i-1].bw * 3) && !check_flag && !allow_fix) {
+		if (last_index && !check_flag && !allow_fix) {
 			allow_fix = 1;
 			i = 0;
 		}
@@ -679,6 +684,8 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	/* set tu size */
 	tmp  = ((dp_param.dp_pixclk * 3 * dp_color_ratio * 64) / (dp_link_clk * link_lane)) / 1000;
 	tu_video_size = (unsigned int)(tmp & 0xffffffff) + 1;
+	if (tu_video_size > MAX_TU)
+		tu_video_size = MAX_TU;
 
 	DRM_DEBUG_DRIVER("==========================================================\n");
 	DRM_DEBUG_DRIVER("pixclk: 0x%x\n", dp_param.dp_pixclk);
