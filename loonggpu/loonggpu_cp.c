@@ -107,8 +107,13 @@ int loonggpu_cp_gfx_load_microcode(struct loonggpu_device *adev)
 		WREG32(LOONGGPU_FW_WPORT, le32_to_cpup(fw_data++));
 
 	fw_wptr = RREG32(LOONGGPU_FW_WPTR);
-	if (fw_size != fw_wptr)
-		return -EINVAL;
+	if (adev->family_type == CHIP_LG210) {
+		if (((fw_size + 3) / 4) != ((fw_wptr + 3)/4))
+			return -EINVAL;
+	} else {
+		if (fw_size != fw_wptr)
+			return -EINVAL;
+	}
 
 	return 0;
 }
