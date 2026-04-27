@@ -382,9 +382,13 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 {
 	struct loonggpu_device *adev = dc_crtc->dc->adev;
+	struct loonggpu_backlight *ls_bl;
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
 	u32 crtc_id;
+	struct loonggpu_connector *lconnector;
+	struct drm_connector *connector;
+	int i;
 
 
 	if (IS_ERR_OR_NULL(dc_crtc))
@@ -431,7 +435,23 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);
 	}
 
-	set_screen_state(dc_crtc, enable);
+	for (i = 0; i < dc_crtc->dc->links; i++) {
+		lconnector = adev->mode_info.connectors[i];
+		connector = &lconnector->base;
+		if (connector->status == connector_status_connected) {
+			crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[i].panelcfg);
+			if (crtc_pan & CRTC_PANCFG_DE) {
+				lg_loongson_screen_state(true);
+				break;
+			}
+		}
+	}
+	if (i == dc_crtc->dc->links)
+		lg_loongson_screen_state(false);
+
+	ls_bl = adev->mode_info.backlights[crtc_id];
+	if (ls_bl && ls_bl->power)
+		ls_bl->power(ls_bl, enable);
 
 	return true;
 }
