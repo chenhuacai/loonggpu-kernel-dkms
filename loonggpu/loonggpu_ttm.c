@@ -1641,7 +1641,6 @@ static int loonggpu_ttm_access_memory(struct ttm_buffer_object *bo,
 #endif
 
 	while (len && pos < adev->gmc.mc_vram_size) {
-		uint64_t aligned_pos = pos & ~(uint64_t)3;
 		uint32_t bytes = 4 - (pos & 3);
 		uint32_t shift = (pos & 3) * 8;
 		uint32_t mask = 0xffffffff << shift;
