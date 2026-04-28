@@ -719,12 +719,15 @@ static bool vbios_create_pwm_resource(struct loonggpu_vbios *vbios, void *data, 
 	pwm_resource->polarity = vb_pwm.polarity;
 	pwm_resource->peroid = vb_pwm.peroid;
 
-	if (pwm_resource->feature >= 1) {
-		pwm_resource->light.used = vb_pwm.light.used;
-		pwm_resource->light.level_count = vb_pwm.light.level_count;
-		for (index = 0; index < vb_pwm.light.level_count; index++) {
-			pwm_resource->light.tables[index].level = vb_pwm.light.tables[index].level;
-			pwm_resource->light.tables[index].duty = vb_pwm.light.tables[index].duty;
+	if (pwm_resource->feature >= 2) {
+		/* Ensure that the count data is valid */
+		if (vb_pwm.light.level_count && vb_pwm.light.level_count <= PWM_LIGHT_TABLES_MAX) {
+			pwm_resource->light.used = vb_pwm.light.used;
+			pwm_resource->light.level_count = vb_pwm.light.level_count;
+			for (index = 0; index < vb_pwm.light.level_count; index++) {
+				pwm_resource->light.tables[index].level = vb_pwm.light.tables[index].level;
+				pwm_resource->light.tables[index].duty = vb_pwm.light.tables[index].duty;
+			}
 		}
 	}
 

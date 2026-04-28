@@ -252,7 +252,7 @@ static void loonggpu_backlight_set(struct loonggpu_backlight *ls_bl,
 	period_ns = ls_bl->pwm_period;
 	duty_ns = DIV_ROUND_UP((level_raw * period_ns), ls_bl->max);
 
-	if (ls_bl->light.used && ls_bl->light.level_count) {
+	if (ls_bl->light.used) {
 		light = &ls_bl->light;
 		max_index = light->level_count - 1;
 
