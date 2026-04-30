@@ -2653,6 +2653,8 @@ uint64_t loonggpu_ttm_domain_start(struct loonggpu_device *adev, uint32_t type)
 		return adev->gmc.gart_start;
 	case TTM_PL_VRAM:
 		return adev->gmc.vram_start;
+	case LOONGGPU_PL_DOORBELL:
+		return adev->doorbell.base;
 	}
 
 	return 0;
