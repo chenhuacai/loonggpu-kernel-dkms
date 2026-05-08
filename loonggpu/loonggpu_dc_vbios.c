@@ -706,6 +706,7 @@ static bool vbios_create_pwm_resource(struct loonggpu_vbios *vbios, void *data, 
 	pwm_resource = kvmalloc(sizeof(*pwm_resource), GFP_KERNEL);
 	if (IS_ERR_OR_NULL(pwm_resource))
 		return false;
+	memset(pwm_resource, 0, sizeof(*pwm_resource));
 
 	pwm_size = sizeof(struct vbios_pwm);
 	memset(&vb_pwm, VBIOS_DATA_INVAL, pwm_size);
