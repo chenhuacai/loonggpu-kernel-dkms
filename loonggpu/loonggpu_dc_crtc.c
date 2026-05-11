@@ -12,6 +12,7 @@
 #include "loonggpu_helper.h"
 #include "loonggpu_dc_dp.h"
 #include "loonggpu_bpipe.h"
+#include "bridge_phy.h"
 
 static unsigned int
 cal_freq(unsigned int pixclock_khz, struct pixel_clock *pll_config)
@@ -367,11 +368,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		To address display corruption (offset) issues on certain HP and PanSheng monitors
 		when using HDMI, implement a software workaround for this hardware-specific problem.
 	*/
-	if (aconnector->special_display) {
-		msleep(300);
-		vsync = (vsync & ~0x7FF) | (((vsync & 0x7FF) + 1) & 0x7FF);
-		dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
-	}
+	is_special_display(adev, aconnector, link);
 
 	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
 	if (value & 0x1000000)

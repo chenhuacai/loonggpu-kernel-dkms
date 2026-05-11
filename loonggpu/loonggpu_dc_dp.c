@@ -85,7 +85,7 @@ static bool is_csw_special_display(const struct edid *edid)
         return false;
     }
 
-    product_code = drm_get_product_code(edid);
+    product_code = EDID_PRODUCT_ID(edid);
     if (strncmp(manufacturer, "CSW", 3) != 0) {
         return false;
     }

@@ -12,110 +12,133 @@
 #define DEBUG_FILTERED_MODES 0
 extern bool hotplug_event_flag;
 
-u16 drm_get_product_code(const struct edid *edid)
-{
-    if (!edid) {
-		DRM_INFO( "edid is NULL \n");
-		return -1;
-    }
-
-   return ((uint16_t)edid->prod_code[1] << 8) |
-                    (uint16_t)edid->prod_code[0];
-}
-
 const char *drm_get_edid_manufacturer(const struct edid *edid)
 {
-    char mfg[3];
+	char mfg[3];
 
-    mfg[0] = ((edid->mfg_id[0] >> 2) & 0x1f) + 'A' - 1;
-    mfg[1] = (((edid->mfg_id[0] & 0x03) << 3) |
-              ((edid->mfg_id[1] >> 5) & 0x07)) + 'A' - 1;
-    mfg[2] = (edid->mfg_id[1] & 0x1f) + 'A' - 1;
+	if (!edid) {
+	DRM_INFO("edid is null \n");
+	return NULL;
+	}
 
-    return kasprintf(GFP_KERNEL, "%c%c%c", mfg[0], mfg[1], mfg[2]);
+	mfg[0] = ((edid->mfg_id[0] >> 2) & 0x1f) + 'A' - 1;
+	mfg[1] = (((edid->mfg_id[0] & 0x03) << 3) |
+				((edid->mfg_id[1] >> 5) & 0x07)) + 'A' - 1;
+	mfg[2] = (edid->mfg_id[1] & 0x1f) + 'A' - 1;
+
+	return kasprintf(GFP_KERNEL, "%c%c%c", mfg[0], mfg[1], mfg[2]);
 }
 
-bool is_eat_special_display(const struct edid *edid)
+void fix_monitor_offset(struct loonggpu_device *adev, u32 link)
 {
-    const char *manufacturer;
-    u16 product_code;
-    u32 serial;
+	u32 vsync = 0;
 
-    if (!edid)
-        return false;
-
-    manufacturer = drm_get_edid_manufacturer(edid);
-    if (!manufacturer)
-        return false;
-
-    if (strncmp(manufacturer, "EAT", 3) != 0)
-        return false;
-
-    product_code = drm_get_product_code(edid);
-    serial = edid->serial;
-
-    return (product_code == 9984 && serial == 1);
+	vsync = dc_readl(adev, gdc_reg->crtc_reg[link].vsync);
+	msleep(300);
+	vsync = (vsync & ~0x7FF) | (((vsync & 0x7FF) + 1) & 0x7FF);
+	dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 }
 
-bool is_hpn_special_display(const struct edid *edid)
+void fix_vsc_missing_display(struct loonggpu_device *adev, u32 link)
 {
-    const char *manufacturer;
-    u16 product_code;
-    u32 serial;
-
-    if (!edid)
-        return false;
-
-    manufacturer = drm_get_edid_manufacturer(edid);
-    if (!manufacturer)
-        return false;
-
-    if (strncmp(manufacturer, "HPN", 3) != 0)
-        return false;
-
-    product_code = drm_get_product_code(edid);
-    serial = edid->serial;
-
-    return (product_code == 14467 && serial == 2);
-}
-
-static void vsc_special_display_set(struct loonggpu_device *adev, struct drm_connector *connector, struct edid *edid)
-{
-	const char *manufacturer;
-	u16 product_code;
-	u32 serial;
 	u32 reg_val;
 
-	if (connector->connector_type != DRM_MODE_CONNECTOR_HDMIA)
+	switch (adev->chip) {
+	case dev_7a2000:
+	case dev_2k2000:
+		reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v1[link].ctrl);
+		reg_val &= ~(1 << 1);
+		reg_val |= (1 << 3);
+		dc_writel(adev, gdc_reg->hdmi_reg_v1[link].ctrl, reg_val);
+		break;
+	case dev_2k3000:
+		reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[0].ctrl);
+		reg_val &= ~(1 << 1);
+		reg_val |= (1 << 3);
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[0].ctrl, reg_val);
+		break;
+	}
+}
+
+static const struct special_display special_displays[] = {
+	{
+		.manufacturer = "EAT",
+		.product_code = 9984,
+		.serial = 1,
+		.sd_func = fix_monitor_offset,
+	},
+	{
+		.manufacturer = "HPN",
+		.product_code = 14467,
+		.serial = 2,
+		.sd_func = fix_monitor_offset,
+	},
+	{
+		.manufacturer = "HKC",
+		.product_code = 10009,
+		.serial = 1,
+		.sd_func = fix_monitor_offset,
+	},
+	{
+		.manufacturer = "HKC",
+		.product_code = 2719,
+		.serial = 1,
+		.sd_func = fix_monitor_offset,
+	},
+	{
+		.manufacturer = "VSC",
+		.product_code = 14882,
+		.serial = 16843009,
+		.sd_func = fix_vsc_missing_display,
+	},
+};
+
+void is_special_display(struct loonggpu_device *adev, struct loonggpu_connector *aconnector, u32 link)
+{
+	struct edid *edid = NULL;
+	const char *manufacturer;
+	u16 product_code = 0;
+	int connector_type;
+	int i;
+
+	connector_type = aconnector->base.connector_type;
+	if (connector_type != DRM_MODE_CONNECTOR_HDMIA && connector_type != DRM_MODE_CONNECTOR_Composite)
 		return;
 
+	if (!aconnector || !(aconnector->base.edid_blob_ptr) || !(aconnector->base.edid_blob_ptr->data))
+		return;
+
+	edid = (struct edid *)aconnector->base.edid_blob_ptr->data;
 	manufacturer = drm_get_edid_manufacturer(edid);
-	if (strncmp(manufacturer, "VSC", 3) != 0)
+	if (!manufacturer) {
+		DRM_INFO("manufacturer is null \n");
 		return;
+	}
 
-	product_code = drm_get_product_code(edid);
-	serial = edid->serial;
+	product_code = EDID_PRODUCT_ID(edid);
+	if (!product_code) {
+		DRM_INFO("product code is null \n");
+		return;
+	}
 
-	DRM_INFO("vsc manufacturer:%s product_code:%d serial:%d\n",
-		manufacturer, product_code, serial);
+	for (i = 0; special_displays[i].manufacturer != NULL; i++) {
+		const struct special_display *sd = &special_displays[i];
+		if (strncmp(manufacturer, sd->manufacturer, 3) != 0)
+			continue;
 
-	if (product_code == 14882 && serial == 16843009) {
-		switch (adev->chip) {
-		case dev_7a2000:
-		case dev_2k2000:
-			reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v1[connector->index].ctrl);
-			reg_val &= ~(1 << 1);
-			reg_val |= (1 << 3);
-			dc_writel(adev, gdc_reg->hdmi_reg_v1[connector->index].ctrl, reg_val);
-			break;
-		case dev_2k3000:
-			reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[connector->index].ctrl);
-			reg_val &= ~(1 << 1);
-			reg_val |= (1 << 3);
-			dc_writel(adev, gdc_reg->hdmi_reg_v2[connector->index].ctrl, reg_val);
-			break;
+		if (product_code != sd->product_code)
+			continue;
+
+		if (edid->serial != sd->serial)
+			continue;
+
+		if (sd->sd_func) {
+			sd->sd_func(adev, link);
+			return;
 		}
 	}
+
+	return;
 }
 
 /**
@@ -543,11 +566,7 @@ int loonggpu_dc_get_modes(struct loonggpu_bridge_phy *phy, int used_method,
 {
 	struct loonggpu_device *adev = connector->dev->dev_private;
 	struct loonggpu_bridge_phy *internal_bp = phy->res->internal_bp;
-	struct loonggpu_connector *aconnector;
 	unsigned int count = 0;
-
-	aconnector = to_loonggpu_connector(connector);
-	aconnector->special_display = false;
 
 	switch (used_method) {
 	case via_i2c:
@@ -555,11 +574,6 @@ int loonggpu_dc_get_modes(struct loonggpu_bridge_phy *phy, int used_method,
 			edid = drm_get_edid(connector, &phy->li2c->adapter);
 
 		if (edid) {
-			if (is_hpn_special_display(edid) || is_eat_special_display(edid))
-				aconnector->special_display = true;
-
-			vsc_special_display_set(adev, connector, edid);
-
 			drm_connector_update_edid_property(connector, edid);
 			check_hdmi_audio(adev, connector, edid);
 			count = drm_add_edid_modes(connector, edid);

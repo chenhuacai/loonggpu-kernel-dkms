@@ -138,7 +138,6 @@ struct loonggpu_connector {
 	enum dc_irq_source irq_source_i2c;
 	enum dc_irq_source irq_source_hpd[MAX_DC_INTERFACES];
 	enum dc_irq_source irq_source_vga_hpd;
-	bool special_display;
 };
 
 struct loonggpu_mode_info {
