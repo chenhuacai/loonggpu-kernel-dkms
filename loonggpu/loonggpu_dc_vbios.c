@@ -1370,7 +1370,7 @@ void dc_vbios_show(struct loonggpu_vbios *vbios)
 	struct crtc_resource *crtc_res;
 	struct gpu_resource *gpu_res;
 	struct lcd_ctrl_resource *lcd_ctrl_res;
-	char *vram_type[] = {"DDR3", "DDR4", "DDR5"};
+	char *vram_type[] = {"DDR3", "DDR4", "DDR5", "LPDDR4"};
 	int i;
 
 	header_res = dc_get_vbios_resource(vbios, 0, LOONGGPU_RESOURCE_HEADER);

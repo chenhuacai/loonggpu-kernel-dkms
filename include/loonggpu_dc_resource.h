@@ -261,7 +261,9 @@ enum vbios_hotplug {
 enum vram_type {
 	DDR3,
 	DDR4,
-	DDR5
+	DDR5,
+	LPDDR4,
+	UNKNOWN = 0xffff
 };
 
 enum vbios_connector_type {
