@@ -622,6 +622,11 @@ static void loonggpu_device_check_arguments(struct loonggpu_device *adev)
 		dev_warn(adev->dev, "lockup_timeout msut be > 0, adjusting to 10000\n");
 		loonggpu_lockup_timeout = 10000;
 	}
+
+	if (loonggpu_gfx_lockup_timeout == 0) {
+		dev_warn(adev->dev, "gfx_lockup_timeout msut be > 0, adjusting to 2000\n");
+		loonggpu_gfx_lockup_timeout = 2000;
+	}
 }
 
 /**
@@ -2287,14 +2292,20 @@ int loonggpu_device_gpu_recover(struct loonggpu_device *adev,
 
 		if (job && job->base.sched == &ring->sched)
 			continue;
+		if (adev->family_type != CHIP_LG200) {
+			lg_drm_sched_stop(&ring->sched, job ? &job->base : NULL);
 
-		lg_drm_sched_stop(&ring->sched, job ? &job->base : NULL);
-
-		/* after all hw jobs are reset, hw fence is meaningless, so force_completion */
-		loonggpu_fence_driver_force_completion(ring);
+			/* after all hw jobs are reset, hw fence is meaningless, so force_completion */
+			loonggpu_fence_driver_force_completion(ring);
+		}
 	}
 
-	r = loonggpu_device_reset(adev);
+	if (adev->family_type == CHIP_LG200) {
+		if(strcmp(job->base.sched->name, "gfx") == 0)
+			r = loonggpu_asic_reset(adev);
+	} else {
+		r = loonggpu_device_reset(adev);
+	}
 
 	for (i = 0; i < LOONGGPU_MAX_RINGS; ++i) {
 		struct loonggpu_ring *ring = adev->rings[i];

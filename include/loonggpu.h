@@ -72,6 +72,7 @@ extern int loonggpu_testing;
 extern int loonggpu_disp_priority;
 extern int loonggpu_msi;
 extern int loonggpu_lockup_timeout;
+extern int loonggpu_gfx_lockup_timeout;
 extern int loonggpu_dpm;
 extern int loonggpu_runtime_pm;
 extern int loonggpu_vm_size;
@@ -548,6 +549,7 @@ void loonggpu_fence_slab_fini(void);
 	#define LG2XX_ICMD32_SOP_GPIPE_BGQ	0x00000001
 	#define LG2XX_ICMD32_SOP_GPIPE_GQSZ	0x00000002
 	#define LG2XX_ICMD32_SOP_GPIPE_UBGQ	0x00000003
+	#define LG2XX_ICMD32_SOP_GPIPE_RESET	0x00000004
 #define LG2XX_ICMD32_MOP_BPIPE		0x00000002
 	#define LG2XX_ICMD32_SOP_BPIPE_BBQ	0x00000001
 	#define LG2XX_ICMD32_SOP_BPIPE_BQSZ	0x00000002

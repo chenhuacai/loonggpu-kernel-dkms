@@ -409,8 +409,11 @@ int loonggpu_fence_driver_init_ring(struct loonggpu_ring *ring,
 					 GFP_KERNEL);
 	if (!ring->fence_drv.fences)
 		return -ENOMEM;
-
-	timeout = msecs_to_jiffies(loonggpu_lockup_timeout);
+	if ((adev->family_type == CHIP_LG200) && (strcmp(ring->name, "gfx") == 0)) {
+		timeout = msecs_to_jiffies(loonggpu_gfx_lockup_timeout);
+	} else {
+		timeout = msecs_to_jiffies(loonggpu_lockup_timeout);
+	}
 
 	r = lg_drm_sched_init(ring, &loonggpu_sched_ops,
 			   num_hw_submission, loonggpu_job_hang_limit,
