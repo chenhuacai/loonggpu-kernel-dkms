@@ -1369,7 +1369,8 @@ static int kcd_process_device_init_cwsr_dgpu(struct kcd_process_device *pdd)
 	struct kcd_node *dev = pdd->dev;
 	struct qcm_process_device *qpd = &pdd->qpd;
 	uint32_t flags = KCD_IOC_ALLOC_MEM_FLAGS_GTT |
-			KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE;
+			KCD_IOC_ALLOC_MEM_FLAGS_EXECUTABLE |
+			KCD_IOC_ALLOC_MEM_FLAGS_WRITABLE;
 	struct kgd_mem *mem;
 	void *kaddr;
 	int ret;
