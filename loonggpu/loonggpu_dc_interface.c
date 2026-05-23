@@ -175,7 +175,6 @@ bool dc_interface_status_changed(struct drm_connector *connector, struct loonggp
 	struct loonggpu_dc *dc = crtc->dc;
 
 	if (dc->hw_ops->interface_status_changed) {
-		crtc->timing->clock = 0;
 		return dc->hw_ops->interface_status_changed(connector, crtc);
 	}
 
