@@ -282,10 +282,15 @@ struct dma_buf *lg_loonggpu_gem_prime_export(
 					  struct drm_gem_object *gobj,
 					  int flags);
 
-static inline void lg_loongson_screen_state(int state)
+static inline void lg_loongson_screen_state(bool state)
 {
 #if defined(LG_LOONGSON_SCREEN_STATE)
-	loongson_screen_state(state);
+	static unsigned int state_old = 0xff;
+
+	if (state_old != state) {
+		state_old = state;
+		loongson_screen_state(state);
+	}
 #endif
 }
 
