@@ -146,6 +146,15 @@ void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *
 				dc->hw_ops->hdmi_pll_set(crtc, crtc->intf[i].index, timing->clock);
 				break;
 			case INTERFACE_DP:
+				/*
+				 * In 2k3000, CPU firmware config dc reg(0xe4) to 0x2:
+				 * dc0 use edp phy pixclk, dc1 use hdmi phy pixclk.
+				 * when dp connect and hdmi disconect,
+				 * must config hdmi phy before config dp phy here.
+				 *
+				 * */
+				if (dc->adev->chip == dev_2k3000)
+				    dc->hw_ops->hdmi_pll_set(crtc, 0, timing->clock);
 			case INTERFACE_EDP:
 				dc->hw_ops->dp_pll_set(crtc, crtc->intf[i].index, timing);
 				break;
