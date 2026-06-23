@@ -12,6 +12,41 @@
 #define DEBUG_FILTERED_MODES 0
 extern bool hotplug_event_flag;
 
+static bool is_special_hdmi_connector(int connector_type)
+{
+	size_t i;
+
+	static const int special_connectors[] = {
+		DRM_MODE_CONNECTOR_HDMIA,
+		DRM_MODE_CONNECTOR_Composite,
+	};
+
+	for (i = 0; i < ARRAY_SIZE(special_connectors); i++) {
+		if (connector_type == special_connectors[i])
+			return true;
+	}
+
+	return false;
+}
+
+static bool is_audio_supported_connector(int connector_type)
+{
+	size_t i;
+
+	static const int audio_connectors[] = {
+		DRM_MODE_CONNECTOR_HDMIA,
+		DRM_MODE_CONNECTOR_eDP,
+		DRM_MODE_CONNECTOR_Composite,
+	};
+
+	for (i = 0; i < ARRAY_SIZE(audio_connectors); i++) {
+		if (connector_type == audio_connectors[i])
+			return true;
+	}
+
+	return false;
+}
+
 const char *drm_get_edid_manufacturer(const struct edid *edid)
 {
 	char mfg[3];
@@ -102,7 +137,7 @@ void is_special_display(struct loonggpu_device *adev, struct loonggpu_connector 
 	int i;
 
 	connector_type = aconnector->base.connector_type;
-	if (connector_type != DRM_MODE_CONNECTOR_HDMIA && connector_type != DRM_MODE_CONNECTOR_Composite)
+	if (!is_special_hdmi_connector(connector_type))
 		return;
 
 	if (!aconnector || !(aconnector->base.edid_blob_ptr) || !(aconnector->base.edid_blob_ptr->data))
@@ -158,7 +193,7 @@ int check_hdmi_audio(struct loonggpu_device *adev, struct drm_connector *connect
 
 	/* This function must be called under i2c_method condition, where some notebook use eDP transferred
 	 * from hdmi interface to connect display. So we count on it here. */
-	if ((connector->connector_type != DRM_MODE_CONNECTOR_HDMIA) && (connector->connector_type != DRM_MODE_CONNECTOR_eDP)) {
+	if (!is_audio_supported_connector(connector->connector_type)) {
 		DRM_DEBUG("This monitor does not support audio. \n");
 		return -EINVAL;
 	}
