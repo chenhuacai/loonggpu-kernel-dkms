@@ -615,7 +615,7 @@ static uint64_t gfx_get_gpu_clock_counter(struct loonggpu_device *adev)
 
 	mutex_lock(&adev->gfx.gpu_clock_mutex);
 
-	if (adev->family_type == CHIP_LG200) {
+	if ((adev->family_type == CHIP_LG200) || (adev->family_type == CHIP_LG210)) {
 		clock = RREG32(LOONGGPU_LG2XX_TIME_COUNT_LO);
 		clock |= (uint64_t)RREG32(LOONGGPU_LG2XX_TIME_COUNT_HI) << 32;
 	}
