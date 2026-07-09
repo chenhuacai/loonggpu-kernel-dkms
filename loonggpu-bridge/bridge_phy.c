@@ -64,16 +64,6 @@ const char *drm_get_edid_manufacturer(const struct edid *edid)
 	return kasprintf(GFP_KERNEL, "%c%c%c", mfg[0], mfg[1], mfg[2]);
 }
 
-void fix_monitor_offset(struct loonggpu_device *adev, u32 link)
-{
-	u32 vsync = 0;
-
-	vsync = dc_readl(adev, gdc_reg->crtc_reg[link].vsync);
-	msleep(300);
-	vsync = (vsync & ~0x7FF) | (((vsync & 0x7FF) + 1) & 0x7FF);
-	dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
-}
-
 void fix_vsc_missing_display(struct loonggpu_device *adev, u32 link)
 {
 	u32 reg_val;
@@ -96,30 +86,6 @@ void fix_vsc_missing_display(struct loonggpu_device *adev, u32 link)
 }
 
 static const struct special_display special_displays[] = {
-	{
-		.manufacturer = "EAT",
-		.product_code = 9984,
-		.serial = 1,
-		.sd_func = fix_monitor_offset,
-	},
-	{
-		.manufacturer = "HPN",
-		.product_code = 14467,
-		.serial = 2,
-		.sd_func = fix_monitor_offset,
-	},
-	{
-		.manufacturer = "HKC",
-		.product_code = 10009,
-		.serial = 1,
-		.sd_func = fix_monitor_offset,
-	},
-	{
-		.manufacturer = "HKC",
-		.product_code = 2719,
-		.serial = 1,
-		.sd_func = fix_monitor_offset,
-	},
 	{
 		.manufacturer = "VSC",
 		.product_code = 14882,

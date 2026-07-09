@@ -2805,6 +2805,7 @@ static int dc_resume(void *handle)
 	struct drm_framebuffer *fb;
 	struct loonggpu_framebuffer *afb;
 	struct loonggpu_bo *abo;
+	u32 sync_dev;
 	void *kptr;
 	int i;
 
@@ -2828,6 +2829,12 @@ static int dc_resume(void *handle)
 	}
 
 	for (i = 0; i < dc->links; i++) {
+		if (adev->chip != dev_9a1000) {
+			sync_dev = dc_readl(adev, gdc_reg->crtc_reg[i].syncdev);
+			sync_dev |= (1 << 31);
+			dc_writel(adev, gdc_reg->crtc_reg[i].syncdev, sync_dev);
+		}
+
 		dc_crtc = dc->link_info[i].crtc;
 		dc_interface_resume(dc_crtc);
 	}

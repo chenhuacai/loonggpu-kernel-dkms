@@ -614,6 +614,7 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	struct drm_device *dev;
 	int retry = 0;
 	struct pci_dev *gpu_pdev;
+	u32 sync_dev;
 
 	ret = pci_enable_device(pdev);
 	if (ret)
@@ -674,6 +675,12 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 				crtc_cfg &= ~CRTC_CFG_ENABLE;
 				writel(crtc_cfg, dc_rmmio + gdc_reg->crtc_reg[i].cfg);
 			}
+		}
+
+		for (i = 0; i < 2; i++) {
+			sync_dev = readl(dc_rmmio + gdc_reg->crtc_reg[i].syncdev);
+			sync_dev |= (1 << 31);
+			writel(sync_dev, dc_rmmio + gdc_reg->crtc_reg[i].syncdev);
 		}
 	}
 
