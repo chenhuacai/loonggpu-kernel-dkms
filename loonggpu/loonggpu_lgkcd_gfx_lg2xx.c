@@ -94,10 +94,24 @@ static void kgd_hiq_set_wptr(struct loonggpu_device *adev, uint32_t wptr_offset)
 	WREG32(LOONGGPU_LG2XX_CPIPE_CB_WPTR_OFFSET, wptr_offset);
 }
 
+static void kgd_hiq_set_atomic_ops(struct loonggpu_device *adev, bool enable)
+{
+	if (adev->family_type == CHIP_LG210) {
+		loonggpu_cmd_exec(adev,
+			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
+			LG2XX_ICMD32_SOP_CPIPE_ATOMIC, 0) |
+			CPIPE_KERNEL,
+			enable, 0);
+
+		DRM_INFO("set atomic_ops to %s \r\n",enable ? "enable" : "disable");
+	}
+}
+
 const struct kcd2kgd_calls gfx_lg2xx_kcd2kgd = {
 	.hiq_mqd_load = kgd_hiq_mqd_load,
 	.hiq_mqd_destroy = kgd_hiq_mqd_destroy,
 	.hiq_mqd_get_wptr = kgd_hiq_get_wptr,
 	.hiq_mqd_get_rptr = kgd_hiq_get_rptr,
 	.hiq_mqd_set_wptr = kgd_hiq_set_wptr,
+	.hiq_mqd_set_atomic_ops = kgd_hiq_set_atomic_ops,
 };

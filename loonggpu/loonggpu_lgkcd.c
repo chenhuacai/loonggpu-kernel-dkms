@@ -463,7 +463,18 @@ int loonggpu_lgkcd_flush_gpu_tlb_pasid(struct loonggpu_device *adev,
 
 bool loonggpu_lgkcd_have_atomics_support(struct loonggpu_device *adev)
 {
-	return false;
+	int ret;
+
+	if (adev->family_type != CHIP_LG210)
+		return false;
+
+	ret = pci_enable_atomic_ops_to_root(adev->pdev,
+			PCI_EXP_DEVCAP2_ATOMIC_COMP32 |
+			PCI_EXP_DEVCAP2_ATOMIC_COMP64);
+
+	pr_info("lgkcd: %s atomic_ops\n",ret == 0 ? "support" : "not support");
+
+	return !ret;
 }
 
 void loonggpu_lgkcd_debug_mem_fence(struct loonggpu_device *adev)

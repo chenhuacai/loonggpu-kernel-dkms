@@ -162,7 +162,7 @@ struct kcd2kgd_calls {
 	uint32_t (*hiq_mqd_get_wptr)(struct loonggpu_device *adev);
 	uint32_t (*hiq_mqd_get_rptr)(struct loonggpu_device *adev);
 	void (*hiq_mqd_set_wptr)(struct loonggpu_device *adev, uint32_t wptr_offset);
-	
+	void (*hiq_mqd_set_atomic_ops)(struct loonggpu_device *adev, bool enable);
 };
 
 #endif	/* KGD_KCD_INTERFACE_H_INCLUDED */

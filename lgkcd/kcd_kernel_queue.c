@@ -47,6 +47,10 @@ static uint32_t kcd_kq_get_rptr(struct kernel_queue *kq)
 	return kq->mqd_mgr->dev->kcd2kgd->hiq_mqd_get_rptr(kq->dev->adev);
 }
 
+static void kcd_kq_set_atomic_ops(struct kernel_queue *kq, bool enable)
+{
+	return kq->mqd_mgr->dev->kcd2kgd->hiq_mqd_set_atomic_ops(kq->dev->adev, enable);
+}
 
 /* Initialize a kernel queue, including allocations of GART memory
  * needed for the queue.
@@ -133,6 +137,7 @@ static bool kq_initialize(struct kernel_queue *kq, struct kcd_node *dev,
 				&kq->queue->properties, NULL);
 	}
 
+	kcd_kq_set_atomic_ops(kq, dev->kcd->pci_atomic_requested);
 	print_queue(kq->queue);
 
 	return true;
