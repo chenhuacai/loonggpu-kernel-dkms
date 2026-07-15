@@ -260,6 +260,8 @@ static uint32_t hdmi_phy_cr_access(struct loonggpu_device *adev, uint32_t cr_wr_
 {
 	uint32_t tmp;
 	void __iomem *io_base = adev->io_base;
+	int timeout;
+
 	if (io_base == NULL)
 		return false;
 
@@ -272,7 +274,14 @@ static uint32_t hdmi_phy_cr_access(struct loonggpu_device *adev, uint32_t cr_wr_
 	writel(tmp & (~(0x1 << 27)), io_base + 0x794);
 
 	/* busy */
-	while ((readl(io_base + 0x79c) & (0x1 << 31)) == (0x1 << 31));
+	timeout = 1000;
+	while ((readl(io_base + 0x79c) & (0x1 << 31)) == (0x1 << 31)) {
+		if (--timeout == 0) {
+			DRM_ERROR("HDMI PHY CR access timeout\n");
+			break;
+		}
+		msleep(1);
+	}
 
 	if (cr_wr_en == 0)
 		tmp = readl(io_base + 0x798) & 0xffff;
@@ -299,6 +308,7 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	uint32_t tx_rate, tx_clkdiv, phy_clk, high_phy_clk, tmds_clk_ratio;
 	uint32_t dc_global_reg_save[6];
 	u32 val;
+	int timeout;
 
 	tx_clkdiv = get_tx_clkdiv();
 	tx_rate   = get_tx_rate();
@@ -327,7 +337,14 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
 
 	/* wait sram init done */
-	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0x1 << 14)) == 0);
+	timeout = 1000;
+	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0x1 << 14)) == 0) {
+		if (--timeout == 0) {
+			DRM_ERROR("HDMI PHY sram init timeout, intf=%d\n", intf);
+			break;
+		}
+		msleep(1);
+	}
 
 	/* ext ld done */
 	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2);
@@ -335,7 +352,14 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val | (0x1 << 29));
 
 	/* wait sram boot done */
-	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0xf << 4)) != 0);
+	timeout = 1000;
+	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0xf << 4)) != 0) {
+		if (--timeout == 0) {
+			DRM_ERROR("HDMI PHY sram boot timeout, intf=%d\n", intf);
+			break;
+		}
+		msleep(1);
+	}
 	DRM_INFO("hdmi phy boot up done...\n");
 	hdmi_phy_cr_access(adev, 1, 0x1f, 0x4000);
 	hdmi_phy_cr_access(adev, 1, mpllcfg.multiplier << 8, 0x4001);
