@@ -221,6 +221,10 @@ build_cflags() {
     if [ $? -eq 0 ]; then
         CFLAGS="$CFLAGS -U_LOONGARCH_ISA -D_LOONGARCH_ISA=_LOONGARCH_ISA_LOONGARCH64"
     fi
+
+    if [ "$(gcc -dumpversion | cut -d. -f1)" -ge 15 ]; then
+        CFLAGS="$CFLAGS -std=gnu11"
+    fi
 }
 
 CONFTEST_PREAMBLE="#include \"conftest/headers.h\"
