@@ -1175,6 +1175,29 @@ static void kcd_set_iolink_non_coherent(struct kcd_topology_device *to_dev,
 	}
 }
 
+static void kcd_set_iolink_no_atomics(struct kcd_topology_device *dev,
+				struct kcd_topology_device *target_gpu_dev,
+				struct kcd_iolink_properties *link)
+{
+	uint32_t cap;
+
+	/* check pcie support to set cpu(dev) flags for target_gpu_dev link. */
+	if (target_gpu_dev) {
+		pcie_capability_read_dword(target_gpu_dev->gpu->adev->pdev,
+					PCI_EXP_DEVCAP2, &cap);
+
+		if (!(cap & (PCI_EXP_DEVCAP2_ATOMIC_COMP32 |
+				PCI_EXP_DEVCAP2_ATOMIC_COMP64)))
+			link->flags |= CRAT_IOLINK_FLAGS_NO_ATOMICS_32_BIT |
+					CRAT_IOLINK_FLAGS_NO_ATOMICS_64_BIT;
+	/* set gpu (dev) flags. */
+	} else {
+		if (!dev->gpu->kcd->pci_atomic_requested)
+			link->flags |= CRAT_IOLINK_FLAGS_NO_ATOMICS_32_BIT |
+					CRAT_IOLINK_FLAGS_NO_ATOMICS_64_BIT;
+	}
+}
+
 static void kcd_fill_iolink_non_crat_info(struct kcd_topology_device *dev)
 {
 	struct kcd_iolink_properties *link, *inbound_link;
@@ -1186,6 +1209,7 @@ static void kcd_fill_iolink_non_crat_info(struct kcd_topology_device *dev)
 	/* GPU only creates direct links so apply flags setting to all */
 	list_for_each_entry(link, &dev->io_link_props, list) {
 		link->flags = CRAT_IOLINK_FLAGS_ENABLED;
+		kcd_set_iolink_no_atomics(dev, NULL, link);
 		peer_dev = kcd_topology_device_by_proximity_domain(
 				link->node_to);
 
@@ -1198,6 +1222,7 @@ static void kcd_fill_iolink_non_crat_info(struct kcd_topology_device *dev)
 				continue;
 
 			inbound_link->flags = CRAT_IOLINK_FLAGS_ENABLED;
+			kcd_set_iolink_no_atomics(peer_dev, dev, inbound_link);
 			kcd_set_iolink_non_coherent(peer_dev, link, inbound_link);
 		}
 	}
@@ -1205,6 +1230,7 @@ static void kcd_fill_iolink_non_crat_info(struct kcd_topology_device *dev)
 	/* Create indirect links so apply flags setting to all */
 	list_for_each_entry(link, &dev->p2p_link_props, list) {
 		link->flags = CRAT_IOLINK_FLAGS_ENABLED;
+		kcd_set_iolink_no_atomics(dev, NULL, link);
 		peer_dev = kcd_topology_device_by_proximity_domain(
 				link->node_to);
 
@@ -1217,6 +1243,7 @@ static void kcd_fill_iolink_non_crat_info(struct kcd_topology_device *dev)
 				continue;
 
 			inbound_link->flags = CRAT_IOLINK_FLAGS_ENABLED;
+			kcd_set_iolink_no_atomics(peer_dev, dev, inbound_link);
 			kcd_set_iolink_non_coherent(peer_dev, link, inbound_link);
 		}
 	}
