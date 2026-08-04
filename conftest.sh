@@ -1223,6 +1223,25 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_BUDDY_FREE_LIST_HAS_FLAGS" "" "types"
         ;;
 
+        pci_resize_resource_has_exc_arg)
+            #
+            # Determine if pci_resize_resource has exclude_bars arg.
+            #
+            # Changed by commit 337b1b566db087347194e4543ddfdfa5645275cc
+            # PCI: Fix restoring BARs on BAR resize rollback path") in v6.19
+            #
+            CODE="
+            #include <linux/pci.h>
+            typeof(pci_resize_resource) conftest_pci_resize_resource;
+            int conftest_pci_resize_resource(struct pci_dev *dev,
+                                              int i,
+                                              int size, int exclude_bars
+                                              ) {
+                return 0;
+            }"
+            compile_check_conftest "$CODE" "LG_PCI_RESIZE_RESOURCE_HAS_EXC" "" "types"
+        ;;
+
         zone_managed_pages)
             #
             # Determine if zone_managed_pages exist.

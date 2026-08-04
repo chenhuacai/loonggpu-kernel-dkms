@@ -458,7 +458,7 @@ int loonggpu_device_resize_fb_bar(struct loonggpu_device *adev)
 
 	pci_release_resource(adev->pdev, 0);
 
-	r = pci_resize_resource(adev->pdev, 0, rbar_size);
+	r = lg_pci_resize_resource(adev->pdev, 0, rbar_size, 0);
 	if (r == -ENOSPC)
 		DRM_INFO("Not enough PCI address space for a large BAR.");
 	else if (r && r != -ENOTSUPP)

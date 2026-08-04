@@ -1446,4 +1446,13 @@ static inline void lg_ida_simple_remove(struct ida *ida, unsigned int pasid)
 #endif
 }
 
+static inline int lg_pci_resize_resource(struct pci_dev *dev, int i, int size,
+					int exclude_bars)
+{
+#if defined(LG_PCI_RESIZE_RESOURCE_HAS_EXC)
+	return pci_resize_resource(dev, i, size, exclude_bars);
+#else
+	return pci_resize_resource(dev, i, size);
+#endif
+}
 #endif /* __LOONGGPU_HELPER_H__ */
