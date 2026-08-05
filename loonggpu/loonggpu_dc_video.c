@@ -502,7 +502,8 @@ bool primary_layer_config(struct loonggpu_dc_crtc *crtc, struct dc_primary_plane
 
 	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], layinfo_reg);
 
-	if (crtc->timing->hdisplay != width && crtc->timing->vdisplay != height)
+	if (crtc->timing->hdisplay != width || crtc->timing->vdisplay != height ||
+	    crtc->timing->array_mode != dc_crtc->array_mode)
 		set_layer_cache(adev, link, layer_num);
 
 	if (dc_crtc->dc_video.cfgok == 0) {

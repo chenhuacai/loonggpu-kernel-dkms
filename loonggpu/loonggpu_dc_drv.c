@@ -1753,7 +1753,7 @@ static void loonggpu_dc_commit_planes(struct drm_atomic_state *state,
 		timing->fixed_vsync_start = 0;
 		timing->fixed_vsync_end = 0;
 		timing->use_dma = 0;
-
+		timing->array_mode = dc_crtc->array_mode;
 
 		/* The width of FB is used to calculate the DMA length when
 		 * the screen is rotated */

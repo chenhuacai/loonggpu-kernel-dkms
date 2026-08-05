@@ -92,6 +92,7 @@ struct dc_timing_info {
 	u32 use_dma;
 	u32 fixed_vsync_start;
 	u32 fixed_vsync_end;
+	u32 array_mode;
 };
 
 struct dc_sw_ops {
