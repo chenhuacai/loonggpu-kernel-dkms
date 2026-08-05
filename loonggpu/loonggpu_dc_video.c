@@ -317,8 +317,6 @@ bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *tim
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
 
 	if (crtc->timing->hdisplay != width && crtc->timing->vdisplay != height) {
-		video_reset(adev, link, video_num);
-
 		if (crtc->dc_video.cfgok == 1)
 			video_config_ok(adev, video_num, 0);
 
@@ -368,8 +366,9 @@ bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *tim
 		dc_writel(adev, gdc_reg->video_reg[video_num].dither, 0);
 
 		/* 初始化的时候软件里的cfgok为0,在这里已经完成全部配置，cfgok必须置1 */
-		if (crtc->dc_video.cfgok != 0)
-			video_config_ok(adev, video_num, 1);
+		video_config_ok(adev, video_num, 1);
+		if (crtc->dc_video.cfgok == 0)
+			crtc->dc_video.cfgok = 1;
 	}
 
 	return ret;
@@ -460,10 +459,8 @@ bool primary_layer_config(struct loonggpu_dc_crtc *crtc, struct dc_primary_plane
 	/* rotate */ /* 旋转状态无法获取，暂时不使用图层旋转 */
 	layinfo_reg &= ~(3 << 20); // rotate 0
 
-	if (dc_crtc->dc_video.cfgok == 1) {
+	if (dc_crtc->dc_video.cfgok == 1)
 		video_config_ok(adev, video_num, 0);
-		dc_crtc->dc_video.cfgok = 0;
-	}
 
 	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], 0);
 	dc_writel(adev, gdc_reg->video_reg[video_num].laypoint[layer_num], 0);
@@ -513,10 +510,8 @@ bool primary_layer_config(struct loonggpu_dc_crtc *crtc, struct dc_primary_plane
 	    crtc->timing->array_mode != dc_crtc->array_mode)
 		set_layer_cache(adev, link, layer_num);
 
-	if (dc_crtc->dc_video.cfgok == 0) {
+	if (dc_crtc->dc_video.cfgok == 1)
 		video_config_ok(adev, video_num, 1);
-		dc_crtc->dc_video.cfgok = 1;
-	}
 
 	return ret;
 }
