@@ -291,7 +291,7 @@ bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *tim
 	int width, hstart, hend, htotal;
 	int height, vstart, vend, vtotal;
 	int link;
-	int reg_val;
+	int reg_val, urgent;
 	int ret = true;
 	int video_num;
 
@@ -324,6 +324,10 @@ bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *tim
 		dc_writel(adev, gdc_reg->video_reg[video_num].hsync, 0);
 		dc_writel(adev, gdc_reg->video_reg[video_num].vsync, 0);
 		dc_writel(adev, gdc_reg->video_reg[video_num].display_total, 0);
+
+		urgent = ((width - 40) << 1 | 1) << 16 | ((width - 40) << 1 | 1);
+		dc_writel(adev, gdc_reg->video_reg[video_num].urg_low, urgent);
+		dc_writel(adev, gdc_reg->video_reg[video_num].urg_hig, urgent);
 
 		reg_val = ((width & 0xfff) << 16) | (height & 0xfff);
 		/* 屏幕分辨率 */
