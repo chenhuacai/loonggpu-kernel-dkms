@@ -795,6 +795,7 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x18098, /* DP_AUX_CHANNEL_CFG_6 */
 		0x1809c, /* DP_AUX_CHANNEL_CFG_7 */
 		0x180a0, /* DP_AUX_CHANNEL_CFG_8 */
+		0x180a4, /* DP_AUX_CHANNEL_CFG_9 */
 		0x180c0, /* DP_AUX_MONITOR_0 */
 		0x180c4, /* DP_AUX_MONITOR_1 */
 		0x180c8, /* DP_AUX_MONITOR_2 */
@@ -803,8 +804,6 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x180d4, /* DP_AUX_ERR_REASON */ /* DP_AUX_MONITOR_5 */
 		0x180d8, /* DP_AUX_INTER_INFO */ /* DP_AUX_MONITOR_6 */
 		0x180dc, /* DP_AUX_MONITOR_7 */
-		0x18280, /* DP_HPD_STATUS */
-		0x18284, /* DP_HPD_ENABLE */
 		0x18100, /* DP_SDP_CFG0 */
 		0x18104, /* DP_SDP_CFG1 */
 		0x18108, /* DP_SDP_CFG2 */
@@ -839,6 +838,8 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x19084, /* DP_PHY_MON1 */
 		0x19088, /* DP_PHY_MON2 */
 
+		0x18280, /* DP_HPD_STATUS */
+		0x18284, /* DP_HPD_ENABLE */
 		0x18288, /* DP_HPD */
 	},
 	.dp_reg[1] = {
@@ -874,6 +875,7 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x1c098, /* DP_AUX_CHANNEL_CFG_6 */
 		0x1c09c, /* DP_AUX_CHANNEL_CFG_7 */
 		0x1c0a0, /* DP_AUX_CHANNEL_CFG_8 */
+		0x1c0a4, /* DP_AUX_CHANNEL_CFG_9 */
 		0x1c0c0, /* DP_AUX_MONITOR_0 */
 		0x1c0c4, /* DP_AUX_MONITOR_1 */
 		0x1c0c8, /* DP_AUX_MONITOR_2 */
@@ -882,8 +884,6 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x1c0d4, /* DP_AUX_ERR_REASON */ /* DP_AUX_MONITOR_5 */
 		0x1c0d8, /* DP_AUX_INTER_INFO */ /* DP_AUX_MONITOR_6 */
 		0x1c0dc, /* DP_AUX_MONITOR_7 */
-		0x1c280, /* DP_HPD_STATUS */
-		0x1c284, /* DP_HPD_ENABLE */
 		0x1c100, /* DP_SDP_CFG0 */
 		0x1c104, /* DP_SDP_CFG1 */
 		0x1c108, /* DP_SDP_CFG2 */
@@ -918,6 +918,8 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x1d084, /* DP_PHY_MON1 */
 		0x1d088, /* DP_PHY_MON2 */
 
+		0x1c280, /* DP_HPD_STATUS */
+		0x1c284, /* DP_HPD_ENABLE */
 		0x1c288, /* DP_HPD */
 	},
 	.vga_reg = {

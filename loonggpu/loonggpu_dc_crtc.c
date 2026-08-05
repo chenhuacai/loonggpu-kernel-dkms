@@ -481,6 +481,9 @@ bool set_screen_open(struct loonggpu_dc_crtc *dc_crtc)
 	u32 crtc_id;
 	int i;
 
+	if (adev->family_type == CHIP_LG210)
+		return true;
+
 	if (IS_ERR_OR_NULL(dc_crtc))
 		return false;
 

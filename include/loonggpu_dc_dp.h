@@ -111,5 +111,6 @@ void ls9a1000_dp_suspend(struct loonggpu_dc_crtc *crtc, int intf);
 int ls9a1000_dp_resume(struct loonggpu_dc_crtc *crtc, int intf);
 int ls9a1000_dp_audio_init(struct loonggpu_dc_crtc *crtc, int intf);
 int ls9a1000_dp_noaudio_init(struct loonggpu_dc_crtc *crtc, int intf);
+bool ls9a_dp_read_edid(struct loonggpu_device *adev, struct loonggpu_dc_crtc *dc_crtc, unsigned char *edid);
 
 #endif /* __LOONGGPU_DP_H__ */
