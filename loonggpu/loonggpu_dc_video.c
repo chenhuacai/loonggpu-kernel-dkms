@@ -265,22 +265,29 @@ bool video_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	return true;/* 暂时返回，关闭video需要软复位，后期按需求关闭图层或video */
+	if (dc_crtc->dc_video.cfgok == 0)
+		return true;
 
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
+	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
+	if (enable && (reg_val & (1 << 4)))
+		return true;
+
+	if (!enable && (!(reg_val & (1 << 4))))
+		return true;
+
 	video_config_ok(adev, video_num, 0);
 
 	if (enable) {
-		reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
 		reg_val |= (1 << 4);
 		dc_writel(adev, gdc_reg->video_reg[video_num].cfginfo, reg_val);
 	} else {
-		reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
 		reg_val &= ~(1 << 4);
 		dc_writel(adev, gdc_reg->video_reg[video_num].cfginfo, reg_val);
 	}
 
-	video_config_ok(adev, video_num, 1);
+	reg_val |= (1 << 3);
+	dc_writel(adev, gdc_reg->video_reg[video_num].cfginfo, reg_val);
 
 	return true;
 }
@@ -954,7 +961,7 @@ int layer_display_ioctl(struct drm_device *dev, void *data, struct drm_file *fil
 	struct loonggpu_bo *rbo;
 	u32 ret = 0;
 	u32 link;
-	u32 layer_num = 0;
+	u32 layer_num;
 	u32 reg_val;
 	int video_num;
 
@@ -963,11 +970,12 @@ int layer_display_ioctl(struct drm_device *dev, void *data, struct drm_file *fil
 		DRM_INFO("Unknown CRTC ID %d\n", layer_display->crtc_id);
 		return -ENOENT;
 	}
-	DRM_INFO("[CRTC:%d:%s] index:%d\n", crtc->base.id, crtc->name, crtc->index);
+//	DRM_INFO("[CRTC:%d:%s] index:%d\n", crtc->base.id, crtc->name, crtc->index);
 
 	link = crtc->index;
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
-	DRM_INFO("%s link:%d layer_num:%d\n", __func__, link, layer_display->layer_num);
+	layer_num = layer_display->layer_num;
+//	DRM_INFO("%s link:%d video_num:%d layer_num:%d\n", __func__, link, video_num, layer_num);
 
 	fb = drm_framebuffer_lookup(dev, filp, layer_display->fb_id);
 	if (!fb) {
@@ -989,33 +997,47 @@ int layer_display_ioctl(struct drm_device *dev, void *data, struct drm_file *fil
 	}
 
 	afb->address = loonggpu_bo_gpu_offset(rbo);
-	DRM_INFO("%s fb_id:%d afb address:%#llX\n", __func__, layer_display->fb_id, afb->address);
-	DRM_INFO("%s l_width:%d l_height:%d\n", __func__, layer_display->l_width, layer_display->l_height);
+//	DRM_INFO("%s fb_id:%d gpu address:%#llX\n", __func__, layer_display->fb_id, afb->address);
+//	DRM_INFO("%s width:%d height:%d\n", __func__, layer_display->l_width, layer_display->l_height);
 
 	video_config_ok(adev, video_num, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laydu[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laydv[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laypoint[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].samsize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].samoff[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].picsize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].chnorder[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].membase_low[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].membase_hig[layer_num], 0);
 
-	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
-	reg_val &= ~(3 << 14);
+	reg_val = 0;
 	reg_val |= (RGB8 << 16) |
 		   (layer_display->format << 14) |
 		   (0xff << 6) | (1 << 5) |
-		   (1 << 1) | (1 << 0 );
+		   (1 << 1) | (1 << 0);
 	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 
 	dc_writel(adev, gdc_reg->video_reg[video_num].laydu[layer_num], 0x3ffffff);
 	dc_writel(adev, gdc_reg->video_reg[video_num].laydv[layer_num], 0x3ffffff);
 	reg_val = (layer_display->l_width << 16) | layer_display->l_height;
 	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], reg_val);
-	dc_writel(adev, gdc_reg->video_reg[video_num].laypoint[layer_num], 0);
 	dc_writel(adev, gdc_reg->video_reg[video_num].samsize[layer_num], reg_val);
 	dc_writel(adev, gdc_reg->video_reg[video_num].samoff[layer_num], 0);
 	dc_writel(adev, gdc_reg->video_reg[video_num].picsize[layer_num], reg_val);
+
+	reg_val = (layer_display->x << 16) | layer_display->y;
+	dc_writel(adev, gdc_reg->video_reg[video_num].laypoint[layer_num], reg_val);
 
 	reg_val = (3 << 12) | (2 << 8) | (1 << 4) | (0 << 0);
 	dc_writel(adev, gdc_reg->video_reg[video_num].chnorder[layer_num], reg_val);
 
 	dc_writel(adev, gdc_reg->video_reg[video_num].membase_low[layer_num], afb->address & 0xffffffff);
 	dc_writel(adev, gdc_reg->video_reg[video_num].membase_hig[layer_num], afb->address >> 32);
+	dc_writel(adev, gdc_reg->video_reg[video_num].membase_low_uv[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].membase_hig_uv[layer_num], 0);
 
 	set_layer_cache(adev, link, layer_display->layer_num);
 
@@ -1082,26 +1104,30 @@ int layer_zoom_ioctl(struct drm_device *dev, void *data, struct drm_file *filp)
 	u32 layer_num;
 	u32 reg_val;
 	int video_num;
+	u32 du, dv;
 
 	crtc = drm_crtc_find(dev, filp, layer_zoom->crtc_id);
 	if (!crtc) {
 		DRM_INFO("Unknown CRTC ID %d\n", layer_zoom->crtc_id);
 		return -ENOENT;
 	}
-	DRM_INFO("[CRTC:%d:%s] index:%d\n", crtc->base.id, crtc->name, crtc->index);
 
 	link = crtc->index;
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
 	layer_num = layer_zoom->layer_num;
-	DRM_INFO("%s link:%d layer_num:%d\n", __func__, link, layer_zoom->layer_num);
-	DRM_INFO("%s sam_width:%d sam_height:%d l_width:%d l_height:%d\n", __func__,
-		layer_zoom->sam_width, layer_zoom->sam_height, layer_zoom->l_width, layer_zoom->l_height);
+
+	du = div64_u64((u64)(layer_zoom->sam_width - 1) * 0x3ffffff, (u64)(layer_zoom->l_width - 1));
+	dv = div64_u64((u64)(layer_zoom->sam_height - 1) * 0x3ffffff, (u64)(layer_zoom->l_height - 1));
 
 	video_config_ok(adev, video_num, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laydu[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laydv[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].samsize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].picsize[layer_num], 0);
 
-	DRM_INFO("du:%#X dv:%#X\n", layer_zoom->du, layer_zoom->dv);
-	dc_writel(adev, gdc_reg->video_reg[video_num].laydu[layer_num], layer_zoom->du);
-	dc_writel(adev, gdc_reg->video_reg[video_num].laydv[layer_num], layer_zoom->dv);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laydu[layer_num], du);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laydv[layer_num], dv);
 
 	reg_val = (layer_zoom->l_width << 16) | layer_zoom->l_height;
 	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], reg_val);
@@ -1110,7 +1136,7 @@ int layer_zoom_ioctl(struct drm_device *dev, void *data, struct drm_file *filp)
 	dc_writel(adev, gdc_reg->video_reg[video_num].samsize[layer_num], reg_val);
 	dc_writel(adev, gdc_reg->video_reg[video_num].picsize[layer_num], reg_val);
 
-	dc_writel(adev, gdc_reg->video_reg[video_num].laypoint[layer_num], (100 << 16)|100);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laypoint[layer_num], 0);
 	dc_writel(adev, gdc_reg->video_reg[video_num].samoff[layer_num], 0);
 
 	video_config_ok(adev, video_num, 1);
@@ -1134,27 +1160,28 @@ int layer_tile_ioctl(struct drm_device *dev, void *data, struct drm_file *filp)
 		DRM_INFO("Unknown CRTC ID %d\n", layer_tile->crtc_id);
 		return -ENOENT;
 	}
-	DRM_INFO("[CRTC:%d:%s] index:%d\n", crtc->base.id, crtc->name, crtc->index);
 
 	link = crtc->index;
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
 	layer_num = layer_tile->layer_num;
 
+	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
 	video_config_ok(adev, video_num, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], 0);
 
 	switch (layer_tile->tile_mode) {
 	case 0:
-		reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
 		reg_val &= ~(3 << 14);
-		dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 		break;
 	case 1: //tile4
-		reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
-		reg_val &= ~(2 << 14);
+		reg_val &= ~(3 << 14);
 		reg_val |= (2 << 14); /* tile24 */
-		dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 		break;
 	}
+
+	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
+
+	set_layer_cache(adev, link, layer_num);
 
 	video_config_ok(adev, video_num, 1);
 
@@ -1178,7 +1205,6 @@ int layer_rotate_ioctl(struct drm_device *dev, void *data, struct drm_file *filp
 		DRM_INFO("Unknown CRTC ID %d\n", layer_rotate->crtc_id);
 		return -ENOENT;
 	}
-	DRM_INFO("[CRTC:%d:%s] index:%d\n", crtc->base.id, crtc->name, crtc->index);
 
 	link = crtc->index;
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
@@ -1199,14 +1225,18 @@ int layer_rotate_ioctl(struct drm_device *dev, void *data, struct drm_file *filp
 		break;
 	}
 
-	video_config_ok(adev, video_num, 0);
-
-	DRM_INFO("%s link:%d angle:%d layer:%d\n", __func__, link, angle, layer_rotate->layer_num);
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
+
+	video_config_ok(adev, video_num, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], 0);
+
 	reg_val &= ~(0x3 << 20);
-	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 	reg_val |= ((angle & 0x3)<< 20);
 	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
+
+	reg_val = (layer_rotate->l_width << 16) | layer_rotate->l_height;
+	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], reg_val);
 
 	video_config_ok(adev, video_num, 1);
 
@@ -1245,7 +1275,7 @@ int dc_get_meta_ioctl(struct drm_device *dev, void *data, struct drm_file *filp)
 		return -1;
 	}
 
-	DRM_INFO("Wrote %zd butes to %s\n", written, path);
+	DRM_INFO("Write %zd butes to %s\n", written, path);
 
 	return ret;
 }

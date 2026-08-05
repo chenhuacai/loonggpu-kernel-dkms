@@ -1030,6 +1030,8 @@ struct drm_loonggpu_layer_display {
 	uint32_t l_height;
 	uint32_t fb_id;
 	uint32_t crtc_id;
+	int x;
+	int y;
 };
 
 struct drm_loonggpu_video_zoom {

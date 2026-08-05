@@ -404,7 +404,7 @@ static int ls9a1000_get_modes(struct loonggpu_bridge_phy *phy,
 		count = drm_add_edid_modes(connector, (struct edid *) dc_video->raw_edid);
 		break;
 	default:
-		count = drm_add_modes_noedid(connector, 1920, 1080);
+		count = drm_add_modes_noedid(connector, 4096, 2160);
 		drm_set_preferred_mode(connector, 1920, 1080);
 		break;
 	}

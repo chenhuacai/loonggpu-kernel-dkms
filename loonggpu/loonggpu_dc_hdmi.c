@@ -658,39 +658,6 @@ static void ls9a1000_codec_init(struct loonggpu_device *adev, int intf)
 
 bool ls9a1000_hdmi_enable(struct loonggpu_dc_crtc *dc_crtc, int intf, bool enable)
 {
-	u32 hdmi_ctrl, phy_cfg0;
-	struct loonggpu_device *adev = dc_crtc->dc->adev;
-	int hdmi_num = dc_crtc->dc_video.hdmi_num;
-
-	if (IS_ERR_OR_NULL(adev))
-		return false;
-
-	if (intf >= MAX_DC_INTERFACES)
-		return false;
-
-	phy_cfg0 = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg0);
-	if (enable && (phy_cfg0 & (0x1 << 29)))
-		goto out;
-
-	if (!enable && (!(phy_cfg0 & (0x1 << 29))))
-		goto out;
-
-	return true;
-
-	if (enable) {
-		phy_cfg0 |= (0x1 << 29);
-		hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl);
-		hdmi_ctrl |= HDMI_CTRL_ENABLE;
-		dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, hdmi_ctrl);
-		dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg0, phy_cfg0);
-	} else {
-		hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl);
-		hdmi_ctrl &= ~HDMI_CTRL_ENABLE;
-//		dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, hdmi_ctrl);
-		phy_cfg0 &= ~(0x1 << 29);
-	}
-
-out:
 	return true;
 }
 
