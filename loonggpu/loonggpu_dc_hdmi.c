@@ -406,7 +406,7 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 
 static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
 {
-	unsigned int tx_clkdiv_set[] = {1, 2, 3, 4, 5, 6, 8, 10};
+	unsigned int tx_clkdiv_set[] = {10, 8, 6, 5, 4, 3, 2, 1};
 	unsigned int tx_rate_set[] = {1, 2, 4, 8};
 	unsigned int tx_rate, multiplier, tx_clkdiv;
 	int i, j;
@@ -436,7 +436,8 @@ static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
 				real_dvo = (2 * multiplier * 27) / tx_clkdiv / 5 / tx_rate;
 				req_dvo  = pixclock_mhz;
 				precision = abs(real_dvo * PCLK_PRECISION_INDICATOR / req_dvo - PCLK_PRECISION_INDICATOR);
-				if (precision < precision_req) {
+				if (precision < precision_req &&
+					real_dvo >= req_dvo) {
 					precision_req = precision;
 					mpllcfg.multiplier = multiplier;
 					mpllcfg.tx_clkdiv = tx_clkdiv;
