@@ -299,6 +299,31 @@ static uint32_t gfx_compute_clock_common(struct loonggpu_device *adev,
 	return clk * 100;
 }
 
+static uint32_t gfx_compute_clock_9a1000(struct loonggpu_device *adev)
+{
+	uint64_t tmp, pll_div_ref, pll_loopc, pll_div_out;
+	uint32_t clk;
+	void __iomem *io_base = NULL;
+
+	io_base = adev->rmmio_sc + 0x8000;
+	if (io_base == NULL)
+		return 0;
+
+	tmp = readq(io_base);
+	mb();
+
+	pll_div_ref = 1;
+	pll_loopc = (tmp >> 24) & 0xff;
+	pll_div_out = (tmp >> 0) & 0x7f;
+
+	clk = 27 * pll_loopc / pll_div_ref / pll_div_out;
+
+	printk("lg210 gpu clk:%dMhz\n", clk);
+
+	/* return all clocks in 100KHz */
+	return clk * 100;
+}
+
 static uint32_t gfx_get_mem_clock(struct loonggpu_device *adev)
 {
 	return gfx_compute_clock_common(adev, 0x490, 1) * 2;
@@ -306,6 +331,8 @@ static uint32_t gfx_get_mem_clock(struct loonggpu_device *adev)
 
 static uint32_t gfx_get_engine_clock(struct loonggpu_device *adev)
 {
+	if (adev->family_type == CHIP_LG210)
+		return gfx_compute_clock_9a1000(adev);
 	return gfx_compute_clock_common(adev, 0x4a0, 0);
 }
 
