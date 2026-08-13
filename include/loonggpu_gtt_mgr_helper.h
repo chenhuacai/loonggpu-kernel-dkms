@@ -182,7 +182,7 @@ static inline void lg_ttm_bo_clean_mm(struct loonggpu_device *adev, int type)
 #endif
 }
 
-#if defined(LG_TTM_RESOURCE_ALLOC)
+#if defined(LG_TTM_RESOURCE_MANAGER)
 #define LG_GTT_MGR_NEW_RET_VAL -ENOSPC
 #else
 #define LG_GTT_MGR_NEW_RET_VAL 0
