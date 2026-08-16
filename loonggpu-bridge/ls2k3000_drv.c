@@ -136,7 +136,8 @@ static enum drm_mode_status ls2k3000_mode_valid(struct drm_connector *connector,
 
 	if (mode->hdisplay > 4096 ||
 	    mode->vdisplay > 2160 ||
-	    mode->vdisplay < 480)
+	    mode->vdisplay < 480 ||
+	    mode->hdisplay % 8)
 		return MODE_BAD;
 
 	if (!panel_resource || !panel_resource->feature) {
