@@ -8,6 +8,7 @@
 
 #define DC_VER "1.0"
 #define DC_DVO_MAXLINK 4
+#define VRAM_OVERFLOW  0x1000000
 
 extern const struct loonggpu_ip_block_version dc_ip_block;
 

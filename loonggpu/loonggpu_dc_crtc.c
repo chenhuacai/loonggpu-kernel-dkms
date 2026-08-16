@@ -372,7 +372,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	is_special_display(adev, aconnector, link, crtc->timing);
 
 	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
-	if (value & 0x1000000)
+	if (value & VRAM_OVERFLOW && adev->chip == dev_7a1000)
 		dc_crtc_reset(adev, link);
 
 	return true;
