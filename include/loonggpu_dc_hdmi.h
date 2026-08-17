@@ -1,6 +1,9 @@
 #ifndef __LOONGGPU_HDMI_H__
 #define __LOONGGPU_HDMI_H__
 
+#define HDMI_PACKET_ENABLE_CTRL         BIT(1)
+#define HDMI_VIDEO_LEADING_GB_DISABLE   BIT(3)
+
 int ls7a2000_hdmi_audio_init(struct loonggpu_dc_crtc *crtc, int intf);
 int ls7a2000_hdmi_noaudio_init(struct loonggpu_dc_crtc *crtc, int intf);
 int ls7a2000_hdmi_init(struct loonggpu_dc_crtc *crtc, int intf);

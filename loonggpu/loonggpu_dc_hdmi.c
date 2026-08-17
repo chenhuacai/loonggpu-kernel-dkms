@@ -5,6 +5,7 @@
 #include "loonggpu_dc_crtc.h"
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_helper.h"
+#include "bridge_phy.h"
 
 void ls7a1000_hdmi_i2c_set(struct loonggpu_dc_crtc *crtc, int intf, bool use_gpio_i2c)
 {
@@ -134,11 +135,17 @@ int ls7a2000_hdmi_init(struct loonggpu_dc_crtc *crtc, int intf)
 
 int ls7a2000_hdmi_noaudio_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
-	u32 val;
 	struct loonggpu_device *adev = crtc->dc->adev;
+	struct loonggpu_connector *aconnector;
+	u32 crtc_id;
+	u32 val;
 
-	val = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].ctrl);
-	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, 0x282 | (val & 1));
+	crtc_id = crtc->resource->base.link;
+	aconnector = adev->mode_info.connectors[crtc_id];
+	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
+
+	if (!is_special_hdmi_display(aconnector, crtc->timing))
+		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, 0x282 | (val & 1));
 
 	return 0;
 }
@@ -564,11 +571,16 @@ int ls2k3000_hdmi_audio_init(struct loonggpu_dc_crtc *crtc, int intf)
 
 int ls2k3000_hdmi_noaudio_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
-	u32 val;
 	struct loonggpu_device *adev = crtc->dc->adev;
+	struct loonggpu_connector *aconnector;
+	u32 crtc_id;
+	u32 val;
 
+	crtc_id = crtc->resource->base.link;
+	aconnector = adev->mode_info.connectors[crtc_id];
 	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].ctrl);
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x382 | (val & 1));
+	if (!is_special_hdmi_display(aconnector, crtc->timing))
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].ctrl, 0x382 | (val & 1));
 
 	return 0;
 }

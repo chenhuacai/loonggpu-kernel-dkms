@@ -26,7 +26,7 @@ struct special_display {
     const char *manufacturer;
     u16 product_code;
     u32 serial;
-    void (*sd_func)(struct loonggpu_device *adev, u32 link);
+    void (*sd_func)(struct loonggpu_device *adev, u32 link, struct dc_timing_info *timing);
 };
 
 struct loonggpu_dc_bridge {
@@ -307,8 +307,12 @@ int bridge_phy_it66121_remove(struct loonggpu_bridge_phy *phy);
 int bridge_phy_ms7210_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_ms7210_remove(struct loonggpu_bridge_phy *phy);
 
-void is_special_display(struct loonggpu_device *adev, struct loonggpu_connector *aconnector, u32 link);
-const char *drm_get_edid_manufacturer(const struct edid *edid);;
+bool is_archermind_1080p_100hz(const struct dc_timing_info *t);
+bool is_special_hdmi_connector(const struct loonggpu_connector *aconnector);
+void is_special_display(struct loonggpu_device *adev, struct loonggpu_connector *aconnector,
+								u32 link, struct dc_timing_info *timing);
+bool is_special_hdmi_display(struct loonggpu_connector *aconnector, struct dc_timing_info *timing);
+const char *drm_get_edid_manufacturer(const struct edid *edid);
 
 static inline struct loonggpu_bridge_phy *lg_bridge_phy_alloc(struct loonggpu_device *adev,
 							const struct drm_bridge_funcs *bridge_funcs)

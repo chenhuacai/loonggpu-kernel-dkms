@@ -368,7 +368,8 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		To address display corruption (offset) issues on certain HP and PanSheng monitors
 		when using HDMI, implement a software workaround for this hardware-specific problem.
 	*/
-	is_special_display(adev, aconnector, link);
+
+	is_special_display(adev, aconnector, link, crtc->timing);
 
 	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
 	if (value & 0x1000000)

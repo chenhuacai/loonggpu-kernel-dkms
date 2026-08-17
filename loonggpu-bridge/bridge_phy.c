@@ -8,12 +8,14 @@
 #include "bridge_phy.h"
 #include "loonggpu_backlight.h"
 #include "loonggpu_helper.h"
+#include "loonggpu_dc_hdmi.h"
 
 #define DEBUG_FILTERED_MODES 0
 extern bool hotplug_event_flag;
 
-static bool is_special_hdmi_connector(int connector_type)
+bool is_special_hdmi_connector(const struct loonggpu_connector *aconnector)
 {
+	int connector_type;
 	size_t i;
 
 	static const int special_connectors[] = {
@@ -21,6 +23,10 @@ static bool is_special_hdmi_connector(int connector_type)
 		DRM_MODE_CONNECTOR_Composite,
 	};
 
+	if (!aconnector)
+		return false;
+
+	connector_type = aconnector->base.connector_type;
 	for (i = 0; i < ARRAY_SIZE(special_connectors); i++) {
 		if (connector_type == special_connectors[i])
 			return true;
@@ -64,82 +70,153 @@ const char *drm_get_edid_manufacturer(const struct edid *edid)
 	return kasprintf(GFP_KERNEL, "%c%c%c", mfg[0], mfg[1], mfg[2]);
 }
 
-void fix_vsc_missing_display(struct loonggpu_device *adev, u32 link)
+bool is_archermind_1080p_100hz(const struct dc_timing_info *t)
 {
-	u32 reg_val;
-
-	switch (adev->chip) {
-	case dev_7a2000:
-	case dev_2k2000:
-		reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v1[link].ctrl);
-		reg_val &= ~(1 << 1);
-		reg_val |= (1 << 3);
-		dc_writel(adev, gdc_reg->hdmi_reg_v1[link].ctrl, reg_val);
-		break;
-	case dev_2k3000:
-		reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[0].ctrl);
-		reg_val &= ~(1 << 1);
-		reg_val |= (1 << 3);
-		dc_writel(adev, gdc_reg->hdmi_reg_v2[0].ctrl, reg_val);
-		break;
-	}
+	return t &&
+	       t->hdisplay == 1920 &&
+	       t->vdisplay == 1080 &&
+	       t->vrefresh == 100;
 }
 
-static const struct special_display special_displays[] = {
-	{
+static void hdmi_ctrl_rmw(struct loonggpu_device *adev, u32 link, bool clear)
+{
+	u32 reg, val;
+
+	if (adev->chip == dev_2k3000) {
+		reg = gdc_reg->hdmi_reg_v2[0].ctrl;
+	} else if (adev->chip == dev_7a2000 ||
+		   adev->chip == dev_2k2000) {
+		reg = gdc_reg->hdmi_reg_v1[link].ctrl;
+	} else {
+		return;
+	}
+
+	val = dc_readl(adev, reg);
+	if (clear) {
+		val |= HDMI_PACKET_ENABLE_CTRL;
+		val &= ~HDMI_VIDEO_LEADING_GB_DISABLE;
+	} else {
+		val &= ~HDMI_PACKET_ENABLE_CTRL;
+		val |= HDMI_VIDEO_LEADING_GB_DISABLE;
+	}
+
+	dc_writel(adev, reg, val);
+}
+
+static void fix_vsc_missing_display(struct loonggpu_device *adev, u32 link, struct dc_timing_info *timing)
+{
+	/* The VSC workaround applies to all modes */
+	hdmi_ctrl_rmw(adev, link, false);
+}
+
+static void fix_archermind_missing_display(struct loonggpu_device *adev, u32 link, struct dc_timing_info *timing)
+{
+	if (!timing || !timing->vrefresh)
+		return;
+
+	/* The ArcherMind AD241 workaround only applies to 1920x1080p@100Hz */
+	if (is_archermind_1080p_100hz(timing))
+		hdmi_ctrl_rmw(adev, link, false);
+	else
+		hdmi_ctrl_rmw(adev, link, true);
+}
+
+enum special_display_id {
+	SPECIAL_DISPLAY_VSC,
+	SPECIAL_DISPLAY_ARCHERMIND_100HZ,
+	SPECIAL_DISPLAY_MAX,
+};
+
+static const struct special_display special_displays[SPECIAL_DISPLAY_MAX] = {
+	[SPECIAL_DISPLAY_VSC] = {
 		.manufacturer = "VSC",
 		.product_code = 14882,
 		.serial = 16843009,
 		.sd_func = fix_vsc_missing_display,
 	},
+	[SPECIAL_DISPLAY_ARCHERMIND_100HZ] = {
+		.manufacturer = "XXX",
+		.product_code = 584,
+		.serial = 0,
+		.sd_func = fix_archermind_missing_display,
+	},
 };
 
-void is_special_display(struct loonggpu_device *adev, struct loonggpu_connector *aconnector, u32 link)
+static const struct special_display *
+find_special_display(struct loonggpu_connector *aconnector)
 {
-	struct edid *edid = NULL;
 	const char *manufacturer;
-	u16 product_code = 0;
-	int connector_type;
+	struct edid *edid;
+	u16 product_code;
 	int i;
 
-	connector_type = aconnector->base.connector_type;
-	if (!is_special_hdmi_connector(connector_type))
-		return;
-
-	if (!aconnector || !(aconnector->base.edid_blob_ptr) || !(aconnector->base.edid_blob_ptr->data))
-		return;
+	if (!aconnector || !aconnector->base.edid_blob_ptr ||
+	    !aconnector->base.edid_blob_ptr->data)
+		return NULL;
 
 	edid = (struct edid *)aconnector->base.edid_blob_ptr->data;
 	manufacturer = drm_get_edid_manufacturer(edid);
 	if (!manufacturer) {
-		DRM_INFO("manufacturer is null \n");
-		return;
+		DRM_DEBUG("manufacturer is null\n");
+		return NULL;
 	}
 
 	product_code = EDID_PRODUCT_ID(edid);
 	if (!product_code) {
-		DRM_INFO("product code is null \n");
-		return;
+		DRM_DEBUG("product code is null\n");
+		return NULL;
 	}
 
-	for (i = 0; special_displays[i].manufacturer != NULL; i++) {
+	for (i = 0; i < ARRAY_SIZE(special_displays); i++) {
 		const struct special_display *sd = &special_displays[i];
+
 		if (strncmp(manufacturer, sd->manufacturer, 3) != 0)
 			continue;
-
 		if (product_code != sd->product_code)
 			continue;
-
 		if (edid->serial != sd->serial)
 			continue;
 
-		if (sd->sd_func) {
-			sd->sd_func(adev, link);
-			return;
-		}
+		return sd;
 	}
 
-	return;
+	return NULL;
+}
+
+void is_special_display(struct loonggpu_device *adev, struct loonggpu_connector *aconnector,
+			u32 link, struct dc_timing_info *timing)
+{
+	const struct special_display *sd;
+
+	if (!is_special_hdmi_connector(aconnector))
+		return;
+
+	sd = find_special_display(aconnector);
+	if (sd && sd->sd_func && timing)
+		sd->sd_func(adev, link, timing);
+}
+
+bool is_special_hdmi_display(struct loonggpu_connector *aconnector,
+			     struct dc_timing_info *timing)
+{
+	const struct special_display *sd = NULL;
+	if (!timing || !timing->vrefresh)
+		return false;
+
+	sd  = find_special_display(aconnector);
+	if (!sd)
+		return false;
+
+	switch (sd - special_displays) {
+	case SPECIAL_DISPLAY_VSC:
+		/* VSC workaround applies to all modes */
+		return true;
+	case SPECIAL_DISPLAY_ARCHERMIND_100HZ:
+		/* ArcherMind AD241 workaround only applies to 1080p@100Hz */
+		return is_archermind_1080p_100hz(timing);
+	default:
+		return false;
+	}
 }
 
 /**
