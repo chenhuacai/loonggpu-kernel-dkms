@@ -302,14 +302,14 @@ fatal_error:
 	return -1;
 }
 
-#define MAX_TU 52
+#define MAX_TU_LAPTOP 52
 static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_info *timing, dp_feature_t *dp_param, int intf)
 {
 	struct loonggpu_connector *connector = adev->mode_info.connectors[intf];
 	unsigned int i, aux_rate = 0, aux_lane = 0, tu_size = 0;
 	unsigned int link_speed = 0, allow_fix = 0;
 	unsigned int check_flag = 0;
-	unsigned int max_tu_val = MAX_TU;
+	unsigned int max_tu_val = MAX_TU_LAPTOP;
 	unsigned int vback_porch = 0;
 	aux_msg_t aux_data;
 	int max_rate;
@@ -443,11 +443,12 @@ static void dp_recheck_bandwidth(struct loonggpu_device *adev, struct dc_timing_
 	return;
 }
 
+#define MAX_TU_PC 53
 static void edp_converters_recheck_bandwidth(struct loonggpu_device *adev, u32 clock, dp_feature_t *dp_param, int intf)
 {
 	unsigned int i, aux_rate = 0, aux_lane = 0, tu_size = 0;
 	unsigned int check_flag = 0;
-	unsigned int max_tu_val = 61;
+	unsigned int max_tu_val = MAX_TU_PC;
 	aux_msg_t aux_data;
 	uint64_t tmp;
 	int max_rate;
@@ -610,7 +611,8 @@ static void dp_phy_init(struct loonggpu_device *adev, struct dc_timing_info *tim
 	DRM_DEBUG_DRIVER("dp phy ready......\n");
 }
 
-static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, int intf, struct dc_timing_info *timing)
+static void dp_link_init(struct loonggpu_device *adev, int link,
+		dp_feature_t dp_param, int intf, struct dc_timing_info *timing)
 {
 	uint32_t phy_rate, phy_lane;
 	uint32_t link_rate, link_lane;
@@ -622,7 +624,9 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	uint32_t valid_rate = 0;
 	uint32_t value;
 	uint32_t i;
+	struct loonggpu_dc_crtc *dc_crtc;
 
+	dc_crtc = adev->dc->link_info[link].crtc;
 	/* color mode */
 	if(dp_color_depth == 8)
 		mode_bpc = 0;
@@ -689,8 +693,13 @@ static void dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, in
 	/* set tu size */
 	tmp  = ((dp_param.dp_pixclk * 3 * dp_color_ratio * 64) / (dp_link_clk * link_lane)) / 1000;
 	tu_video_size = (unsigned int)(tmp & 0xffffffff) + 1;
-	if (tu_video_size > MAX_TU)
-		tu_video_size = MAX_TU;
+	if (is_ls2k3000_laptop(dc_crtc)) {
+		if (tu_video_size > MAX_TU_LAPTOP)
+			tu_video_size = MAX_TU_LAPTOP;
+	} else {
+		if (tu_video_size > MAX_TU_PC)
+			tu_video_size = MAX_TU_PC;
+	}
 
 	DRM_DEBUG_DRIVER("==========================================================\n");
 	DRM_DEBUG_DRIVER("pixclk: 0x%x\n", dp_param.dp_pixclk);
@@ -1138,7 +1147,8 @@ void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timi
 		edp_converters_recheck_bandwidth(adev, timing->clock, &recheck_dp_param, intf);
 
 	dp_phy_init(adev, timing, recheck_dp_param, intf, 0, 0);
-	dp_link_init(adev, recheck_dp_param, intf, timing);
+	dp_link_init(adev, crtc->resource->base.link, recheck_dp_param,
+			intf, timing);
 	dp_soft_training(adev, recheck_dp_param, intf);
 
 	return;
