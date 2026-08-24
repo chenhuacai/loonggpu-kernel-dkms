@@ -15,7 +15,13 @@
 #define DM_IRQ_TABLE_UNLOCK(adev, flags) \
 	spin_unlock_irqrestore(&adev->dc->irq_handler_list_table_lock, flags)
 
+#define HDMI0_HPD_PLUGGED  0x1
+#define HDMI1_HPD_PLUGGED  0x2
+
 bool hotplug_event_flag = false;
+
+/* HDMI hotplug irq software debounce window */
+#define DC_HPD_DEBOUNCE_MS	100
 
 static bool connector_hw_status(struct loonggpu_dc_crtc *crtc)
 {
@@ -526,6 +532,57 @@ static void dc_irq_work_func(struct work_struct *work)
 	}
 }
 
+/*
+ * HDMI hotplug debounce work: runs DC_HPD_DEBOUNCE_MS after the last HPD
+ * irq. Re-read the hdmi_hp_stat register (bit0 = HDMI0, bit1 = HDMI1, the
+ * same register used by ls2k2000/ls2k3000/ls7a2000_get_connect_status) to
+ * confirm the stable state, and only dispatch the real hotplug handler
+ * when the status actually changed. A glitch that settles back to the
+ * previously processed state is dropped.
+ */
+static void dc_hpd_debounce_work_func(struct work_struct *work)
+{
+	struct dc_hpd_debounce *deb =
+		container_of(work, struct dc_hpd_debounce, work.work);
+	struct loonggpu_device *adev = deb->adev;
+	struct work_struct *handler_work = NULL;
+	unsigned long irq_table_flags;
+	enum drm_connector_status hw_status;
+	u32 reg_val, mask;
+
+	/*
+	 * Suspend in progress: the DC hardware is being powered down and the
+	 * HPD line bounces while the monitor powers off. Do not touch the
+	 * registers (the values are garbage and MMIO may fault on a powered
+	 * down bus) and do not dispatch anything. The debounce state is
+	 * reset on resume, so the post-resume state is re-evaluated cleanly.
+	 */
+	if (adev->dc->cached_state)
+		return;
+
+	reg_val = dc_readl(adev, gdc_reg->global_reg.hdmi_hp_stat);
+	mask = (deb->irq_source == DC_IRQ_SOURCE_HPD_HDMI0) ? HDMI0_HPD_PLUGGED : HDMI1_HPD_PLUGGED;
+	hw_status = (reg_val & mask) ?
+			connector_status_connected : connector_status_disconnected;
+
+	if (hw_status == deb->last_status)
+		return;
+	deb->last_status = hw_status;
+
+	DM_IRQ_TABLE_LOCK(adev, irq_table_flags);
+
+	if (!list_empty(&adev->dc->irq_handler_list_low_tab[deb->irq_source].head))
+		handler_work = &adev->dc->irq_handler_list_low_tab[deb->irq_source].work;
+
+	DM_IRQ_TABLE_UNLOCK(adev, irq_table_flags);
+
+	if (handler_work) {
+		if (!schedule_work(handler_work))
+			DRM_INFO("Irq schedule work FAILED src %d\n",
+				 deb->irq_source);
+	}
+}
+
 static void dc_irq_schedule_work(struct loonggpu_device *adev,
 					enum dc_irq_source irq_source)
 {
@@ -539,10 +596,28 @@ static void dc_irq_schedule_work(struct loonggpu_device *adev,
 
 	DM_IRQ_TABLE_UNLOCK(adev, irq_table_flags);
 
-	if (work) {
-		if (!schedule_work(work))
-			DRM_INFO("Irq schedule work FAILED src %d\n", irq_source);
+	if (!work)
+		return;
+
+	/*
+	 * The HDMI HPD line bounces during plug/unplug and the resulting irq
+	 * storm would repeatedly hit schedule_work() with the work already
+	 * pending ("Irq schedule work FAILED") while the hotplug event never
+	 * settles. Debounce it: every irq re-arms the delayed work, so the
+	 * handler is dispatched only after the line has been stable for
+	 * DC_HPD_DEBOUNCE_MS (see dc_hpd_debounce_work_func).
+	 */
+	if (irq_source == DC_IRQ_SOURCE_HPD_HDMI0 ||
+	    irq_source == DC_IRQ_SOURCE_HPD_HDMI1) {
+		struct dc_hpd_debounce *deb = &adev->dc->hpd_debounce[irq_source];
+
+		mod_delayed_work(system_wq, &deb->work,
+				 msecs_to_jiffies(DC_HPD_DEBOUNCE_MS));
+		return;
 	}
+
+	if (!schedule_work(work))
+		DRM_INFO("Irq schedule work FAILED src %d\n", irq_source);
 
 }
 
@@ -1197,6 +1272,17 @@ int dc_irq_sw_init(struct loonggpu_device *adev)
 
 		/* high context handler init */
 		INIT_LIST_HEAD(&adev->dc->irq_handler_list_high_tab[src]);
+
+		/* HDMI hotplug irq debounce state init */
+		if (src == DC_IRQ_SOURCE_HPD_HDMI0 ||
+		    src == DC_IRQ_SOURCE_HPD_HDMI1) {
+			struct dc_hpd_debounce *deb = &adev->dc->hpd_debounce[src];
+
+			deb->adev = adev;
+			deb->irq_source = src;
+			deb->last_status = connector_status_unknown;
+			INIT_DELAYED_WORK(&deb->work, dc_hpd_debounce_work_func);
+		}
 	}
 
 	dc_set_irq_funcs(adev);
@@ -1214,12 +1300,34 @@ int dc_irq_sw_init(struct loonggpu_device *adev)
 int dc_irq_hw_init(struct loonggpu_device *adev)
 {
 	dc_hpd_init(adev);
+
+	/*
+	 * The HPD line may be in any state after resume and the debounce
+	 * state is stale, force the first post-resume event to be
+	 * re-evaluated from the register.
+	 */
+	adev->dc->hpd_debounce[DC_IRQ_SOURCE_HPD_HDMI0].last_status =
+							connector_status_unknown;
+	adev->dc->hpd_debounce[DC_IRQ_SOURCE_HPD_HDMI1].last_status =
+							connector_status_unknown;
+
 	return 0;
 }
 
 int dc_irq_hw_uninit(struct loonggpu_device *adev)
 {
 	dc_hpd_disable(adev);
+
+	/*
+	 * HPD irqs are masked by dc_hpd_disable() first, then cancel any
+	 * pending debounce timer so it cannot fire while the DC hardware is
+	 * powered down during suspend. dc_hpd_debounce_work_func also
+	 * bails out while cached_state is set, covering the window before
+	 * this runs.
+	 */
+	cancel_delayed_work_sync(&adev->dc->hpd_debounce[DC_IRQ_SOURCE_HPD_HDMI0].work);
+	cancel_delayed_work_sync(&adev->dc->hpd_debounce[DC_IRQ_SOURCE_HPD_HDMI1].work);
+
 	return 0;
 }
 
@@ -1238,4 +1346,8 @@ void dc_irq_fini(struct loonggpu_device *adev)
 		DM_IRQ_TABLE_UNLOCK(adev, irq_table_flags);
 		flush_work(&lh->work);
 	}
+
+	/* Cancel pending HDMI hotplug debounce works */
+	for (src = DC_IRQ_SOURCE_HPD_HDMI0; src <= DC_IRQ_SOURCE_HPD_HDMI1; src++)
+		cancel_delayed_work_sync(&adev->dc->hpd_debounce[src].work);
 }

@@ -34,6 +34,24 @@ struct irq_list_head {
 	struct work_struct work;
 };
 
+/*
+ * Software debounce state for the HDMI hotplug irq.
+ *
+ * The HDMI HPD line bounces during plug/unplug, which triggers an irq
+ * storm. Every irq re-arms the delayed work (DC_HPD_DEBOUNCE_MS), so the
+ * work only runs after the line has been quiet for the debounce window.
+ * It then re-reads the hdmi_hp_stat register to confirm the stable status
+ * and only dispatches the real hotplug handler when the status actually
+ * changed, filtering out debounced glitches.
+ */
+struct dc_hpd_debounce {
+	struct delayed_work work;
+	struct loonggpu_device *adev;
+	enum dc_irq_source irq_source;
+	/* Last debounced/processed status, connector_status_unknown at first */
+	int last_status;
+};
+
 struct loonggpu_link_info {
 	bool fine;
 	struct loonggpu_dc_crtc *crtc;
@@ -180,6 +198,9 @@ struct loonggpu_dc {
 	spinlock_t irq_handler_list_table_lock;
 	struct irq_list_head irq_handler_list_low_tab[DC_IRQ_SOURCES_NUMBER];
 	struct list_head irq_handler_list_high_tab[DC_IRQ_SOURCES_NUMBER];
+
+	/* HDMI hotplug irq software debounce state */
+	struct dc_hpd_debounce hpd_debounce[DC_IRQ_SOURCES_NUMBER];
 
 	/* DC related hw operations */
 	const struct dc_hw_ops *hw_ops;
