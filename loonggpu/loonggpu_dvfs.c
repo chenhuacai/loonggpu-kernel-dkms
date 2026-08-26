@@ -437,7 +437,7 @@ static void dvfs_get_gpu_mem_pcnt(struct loonggpu_device *adev, uint32_t *val,
 
 	count <<= 2;
 
-	for (i = reg, j = 0; i <= reg + count; i += 8) {
+	for (i = reg, j = 0; i < reg + count; i += 8) {
 		tmp = loonggpu_cmd_exec(adev,
 					LG2XX_ICMD32(LG2XX_ICMD32_MOP_ZIP,
 						     LG2XX_ICMD32_SOP_ZIP_CNT),
