@@ -252,8 +252,6 @@ struct loonggpu_dc_bridge
 int loonggpu_dc_bridge_init(struct loonggpu_device *adev, int link_index);
 struct loonggpu_bridge_phy *bridge_phy_alloc(struct loonggpu_dc_bridge *dc_bridge);
 
-int check_hdmi_audio(struct loonggpu_device *adev,
-			struct drm_connector *connector, struct edid *edid);
 int bridge_phy_lt6711_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_lt6711_remove(struct loonggpu_dc_bridge *phy);
 int bridge_phy_lt9721_init(struct loonggpu_dc_bridge *res);
@@ -307,6 +305,7 @@ int bridge_phy_it66121_remove(struct loonggpu_bridge_phy *phy);
 int bridge_phy_ms7210_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_ms7210_remove(struct loonggpu_bridge_phy *phy);
 
+bool is_audio_supported_connector(int connector_type);
 bool is_archermind_1080p_100hz(const struct dc_timing_info *t);
 bool is_special_hdmi_connector(const struct loonggpu_connector *aconnector);
 void is_special_display(struct loonggpu_device *adev, struct loonggpu_connector *aconnector,

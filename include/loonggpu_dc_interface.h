@@ -17,6 +17,11 @@ struct dc_interface {
 };
 
 #include "loonggpu_dc_crtc.h"
+
+struct loonggpu_connector;
+
+void dc_interface_audio_set(struct loonggpu_connector *lconnector,
+			    struct loonggpu_dc_crtc *crtc);
 int dc_interface_noaudio_init(struct loonggpu_dc_crtc *crtc);
 int dc_interface_audio_init(struct loonggpu_dc_crtc *crtc);
 int dc_interface_init(struct loonggpu_dc_crtc *crtc);

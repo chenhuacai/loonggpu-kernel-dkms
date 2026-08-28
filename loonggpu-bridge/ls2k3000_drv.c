@@ -518,7 +518,6 @@ static unsigned int process_display_interfaces(struct loonggpu_device *adev, int
 		hdmi_edid = drm_get_edid(connector, &phy->li2c->adapter);
 		if (hdmi_edid) {
 			drm_connector_update_edid_property(connector, hdmi_edid);
-			check_hdmi_audio(adev, connector, hdmi_edid);
 			count = drm_add_edid_modes(connector, hdmi_edid);
 			filter_unique_progressive_modes(connector);
 		}

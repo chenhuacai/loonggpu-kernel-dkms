@@ -363,6 +363,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 		dc_writel(adev, gdc_reg->crtc_reg[link].vsync, vsync);
 	}
 
+	dc_interface_audio_set(aconnector, crtc);
 	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
 	/*
 		To address display corruption (offset) issues on certain HP and PanSheng monitors

@@ -35,7 +35,7 @@ bool is_special_hdmi_connector(const struct loonggpu_connector *aconnector)
 	return false;
 }
 
-static bool is_audio_supported_connector(int connector_type)
+bool is_audio_supported_connector(int connector_type)
 {
 	size_t i;
 
@@ -217,42 +217,6 @@ bool is_special_hdmi_display(struct loonggpu_connector *aconnector,
 	default:
 		return false;
 	}
-}
-
-/**
- * @section Bridge-phy connector functions
- */
-int check_hdmi_audio(struct loonggpu_device *adev, struct drm_connector *connector, struct edid *edid)
-{
-	u8 *ext_edid = NULL;
-	struct loonggpu_dc_crtc *dc_crtc;
-	bool audio_support;
-
-	dc_crtc = adev->dc->link_info[connector->index].crtc;
-	if (!edid->extensions) {
-		DRM_DEBUG("This monitor does not support audio. \n");
-		return -EINVAL;
-	}
-
-	/* This function must be called under i2c_method condition, where some notebook use eDP transferred
-	 * from hdmi interface to connect display. So we count on it here. */
-	if (!is_audio_supported_connector(connector->connector_type)) {
-		DRM_DEBUG("This monitor does not support audio. \n");
-		return -EINVAL;
-	}
-
-	ext_edid = (u8 *)connector->edid_blob_ptr->data;
-	audio_support = ext_edid[131] & HDMI_EDID_AUDIO_STATUS ? true : false;
-
-	if (ext_edid && audio_support) {
-		dc_interface_audio_init(dc_crtc);
-		DRM_DEBUG("This monitor supports audio and turns on hdmi audio. \n");
-	} else {
-		dc_interface_noaudio_init(dc_crtc);
-		DRM_DEBUG("This monitor does not support audio and turns off hdmi audio. \n");
-	}
-
-	return 0;
 }
 
 static void destroy_virtual_connector(struct drm_connector *connector)
@@ -642,7 +606,6 @@ static int loonggpu_dc_connector_add_common_modes(struct drm_connector *connecto
 int loonggpu_dc_get_modes(struct loonggpu_bridge_phy *phy, int used_method,
 					struct drm_connector *connector, struct edid *edid)
 {
-	struct loonggpu_device *adev = connector->dev->dev_private;
 	struct loonggpu_bridge_phy *internal_bp = phy->res->internal_bp;
 	unsigned int count = 0;
 
@@ -653,7 +616,6 @@ int loonggpu_dc_get_modes(struct loonggpu_bridge_phy *phy, int used_method,
 
 		if (edid) {
 			drm_connector_update_edid_property(connector, edid);
-			check_hdmi_audio(adev, connector, edid);
 			count = drm_add_edid_modes(connector, edid);
 			kfree(edid);
 		}
