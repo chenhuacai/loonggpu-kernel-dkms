@@ -26,7 +26,7 @@ DEFINE_SIMPLE_REG_SEQ_FUNC(afe_high)
 DEFINE_SIMPLE_REG_SEQ_FUNC(afe_low)
 DEFINE_SIMPLE_REG_SEQ_FUNC(hdmi)
 
-int it66121_hdmi_output_mode(struct loonggpu_bridge_phy *phy, int mode)
+static int it66121_hdmi_output_mode(struct loonggpu_bridge_phy *phy, int mode)
 {
 	if ((enum hdmi_mode)mode == HDMI_MODE_NORMAL) {
 		SIMPLE_REG_SEQ_FUNC(hdmi)(phy);
@@ -351,12 +351,16 @@ static int it66121_get_edid_block(void *data, u8 *buf, unsigned int block,
 static int it66121_get_modes(struct loonggpu_bridge_phy *phy,
 			     struct drm_connector *connector)
 {
+#if defined(LG_DRM_DO_GET_EDID)
 	struct edid *edid;
+#else
+	const struct edid *edid;
+#endif
 	unsigned int count = 0;
 	edid = lg_drm_do_get_edid(connector, it66121_get_edid_block, phy);
 	if (edid) {
 		drm_connector_update_edid_property(connector, edid);
-		count = drm_add_edid_modes(connector, edid);
+		count = drm_add_edid_modes(connector, (struct edid *)edid);
 	} else {
 		count = drm_add_modes_noedid(connector, 1920, 1080);
 		DRM_DEV_INFO(to_dev(phy), "Update default edid method 1080p\n");

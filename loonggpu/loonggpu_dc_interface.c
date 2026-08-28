@@ -155,8 +155,12 @@ void dc_interface_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *
 				 * */
 				if (dc->adev->chip == dev_2k3000)
 				    dc->hw_ops->hdmi_pll_set(crtc, 0, timing->clock);
+				dc->hw_ops->dp_pll_set(crtc, crtc->intf[i].index, timing);
+				break;
 			case INTERFACE_EDP:
 				dc->hw_ops->dp_pll_set(crtc, crtc->intf[i].index, timing);
+				break;
+			default:
 				break;
 			}
 		}

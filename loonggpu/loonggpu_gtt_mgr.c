@@ -251,7 +251,7 @@ static void loonggpu_gtt_mgr_del(lg_ttm_manager_t *man,
 {
 	struct loonggpu_gtt_mgr *mgr = lg_man_to_gtt_mgr(man);
 	lg_loonggpu_gtt_node *node = lg_res_to_gtt_node(mem);
-	struct drm_mm_node *mm_node;
+	struct drm_mm_node __maybe_unused *mm_node;
 
 	if (!node)
 		return;

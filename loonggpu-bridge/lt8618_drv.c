@@ -624,13 +624,17 @@ static int lt8618_get_edid_block(void *data, u8 *buf, unsigned int block,
 static int lt8618_get_modes(struct loonggpu_bridge_phy *phy,
 			    struct drm_connector *connector)
 {
+#if defined(LG_DRM_DO_GET_EDID)
 	struct edid *edid;
+#else
+	const struct edid *edid;
+#endif
 	unsigned int count;
 
 	edid = lg_drm_do_get_edid(connector, lt8618_get_edid_block, phy);
 	if (edid) {
 		drm_connector_update_edid_property(connector, edid);
-		count = drm_add_edid_modes(connector, edid);
+		count = drm_add_edid_modes(connector, (struct edid *)edid);
 		kfree(edid);
 	} else {
 		count = drm_add_modes_noedid(connector, 1920, 1080);

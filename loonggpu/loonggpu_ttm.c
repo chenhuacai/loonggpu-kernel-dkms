@@ -297,8 +297,8 @@ int loonggpu_ttm_copy_mem_to_mem(struct loonggpu_device *adev,
 #else
 	struct drm_mm_node *src_mm, *dst_mm;
 #endif
-	uint64_t src_node_start, dst_node_start, src_node_size,
-		 dst_node_size, src_page_offset, dst_page_offset;
+	uint64_t src_node_start, dst_node_start, __maybe_unused dst_node_size,
+		 __maybe_unused src_node_size, src_page_offset, dst_page_offset;
 	struct dma_fence *fence = NULL;
 	int r = 0;
 	const uint64_t GTT_MAX_BYTES = (LOONGGPU_GTT_MAX_TRANSFER_SIZE *
@@ -744,7 +744,7 @@ int loonggpu_ttm_tt_get_userptr(const struct ttm_buffer_object *tbo,
  */
 static int loonggpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 {
-	lg_ttm_manager_t *man = lg_bdev_to_ttm_man(bdev, mem->mem_type);
+	lg_ttm_manager_t __maybe_unused *man = lg_bdev_to_ttm_man(bdev, mem->mem_type);
 	struct loonggpu_device *adev = loonggpu_ttm_adev(bdev);
 
 #if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
@@ -1560,7 +1560,7 @@ static bool loonggpu_ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
 {
 	struct loonggpu_bo *gbo = ttm_to_loonggpu_bo(bo);
 	struct dma_fence *f;
-	int i;
+	int __maybe_unused i;
 
 	/* If bo is a KCD BO, check if the bo belongs to the current process.
 	 * If true, then return false as any KCD process needs all its BOs to
@@ -1619,7 +1619,7 @@ static int loonggpu_ttm_access_memory(struct ttm_buffer_object *bo,
 {
 	struct loonggpu_bo *abo = ttm_to_loonggpu_bo(bo);
 	struct loonggpu_device *adev = loonggpu_ttm_adev(abo->tbo.bdev);
-	struct drm_mm_node *nodes;
+	struct drm_mm_node __maybe_unused *nodes;
 	struct loonggpu_res_cursor __maybe_unused cursor;
 	uint32_t value = 0;
 	int ret = 0;

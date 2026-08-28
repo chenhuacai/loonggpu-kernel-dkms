@@ -231,8 +231,8 @@ u32 video_get_syncnt(struct loonggpu_device *adev, int link)
 int video_get_scanoutpos(struct loonggpu_device *adev, int crtc_num,
 				  u32 *vbl, u32 *position)
 {
-	position = 0;
-	vbl = 0;
+	*position = 0;
+	*vbl = 0;
 
 	return 0;
 }
@@ -774,7 +774,7 @@ static void video_meta_set(struct loonggpu_device *adev)
 	DRM_INFO("set dc video meta OK!\n");
 }
 
-void video_meta_free(struct loonggpu_device *adev)
+static void video_meta_free(struct loonggpu_device *adev)
 {
 	adev->dc->meta_gpu_addr = 0;
 	adev->dc->meta_bo = NULL;
@@ -1014,7 +1014,7 @@ int layer_display_ioctl(struct drm_device *dev, void *data, struct drm_file *fil
 	return ret;
 }
 
-int video_zoom_ioctl(struct drm_device *dev, void *data, struct drm_file *filp)
+static int video_zoom_ioctl(struct drm_device *dev, void *data, struct drm_file *filp)
 {
 	struct loonggpu_device *adev = dev->dev_private;
 	struct drm_loonggpu_video_zoom *video_zoom = data;

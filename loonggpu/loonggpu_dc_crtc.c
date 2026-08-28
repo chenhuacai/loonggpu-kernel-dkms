@@ -548,8 +548,8 @@ int dc_crtc_get_scanoutpos(struct loonggpu_device *adev, int crtc_num,
 		h_position = (reg_val & 0xffff);
 		v_position = (reg_val >> 16);
 
-		position = 0;
-		vbl = 0;
+		*position = 0;
+		*vbl = 0;
 	}
 
 	return 0;
