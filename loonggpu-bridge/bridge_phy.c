@@ -715,7 +715,13 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 	return count;
 }
 
-static bool is_resolution_valid(struct panel_resource *panel_resource, struct drm_display_mode *mode)
+static bool is_resolution_valid(struct panel_resource *panel_resource,
+		#if defined(LG_MODE_VALID_HAS_CONST_MODE_ARG)
+			const struct drm_display_mode *mode
+		#else
+			struct drm_display_mode *mode
+		#endif
+		)
 {
 	u32 vrefresh = 0;
 	u32 index;
@@ -775,9 +781,9 @@ bridge_phy_connector_mode_valid(struct drm_connector *connector,
 		return MODE_BAD;
 
 	if (phy->cfg_funcs && phy->cfg_funcs->mode_valid)
-		return phy->cfg_funcs->mode_valid(connector, mode);
+		return phy->cfg_funcs->mode_valid(connector, (struct drm_display_mode *)mode);
 	else
-		return internal_bp->cfg_funcs->mode_valid(connector, mode);
+		return internal_bp->cfg_funcs->mode_valid(connector, (struct drm_display_mode *)mode);
 	return MODE_OK;
 }
 
