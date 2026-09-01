@@ -115,6 +115,11 @@ struct loonggpu_dc_video {
 	struct completion reset_complete; /* 软复位完成的中断信号 */
 	struct layer_config layer_config[8];
 	int cfgok;
+	uint32_t edid_length;
+	uint8_t raw_edid[256];
+	int hdmi_irq_en;
+	int dp_hpd_enable;
+	struct mutex hpd_lock;
 };
 
 bool ls9a1000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing);

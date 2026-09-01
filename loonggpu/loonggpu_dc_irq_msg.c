@@ -1,3 +1,4 @@
+#include <linux/delay.h>
 #include <drm/drm_vblank.h>
 #include "loonggpu.h"
 #include "loonggpu_dc.h"
@@ -5,18 +6,6 @@
 #include "loonggpu_irq.h"
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_dc_video.h"
-
-static void dc_handle_dsperr_irq(struct loonggpu_device *adev, int video_num)
-{
-	/* 该中断在DC访存带宽不足时产生,发生该中断时显示已经错误
-	   以下寄存器在使能后会增加DC访问显存的带宽，影响GPU的访存，后期优化时
-	   urgent的值需要取一个平衡性能与显示的数值
-	   该寄存器配置前后无需操作cfg_ok位，配置好之后无需关闭，防止显示画面再次出错
-	   当前urgent的值为600 */
-
-	dc_writel(adev, gdc_reg->video_reg[video_num].urg_low, 0x4b104b1);
-	dc_writel(adev, gdc_reg->video_reg[video_num].urg_hig, 0x25804b1);
-}
 
 static int video_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_iv_entry *entry)
 {
@@ -37,12 +26,11 @@ static int video_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_i
 
 	for (i = 0; i < adev->dc->links; i++) {
 		dc_video = &adev->dc->link_info[i].crtc->dc_video;
-		if (dc_video->video_num == video_num)
+		if (dc_video->video_num == video_num) {
 			link = i;
+			break;
+		}
 	}
-
-	DRM_DEBUG("dc link:%d video:%d irq_num:%#X hsync_cnt:%#X vsync_cnt:%#X\n",
-		  link, video_num, irq_num, hsync_cnt, vsync_cnt);
 
 	i = 0;
 	while (irq_num) {
@@ -63,7 +51,6 @@ static int video_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_i
 			DRM_DEBUG("handle video vsync irq\n");
 			break;
 		case 0x8: /* mem acc done 表示所有图层的数据已从内存里读出 */
-			DRM_DEBUG("handle video mam acc done\n");
 			dc_handle_vsync_irq(adev->mode_info.crtcs[link]);
 			break;
 		case 0x10: /* frame done video运算完一帧 */
@@ -76,11 +63,10 @@ static int video_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_i
 			DRM_DEBUG("handle video irq cfgreq\n");
 			break;
 		case 0x80: /* soft rst done 表示video完成了软中断 */
-			DRM_DEBUG("handle video irq rst done\n");
 			complete(&dc_video->reset_complete);
 			break;
 		case 0x100: /* dsperr video访存带宽不足 */
-			dc_handle_dsperr_irq(adev, video_num);
+			DRM_INFO("video dsperr video:%d\n", video_num);
 			break;
 		default:
 			DRM_ERROR("Unsupport video irq num:%d !\n", irq_num);
@@ -99,58 +85,48 @@ static int video_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_i
 
 static void dc_hotplug_work_func(struct work_struct *work)
 {
-	bool changed = false;
-	enum drm_connector_status old_status;
-	struct loonggpu_device *adev =
-		container_of(work, struct loonggpu_device, hotplug_work);
+	struct loonggpu_device *adev = container_of(work, struct loonggpu_device, hotplug_work);
 	struct drm_device *dev = adev->ddev;
-	struct drm_connector_list_iter conn_iter;
-	struct drm_connector *connector;
 
-	mutex_lock(&dev->mode_config.mutex);
-	drm_connector_list_iter_begin(dev, &conn_iter);
-	drm_for_each_connector_iter(connector, &conn_iter) {
-		struct loonggpu_connector *lconnector = to_loonggpu_connector(connector);
-
-		old_status = lconnector->base.status;
-		lconnector->base.status =
-			drm_helper_probe_detect(&lconnector->base, NULL, false);
-		if (old_status != lconnector->base.status)
-			changed = true;
-	}
-	drm_connector_list_iter_end(&conn_iter);
-	mutex_unlock(&dev->mode_config.mutex);
-
-	if (changed)
-		drm_kms_helper_hotplug_event(dev);
-
+	drm_helper_hpd_irq_event(dev);
 }
 
 static int hdmi_irq_msg_handler(struct loonggpu_device *adev, int hdmi_num,
 				struct loonggpu_iv_entry *entry)
 {
-	int link;
+	struct loonggpu_dc_crtc *dc_crtc;
+	struct loonggpu_dc_video *dc_video;
 	int i;
 	/* 识别中断消息中的信息，一共4bit,0-3bit分别表示接入、拔出、启动、关闭 */
 	int irq_msg_num = entry->src_data[0];
 
 	/* 获取link编号 */
 	for (i = 0; i < adev->dc->links; i++) {
-		if (adev->dc->link_info[i].crtc->dc_video.hdmi_num == hdmi_num)
-			link = i;
+		if (adev->dc->link_info[i].crtc->dc_video.hdmi_num == hdmi_num) {
+			dc_crtc = adev->dc->link_info[i].crtc;
+			dc_video = &dc_crtc->dc_video;
+			mutex_lock(&dc_video->hpd_lock);
+			break;
+		}
 	}
-
-	DRM_DEBUG("%s link:%d hdmi_num:%d\n", __func__, link, hdmi_num);
 
 	switch (irq_msg_num) {
 	case 0x1:
-		/* 执行热插拔事件处理流程 */
 		schedule_work(&adev->hotplug_work);
 		break;
 	case 0x2:
+		schedule_work(&adev->hotplug_work);
+		memset(dc_video->raw_edid, 0, sizeof(dc_video->raw_edid));
+		dc_video->edid_length = 0;
+		break;
+	case 0x4:
+	case 0x8:
 		/* 启动或关闭的中断处理流程 */
 		break;
+	default:
+		break;
 	}
+	mutex_unlock(&dc_video->hpd_lock);
 
 	return 0;
 }
@@ -158,28 +134,39 @@ static int hdmi_irq_msg_handler(struct loonggpu_device *adev, int hdmi_num,
 static int dp_irq_msg_handler(struct loonggpu_device *adev, int dp_num,
 			      struct loonggpu_iv_entry *entry)
 {
-	int link;
+	struct loonggpu_dc_crtc *dc_crtc;
+	struct loonggpu_dc_video *dc_video;
 	int i;
 	/* 识别中断消息中的信息，一共4bit,0-3bit分别表示接入、拔出、启动、关闭 */
 	int irq_msg_num = entry->src_data[0];
 
 	/* 获取link编号 */
 	for (i = 0; i < adev->dc->links; i++) {
-		if (adev->dc->link_info[i].crtc->dc_video.dp_num == dp_num)
-			link = i;
+		if (adev->dc->link_info[i].crtc->dc_video.dp_num == dp_num) {
+			dc_crtc = adev->dc->link_info[i].crtc;
+			dc_video = &dc_crtc->dc_video;
+			mutex_lock(&dc_video->hpd_lock);
+			break;
+		}
 	}
-
-	DRM_DEBUG("%s link:%d dp_num:%d\n", __func__, link, dp_num);
 
 	switch (irq_msg_num) {
 	case 0x1:
-		/* 执行热插拔事件处理流程 */
 		schedule_work(&adev->hotplug_work);
 		break;
 	case 0x2:
+		schedule_work(&adev->hotplug_work);
+		memset(dc_video->raw_edid, 0, sizeof(dc_video->raw_edid));
+		dc_video->edid_length = 0;
+		break;
+	case 0x4:
+	case 0x8:
 		/* 启动或关闭的中断处理流程 */
 		break;
+	default:
+		break;
 	}
+	mutex_unlock(&dc_video->hpd_lock); //可以考虑把这个移动到函数末尾
 
 	return 0;
 }
@@ -247,10 +234,6 @@ static int dc_irq_msg_handler(struct loonggpu_device *adev,
 	   63-0 bit 为DC内部中断消息，其中63-58 bit为子模块编号，57-0 bit为各子模块自定义
 	   中断消息不需要手动清除中断,硬件发出中断消息后自动清除中断状态 */
 
-	DRM_DEBUG("dc src_data-0:%#X src_data-1:%#X src_data-2:%#X src_data-3:%#X\n",
-		 entry->src_data[0], entry->src_data[1], entry->src_data[2],
-		 entry->src_data[3]);
-
 	irq_msg_id = entry->src_data[1] >> 26;
 
 	switch (irq_msg_id) {
@@ -301,7 +284,12 @@ static int video_irq_msg_enable(struct loonggpu_device *adev, int mod_num, int i
 	reg_val &= ~(1 << irq_num);
 	reg_val &= ~(1 << (irq_num + 22));
 
-	reg_val |= enable << irq_num | enable << (irq_num + 22);
+	if (irq_num == VIDEO_IRQ_SOFT_RST_DONE) {
+		reg_val &= ~(enable << irq_num);
+		reg_val |= enable << (irq_num + 22);
+	} else
+		reg_val |= enable << irq_num | enable << (irq_num + 22);
+
 	dc_writel(adev, gdc_reg->video_reg[mod_num].intinfo, reg_val);
 
 	return 0;
@@ -315,7 +303,7 @@ static void hdmi_irq_msg_enable(struct loonggpu_device *adev, int hdmi_num,
 	/* bit-0是接入中断，bit-1是拔出中断 */
 	/* bit-2是hdmi开启中断，bit-3是hdmi关闭中断,bit-31使能中断消息 */
 	if (enable)
-		reg_val = (1 << 31) | 0xf;
+		reg_val = (1 << 31) | 0x3;
 	else {
 		reg_val &= ~(1 << 31);
 		reg_val &= ~0xf;
@@ -332,7 +320,7 @@ static void dp_irq_msg_enable(struct loonggpu_device *adev, int dp_num,
 	/* bit-0是接入中断，bit-1是拔出中断 */
 	/* bit-2是dp开启中断，bit-3是dp关闭中断,bit-31使能中断消息 */
 	if (enable)
-		reg_val = (1 << 31) | 0xf;
+		reg_val = (1 << 31) | 0x3;
 	else {
 		reg_val &= ~(1 << 31);
 		reg_val &= ~0xf;
@@ -481,21 +469,7 @@ static int dc_irq_msg_enable(struct loonggpu_device *adev, bool enable)
 		type = get_irq_msg_type(dc_video->video_num, VIDEO_IRQ_DSP_ERR);
 		dc_set_irq_msg_state(adev, &adev->dc_irq_msg, type, enable);
 
-		if (dc_video->hdmi_num == 0)
-			type = get_irq_msg_type(DC_MOD_HDMI_0, 0);
-		else if (dc_video->hdmi_num == 1)
-			type = get_irq_msg_type(DC_MOD_HDMI_1, 0);
-		else if (dc_video->dp_num == 0)
-			type = get_irq_msg_type(DC_MOD_DP_0, 0);
-		else if (dc_video->dp_num == 1)
-			type = get_irq_msg_type(DC_MOD_DP_1, 0);
-		dc_set_irq_msg_state(adev, &adev->dc_irq_msg, type, enable);
-
-		if (dc_video->has_vga)
-			type = get_irq_msg_type(DC_MOD_VGA, 0);
-		else if (dc_video->has_dvo)
-			type = get_irq_msg_type(DC_MOD_DVO, 0);
-		dc_set_irq_msg_state(adev, &adev->dc_irq_msg, type, enable);
+		mutex_init(&dc_video->hpd_lock);
 	}
 
 	return 0;
@@ -509,9 +483,6 @@ int video_set_vblank(struct drm_crtc *crtc, bool enable)
 	struct loonggpu_device *adev = crtc->dev->dev_private;
 	struct loonggpu_dc_crtc *dc_crtc = adev->dc->link_info[crtc->index].crtc;
 	int video_num = dc_crtc->dc_video.video_num;
-
-	DRM_INFO("%s crtc:%d video:%d enable:%d\n", __func__,
-		 crtc->index, video_num, enable);
 
 	type = get_irq_msg_type(video_num, VIDEO_IRQ_MEM_ACC_DONE);
 	ret = dc_set_irq_msg_state(adev, &adev->dc_irq_msg, type, enable);
@@ -536,7 +507,6 @@ int dc_irq_msg_sw_init(struct loonggpu_device *adev)
 		DRM_ERROR("DC: Failed to initialize IRQ\n");
 		return r;
 	}
-	DRM_INFO("DC irq msg init ok\n");
 
 	return 0;
 }
@@ -566,6 +536,10 @@ int dc_irq_msg_hw_uninit(struct loonggpu_device *adev)
 
 void dc_irq_msg_fini(struct loonggpu_device *adev)
 {
-	DRM_INFO("dc irq msg fini!!\n");
+	int i;
+
+	for (i = 0; i < adev->dc->links; i++)
+		mutex_destroy(&adev->dc->link_info[i].crtc->dc_video.hpd_lock);
+
 	flush_work(&adev->hotplug_work);
 }

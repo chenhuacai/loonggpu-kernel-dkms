@@ -16,6 +16,7 @@
 #include "loonggpu_dc_reg.h"
 #include "loonggpu_dc_video.h"
 #include "loonggpu_dc_irq.h"
+#include "loonggpu_dc_i2c.h"
 #include "loonggpu_dc_hdmi.h"
 #include "loonggpu_dc_dp.h"
 #include "bridge_phy.h"
@@ -2502,32 +2503,37 @@ static const struct dc_sw_ops ls2k3000_dc_sw_ops = {
 	.dc_irq_sw_init = dc_irq_sw_init,
 };
 
-static void ls9a1000_dc_topology_init(struct loonggpu_dc_crtc *crtc)
+static void ls9a1000_dc_topology_init(struct loonggpu_dc_crtc *dc_crtc)
 {
-	crtc->cursor = crtc->resource->base.link;
+	struct loonggpu_device *adev = dc_crtc->dc->adev;
+	dc_crtc->cursor = dc_crtc->resource->base.link;
 
 	/* 注意不要访问不存在的接口的寄存器,会导致驱动卡死 */
 	/* crtc_id is video num */
-	switch (crtc->resource->crtc_id) {
+	switch (dc_crtc->resource->crtc_id) {
 	case 0:
-		crtc->intf[0].index = 0;
-		crtc->intf[0].type = INTERFACE_HDMI;
-		crtc->interfaces = 1;
+		dc_crtc->intf[0].index = 0;
+		dc_crtc->intf[0].type = INTERFACE_HDMI;
+		dc_crtc->interfaces = 1;
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[0].irq_en, 0);
 		break;
 	case 1:
-		crtc->intf[0].index = 0;
-		crtc->intf[0].type = INTERFACE_DP;
-		crtc->interfaces = 1;
+		dc_crtc->intf[0].index = 0;
+		dc_crtc->intf[0].type = INTERFACE_DP;
+		dc_crtc->interfaces = 1;
+		dc_writel(adev, gdc_reg->dp_reg[0].hpd_enable, 0);
 		break;
 	case 2:
-		crtc->intf[0].index = 0;
-		crtc->intf[0].type = INTERFACE_VGA;
-		crtc->interfaces = 1;
+		dc_crtc->intf[0].index = 0;
+		dc_crtc->intf[0].type = INTERFACE_HDMI;
+		dc_crtc->interfaces = 1;
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[1].irq_en, 0);
 		break;
 	case 3:
-		crtc->intf[0].index = 1;
-		crtc->intf[0].type = INTERFACE_DP;
-		crtc->interfaces = 1;
+		dc_crtc->intf[0].index = 0;
+		dc_crtc->intf[0].type = INTERFACE_DP;
+		dc_crtc->interfaces = 1;
+		dc_writel(adev, gdc_reg->dp_reg[1].hpd_enable, 0);
 		break;
 	}
 }
@@ -2538,6 +2544,7 @@ static const struct dc_hw_ops ls9a1000_dc_hw_ops = {
 	.dc_irq_hw_uninit = dc_irq_msg_hw_uninit,
 	.dc_irq_fini = dc_irq_msg_fini,
 	.dc_i2c_init = ls9a1000_dc_i2c_init,
+	.dc_get_modes = loonggpu_dc_get_modes,
 	.dc_device_init = ls9a1000_dc_device_init,
 	.manage_dc_int = manage_dc_msg_interrupts,
 
@@ -2716,8 +2723,11 @@ static int dc_hw_init(void *handle)
 		adev->dc->hw_ops = &ls7a1000_dc_hw_ops;
 		adev->ddev->mode_config.cursor_width = 32;
 		adev->ddev->mode_config.cursor_height = 32;
-	} else if (adev->chip == dev_9a1000)
+	} else if (adev->chip == dev_9a1000) {
 		adev->dc->hw_ops = &ls9a1000_dc_hw_ops;
+		for (i = 0; i < 2; i++)
+			ls9a1000_i2c_init(adev, i);
+	}
 
 	for (i = 0; i < adev->dc->links; i++) {
 		dc_interface_init(adev->dc->link_info[i].crtc);
@@ -2744,6 +2754,7 @@ static int dc_hw_init(void *handle)
 	drm_kms_helper_poll_init(adev->ddev);
 	if (adev->dc->hw_ops->dc_device_init)
 		adev->dc->hw_ops->dc_device_init(adev);
+
 	adev->dc->hw_ops->dc_irq_hw_init(adev);
 
 	DRM_DEBUG_DRIVER("LOONGGPU DC hw init success!\n");
@@ -2845,9 +2856,11 @@ static int dc_resume(void *handle)
 
 	dc->cached_state = NULL;
 
-	loonggpu_dc_meta_enable(adev, true);
-	dc_irq_hw_init(adev);
-	loonggpu_bridge_resume(adev);
+	if (adev->family_type != CHIP_LG210) {
+		loonggpu_dc_meta_enable(adev, true);
+		dc_irq_hw_init(adev);
+		loonggpu_bridge_resume(adev);
+	}
 
 	return 0;
 }

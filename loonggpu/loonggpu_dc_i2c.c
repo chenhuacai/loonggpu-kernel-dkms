@@ -511,12 +511,29 @@ void ls2k3000_dc_i2c_resume(struct loonggpu_device *adev, uint32_t link_index)
 	dc_writel(adev, gdc_reg->global_reg.intr, value);
 }
 
-int ls9a1000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
+int ls9a1000_dc_i2c_init(struct loonggpu_device *adev, uint32_t i2c_index)
 {
-	//i2c-0 的地址是0x1e002000
-	//i2c-1 的地址是0x1e002100
-	//i2c-2 的地址是0x1e002200
-	//i2c-3 的地址是0x1e002300
+	struct loonggpu_dc_i2c *dc_i2c = adev->i2c[i2c_index];
+	struct i2c_client *ddc_client;
+	const struct i2c_board_info ddc_info = {
+		.type = "ddc-dev",
+		.addr = 0x50,
+#if defined(I2C_CLASS_DDC)
+		.flags = I2C_CLASS_DDC,
+#endif
+	};
+
+	/* init DDC */
+#if defined(I2C_CLASS_DDC)
+	dc_i2c->adapter.class = I2C_CLASS_DDC;
+#endif
+
+	ddc_client = lg_i2c_new_device(&dc_i2c->adapter, &ddc_info);
+	if (IS_ERR(ddc_client)) {
+		DRM_ERROR("Failed to create standard ddc client\n");
+	}
+
+	dc_i2c->ddc_client = ddc_client;
 
 	return 0;
 }

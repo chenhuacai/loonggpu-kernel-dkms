@@ -15,6 +15,7 @@ LOONGGPU_SOURCES += loonggpu/loonggpu_dc_encoder.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_dc_hdmi.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_dc_dp.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_9a_dp.c
+LOONGGPU_SOURCES += loonggpu/loonggpu_9a_i2c.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_dc_interface.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_dc_i2c.c
 LOONGGPU_SOURCES += loonggpu/loonggpu_dc_irq.c

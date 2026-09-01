@@ -12,6 +12,7 @@
 static void video_config_ok(struct loonggpu_device *adev, int video_num, bool cfg_ok)
 {
 	int reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
+	reg_val &= ~0x3;
 
 	/* 为0时开始配置，为1时配置完毕 */
 	if (cfg_ok)
@@ -27,15 +28,12 @@ static void video_reset(struct loonggpu_device *adev, u32 link, int video_num)
 	u32 reg_val;
 	unsigned long complete;
 	struct loonggpu_dc_video *dc_video = &adev->dc->link_info[link].crtc->dc_video;
-	int timeout = msecs_to_jiffies(100);
-
-	/* TODO: 检查是否开启多屏同步，若开启可关闭多屏同步后再复位或对开启同步的所有video复位 */
-	reg_val = dc_readl(adev, gdc_reg->top_reg.video_sync_en);
-	if (reg_val != 0)
-		dc_writel(adev, gdc_reg->top_reg.video_sync_en, 0);
+	int timeout = msecs_to_jiffies(1000);
 
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
 	reg_val &= ~(1 << 4); /* disable_video */
+	reg_val &= ~(1 << 3); /* in config */
+	reg_val &= ~0x3; /* config video */
 	dc_writel(adev, gdc_reg->video_reg[video_num].cfginfo, reg_val);
 
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
@@ -51,7 +49,6 @@ static void video_reset(struct loonggpu_device *adev, u32 link, int video_num)
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
 	reg_val &= ~(1 << 5); /* soft reset ok */
 	dc_writel(adev, gdc_reg->video_reg[video_num].cfginfo, reg_val);
-
 }
 
 static void set_layer_cache(struct loonggpu_device *adev, int link, int layer_num)
@@ -78,7 +75,6 @@ static void set_layer_cache(struct loonggpu_device *adev, int link, int layer_nu
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].samsize[layer_num]);
 	s_width = reg_val >> 16;
 	s_height = reg_val & 0xffff;
-	DRM_INFO("layer-%d, sam width:%d height:%d\n", layer_num, s_width, s_height);
 
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
 	rotate = (reg_val >> 20) & 0x3;
@@ -115,9 +111,6 @@ static void set_layer_cache(struct loonggpu_device *adev, int link, int layer_nu
 	}
 	s_width_rot = rot ? s_height : s_width;
 
-	DRM_INFO("layer info use_flag:%d data_fmt:%d color_fmt:%d rotate:%d\n",
-		use_flag, data_fmt, color_fmt, rotate);
-
 	if (data_fmt == LINER) {
 		cache_line_num = is_bit32 ? 512 : 256;
 		uv_cache_line_num = 0;
@@ -138,11 +131,7 @@ static void set_layer_cache(struct loonggpu_device *adev, int link, int layer_nu
 	}
 
 	dc_writel(adev, gdc_reg->video_reg[video_num].cachesize[layer_num], cache_line_num);
-//	dc_writel(adev, gdc_reg->video_reg[video_num].cachesize_uv[layer_num], uv_cache_line_num);
-	DRM_INFO("video-%d layer-%d cache size:%d\n", video_num, layer_num, cache_line_num);
 
-	/* 只有图层编号大于2时需要查找前置图层缓存的结束地址 */
-	/* 图层0和1分别在两片缓存的起始地址 */
 	if (layer_num < 2) {
 		cache_base_addr = 0;
 		dc_video->layer_config[layer_num].cache_addr_start = 0;
@@ -155,9 +144,6 @@ static void set_layer_cache(struct loonggpu_device *adev, int link, int layer_nu
 
 	dc_writel(adev, gdc_reg->video_reg[video_num].cachebase[layer_num], cache_base_addr);
 
-	DRM_INFO("video-%d layer-%d cache base:%d\n", video_num, layer_num, cache_base_addr);
-
-	/* 图层之间的缓存地址不可重叠，需按照层叠关系分配缓存，驱动中保持图层编号与层叠关系一致 */
 	if (dc_video->layer_config[layer_num].cache_line_num != cache_line_num &&
 	    layer_num < 6 &&
 	    dc_video->layer_config[layer_num + 2].cache_line_num) {
@@ -245,7 +231,6 @@ int video_gamma_set(struct drm_crtc *crtc, u16 *red, u16 *green, u16 *blue)
 	int reg_val;
 	int i;
 
-	DRM_INFO("%s\n", __func__);
 	video_config_ok(adev, video_num, 0);
 
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
@@ -325,13 +310,20 @@ bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *tim
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
 
 	if (crtc->timing->hdisplay != width && crtc->timing->vdisplay != height) {
-		DRM_INFO("width:%d hstart:%d hend:%d htotal:%d\n", width, hstart, hend, htotal);
-		DRM_INFO("height:%d vstart:%d vend:%d vtotal:%d\n", height, vstart, vend, vtotal);
-
 		video_reset(adev, link, video_num);
 
 		if (crtc->dc_video.cfgok == 1)
 			video_config_ok(adev, video_num, 0);
+
+		dc_writel(adev, gdc_reg->video_reg[video_num].scrsize, 0);
+		dc_writel(adev, gdc_reg->video_reg[video_num].backsize, 0);
+		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_l, 0);
+		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_h, 0);
+		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_l, 0);
+		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_h, 0);
+		dc_writel(adev, gdc_reg->video_reg[video_num].hsync, 0);
+		dc_writel(adev, gdc_reg->video_reg[video_num].vsync, 0);
+		dc_writel(adev, gdc_reg->video_reg[video_num].display_total, 0);
 
 		reg_val = ((width & 0xfff) << 16) | (height & 0xfff);
 		/* 屏幕分辨率 */
@@ -347,9 +339,13 @@ bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *tim
 		reg_val = (0 << 27) | (1 << 26) | (hend << 13) | hstart;
 		/* 水平同步 */
 		dc_writel(adev, gdc_reg->video_reg[video_num].hsync, reg_val);
-		reg_val = (0 << 27) | (1 << 26) | (vend << 13) | vstart;
-		/* 垂直同步 */
+
+		if (timing->fixed_vsync_start || timing->fixed_vsync_end)
+			reg_val = (0 << 27) | (1 << 26) | (timing->fixed_vsync_end << 13) | timing->fixed_vsync_start;
+		else
+			reg_val = (0 << 27) | (1 << 26) | (vend << 13) | vstart;
 		dc_writel(adev, gdc_reg->video_reg[video_num].vsync, reg_val);
+
 		/* TODO:如果fb宽度比屏的宽度更大,这里配fb的宽度,否侧花屏,后期测试后需要改进 */
 		reg_val = (vtotal << 16) | htotal;
 		/* 总像素数 */
@@ -458,6 +454,19 @@ bool primary_layer_config(struct loonggpu_dc_crtc *crtc, struct dc_primary_plane
 		dc_crtc->dc_video.cfgok = 0;
 	}
 
+	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laypoint[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].samsize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].samoff[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].picsize[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].chnorder[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].membase_low[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].membase_hig[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laydu[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].laydv[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].unzip_mode, 0);
+
 	/* unzip mode */
 	video_unzip_mode(adev, video_num, layer_num, primary->unzip_mode);
 
@@ -497,8 +506,6 @@ bool primary_layer_config(struct loonggpu_dc_crtc *crtc, struct dc_primary_plane
 		dc_crtc->dc_video.cfgok = 1;
 	}
 
-	DRM_DEBUG("loonggpu 9a-dc primary layer %dx%d config OK!!!", width, height);
-
 	return ret;
 }
 
@@ -530,7 +537,7 @@ static void primary_layer_init(struct loonggpu_device *adev, int link)
 
 static void overlay_layer_init(struct loonggpu_device *adev, int link)
 {
-	struct loonggpu_bo *robj;
+	struct loonggpu_bo *robj = NULL;
 	u32 reg_val;
 	u32 i;
 	u64 gpu_addr;
@@ -803,27 +810,40 @@ bool ls9a1000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *t
 
 /* 注册于crtc_timing_set函数指针，用于配置9A的显示流程，硬件的操作顺序由hdmi phy和hdmi开始，
    之后配置video,因为video依赖hdmi phy的时钟 */
-bool video_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing)
+bool video_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing_info *timing)
 {
+	struct loonggpu_device *adev = dc_crtc->dc->adev;
+	int link = dc_crtc->resource->base.link;
+	int video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
 	int i;
+	int reg_val = 0;
 
-	if (crtc->timing->clock != timing->clock ||
-	    crtc->timing->htotal != timing->htotal) {
+	if (dc_crtc->timing->clock != timing->clock ||
+	    dc_crtc->timing->htotal != timing->htotal) {
+		if (dc_crtc->dc_video.cfgok == 1) {
+			reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[0]);
+			video_reset(adev, link, video_num);
+		}
+
 		/* config hdmi&dp phy */
-		crtc->dc->hw_ops->dc_pll_set(crtc, timing); //video时钟来自phy,pll配置函数可以合并
+		dc_crtc->dc->hw_ops->dc_pll_set(dc_crtc, timing); //video时钟来自phy,pll配置函数可以合并
 
 		/* hdmi时序配置 */
-		for (i = 0; i < crtc->interfaces; i++) {
-			if (crtc->intf[i].connected && crtc->intf[i].type == INTERFACE_HDMI)
-				ls9a1000_hdmi_timing_set(crtc, timing, crtc->intf[i].index);
+		for (i = 0; i < dc_crtc->interfaces; i++) {
+			if (dc_crtc->intf[i].connected && dc_crtc->intf[i].type == INTERFACE_HDMI)
+				ls9a1000_hdmi_timing_set(dc_crtc, timing, dc_crtc->intf[i].index);
 		}
 
 		/* video时序配置 */
-		video_mode_config(crtc, timing);
+		if (reg_val) {
+			dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[0], 0);
+			dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[0], reg_val);
+		}
 
-		memcpy(crtc->timing, timing, sizeof(struct dc_timing_info));
+		video_mode_config(dc_crtc, timing);
 	}
 
+	memcpy(dc_crtc->timing, timing, sizeof(struct dc_timing_info));
 	return 0;
 }
 
@@ -831,7 +851,6 @@ void ls9a1000_dc_device_init(struct loonggpu_device *adev)
 {
 	int i;
 	struct loonggpu_dc_video *dc_video;
-	int reg_val;
 
 	/* 初始化dc_video结构体成员以及图层 */
 	for (i = 0; i < adev->dc->links; i++) {
@@ -844,12 +863,10 @@ void ls9a1000_dc_device_init(struct loonggpu_device *adev)
 		if (adev->dc->link_info[i].connector->type == DRM_MODE_CONNECTOR_HDMIA)
 			dc_video->hdmi_num = adev->dc->link_info[i].connector->feature;
 		else if (adev->dc->link_info[i].connector->type == DRM_MODE_CONNECTOR_DisplayPort)
-			dc_video->dp_num = 0;
+			dc_video->dp_num = adev->dc->link_info[i].connector->feature;
 
 		dc_video->has_vga = 0;
 		dc_video->has_dvo = 0;
-		DRM_INFO("%s link:%d video:%d hdmi_num:%d\n", __func__, i,
-			  dc_video->video_num, dc_video->hdmi_num);
 
 		video_config_ok(adev, dc_video->video_num, 0);
 		dc_video->cfgok = 0;
@@ -861,19 +878,11 @@ void ls9a1000_dc_device_init(struct loonggpu_device *adev)
 
 	video_meta_set(adev);
 
-	/* 初始化GPIO复用给VGA */
-	DRM_INFO("9A video-2 vga init\n");
-	reg_val = readl(adev->rmmio_sc + 0x10);
-	writel(reg_val | 0x5555, adev->rmmio_sc + 0x10);
-
-	reg_val = readl(adev->rmmio_sc + 0x14);
-	writel(reg_val | 0x55555555, adev->rmmio_sc + 0x14);
-
-	reg_val = readl(adev->rmmio_sc + 0x18);
-	writel(reg_val | 0x55555555, adev->rmmio_sc + 0x18);
-
-	reg_val = readl(adev->rmmio_sc + 0x1c);
-	writel(reg_val | 0x55555555, adev->rmmio_sc + 0x1c);
+	/* 初始化GPIO复用 */
+	writel(0x55555555, adev->rmmio_sc + 0x10);
+	writel(0x55515555, adev->rmmio_sc + 0x14);
+	writel(0x55555555, adev->rmmio_sc + 0x18);
+	writel(0x55555555, adev->rmmio_sc + 0x1c);
 }
 
 /* DC 的测试项 通过ioctl由用户态调用 */

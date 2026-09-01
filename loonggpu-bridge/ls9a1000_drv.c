@@ -5,6 +5,286 @@
 #include "loonggpu_dc_dp.h"
 #include "bridge_phy.h"
 
+#define I2C_CR1			0x0
+#define I2C_CR2			0x4
+#define I2C_OAR			0x8
+#define I2C_DR				0x10
+#define I2C_SR1			0x14
+#define I2C_SR2			0x18
+#define I2C_CCR			0x1c
+#define I2C_TRISE			0x20
+
+/* CR1 register bits */
+#define CR1_PE				BIT(0)
+#define CR1_START			BIT(8)
+#define CR1_STOP			BIT(9)
+#define CR1_SWRST			BIT(15)
+#define CR1_ACK			BIT(10)
+#define CR1_POS			BIT(11)
+
+/* SR1 register bits */
+#define SR1_SB				BIT(0)
+#define SR1_ADDR			BIT(1)
+#define SR1_BTF			BIT(2)
+#define SR1_STOPF			BIT(4)
+#define SR1_RXNE			BIT(6)
+#define SR1_TXE			BIT(7)
+#define SR1_BERR			BIT(8)
+#define SR1_ARLO			BIT(9)
+#define SR1_AF				BIT(10)
+#define SR1_OVR			BIT(11)
+
+/* SR2 register bits */
+#define SR2_MSL			BIT(0)
+#define SR2_BUSY			BIT(1)
+#define SR2_TRA			BIT(2)
+
+#define DCC_ADDR			0xa0
+#define EDID_LENGTH			128
+
+/*
+ * Maximum loop iterations for register polling before
+ * declaring a timeout (empirical value).
+ */
+#define I2C_TIMEOUT		100000
+
+#define EIO			5       /* I/O error */
+#define EINVAL			22      /* Invalid argument */
+#define ETIMEDOUT		110     /* Connection timed out */
+
+#define true	1
+#define false	0
+
+/**
+ * wait_on_bit_hdmi() - poll a register until a bit is set or cleared
+ * @reg:     register address
+ * @mask:    bitmask to test
+ * @set:     true to wait for bit set, false for bit cleared
+ *
+ * Return: 0 on success, -ETIMEDOUT if bit state not reached.
+ */
+static int wait_on_bit_hdmi(struct loonggpu_dc_i2c *dc_i2c, unsigned int reg, unsigned int mask, unsigned char set)
+{
+	int timeout = I2C_TIMEOUT;
+
+	while (timeout--) {
+		if ((readl(dc_i2c->reg_base + reg) & mask) == (set ? mask : 0))
+			return 0;
+	}
+
+	return -ETIMEDOUT;
+}
+
+/**
+ * poll_errors() - check I2C SR1 error flags
+ *
+ * Prints an error message and issues STOP if any error is detected.
+ * Return: non-zero if an error occurred.
+ */
+static int poll_errors(struct loonggpu_dc_i2c *dc_i2c)
+{
+	int err = 0;
+	unsigned int sr1 = readl(dc_i2c->reg_base + I2C_SR1);
+
+	if (sr1 & SR1_BERR) {
+		DRM_INFO("I2C: bus error\n");
+		err = 1;
+	}
+	if (sr1 & SR1_ARLO) {
+		DRM_INFO("I2C: arbitration lost\n");
+		err = 1;
+	}
+	if (sr1 & SR1_AF) {
+		DRM_INFO("I2C: ack failure\n");
+		err = 1;
+	}
+	if (sr1 & SR1_OVR) {
+		DRM_INFO("I2C: overrun/underrun\n");
+		err = 1;
+	}
+
+	if (err)
+		writel(CR1_PE | CR1_STOP, dc_i2c->reg_base + I2C_CR1);
+
+	return err;
+}
+
+/**
+ * wait_and_check() - wait for a status bit and then check errors
+ * @mask: bitmask to wait for
+ * @set:  true to wait for set, false for cleared
+ *
+ * Return: 0 on success, negative errno on failure.
+ */
+static int wait_and_check(struct loonggpu_dc_i2c *dc_i2c, unsigned int mask, unsigned char set)
+{
+	int ret;
+
+	ret = wait_on_bit_hdmi(dc_i2c, I2C_SR1, mask, set);
+	if (ret)
+		return ret;
+
+	if (poll_errors(dc_i2c))
+		return -EIO;
+
+	return 0;
+}
+
+/**
+ * i2c_start() - generate I2C start condition
+ *
+ * Return: 0 on success, negative errno on failure.
+ */
+static int i2c_start(struct loonggpu_dc_i2c *dc_i2c)
+{
+	writel(CR1_PE | CR1_START, dc_i2c->reg_base + I2C_CR1);
+
+	return wait_and_check(dc_i2c, SR1_SB, true);
+}
+
+/**
+ * i2c_stop() - generate I2C stop condition
+ */
+static void i2c_stop(struct loonggpu_dc_i2c *dc_i2c)
+{
+	writel(CR1_PE | CR1_STOP, dc_i2c->reg_base + I2C_CR1);
+	wait_on_bit_hdmi(dc_i2c, I2C_CR1, CR1_STOP, false);
+}
+
+/**
+ * i2c_send_addr() - send slave address with R/W bit
+ * @dev_addr_rw: 7-bit address shifted left by 1, LSB is R/W
+ *
+ * Return: 0 on success, negative errno on failure.
+ */
+static int i2c_send_addr(struct loonggpu_dc_i2c *dc_i2c, unsigned char dev_addr_rw)
+{
+	writel(dev_addr_rw, dc_i2c->reg_base + I2C_DR);
+	if (wait_and_check(dc_i2c, SR1_ADDR, true))
+		return -EIO;
+
+	/* Clear ADDR flag by reading SR2 */
+	readl(dc_i2c->reg_base + I2C_SR2);
+
+	return 0;
+}
+
+/**
+ * i2c_write_byte() - write one data byte to the bus
+ * @data: byte to transmit
+ *
+ * Return: 0 on success, negative errno on failure.
+ */
+static int i2c_write_byte(struct loonggpu_dc_i2c *dc_i2c, unsigned char data)
+{
+	if (wait_and_check(dc_i2c, SR1_TXE, true))
+		return -EIO;
+
+	writel(data, dc_i2c->reg_base + I2C_DR);
+
+	return wait_and_check(dc_i2c, SR1_BTF, true);
+}
+
+/**
+ * i2c_read_last_byte() - receive the final byte with NACK + STOP
+ * @data: output buffer for the received byte
+ *
+ * Return: 0 on success, negative errno on failure.
+ */
+static int i2c_read_last_byte(struct loonggpu_dc_i2c *dc_i2c, unsigned char *data)
+{
+	if (wait_and_check(dc_i2c, SR1_RXNE, true))
+		return -EIO;
+
+	writel(CR1_PE | CR1_STOP, dc_i2c->reg_base + I2C_CR1);
+	*data = readl(dc_i2c->reg_base + I2C_DR);
+
+	while (readl(dc_i2c->reg_base + I2C_CR1) & CR1_STOP);
+
+	return 0;
+}
+
+/**
+ * i2c_read() - read one byte from DDC EEPROM at given register offset
+ * @reg_addr: byte-address within the EEPROM
+ *
+ * Return: the read value (0-255) on success, negative errno on failure.
+ */
+static int i2c_read(struct loonggpu_dc_i2c *dc_i2c, unsigned int reg_addr)
+{
+	unsigned char val;
+	int ret;
+
+	ret = i2c_start(dc_i2c);
+	if (ret)
+		goto fail;
+
+	ret = i2c_send_addr(dc_i2c, DCC_ADDR);
+	if (ret)
+		goto fail;
+
+	ret = i2c_write_byte(dc_i2c, (unsigned char)reg_addr);
+	if (ret)
+		goto fail;
+
+	/* Repeated start for read phase */
+	ret = i2c_start(dc_i2c);
+	if (ret)
+		goto fail;
+
+	ret = i2c_send_addr(dc_i2c, DCC_ADDR | 0x01);
+	if (ret)
+		goto fail;
+
+	ret = i2c_read_last_byte(dc_i2c, &val);
+	if (ret)
+		goto fail;
+
+	return val;
+
+fail:
+	i2c_stop(dc_i2c);
+	return ret;
+}
+
+/**
+ * i2c_init() - initialise the I2C controller
+ *
+ * Configure clock, rise time, perform soft reset, and enable peripheral.
+ */
+static void i2c_init(struct loonggpu_dc_i2c *dc_i2c)
+{
+	writel(2000, dc_i2c->reg_base + I2C_CCR);
+	writel(161, dc_i2c->reg_base + I2C_TRISE);
+
+	writel(CR1_SWRST, dc_i2c->reg_base + I2C_CR1);
+	writel(0, dc_i2c->reg_base + I2C_CR1);
+
+	writel(160, dc_i2c->reg_base + I2C_CR2);
+
+	writel(CR1_PE, dc_i2c->reg_base + I2C_CR1);
+}
+
+/**
+ * read_edid() - read and validate the full 128-byte EDID block from EEPROM
+ */
+static void read_edid(unsigned char *edid, struct loonggpu_dc_i2c *dc_i2c)
+{
+	int ret;
+	int i;
+
+	i2c_init(dc_i2c);
+
+	for (i = 0; i < (EDID_LENGTH * 2); i++) {
+		ret = i2c_read(dc_i2c, i);
+		if (ret < 0) {
+			DRM_INFO("EDID: read error at byte %d\n", i);
+			return;
+		}
+		edid[i] = (unsigned char)ret;
+	}
+}
+
 static void ls9a1000_hpd_init(struct loonggpu_bridge_phy *phy, struct loonggpu_connector* lconnector, bool has_ext_encoder)
 {
 	struct loonggpu_device *adev = phy->adev;
@@ -85,10 +365,51 @@ static struct bridge_phy_hpd_funcs ls9a1000_hpd_funcs = {
 static int ls9a1000_get_modes(struct loonggpu_bridge_phy *phy,
 			      struct drm_connector *connector)
 {
+	struct loonggpu_device *adev = connector->dev->dev_private;
+	struct loonggpu_dc_crtc *dc_crtc = adev->dc->link_info[connector->index].crtc;
+	struct loonggpu_dc_video *dc_video = &dc_crtc->dc_video;
 	unsigned int count = 0;
+	int ret;
+	unsigned char valid_edid[256];
+	struct edid *edid = kzalloc(EDID_LENGTH * 2, GFP_KERNEL);
+	if (!edid)
+		return 0;
 
-	count = drm_add_modes_noedid(connector, 640, 480);
-	drm_set_preferred_mode(connector, 640, 480);
+	switch (dc_crtc->intf[0].type) {
+	case INTERFACE_HDMI:
+		if (!dc_video->edid_length) {
+			read_edid((unsigned char *)edid, adev->i2c[dc_video->hdmi_num]);
+//			edid = drm_get_edid(connector, &adev->i2c[dc_video->hdmi_num]->adapter);
+			dc_video->edid_length = EDID_LENGTH * (edid->extensions + 1);
+			memmove(dc_video->raw_edid, (uint8_t *)edid, dc_video->edid_length);
+		}
+
+		drm_connector_update_edid_property(connector, (struct edid *) dc_video->raw_edid);
+		count = drm_add_edid_modes(connector, (struct edid *) dc_video->raw_edid);
+		break;
+	case INTERFACE_DP:
+		if (!dc_video->edid_length) {
+			ret = ls9a_dp_read_edid(adev, dc_crtc, valid_edid);
+			if (!ret) {
+				DRM_INFO("9A DP:%d read edid error\n", dc_video->dp_num);
+				return 0;
+			}
+
+			memcpy(edid, valid_edid, EDID_LENGTH * (edid->extensions + 1));
+			dc_video->edid_length = EDID_LENGTH * (edid->extensions + 1);
+			memmove(dc_video->raw_edid, (uint8_t *)edid, dc_video->edid_length);
+		}
+
+		drm_connector_update_edid_property(connector, (struct edid *) dc_video->raw_edid);
+		count = drm_add_edid_modes(connector, (struct edid *) dc_video->raw_edid);
+		break;
+	default:
+		count = drm_add_modes_noedid(connector, 1920, 1080);
+		drm_set_preferred_mode(connector, 1920, 1080);
+		break;
+	}
+
+	kfree(edid);
 
 	return count;
 }
@@ -100,8 +421,13 @@ static struct bridge_phy_ddc_funcs ls9a1000_ddc_funcs = {
 static enum drm_mode_status ls9a1000_mode_valid(struct drm_connector *connector,
 					      struct drm_display_mode *mode)
 {
-	if (mode->hdisplay > 640 || mode->vdisplay > 480)
+	if (mode->hdisplay > 4096 || mode->vdisplay > 4096)
 		return MODE_BAD;
+
+	if (connector->connector_type == DRM_MODE_CONNECTOR_HDMIA) {
+		if (mode->clock > 340000)
+			return MODE_CLOCK_HIGH;
+	}
 
 	if (mode->vdisplay < 480)
 		return MODE_BAD;

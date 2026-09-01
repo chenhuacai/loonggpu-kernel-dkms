@@ -30,6 +30,14 @@
 #define dc_readb(addr) readb(i2c->reg_base + addr)
 #define dc_writeb(val, addr) writeb(val, i2c->reg_base + addr)
 
+struct priv_msg {
+	u8 addr;
+	u32 count;
+	u8 *buf;
+	bool stop;
+	int result;
+};
+
 struct loonggpu_dc_i2c {
 	struct loonggpu_device *adev;
 	struct i2c_adapter adapter;
@@ -38,6 +46,8 @@ struct loonggpu_dc_i2c {
 	void __iomem *reg_base;
 	u32 data, clock;
 	bool	gpio_i2c;
+	int i2c_num;
+	struct priv_msg msg;
 };
 
 int ls7a2000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index);
@@ -46,5 +56,6 @@ int ls2k3000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index);
 void ls2k3000_dc_i2c_resume(struct loonggpu_device *adev, uint32_t link_index);
 void loonggpu_dc_i2c_irq(struct loonggpu_dc_i2c *i2c);
 int ls9a1000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index);
+int ls9a1000_i2c_init(struct loonggpu_device *adev, uint32_t i2c_index);
 
 #endif /* __DC_I2C_H__ */
