@@ -242,6 +242,21 @@ static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, unsigned 
 	int index;
 	unsigned int pkt_size = 0x8; /* can be 1, 2, 4, 8 */
 	unsigned pkt_cnt = (EDID_LENGTH * 2)/pkt_size;
+	aux_msg_t aux_data;
+
+	aux_data.addr = DPCD_SET_POWER_ADDR;
+	aux_data.size = 1;
+	aux_data.data_low = DP_POWER_STATE_D3;
+	aux_data.data_high = 0;
+	aux_config(adev,  WRITE, aux_data, intf);
+	usleep_range(1000, 2000);
+
+	aux_data.addr = DPCD_SET_POWER_ADDR;
+	aux_data.size = 1;
+	aux_data.data_low = DP_POWER_STATE_D0;
+	aux_data.data_high = 0;
+	aux_config(adev,  WRITE, aux_data, intf);
+	usleep_range(1000, 2000);
 
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel8);
 	value |= 0x3 | (0xff << 16);
