@@ -254,7 +254,9 @@ fail:
  */
 static void i2c_init(struct loonggpu_dc_i2c *dc_i2c)
 {
-	writel(2000, dc_i2c->reg_base + I2C_CCR);
+	int ccr = dc_i2c->adev->clock.default_sclk / 4 / 10;
+
+	writel(ccr, dc_i2c->reg_base + I2C_CCR);
 	writel(161, dc_i2c->reg_base + I2C_TRISE);
 
 	writel(CR1_SWRST, dc_i2c->reg_base + I2C_CR1);
