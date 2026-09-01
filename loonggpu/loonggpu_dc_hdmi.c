@@ -629,7 +629,8 @@ static int ls9a1000_calc_phy_clk(unsigned int pixclock_khz)
 					mpllcfg.tx_clkdiv = tx_clkdiv;
 					mpllcfg.tx_rate   = tx_rate;
 					if (j > 1) {
-						DRM_INFO("Warning: PIX clock precision degraded to %d / %d\n", precision_req, PCLK_PRECISION_INDICATOR);
+						DRM_INFO("Warning: PIX clock precision degraded to %d / %d pixclock_khz:%d\n",
+							 precision_req, PCLK_PRECISION_INDICATOR, pixclock_khz);
 					}
 
 					return 1;
@@ -764,6 +765,7 @@ static void ls9a1000_hdmi_phy_cfg(struct loonggpu_dc_crtc *dc_crtc, int intf)
 {
 	struct loonggpu_device *adev = dc_crtc->dc->adev;
 	uint32_t tx_rate, tx_clkdiv, phy_clk, high_phy_clk, tmds_clk_ratio;
+	uint32_t i, data, addr;
 	u32 reg_val;
 	int hdmi_num = dc_crtc->dc_video.hdmi_num;
 
@@ -773,6 +775,10 @@ static void ls9a1000_hdmi_phy_cfg(struct loonggpu_dc_crtc *dc_crtc, int intf)
 	high_phy_clk = 3400;
 	tmds_clk_ratio = ((phy_clk <= high_phy_clk) ? 0 : 1);
 	tmds_clk_ratio = 0;
+
+	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl);
+	reg_val &= ~0x1;
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, reg_val);
 
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg1, 0x33330000);
 
@@ -827,6 +833,25 @@ static void ls9a1000_hdmi_phy_cfg(struct loonggpu_dc_crtc *dc_crtc, int intf)
 	hdmi_phy_cr_access_9a(adev, 1, 0x0, 0x5201, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, tmds_clk_ratio, 0x5311, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, 0x718, 0x5300, hdmi_num);
+
+	for (i = 0; i < 4; i++) {
+		addr = 0x1012 + (i << 8);
+		data = 0xb1f8;
+		hdmi_phy_cr_access_9a(adev, 1, data, addr, hdmi_num);
+	}
+
+	for (i = 0; i < 4; i++) {
+		addr = 0x10c5 + (i << 8);
+		data = 0x4;
+		hdmi_phy_cr_access_9a(adev, 1, data, addr, hdmi_num);
+	}
+
+	for (i = 0; i < 3; i++) {
+		addr = 0x5001 + (i << 8);
+		data = 0x1000;
+		hdmi_phy_cr_access_9a(adev, 1, data, addr, hdmi_num);
+	}
+
 	hdmi_phy_cr_access_9a(adev, 1, 0x0, 0x5301, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, 0x6811, 0x4041, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, 0x0, 0x4040, hdmi_num);
@@ -867,7 +892,7 @@ int ls9a1000_hdmi_init(struct loonggpu_dc_crtc *dc_crtc, int intf)
 	int reg_val;
 	int hdmi_num = dc_crtc->dc_video.hdmi_num;
 
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, 0x389);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, 0x388);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].zoneidle, 0x00400040);
 
 	/* audio N */
@@ -922,4 +947,8 @@ void ls9a1000_hdmi_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].timing2, (timing->vsync_end << 16) | timing->vsync_start);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].timing3, (timing->hdisplay  << 16) | timing->htotal);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].timing4, (timing->vdisplay << 16) | timing->vtotal);
+
+	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl);
+	reg_val |= 0x1;
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, reg_val);
 }
