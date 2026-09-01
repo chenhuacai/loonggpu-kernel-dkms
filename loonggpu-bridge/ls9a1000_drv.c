@@ -354,6 +354,11 @@ static enum drm_connector_status ls9a1000_get_connect_status(struct loonggpu_bri
 		}
 	}
 
+	if (status == connector_status_disconnected) {
+		memset(dc_video->raw_edid, 0, sizeof(dc_video->raw_edid));
+		dc_video->edid_length = 0;
+	}
+
 	return status;
 }
 
