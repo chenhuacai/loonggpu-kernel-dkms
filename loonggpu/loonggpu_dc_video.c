@@ -298,7 +298,7 @@ bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *tim
 	int width, hstart, hend, htotal;
 	int height, vstart, vend, vtotal;
 	int link;
-	int reg_val, urgent;
+	int reg_val;
 	int ret = true;
 	int video_num;
 
@@ -316,60 +316,53 @@ bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *tim
 	vtotal = timing->vtotal;
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
 
-	if (crtc->timing->hdisplay != width && crtc->timing->vdisplay != height) {
-		if (crtc->dc_video.cfgok == 1)
-			video_config_ok(adev, video_num, 0);
+	if (crtc->dc_video.cfgok == 1)
+		video_config_ok(adev, video_num, 0);
 
-		dc_writel(adev, gdc_reg->video_reg[video_num].scrsize, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].backsize, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_l, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_h, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_l, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_h, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].hsync, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].vsync, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].display_total, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].scrsize, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].backsize, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_l, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_h, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_l, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_h, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].hsync, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].vsync, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].display_total, 0);
 
-		urgent = ((width - 40) << 1 | 1) << 16 | ((width - 40) << 1 | 1);
-//		dc_writel(adev, gdc_reg->video_reg[video_num].urg_low, urgent);
-//		dc_writel(adev, gdc_reg->video_reg[video_num].urg_hig, urgent);
+	reg_val = ((width & 0xfff) << 16) | (height & 0xfff);
+	/* 屏幕分辨率 */
+	dc_writel(adev, gdc_reg->video_reg[video_num].scrsize, reg_val);
+	/* 背景分辨率,需小于屏幕分辨率 */
+	dc_writel(adev, gdc_reg->video_reg[video_num].backsize, reg_val);
+	/* 屏幕分辨率和背景分辨率相同时放大系数为0x7fffffffff */
+	dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_l, 0xffffffff);
+	dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_h, 0x7f);
+	dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_l, 0xffffffff);
+	dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_h, 0x7f);
 
-		reg_val = ((width & 0xfff) << 16) | (height & 0xfff);
-		/* 屏幕分辨率 */
-		dc_writel(adev, gdc_reg->video_reg[video_num].scrsize, reg_val);
-		/* 背景分辨率,需小于屏幕分辨率 */
-		dc_writel(adev, gdc_reg->video_reg[video_num].backsize, reg_val);
-		/* 屏幕分辨率和背景分辨率相同时放大系数为0x7fffffffff */
-		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_l, 0xffffffff);
-		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdx_h, 0x7f);
-		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_l, 0xffffffff);
-		dc_writel(adev, gdc_reg->video_reg[video_num].zoomdy_h, 0x7f);
+	reg_val = (0 << 27) | (1 << 26) | (hend << 13) | hstart;
+	/* 水平同步 */
+	dc_writel(adev, gdc_reg->video_reg[video_num].hsync, reg_val);
 
-		reg_val = (0 << 27) | (1 << 26) | (hend << 13) | hstart;
-		/* 水平同步 */
-		dc_writel(adev, gdc_reg->video_reg[video_num].hsync, reg_val);
+	if (timing->fixed_vsync_start || timing->fixed_vsync_end)
+		reg_val = (0 << 27) | (1 << 26) | (timing->fixed_vsync_end << 13) | timing->fixed_vsync_start;
+	else
+		reg_val = (0 << 27) | (1 << 26) | (vend << 13) | vstart;
+	dc_writel(adev, gdc_reg->video_reg[video_num].vsync, reg_val);
 
-		if (timing->fixed_vsync_start || timing->fixed_vsync_end)
-			reg_val = (0 << 27) | (1 << 26) | (timing->fixed_vsync_end << 13) | timing->fixed_vsync_start;
-		else
-			reg_val = (0 << 27) | (1 << 26) | (vend << 13) | vstart;
-		dc_writel(adev, gdc_reg->video_reg[video_num].vsync, reg_val);
+	reg_val = (vtotal << 16) | htotal;
+	/* 总像素数 */
+	dc_writel(adev, gdc_reg->video_reg[video_num].display_total, reg_val);
 
-		/* TODO:如果fb宽度比屏的宽度更大,这里配fb的宽度,否侧花屏,后期测试后需要改进 */
-		reg_val = (vtotal << 16) | htotal;
-		/* 总像素数 */
-		dc_writel(adev, gdc_reg->video_reg[video_num].display_total, reg_val);
+	dc_writel(adev, gdc_reg->video_reg[video_num].colorkey_value, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].hadj, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].vadl, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].dither, 0);
 
-		dc_writel(adev, gdc_reg->video_reg[video_num].colorkey_value, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].hadj, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].vadl, 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].dither, 0);
-
-		/* 初始化的时候软件里的cfgok为0,在这里已经完成全部配置，cfgok必须置1 */
-		video_config_ok(adev, video_num, 1);
-		if (crtc->dc_video.cfgok == 0)
-			crtc->dc_video.cfgok = 1;
-	}
+	/* 初始化的时候软件里的cfgok为0,在这里已经完成全部配置，cfgok必须置1 */
+	video_config_ok(adev, video_num, 1);
+	if (crtc->dc_video.cfgok == 0)
+		crtc->dc_video.cfgok = 1;
 
 	return ret;
 }
@@ -524,7 +517,7 @@ static void primary_layer_init(struct loonggpu_device *adev, int link)
 
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
 
-	reg_val = (640 << 16) | 480;
+	reg_val = (3840 << 16) | 2160;
 	dc_writel(adev, gdc_reg->video_reg[video_num].laysize[layer_num], reg_val);
 	dc_writel(adev, gdc_reg->video_reg[video_num].picsize[layer_num], reg_val);
 	dc_writel(adev, gdc_reg->video_reg[video_num].samsize[layer_num], reg_val);
@@ -536,7 +529,10 @@ static void primary_layer_init(struct loonggpu_device *adev, int link)
 
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
 	reg_val &= ~(1 << 0);
-	reg_val |= (RGB565 << 16);
+	reg_val |= (RGB8 << 16);
+	reg_val &= ~(7 << 22);
+	reg_val &= ~(3 << 14);
+	reg_val |= (2 << 14);
 	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 
 	set_layer_cache(adev, link, layer_num);
@@ -618,6 +614,10 @@ static void cursor_layer_init(struct loonggpu_device *adev, int link)
 
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
 	reg_val &= ~(1 << 0);
+	reg_val |= (RGB8 << 16);
+	reg_val &= ~(7 << 22);
+	reg_val &= ~(3 << 14);
+	reg_val |= (2 << 14);
 	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 }
 
@@ -652,9 +652,10 @@ bool cursor_layer_set(struct loonggpu_dc_crtc *crtc, struct dc_cursor_info *curs
 
 	mutex_lock(&acrtc->cursor_lock);
 
-	video_config_ok(adev, video_num, 0);
-
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[layer_num]);
+	video_config_ok(adev, video_num, 0);
+	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], 0);
+	reg_val &= ~(0xf << 1);
 
 	/* set cursor layer info */
 	reg_val &= ~(0xf << 16);
@@ -668,16 +669,14 @@ bool cursor_layer_set(struct loonggpu_dc_crtc *crtc, struct dc_cursor_info *curs
 	}
 	reg_val &= ~(1 << 5); /* 使用颜色数据自带透明度 */
 	reg_val |= (layer_num << 1); /* 层叠关系，光标图层处于顶层，和图层编号一致 */
-	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 
 	/* enable cursor layer */
-	if (enable && !(reg_val & 0x1)) {
+	if (enable && !(reg_val & 0x1))
 		reg_val |= (1 << 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
-	} else if (!enable) {
+	else if (!enable)
 		reg_val &= ~(1 << 0);
-		dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
-	}
+
+	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].membase_low[layer_num]);
 	if (addr_l != reg_val) {
@@ -827,19 +826,11 @@ bool video_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing_info *t
 
 	if (dc_crtc->timing->clock != timing->clock ||
 	    dc_crtc->timing->htotal != timing->htotal) {
-		if (dc_crtc->dc_video.cfgok == 1) {
-			reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[0]);
-			video_reset(adev, link, video_num);
-		}
+		reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].layinfo[0]);
+		video_reset(adev, link, video_num);
 
 		/* config hdmi&dp phy */
 		dc_crtc->dc->hw_ops->dc_pll_set(dc_crtc, timing); //video时钟来自phy,pll配置函数可以合并
-
-		/* hdmi时序配置 */
-		for (i = 0; i < dc_crtc->interfaces; i++) {
-			if (dc_crtc->intf[i].connected && dc_crtc->intf[i].type == INTERFACE_HDMI)
-				ls9a1000_hdmi_timing_set(dc_crtc, timing, dc_crtc->intf[i].index);
-		}
 
 		/* video时序配置 */
 		if (reg_val) {
@@ -848,6 +839,12 @@ bool video_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing_info *t
 		}
 
 		video_mode_config(dc_crtc, timing);
+
+		/* hdmi时序配置 */
+		for (i = 0; i < dc_crtc->interfaces; i++) {
+			if (dc_crtc->intf[i].connected && dc_crtc->intf[i].type == INTERFACE_HDMI)
+				ls9a1000_hdmi_timing_set(dc_crtc, timing, dc_crtc->intf[i].index);
+		}
 	}
 
 	memcpy(dc_crtc->timing, timing, sizeof(struct dc_timing_info));
@@ -858,6 +855,15 @@ void ls9a1000_dc_device_init(struct loonggpu_device *adev)
 {
 	int i;
 	struct loonggpu_dc_video *dc_video;
+
+	for (i = 0; i < adev->dc->links; i++) {
+		int reg_val = dc_readl(adev, gdc_reg->video_reg[i].cfginfo);
+		if (reg_val) {
+			DRM_INFO("reset video %d\n", i);
+			dc_writel(adev, gdc_reg->video_reg[i].intinfo, 0x80);
+			dc_writel(adev, gdc_reg->video_reg[i].cfginfo, 0x38);
+		}
+	}
 
 	/* 初始化dc_video结构体成员以及图层 */
 	for (i = 0; i < adev->dc->links; i++) {
