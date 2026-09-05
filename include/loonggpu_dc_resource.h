@@ -36,7 +36,7 @@ struct header_resource {
 	u8 ver_majro;
 	u8 ver_minor;
 	u8 name[16];
-	char information[20];
+	char board[20];
 	u8 oem_vendor[32];
 	u8 oem_product[32];
 };

@@ -406,7 +406,7 @@ static inline void parse_vbios_info(struct loonggpu_vbios *vbios)
 	header->ver_majro = vb_info->version_major;
 	header->ver_minor = vb_info->version_minor;
 	memcpy(header->name, vb_info->title, 16);
-	memcpy(header->information, vb_info->information, 20);
+	memcpy(header->board, vb_info->board, 20);
 }
 
 static bool dc_vbios_parse(struct loonggpu_vbios *vbios)
@@ -1380,9 +1380,9 @@ void dc_vbios_show(struct loonggpu_vbios *vbios)
 		return;
 
 	DRM_INFO("LOONGGPU vbios header info:\n");
-	DRM_INFO("ver:%d.%d links:%d max_planes:%d name:%s info:%s\n",
+	DRM_INFO("ver:%d.%d links:%d max_planes:%d name:%s board:%s\n",
 		header_res->ver_majro, header_res->ver_minor, header_res->links,
-		header_res->max_planes, header_res->name, header_res->information);
+		header_res->max_planes, header_res->name, header_res->board);
 	DRM_INFO("oem-vendor:%s oem-product:%s\n", header_res->oem_vendor,
 		 header_res->oem_product);
 

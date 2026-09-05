@@ -20,7 +20,7 @@ struct vbios_info {
 	char title[16];
 	u32 version_major;
 	u32 version_minor;
-	char information[20];
+	char board[20];
 	u32 link_num;
 	u32 crtc_offset;
 	u32 connector_num;
