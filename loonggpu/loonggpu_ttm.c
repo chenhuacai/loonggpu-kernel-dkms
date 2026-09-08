@@ -1353,7 +1353,7 @@ static int loonggpu_ttm_tt_populate(lg_ttm_tt_populate_arg,
  */
 static void loonggpu_ttm_tt_unpopulate(lg_ttm_tt_populate_arg)
 {
-	struct loonggpu_device *adev;
+	struct loonggpu_device *adev = loonggpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 	struct loonggpu_ttm_tt *gtt = (void *)ttm;
 	bool slave = 0;
 
@@ -1380,8 +1380,6 @@ static void loonggpu_ttm_tt_unpopulate(lg_ttm_tt_populate_arg)
 
 	if (slave || adev->family_type == CHIP_LG210 ? 0 : (gtt && gtt->is_share_sg))
 		return;
-
-	adev = loonggpu_ttm_adev(lg_ttm_backend_func_get_bdev);
 
 #ifdef CONFIG_SWIOTLB
 #if defined(LG_SWIOTLB_NR_TBL)
