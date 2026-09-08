@@ -1301,9 +1301,9 @@ static void loonggpu_device_lg2xx_early_init(struct loonggpu_device *adev)
 {
 	uint32_t reg_val = 0;
 
-	/* FIXME fpga ddr4 route workaround and switch ejtag to ec132 */
+	/* enable switch ejtag to ec132 */
 	reg_val = loonggpu_mm_rreg(adev, 0x40, LOONGGPU_REGS_NO_KIQ);
-	reg_val = reg_val | 0x10 | 0x001e3c00;
+	reg_val = reg_val | 0x10;
 	loonggpu_mm_wreg(adev, 0x40, reg_val);
 
 	/* enable lg210 ec132 uart gpio */
