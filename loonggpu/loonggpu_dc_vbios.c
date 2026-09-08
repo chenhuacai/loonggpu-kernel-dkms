@@ -1843,6 +1843,8 @@ sysconf:
 		case ENCODER_CHIP_ID_HDMI_LT8618:
 		case ENCODER_CHIP_ID_HDMI_IT66121:
 		case ENCODER_CHIP_ID_HDMI_MS7210:
+		case ENCODER_CHIP_ID_VGA_ADV7125:
+		case ENCODER_CHIP_ID_DVI_TFP410:
 			support = true;
 			break;
 		default:

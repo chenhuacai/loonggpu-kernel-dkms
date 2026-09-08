@@ -1080,8 +1080,10 @@ static char *get_encoder_chip_name(int encoder_obj)
 		return "lt8718";
 	case ENCODER_CHIP_ID_VGA_TRANSPARENT:
 	case ENCODER_CHIP_ID_INTERNAL_DVO:
+	case ENCODER_CHIP_ID_VGA_ADV7125:
 		return "vga";
 	case ENCODER_CHIP_ID_DVI_TRANSPARENT:
+	case ENCODER_CHIP_ID_DVI_TFP410:
 		return "dvi";
 	case ENCODER_CHIP_ID_HDMI_TRANSPARENT:
 	case ENCODER_CHIP_ID_INTERNAL_HDMI:
@@ -1362,6 +1364,8 @@ static int bridge_phy_encoder_obj_select(struct loonggpu_dc_bridge *dc_bridge)
 	case ENCODER_CHIP_ID_EDP_TRANSPARENT:
 	case ENCODER_CHIP_ID_INTERNAL_COMPOSITE:
 	case ENCODER_CHIP_ID_EDP_ICNM7601:
+	case ENCODER_CHIP_ID_VGA_ADV7125:
+	case ENCODER_CHIP_ID_DVI_TFP410:
 		ret = bridge_phy_internal_init(dc_bridge);
 		break;
 	default:
