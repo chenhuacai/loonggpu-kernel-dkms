@@ -20,6 +20,7 @@ bool is_special_hdmi_connector(const struct loonggpu_connector *aconnector)
 
 	static const int special_connectors[] = {
 		DRM_MODE_CONNECTOR_HDMIA,
+		DRM_MODE_CONNECTOR_HDMIB,
 		DRM_MODE_CONNECTOR_Composite,
 	};
 
@@ -41,6 +42,7 @@ bool is_audio_supported_connector(int connector_type)
 
 	static const int audio_connectors[] = {
 		DRM_MODE_CONNECTOR_HDMIA,
+		DRM_MODE_CONNECTOR_HDMIB,
 		DRM_MODE_CONNECTOR_eDP,
 		DRM_MODE_CONNECTOR_Composite,
 	};
