@@ -2386,6 +2386,7 @@ static const struct dc_hw_ops ls7a1000_dc_hw_ops = {
 	.dc_irq_fini = dc_irq_fini,
 	.dc_i2c_init = ls7a1000_dc_i2c_init,
 	.dc_hpd_enable = ls7a2000_dc_hpd_enable,
+	.dc_get_modes = loonggpu_dc_get_modes,
 	.manage_dc_int = manage_dc_interrupts,
 
 	.crtc_enable = dc_crtc_enable,
