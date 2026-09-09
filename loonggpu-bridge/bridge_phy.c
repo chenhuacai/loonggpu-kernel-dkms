@@ -649,6 +649,16 @@ static int bridge_phy_connector_get_modes(struct drm_connector *connector)
 	unsigned int count = 0;
 	struct loonggpu_crtc *lcrtc =
 		adev->mode_info.crtcs[connector->index];
+	struct loonggpu_connector *lconnector;
+
+	lconnector = to_loonggpu_connector(connector);
+
+	if (lconnector &&
+	    lconnector->base.edid_blob_ptr &&
+	    lconnector->base.edid_blob_ptr->data) {
+		edid = (struct edid *)lconnector->base.edid_blob_ptr->data;
+		return drm_add_edid_modes(connector, edid);
+	}
 
 	if (used_method == via_vbios) {
 		connector_resource = dc_get_vbios_resource(internal_bp->adev->dc->vbios, connector->index, LOONGGPU_RESOURCE_CONNECTOR);
