@@ -523,6 +523,9 @@ int ls9a1000_dc_i2c_init(struct loonggpu_device *adev, uint32_t i2c_index)
 #endif
 	};
 
+	if (i2c_index >= 2)
+		return 0;
+
 	/* init DDC */
 #if defined(I2C_CLASS_DDC)
 	dc_i2c->adapter.class = I2C_CLASS_DDC;
