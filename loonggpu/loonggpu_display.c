@@ -199,13 +199,7 @@ int loonggpu_display_crtc_page_flip_target(struct drm_crtc *crtc,
 
 	loonggpu_bo_kmap(new_abo, &fb_vaddr);
 
-	if (loonggpu_using_ram) {
-		work->base = virt_to_phys(fb_vaddr);
-		/* 0x460000000 - 0x46fffffff to 0x20000000 - 0x2fffffff */
-		work->base = work->base & 0x3fffffff;
-	} else {
-		work->base = loonggpu_bo_gpu_offset(new_abo);
-	}
+	work->base = loonggpu_bo_gpu_offset(new_abo);
 
 	loonggpu_bo_unreserve(new_abo);
 

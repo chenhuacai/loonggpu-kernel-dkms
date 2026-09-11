@@ -23,7 +23,6 @@ static int dc_plane_helper_prepare_fb(struct drm_plane *plane,
 	struct loonggpu_device *adev;
 	struct loonggpu_bo *rbo;
 	uint32_t domain;
-	u64 fb_addr;
 	void *fb_vaddr;
 	int r;
 
@@ -64,14 +63,8 @@ static int dc_plane_helper_prepare_fb(struct drm_plane *plane,
 		return r;
 	}
 
-	if (loonggpu_using_ram) {
-		fb_addr = virt_to_phys(fb_vaddr);
-		fb_addr = (fb_addr & 0x1ffffffffffffULL);
-		afb->address = fb_addr;
-	} else {
-		if (!rbo->is_other_gpu_share)
-			afb->address = loonggpu_bo_gpu_offset(rbo);
-	}
+	if (!rbo->is_other_gpu_share)
+		afb->address = loonggpu_bo_gpu_offset(rbo);
 
 	if (plane->type == DRM_PLANE_TYPE_PRIMARY) {
 		DRM_DEBUG_DRIVER("fb kernel virtual addr: %p\n", fb_vaddr);

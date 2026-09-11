@@ -547,7 +547,7 @@ void *loonggpu_get_vram_info(struct device *dev, unsigned long *size)
 	status = acpi_evaluate_object_typed(ACPI_HANDLE(dev), "_DSD", NULL,
 			&buf, ACPI_TYPE_PACKAGE);
 	if (ACPI_FAILURE(status)) {
-		dev_err(dev, "ACPI _DSD object not found\n");
+		dev_info(dev, "ACPI _DSD object not found\n");
 		return NULL;
 	}
 
@@ -558,7 +558,7 @@ void *loonggpu_get_vram_info(struct device *dev, unsigned long *size)
 
 		if (uuid->type != ACPI_TYPE_BUFFER ||
 				uuid->buffer.length != 16) {
-			pr_info("error uuid\n");
+			dev_info(dev, "error uuid\n");
 			break;
 		}
 		if (memcmp(uuid->buffer.pointer, &prp_guid, 16) == 0) {
@@ -568,7 +568,7 @@ void *loonggpu_get_vram_info(struct device *dev, unsigned long *size)
 	}
 
 	if (!dcvram_desc) {
-		dev_err(dev, "ACPI dc vram Descriptors not found\n");
+		dev_info(dev, "ACPI dc vram Descriptors not found\n");
 		return NULL;
 	}
 
@@ -577,12 +577,12 @@ void *loonggpu_get_vram_info(struct device *dev, unsigned long *size)
 		el1 = &dcvram_desc->package.elements[1];
 		el2 = &dcvram_desc->package.elements[2];
 		if (el1->integer.value == 0 || el2->integer.value == 0) {
-			printk("DC vram reserve addr/size error, please update acpi table!!!\n");
+			dev_info(dev, "DC vram reserve addr/size error, please update acpi table!!!\n");
 			return NULL;
 		}
 	}
 	if (!el1 || !el2) {
-		printk("loonggpu dc _DSD package info error\n");
+		dev_info(dev, "loonggpu dc _DSD package info error\n");
 		return NULL;
 	}
 

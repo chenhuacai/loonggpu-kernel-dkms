@@ -124,14 +124,21 @@ static inline void lg_init_mem_type_gtt(lg_ttm_manager_t *man,
 
 static inline void lg_init_mem_type_vram(lg_ttm_manager_t *man,
 					const lg_ttm_mem_func_t *func,
-					u64 vram_start)
+					u64 vram_start,
+					bool is_using_ram)
 {
 #if !defined(LG_TTM_RESOURCE_MANAGER)
 	man->func = func;
 	man->gpu_offset = vram_start;
 	man->flags = TTM_MEMTYPE_FLAG_FIXED | TTM_MEMTYPE_FLAG_MAPPABLE;
-	man->available_caching = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
-	man->default_caching = TTM_PL_FLAG_WC;
+	if (is_using_ram) {
+		man->available_caching = TTM_PL_FLAG_CACHED;
+		man->default_caching = TTM_PL_FLAG_CACHED;
+	} else {
+		man->available_caching = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
+		man->default_caching = TTM_PL_FLAG_WC;
+	}
+
 #endif
 }
 

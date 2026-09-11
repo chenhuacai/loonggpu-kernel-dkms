@@ -124,10 +124,18 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 		places[c].fpfn = 0;
 		places[c].lpfn = 0;
 	#if defined(TTM_PL_FLAG_VRAM)
-		places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_VRAM | TTM_PL_FLAG_WC;
+		if (loonggpu_using_ram)
+			places[c].flags = TTM_PL_FLAG_CACHED |
+				TTM_PL_FLAG_VRAM;
+		else
+			places[c].flags = TTM_PL_FLAG_UNCACHED |
+				TTM_PL_FLAG_VRAM | TTM_PL_FLAG_WC;
 	#else
 	#if defined(TTM_PL_FLAG_UNCACHED)
-		places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
+		if (loonggpu_using_ram)
+			places[c].flags = TTM_PL_FLAG_CACHED;
+		else
+			places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
 	#endif
 		places[c].mem_type = TTM_PL_VRAM;
 	#endif

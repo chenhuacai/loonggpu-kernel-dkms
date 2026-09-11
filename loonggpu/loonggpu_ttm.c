@@ -87,7 +87,8 @@ static int loonggpu_init_mem_type(lg_ttm_device_t *bdev, uint32_t type,
 		break;
 	case TTM_PL_VRAM:
 		/* "On-card" video ram */
-		lg_init_mem_type_vram(man, &loonggpu_vram_mgr_func, adev->gmc.vram_start);
+		lg_init_mem_type_vram(man, &loonggpu_vram_mgr_func,
+			adev->gmc.vram_start, loonggpu_using_ram);
 		break;
 	case LOONGGPU_PL_DOORBELL:
 #if !defined(LG_TTM_RESOURCE_MANAGER)
@@ -1848,8 +1849,17 @@ int loonggpu_ttm_init(struct loonggpu_device *adev)
 	/* Change the size here instead of the init above so only lpfn is affected */
 	loonggpu_ttm_set_buffer_funcs_status(adev, false);
 #ifdef CONFIG_64BIT
-	adev->mman.aper_base_kaddr = ioremap(adev->gmc.aper_base,
-					     adev->gmc.visible_vram_size);
+	if (loonggpu_using_ram)
+#ifdef TO_CAC
+		adev->mman.aper_base_kaddr =
+			(void *)TO_CAC(adev->gmc.aper_base);
+#else
+		adev->mman.aper_base_kaddr =
+			(void *)TO_CACHE(adev->gmc.aper_base);
+#endif
+	else
+		adev->mman.aper_base_kaddr = ioremap(adev->gmc.aper_base,
+						adev->gmc.visible_vram_size);
 #endif
 
 	/*

@@ -25,8 +25,12 @@ static void mmu_vram_gtt_location(struct loonggpu_device *adev,
 	/*TODO Use generic register to get vram base address*/
 
 	/*refrence from LS7A2000 page data*/
-	if (adev->chip == dev_7a2000 || adev->chip == dev_9a1000)
-		base = 0x1000000000000;
+	if (adev->chip == dev_7a2000 || adev->chip == dev_9a1000) {
+		if (loonggpu_using_ram)
+			base = adev->gmc.aper_base;
+		else
+			base = 0x1000000000000;
+	}
 	else if (adev->chip == dev_2k2000 || adev->chip == dev_2k3000)
 		base = adev->gmc.aper_base;
 
@@ -57,16 +61,38 @@ static int mmu_mc_init(struct loonggpu_device *adev)
 	 * */
 
 	if (loonggpu_using_ram) {
-		adev->gmc.aper_base =  0x460000000;
-		adev->gmc.aper_size = 0x10000000;
+		adev->gmc.aper_base = (unsigned long)
+			loonggpu_get_vram_info(adev->dev,
+				(unsigned long *)&adev->gmc.aper_size);
+		if (!adev->gmc.aper_base) {
+			DRM_INFO("get vram info from bios error\n");
+			return -ENOMEM;
+		}
+		DRM_INFO("loonggpu using ram replace vram\n");
 	} else {
-		if (adev->family_type == CHIP_LG100 ||
-		    adev->family_type == CHIP_LG200) {
-			adev->gmc.aper_base = pci_resource_start(adev->pdev, 2);
-			adev->gmc.aper_size = pci_resource_len(adev->pdev, 2);
-		} else if (adev->family_type == CHIP_LG210) {
-			adev->gmc.aper_base = pci_resource_start(adev->pdev, 0);
-			adev->gmc.aper_size = pci_resource_len(adev->pdev, 0);
+		/* If valid system memory is passed in as the video memory,
+		 * then the default is to use memory.
+		 */
+		adev->gmc.aper_base = (unsigned long)
+			loonggpu_get_vram_info(adev->dev,
+				(unsigned long *)&adev->gmc.aper_size);
+
+		if (adev->gmc.aper_base && adev->family_type != CHIP_LG210) {
+			loonggpu_using_ram = 1;
+			DRM_INFO("loonggpu auto using ram replace vram\n");
+		} else {
+			if (adev->family_type == CHIP_LG100 ||
+			    adev->family_type == CHIP_LG200) {
+				adev->gmc.aper_base =
+					pci_resource_start(adev->pdev, 2);
+				adev->gmc.aper_size =
+					pci_resource_len(adev->pdev, 2);
+			} else if (adev->family_type == CHIP_LG210) {
+				adev->gmc.aper_base =
+					pci_resource_start(adev->pdev, 0);
+				adev->gmc.aper_size =
+					pci_resource_len(adev->pdev, 0);
+			}
 		}
 	}
 
