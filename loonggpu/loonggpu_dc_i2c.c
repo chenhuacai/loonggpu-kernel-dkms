@@ -450,7 +450,13 @@ int ls7a2000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
 	if (i2c_addr == 0 || i2c_addr == 0xff)
 		i2c_addr = DDC_ADDR;
 
-	if (adev->dc_revision != 2 && adev->dc_revision != 0x10) {
+	/* only 7A2000AA use I2C */
+	/* | chip   | version | revision | */
+	/* | 7A2000 |   AA    |   0x1    | */
+	/* |        |   BA/BB |   0x2    | */
+	/* |        |   CB    |   0x3    | */
+	/* | 2K2000 |   ALL   |   0x10   | */
+	if (adev->dc_revision == 0x1) {
 		ret = loonggpu_dc_i2c_init(adev, i2c_addr, link_index, 0x2c, 1, link_index);
 		if (ret)
 			return ret;

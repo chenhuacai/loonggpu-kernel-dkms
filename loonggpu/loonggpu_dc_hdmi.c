@@ -33,6 +33,11 @@ void ls7a2000_hdmi_pll_set(struct loonggpu_dc_crtc *crtc, int intf, int clock)
 	int val;
 	int count = 0;
 	struct loonggpu_device *adev = crtc->dc->adev;
+
+	/* 7A2000CB don't need config phy pll */
+	if (adev->dc_revision == 0x3)
+		return;
+
 	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_pllcfg, 0x0);
 
 	if (clock >= 170000)
