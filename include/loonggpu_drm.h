@@ -56,13 +56,15 @@ extern "C" {
 #define DRM_LOONGGPU_SCHED			0x15
 #define DRM_LOONGGPU_HWSEMA_OP		0x16
 
-#define DRM_LOONGGPU_LAYER_DISPLAY	0x17
-#define DRM_LOONGGPU_LAYER_ZOOM		0x18
-#define DRM_LOONGGPU_LAYER_TILE		0x19
-#define DRM_LOONGGPU_LAYER_ROTATE	0x1a
-#define DRM_LOONGGPU_VIDEO_GAMMA	0x20
-#define DRM_LOONGGPU_GET_META		0x21
-#define DRM_LOONGGPU_SET_META		0x22
+#define DRM_LOONGGPU_GET_META_BO	0x17
+#define DRM_LOONGGPU_GET_META_INFO	0x18
+#define DRM_LOONGGPU_LAYER_DISPLAY	0x19
+#define DRM_LOONGGPU_LAYER_ZOOM		0x1a
+#define DRM_LOONGGPU_LAYER_TILE		0x1b
+#define DRM_LOONGGPU_LAYER_ROTATE	0x1c
+#define DRM_LOONGGPU_VIDEO_GAMMA	0x1d
+#define DRM_LOONGGPU_GET_META		0x1e
+#define DRM_LOONGGPU_SET_META		0x1f
 
 #define DRM_IOCTL_LOONGGPU_GEM_CREATE	DRM_IOWR(DRM_COMMAND_BASE + DRM_LOONGGPU_GEM_CREATE, union drm_loonggpu_gem_create)
 #define DRM_IOCTL_LOONGGPU_GEM_MMAP	DRM_IOWR(DRM_COMMAND_BASE + DRM_LOONGGPU_GEM_MMAP, union drm_loonggpu_gem_mmap)
@@ -89,6 +91,10 @@ extern "C" {
 #define DRM_IOCTL_LOONGGPU_VIDEO_GAMMA	DRM_IOWR(DRM_COMMAND_BASE + DRM_LOONGGPU_VIDEO_GAMMA, struct drm_loonggpu_video_gamma)
 #define DRM_IOCTL_LOONGGPU_GET_META	DRM_IO(DRM_COMMAND_BASE + DRM_LOONGGPU_GET_META)
 #define DRM_IOCTL_LOONGGPU_SET_META	DRM_IO(DRM_COMMAND_BASE + DRM_LOONGGPU_SET_META)
+#define DRM_IOCTL_LOONGGPU_GET_META_BO	DRM_IOWR(DRM_COMMAND_BASE + \
+		DRM_LOONGGPU_GET_META_BO, struct drm_loonggpu_meta_bo)
+#define DRM_IOCTL_LOONGGPU_GET_META_INFO DRM_IOWR(DRM_COMMAND_BASE + \
+		DRM_LOONGGPU_GET_META_INFO, struct drm_loonggpu_meta_info)
 
 /**
  * DOC: memory domains
@@ -1078,6 +1084,16 @@ struct drm_loonggpu_layer_rotate {
 	uint32_t l_width;
 	uint32_t l_height;
 	uint32_t crtc_id;
+};
+
+struct drm_loonggpu_meta_bo {
+	__u32 meta_bo_handle;
+	unsigned int meta_bo_size;
+};
+
+struct drm_loonggpu_meta_info {
+	__u32 handle;
+	uint64_t bo_meta_offset;
 };
 
 /*

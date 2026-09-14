@@ -1272,6 +1272,11 @@ int loonggpu_gem_metadata_ioctl(struct drm_device *dev, void *data,
 
 int loonggpu_hw_sema_op_ioctl(struct drm_device *dev, void *data, struct drm_file *filp);
 
+int loonggpu_get_meta_bo_ioctl(struct drm_device *dev, void *data,
+			       struct drm_file *filp);
+int loonggpu_get_meta_info_ioctl(struct drm_device *dev, void *data,
+				 struct drm_file *filp);
+
 /* VRAM scratch page for HDP bug, default vram page */
 struct loonggpu_vram_scratch {
 	struct loonggpu_bo		*robj;

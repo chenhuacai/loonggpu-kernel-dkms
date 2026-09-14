@@ -844,6 +844,10 @@ const struct drm_ioctl_desc loonggpu_ioctls_kms[] = {
 	DRM_IOCTL_DEF_DRV(LOONGGPU_VIDEO_GAMMA, video_gamma_ioctl, DRM_AUTH|DRM_RENDER_ALLOW),
 	DRM_IOCTL_DEF_DRV(LOONGGPU_GET_META, dc_get_meta_ioctl, DRM_AUTH|DRM_RENDER_ALLOW),
 	DRM_IOCTL_DEF_DRV(LOONGGPU_SET_META, dc_set_meta_ioctl, DRM_AUTH|DRM_RENDER_ALLOW),
+	DRM_IOCTL_DEF_DRV(LOONGGPU_GET_META_BO, loonggpu_get_meta_bo_ioctl,
+			  DRM_AUTH|DRM_RENDER_ALLOW),
+	DRM_IOCTL_DEF_DRV(LOONGGPU_GET_META_INFO, loonggpu_get_meta_info_ioctl,
+			  DRM_AUTH|DRM_RENDER_ALLOW),
 };
 const int loonggpu_max_kms_ioctl = ARRAY_SIZE(loonggpu_ioctls_kms);
 

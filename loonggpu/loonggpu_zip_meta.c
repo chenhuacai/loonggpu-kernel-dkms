@@ -31,7 +31,12 @@ int loonggpu_zip_meta_vram_alloc(struct loonggpu_device *adev)
 	bp.domain = LOONGGPU_GEM_DOMAIN_VRAM;
 	bp.flags = LOONGGPU_GEM_CREATE_CPU_ACCESS_REQUIRED |
 		LOONGGPU_GEM_CREATE_VRAM_CONTIGUOUS;
-	bp.type = ttm_bo_type_kernel;
+
+	if (adev->family_type != CHIP_LG210)
+		bp.type = ttm_bo_type_kernel;
+	else
+		bp.type = ttm_bo_type_device;
+
 	bp.resv = NULL;
 	r = loonggpu_bo_create(adev, &bp, &adev->zip_meta.robj);
 	if (r) {
@@ -217,4 +222,60 @@ void loonggpu_zip_meta_fini(struct loonggpu_device *adev)
 	vfree(adev->zip_meta.pages);
 	adev->zip_meta.pages = NULL;
 #endif
+}
+
+int loonggpu_get_meta_info_ioctl(struct drm_device *dev, void *data,
+				 struct drm_file *filp)
+{
+	struct loonggpu_device *adev = dev->dev_private;
+	struct drm_loonggpu_meta_info *args = data;
+	struct drm_gem_object *gobj;
+	struct loonggpu_bo *abo;
+	int ret = 0;
+
+	gobj = drm_gem_object_lookup(filp, args->handle);
+	if (!gobj)
+		return -ENOENT;
+
+	abo = gem_to_loonggpu_bo(gobj);
+
+	if (!(abo->flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK)) {
+		ret = -EINVAL;
+		goto out;
+	}
+
+	args->bo_meta_offset =
+		(loonggpu_bo_gpu_offset(abo) - adev->gmc.vram_start) / 128;
+
+out:
+	lg_drm_gem_object_put(gobj);
+
+	return ret;
+}
+
+int loonggpu_get_meta_bo_ioctl(struct drm_device *dev, void *data,
+			       struct drm_file *filp)
+{
+	struct loonggpu_device *adev = dev->dev_private;
+	struct drm_loonggpu_meta_bo *args = data;
+	struct drm_gem_object *meta_gobj;
+	int ret = 0;
+
+	if (!adev->zip_meta.robj)
+		return -EINVAL;
+
+	meta_gobj = &lg_gbo_to_gem_obj(adev->zip_meta.robj);
+#if !defined(LG_DRM_DRIVER_HAS_GEM_FREE)
+	meta_gobj->funcs = &loonggpu_gem_object_funcs;
+#endif
+
+	ret = drm_gem_handle_create(filp, meta_gobj, &args->meta_bo_handle);
+	if (ret) {
+		DRM_INFO("can not create meta bo handle!\n");
+		return ret;
+	}
+
+	args->meta_bo_size = adev->zip_meta.table_size;
+
+	return ret;
 }
