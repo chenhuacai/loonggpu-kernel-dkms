@@ -765,7 +765,7 @@ bool cursor_layer_move(struct loonggpu_dc_crtc *crtc, struct dc_cursor_move *mov
 	return true;
 }
 
-static void video_meta_set(struct loonggpu_device *adev)
+void video_meta_set(struct loonggpu_device *adev)
 {
 	uint64_t meta_gpu_addr;
 
@@ -785,20 +785,6 @@ static void video_meta_set(struct loonggpu_device *adev)
 	dc_writel(adev, gdc_reg->unzip_reg.dc_zip_ctl, 0x80800113);
 
 	DRM_INFO("set dc video meta OK!\n");
-}
-
-static void video_meta_free(struct loonggpu_device *adev)
-{
-	adev->dc->meta_gpu_addr = 0;
-	adev->dc->meta_bo = NULL;
-
-	dc_writel(adev, gdc_reg->unzip_reg.meta_base_l, 0);
-	dc_writel(adev, gdc_reg->unzip_reg.meta_base_h, 0);
-	dc_writel(adev, gdc_reg->unzip_reg.meta_mask_l, 0);
-	dc_writel(adev, gdc_reg->unzip_reg.meta_mask_h, 0);
-	dc_writel(adev, gdc_reg->unzip_reg.dc_zip_ctl, 0);
-
-	DRM_INFO("close video unzip\n");
 }
 
 bool ls9a1000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing)

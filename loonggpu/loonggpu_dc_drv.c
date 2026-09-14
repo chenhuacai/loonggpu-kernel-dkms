@@ -2808,8 +2808,11 @@ static int dc_suspend(void *handle)
 	list_for_each_entry(dc_crtc, &dc->crtc_list, node) {
 		dc_interface_suspend(dc_crtc);
 	}
-	loonggpu_dc_meta_disable(adev);
-	dc_irq_hw_uninit(adev);
+
+	if (adev->family_type != CHIP_LG210)
+		loonggpu_dc_meta_disable(adev);
+
+	adev->dc->hw_ops->dc_irq_hw_uninit(adev);
 	loonggpu_bridge_suspend(adev);
 	loonggpu_dc_crtc_suspend(adev->dc);
 
@@ -2867,11 +2870,13 @@ static int dc_resume(void *handle)
 
 	dc->cached_state = NULL;
 
-	if (adev->family_type != CHIP_LG210) {
+	if (adev->family_type != CHIP_LG210)
 		loonggpu_dc_meta_enable(adev, true);
-		dc_irq_hw_init(adev);
-		loonggpu_bridge_resume(adev);
-	}
+	else
+		video_meta_set(adev);
+
+	adev->dc->hw_ops->dc_irq_hw_init(adev);
+	loonggpu_bridge_resume(adev);
 
 	return 0;
 }

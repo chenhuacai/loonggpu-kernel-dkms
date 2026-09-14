@@ -127,6 +127,7 @@ bool video_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timi
 void ls9a1000_dc_device_init(struct loonggpu_device *adev);
 
 bool video_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable);
+void video_meta_set(struct loonggpu_device *adev);
 
 bool video_mode_config(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing);
 
