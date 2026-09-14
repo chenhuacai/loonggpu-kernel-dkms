@@ -2507,7 +2507,9 @@ static const struct dc_sw_ops ls2k3000_dc_sw_ops = {
 static void ls9a1000_dc_topology_init(struct loonggpu_dc_crtc *dc_crtc)
 {
 	struct loonggpu_device *adev = dc_crtc->dc->adev;
-	dc_crtc->cursor = dc_crtc->resource->base.link;
+	int link = dc_crtc->resource->base.link;
+
+	dc_crtc->cursor = link;
 
 	/* 注意不要访问不存在的接口的寄存器,会导致驱动卡死 */
 	/* crtc_id is video num */
@@ -2516,24 +2518,32 @@ static void ls9a1000_dc_topology_init(struct loonggpu_dc_crtc *dc_crtc)
 		dc_crtc->intf[0].index = 0;
 		dc_crtc->intf[0].type = INTERFACE_HDMI;
 		dc_crtc->interfaces = 1;
+		dc_crtc->dc_video.hdmi_num =
+			adev->dc->link_info[link].connector->feature;
 		dc_writel(adev, gdc_reg->hdmi_reg_v2[0].irq_en, 0);
 		break;
 	case 1:
 		dc_crtc->intf[0].index = 0;
 		dc_crtc->intf[0].type = INTERFACE_DP;
 		dc_crtc->interfaces = 1;
+		dc_crtc->dc_video.dp_num =
+			adev->dc->link_info[link].connector->feature;
 		dc_writel(adev, gdc_reg->dp_reg[0].hpd_enable, 0);
 		break;
 	case 2:
 		dc_crtc->intf[0].index = 0;
 		dc_crtc->intf[0].type = INTERFACE_HDMI;
 		dc_crtc->interfaces = 1;
+		dc_crtc->dc_video.hdmi_num =
+			adev->dc->link_info[link].connector->feature;
 		dc_writel(adev, gdc_reg->hdmi_reg_v2[1].irq_en, 0);
 		break;
 	case 3:
 		dc_crtc->intf[0].index = 0;
 		dc_crtc->intf[0].type = INTERFACE_DP;
 		dc_crtc->interfaces = 1;
+		dc_crtc->dc_video.dp_num =
+			adev->dc->link_info[link].connector->feature;
 		dc_writel(adev, gdc_reg->dp_reg[1].hpd_enable, 0);
 		break;
 	}

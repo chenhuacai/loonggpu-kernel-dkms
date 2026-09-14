@@ -872,12 +872,6 @@ void ls9a1000_dc_device_init(struct loonggpu_device *adev)
 
 		dc_video->video_num = adev->dc->link_info[i].crtc->resource->crtc_id;
 
-		/* 目前vbios缺失双接口使用情况的描述，以及video对应接口的描述 */
-		if (adev->dc->link_info[i].connector->type == DRM_MODE_CONNECTOR_HDMIA)
-			dc_video->hdmi_num = adev->dc->link_info[i].connector->feature;
-		else if (adev->dc->link_info[i].connector->type == DRM_MODE_CONNECTOR_DisplayPort)
-			dc_video->dp_num = adev->dc->link_info[i].connector->feature;
-
 		dc_video->has_vga = 0;
 		dc_video->has_dvo = 0;
 
