@@ -65,7 +65,57 @@ static struct kcd_gpu_cache_info lg200_cache_info[] = {
 		.num_cu_shared = 1,
 	},
 
-	/* TODO: Add L2 Cache information */
+	/* Add L2 Cache information */
+	{
+		/* L2 Data Cache per GPU (Total Tex Cache) */
+		.cache_size = 128,
+		.cache_level = 2,
+		.flags = (CRAT_CACHE_FLAGS_ENABLED |
+				CRAT_CACHE_FLAGS_DATA_CACHE |
+				CRAT_CACHE_FLAGS_SIMD_CACHE),
+		.num_cu_shared = 2,
+	},
+};
+
+static struct kcd_gpu_cache_info lg210_cache_info[] = {
+	{
+		/* TCP L1 Cache per CU */
+		.cache_size = 16,
+		.cache_level = 1,
+		.flags = (CRAT_CACHE_FLAGS_ENABLED |
+				CRAT_CACHE_FLAGS_DATA_CACHE |
+				CRAT_CACHE_FLAGS_SIMD_CACHE),
+		.num_cu_shared = 1,
+	},
+	{
+		/* Scalar L1 Instruction Cache (in SQC module) per bank */
+		.cache_size = 16,
+		.cache_level = 1,
+		.flags = (CRAT_CACHE_FLAGS_ENABLED |
+				CRAT_CACHE_FLAGS_INST_CACHE |
+				CRAT_CACHE_FLAGS_SIMD_CACHE),
+		.num_cu_shared = 1,
+	},
+	{
+		/* Scalar L1 Data Cache (in SQC module) per bank */
+		.cache_size = 16,
+		.cache_level = 1,
+		.flags = (CRAT_CACHE_FLAGS_ENABLED |
+				CRAT_CACHE_FLAGS_DATA_CACHE |
+				CRAT_CACHE_FLAGS_SIMD_CACHE),
+		.num_cu_shared = 1,
+	},
+
+	/* Add L2 Cache information */
+	{
+		/* L2 Data Cache per GPU (Total Tex Cache) */
+		.cache_size = 256,
+		.cache_level = 2,
+		.flags = (CRAT_CACHE_FLAGS_ENABLED |
+				CRAT_CACHE_FLAGS_DATA_CACHE |
+				CRAT_CACHE_FLAGS_SIMD_CACHE),
+		.num_cu_shared = 8,
+	},
 };
 
 #define dummy_cache_info lg200_cache_info
@@ -488,9 +538,12 @@ int kcd_get_gpu_cache_info(struct kcd_node *kdev, struct kcd_gpu_cache_info **pc
 
 	switch (kdev->adev->family_type) {
 	case CHIP_LG200:
-	case CHIP_LG210:
 		*pcache_info = lg200_cache_info;
 		num_of_cache_types = ARRAY_SIZE(lg200_cache_info);
+		break;
+	case CHIP_LG210:
+		*pcache_info = lg210_cache_info;
+		num_of_cache_types = ARRAY_SIZE(lg210_cache_info);
 		break;
 	default:
 		*pcache_info = dummy_cache_info;
