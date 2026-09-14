@@ -270,7 +270,7 @@ static void i2c_init(struct loonggpu_dc_i2c *dc_i2c)
 /**
  * read_edid() - read and validate the full 128-byte EDID block from EEPROM
  */
-static void read_edid(unsigned char *edid, struct loonggpu_dc_i2c *dc_i2c)
+static int read_edid(unsigned char *edid, struct loonggpu_dc_i2c *dc_i2c)
 {
 	int ret;
 	int i;
@@ -281,10 +281,12 @@ static void read_edid(unsigned char *edid, struct loonggpu_dc_i2c *dc_i2c)
 		ret = i2c_read(dc_i2c, i);
 		if (ret < 0) {
 			DRM_INFO("EDID: read error at byte %d\n", i);
-			return;
+			return ret;
 		}
 		edid[i] = (unsigned char)ret;
 	}
+
+	return 0;
 }
 
 static void ls9a1000_hpd_init(struct loonggpu_bridge_phy *phy, struct loonggpu_connector* lconnector, bool has_ext_encoder)
@@ -377,45 +379,43 @@ static int ls9a1000_get_modes(struct loonggpu_bridge_phy *phy,
 	struct loonggpu_dc_video *dc_video = &dc_crtc->dc_video;
 	unsigned int count = 0;
 	int ret;
-	unsigned char valid_edid[256];
-	struct edid *edid = kzalloc(EDID_LENGTH * 2, GFP_KERNEL);
+	struct edid *edid;
+
+	if (dc_video->edid_length) {
+		drm_connector_update_edid_property(connector,
+				(struct edid *) dc_video->raw_edid);
+		return drm_add_edid_modes(connector,
+				(struct edid *) dc_video->raw_edid);
+	}
+
+	edid = kzalloc(EDID_LENGTH * 3, GFP_KERNEL);
 	if (!edid)
 		return 0;
 
 	switch (dc_crtc->intf[0].type) {
 	case INTERFACE_HDMI:
-		if (!dc_video->edid_length) {
-			read_edid((unsigned char *)edid, adev->i2c[dc_video->hdmi_num]);
-//			edid = drm_get_edid(connector, &adev->i2c[dc_video->hdmi_num]->adapter);
-			dc_video->edid_length = EDID_LENGTH * (edid->extensions + 1);
-			memmove(dc_video->raw_edid, (uint8_t *)edid, dc_video->edid_length);
+		ret = read_edid((unsigned char *)edid,
+				adev->i2c[dc_video->hdmi_num]);
+		if (ret) {
+			DRM_INFO("9A HDMI:%d edid error\n", dc_video->hdmi_num);
+			return 0;
 		}
-
-		drm_connector_update_edid_property(connector, (struct edid *) dc_video->raw_edid);
-		count = drm_add_edid_modes(connector, (struct edid *) dc_video->raw_edid);
 		break;
 	case INTERFACE_DP:
-		if (!dc_video->edid_length) {
-			ret = ls9a_dp_read_edid(adev, dc_crtc, valid_edid);
-			if (!ret) {
-				DRM_INFO("9A DP:%d read edid error\n", dc_video->dp_num);
-				return 0;
-			}
-
-			memcpy(edid, valid_edid, EDID_LENGTH * (edid->extensions + 1));
-			dc_video->edid_length = EDID_LENGTH * (edid->extensions + 1);
-			memmove(dc_video->raw_edid, (uint8_t *)edid, dc_video->edid_length);
+		ret = ls9a_dp_read_edid(adev, dc_crtc, (unsigned char *)edid);
+		if (!ret) {
+			DRM_INFO("9A DP:%d edid error\n", dc_video->dp_num);
+			return 0;
 		}
-
-		drm_connector_update_edid_property(connector, (struct edid *) dc_video->raw_edid);
-		count = drm_add_edid_modes(connector, (struct edid *) dc_video->raw_edid);
-		break;
-	default:
-		count = drm_add_modes_noedid(connector, 4096, 2160);
-		drm_set_preferred_mode(connector, 1920, 1080);
 		break;
 	}
 
+	dc_video->edid_length = EDID_LENGTH * (edid->extensions + 1);
+	memmove(dc_video->raw_edid, (uint8_t *)edid, dc_video->edid_length);
+	drm_connector_update_edid_property(connector,
+			(struct edid *) dc_video->raw_edid);
+	count = drm_add_edid_modes(connector,
+			(struct edid *) dc_video->raw_edid);
 	kfree(edid);
 
 	return count;
