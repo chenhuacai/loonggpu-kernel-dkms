@@ -39,7 +39,7 @@ static uint32_t gpu_processor_id_low = 0x80001000;
 static struct kcd_gpu_cache_info lg200_cache_info[] = {
 	{
 		/* TCP L1 Cache per CU */
-		.cache_size = 16,
+		.cache_size = 128,
 		.cache_level = 1,
 		.flags = (CRAT_CACHE_FLAGS_ENABLED |
 				CRAT_CACHE_FLAGS_DATA_CACHE |
@@ -80,7 +80,7 @@ static struct kcd_gpu_cache_info lg200_cache_info[] = {
 static struct kcd_gpu_cache_info lg210_cache_info[] = {
 	{
 		/* TCP L1 Cache per CU */
-		.cache_size = 16,
+		.cache_size = 128,
 		.cache_level = 1,
 		.flags = (CRAT_CACHE_FLAGS_ENABLED |
 				CRAT_CACHE_FLAGS_DATA_CACHE |
