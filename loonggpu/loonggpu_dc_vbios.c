@@ -1484,7 +1484,7 @@ static bool dc_vbios_default(struct loonggpu_vbios *vbios)
 	connector_0->feature = 0; //可以考虑在这个变量上增加复用的接口及其类型
 	connector_0->i2c_id = 0;
 	connector_0->type = DRM_MODE_CONNECTOR_HDMIA;
-	connector_0->hotplug = POLLING;//IRQ
+	connector_0->hotplug = IRQ;
 	connector_0->edid_method = via_encoder; //在fpga上用9A的get_modes接口
 	connector_0->irq_gpio = 0;
 	connector_0->gpio_placement = 0;
@@ -1520,7 +1520,7 @@ static bool dc_vbios_default(struct loonggpu_vbios *vbios)
 	connector_1->feature = 0; //DP-0
 	connector_1->i2c_id = 1;
 	connector_1->type = DRM_MODE_CONNECTOR_DisplayPort;
-	connector_1->hotplug = POLLING;
+	connector_1->hotplug = IRQ;
 	connector_1->edid_method = via_encoder; //在fpga上用9A的get_modes接口
 	connector_1->irq_gpio = 0;
 	connector_1->gpio_placement = 0;
@@ -1556,7 +1556,7 @@ static bool dc_vbios_default(struct loonggpu_vbios *vbios)
 	connector_2->feature = 1; //HDMI-1
 	connector_2->i2c_id = 2;
 	connector_2->type = DRM_MODE_CONNECTOR_HDMIA;
-	connector_2->hotplug = POLLING;//IRQ FORCE_ON
+	connector_2->hotplug = IRQ;
 	connector_2->edid_method = via_encoder;
 	connector_2->irq_gpio = 0;
 	connector_2->gpio_placement = 0;
@@ -1592,7 +1592,7 @@ static bool dc_vbios_default(struct loonggpu_vbios *vbios)
 	connector_3->feature = 1; //DP-1
 	connector_3->i2c_id = 3;
 	connector_3->type = DRM_MODE_CONNECTOR_DisplayPort;
-	connector_3->hotplug = POLLING; //POLLING
+	connector_3->hotplug = IRQ;
 	connector_3->edid_method = via_encoder;
 	connector_3->irq_gpio = 0;
 	connector_3->gpio_placement = 0;
