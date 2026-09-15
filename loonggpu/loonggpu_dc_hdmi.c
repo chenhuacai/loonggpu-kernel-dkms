@@ -336,6 +336,19 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	DRM_INFO( "[2K3000] TxClkDiv %d\n", mpllcfg.tx_clkdiv);
 	DRM_INFO( "[2K3000] TxRate %d\n", mpllcfg.tx_rate);
 
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
+
+	/* phy/lane reset */
+	val = 0xe0000100;
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0,
+		val & (~(0x3 << 30)));
+	mdelay(10);
+
+	/* deassert phy/lane reset */
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0,
+		val | (0x3 << 30));
+	mdelay(10);
+
 	/* dc global reg config save
 	 *
 	 * !!Notice
@@ -348,8 +361,6 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	 * config done, restore saved int reg. */
 	dc_global_reg_config(adev, dc_global_reg_save, 1);
 
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
-
 	/* wait sram init done */
 	timeout = 1000;
 	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0x1 << 14)) == 0) {
@@ -361,7 +372,7 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	}
 
 	/* ext ld done */
-	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2);
+	val = 0x20000200;
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val & (~(0x1 << 29)));
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val | (0x1 << 29));
 
@@ -374,6 +385,10 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 		}
 		msleep(1);
 	}
+	/* dc global reg config restore */
+	dc_global_reg_config(adev, dc_global_reg_save, 0);
+
+
 	DRM_INFO("hdmi phy boot up done...\n");
 	hdmi_phy_cr_access(adev, 1, 0x1f, 0x4000);
 	hdmi_phy_cr_access(adev, 1, mpllcfg.multiplier << 8, 0x4001);
@@ -401,17 +416,16 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0);
 
 	/* enable tx valid */
-	val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0);
+	val = 0xe0000100;
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val & (~(0x1 << 29)));
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg0, val | (0x1 << 29));
+
 
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
 	msleep(10);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0);
-	DRM_INFO("hdmi mpll config done......\n");
 
-	/* dc global reg config restore */
-	dc_global_reg_config(adev, dc_global_reg_save, 0);
+	DRM_INFO("hdmi mpll config done......\n");
 }
 
 static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
