@@ -278,6 +278,8 @@ struct drm_connector *create_virtual_connector(struct drm_device *dev)
 	if (!lconnector)
 		return ERR_PTR(-ENOMEM);
 
+	mutex_init(&lconnector->hpd_lock);
+
 	/* Initialize DRM connector */
 	ret = drm_connector_init(dev, &lconnector->base, &virtual_connector_funcs,
                            DRM_MODE_CONNECTOR_VIRTUAL);
@@ -927,6 +929,8 @@ static int bridge_phy_attach (lg_bridge_phy_attach_args)
 	lconnector = kzalloc(sizeof(*lconnector), GFP_KERNEL);
 	if (!lconnector)
 		return -ENOMEM;
+
+	mutex_init(&lconnector->hpd_lock);
 
 	ret = drm_connector_init(bridge->dev, &lconnector->base,
 				 &bridge_phy_connector_funcs,
