@@ -104,11 +104,6 @@ void loonggpu_ring_commit(struct loonggpu_ring *ring)
 	mb();
 	loonggpu_ring_set_wptr(ring);
 
-	if (ring->adev->family_type == CHIP_LG210) {
-		mb();
-		loonggpu_cmd_exec(ring->adev, LG2XX_ICMD32_MOP_INT_RING, 0, 0);
-	}
-
 	if (ring->funcs->end_use)
 		ring->funcs->end_use(ring);
 

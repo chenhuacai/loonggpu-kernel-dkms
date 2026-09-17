@@ -613,7 +613,6 @@ void loonggpu_fence_slab_fini(void);
 	#define LG2XX_ICMD32_SOP_VRAM_BINDADDR  0x00000001
 	#define LG2XX_ICMD32_SOP_VRAM_READ      0x00000002
 	#define LG2XX_ICMD32_SOP_VRAM_WRITE     0x00000003
-#define LG2XX_ICMD32_MOP_INT_RING     0x000000f
 
 /* Stream command mode */
 #define LG2XX_SCMD32(op, cfg)				(((op) & 0xFF)  | ((cfg) & 0xFFFFFF) << 8)
@@ -1509,7 +1508,6 @@ struct loonggpu_device {
 	unsigned long last_mm_index;
 	bool                            in_gpu_reset;
 	struct mutex  lock_reset;
-	struct mutex  lock_cmd;
 
 	struct loongson_vbios *vbios;
 	bool cursor_showed;

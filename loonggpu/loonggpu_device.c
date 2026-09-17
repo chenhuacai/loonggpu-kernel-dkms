@@ -50,11 +50,10 @@ const char *loonggpu_family_name[] = {
  */
 uint64_t loonggpu_cmd_exec(struct loonggpu_device *adev, uint32_t cmd, uint32_t arg0, uint32_t arg1)
 {
-	uint64_t ret = ~0ULL;
-	mutex_lock(&adev->lock_cmd);
+	uint64_t ret;
 
 	if (loonggpu_cp_wait_done(adev) == false)
-		goto out;
+		return  ~0ULL;
 
 	writel(GSCMD_STS_NULL, ((void __iomem *)adev->rmmio) + LOONGGPU_STATUS);
 
@@ -65,14 +64,11 @@ uint64_t loonggpu_cmd_exec(struct loonggpu_device *adev, uint32_t cmd, uint32_t 
 	writel(1, ((void __iomem *)adev->rmmio) + LOONGGPU_EC_INT);
 
 	if (loonggpu_cp_wait_done(adev) == false)
-		goto out;
+		return  ~0ULL;
 
 	ret = readl(((void __iomem *)adev->rmmio) + LOONGGPU_RETURN0);
 	ret |= (uint64_t)readl(((void __iomem *)adev->rmmio) + LOONGGPU_RETURN1)<<32;
 
-
-out:
-	mutex_unlock(&adev->lock_cmd);
 	return ret;
 }
 
@@ -1365,7 +1361,6 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 	mutex_init(&adev->srbm_mutex);
 	mutex_init(&adev->grbm_idx_mutex);
 	mutex_init(&adev->mn_lock);
-	mutex_init(&adev->lock_cmd);
 	hash_init(adev->mn_hash);
 	mutex_init(&adev->lock_reset);
 	spin_lock_init(&adev->dc_mmio_lock);
