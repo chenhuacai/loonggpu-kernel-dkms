@@ -297,7 +297,8 @@ int bpipe_map_vram_buffer(struct loonggpu_bo *bo,
 {
 	struct loonggpu_device *adev = ring->adev;
 	lg_ttm_mem_t *mem = lg_tbo_to_mem(&bo->tbo);
-	struct drm_mm_node *mm_node = lg_res_to_drm_node(mem);
+	struct drm_mm_node __maybe_unused *mm_node;
+	struct loonggpu_res_cursor __maybe_unused src_mm;
 	uint64_t node_start, node_size, page_offset;
 	unsigned num_pages = 0;
 	uint64_t flags = 0;
@@ -307,11 +308,21 @@ int bpipe_map_vram_buffer(struct loonggpu_bo *bo,
 
 	if (!(bo->flags & LOONGGPU_GEM_CREATE_VRAM_CONTIGUOUS))
 		return -1;
+#if !defined(LG_DRM_DRM_BUDDY_H_PRESENT)
+	mm_node = lg_res_to_drm_node(mem);
 
 	if (!mm_node)
 		return -1;
 
 	node_size = (mm_node->size << PAGE_SHIFT);
+#else
+	loonggpu_res_first(mem, 0, loonggpu_bo_size(bo), &src_mm);
+
+	if (src_mm.node == NULL)
+		return -1;
+
+	node_size = src_mm.size;
+#endif
 	if (offset >= node_size)
 		return -1;
 
