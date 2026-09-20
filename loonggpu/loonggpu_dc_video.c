@@ -28,7 +28,7 @@ static void video_reset(struct loonggpu_device *adev, u32 link, int video_num)
 	u32 reg_val;
 	unsigned long complete;
 	struct loonggpu_dc_video *dc_video = &adev->dc->link_info[link].crtc->dc_video;
-	int timeout = msecs_to_jiffies(1000);
+	int timeout = msecs_to_jiffies(2000);
 
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
 	reg_val &= ~(1 << 4); /* disable_video */
@@ -42,7 +42,7 @@ static void video_reset(struct loonggpu_device *adev, u32 link, int video_num)
 
 	complete = wait_for_completion_timeout(&dc_video->reset_complete, timeout);
 	if (!complete) {
-		DRM_ERROR("Timeout video reset!\n");
+		DRM_ERROR("Timeout video:%d reset!\n", video_num);
 		return;
 	}
 
@@ -678,10 +678,21 @@ bool cursor_layer_set(struct loonggpu_dc_crtc *crtc, struct dc_cursor_info *curs
 
 	dc_writel(adev, gdc_reg->video_reg[video_num].layinfo[layer_num], reg_val);
 
+	reg_val = (width << 16) | height;
+	dc_writel(adev,
+		gdc_reg->video_reg[video_num].picsize[layer_num], reg_val);
+	dc_writel(adev,
+		gdc_reg->video_reg[video_num].laydu[layer_num], 0x3ffffff);
+	dc_writel(adev,
+		gdc_reg->video_reg[video_num].laydv[layer_num], 0x3ffffff);
+	dc_writel(adev,
+		gdc_reg->video_reg[video_num].chnorder[layer_num], 0x3210);
+
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].membase_low[layer_num]);
 	if (addr_l != reg_val) {
 		dc_writel(adev, gdc_reg->video_reg[video_num].membase_low[layer_num], addr_l);
 		dc_writel(adev, gdc_reg->video_reg[video_num].membase_hig[layer_num], addr_h);
+		set_layer_cache(adev, link, layer_num);
 	}
 
 	video_config_ok(adev, video_num, 1);
