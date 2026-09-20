@@ -627,7 +627,7 @@ static inline void lg_dc_mode_config_init_fb_base(struct loonggpu_device *adev)
 
 #if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
 #define lg_get_bo_buddy_start		loonggpu_res_first(bo->tbo.resource, 0, gobj->size, &cursor);
-#define lg_get_bo_start			cursor.start
+#define lg_get_bo_start			(cursor.start >> PAGE_SHIFT)
 #else
 #define lg_get_bo_buddy_start
 #define lg_get_bo_start			lg_get_bo_node_start(bo)

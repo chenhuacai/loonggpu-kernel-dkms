@@ -1636,23 +1636,45 @@ static int loonggpu_zip_gem_bo_validate(int id, void *ptr, void *data)
 {
 	struct drm_gem_object *gobj = ptr;
 	struct loonggpu_bo *bo = gem_to_loonggpu_bo(gobj);
-	int r;
-	unsigned int fpfn, lpfn;
+	int r, i;
+	struct ttm_operation_ctx ctx = { false, false };
+	unsigned int domain;
+
+	domain = loonggpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
 
 	if (bo->flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK) {
 
 		loonggpu_bo_reserve(bo, false);
 
-		fpfn = bo->node_offset;
-		lpfn = bo->node_offset + lg_tbo_to_num_pages(&bo->tbo);
+		domain = bo->preferred_domains;
 
-		r = loonggpu_bo_pin_restricted(bo, LOONGGPU_GEM_DOMAIN_VRAM,
-						fpfn, lpfn);
+		/* force to pin into visible video ram */
+		if (!(bo->flags & LOONGGPU_GEM_CREATE_NO_CPU_ACCESS))
+			bo->flags |= LOONGGPU_GEM_CREATE_CPU_ACCESS_REQUIRED;
+		loonggpu_bo_placement_from_domain(bo, domain);
+		for (i = 0; i < bo->placement.num_placement; i++) {
+			unsigned int fpfn, lpfn;
+
+			fpfn = bo->node_offset;
+			lpfn = bo->node_offset + lg_tbo_to_num_pages(&bo->tbo);
+
+			if (fpfn > bo->placements[i].fpfn)
+				bo->placements[i].fpfn = fpfn;
+			if (!bo->placements[i].lpfn ||
+				(lpfn && lpfn < bo->placements[i].lpfn))
+				bo->placements[i].lpfn = lpfn;
+		#if defined(TTM_PL_FLAG_NO_EVICT)
+			bo->placements[i].flags |= TTM_PL_FLAG_NO_EVICT;
+		#endif
+		}
+
+		r = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 		if (unlikely(r)) {
 			DRM_ERROR("loonggpu zip bo validate failed %d\n", r);
 		}
 
 		loonggpu_bo_unreserve(bo);
+
 	}
 
 	return 0;
@@ -1662,19 +1684,29 @@ static int loonggpu_zip_gem_bo_evict(int id, void *ptr, void *data)
 {
 	struct drm_gem_object *gobj = ptr;
 	struct loonggpu_bo *bo = gem_to_loonggpu_bo(gobj);
-	int r;
+	int r, i;
+	struct ttm_operation_ctx ctx = { false, false };
 	struct loonggpu_res_cursor __maybe_unused cursor;
 	unsigned domain;
 
 	domain = loonggpu_mem_type_to_domain(lg_get_bo_mem_type(bo));
 
 	if (bo->flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK && domain == LOONGGPU_GEM_DOMAIN_VRAM) {
+
 		loonggpu_bo_reserve(bo, false);
 
 		lg_get_bo_buddy_start
 		bo->node_offset = lg_get_bo_start;
 
-		r = loonggpu_bo_unpin(bo);
+		for (i = 0; i < bo->placement.num_placement; i++) {
+			bo->placements[i].lpfn = 0;
+		#if defined(TTM_PL_FLAG_NO_EVICT)
+			bo->placements[i].flags &= ~TTM_PL_FLAG_NO_EVICT;
+		#endif
+			bo->flags &= ~LOONGGPU_GEM_CREATE_PREEMPTIBLE;
+		}
+
+		r = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 		if (unlikely(r))
 			DRM_ERROR("loonggpu zip bo evict failed %d\n", r);
 

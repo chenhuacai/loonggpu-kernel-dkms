@@ -118,6 +118,13 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 	u64 flags = abo->flags;
 	u32 c = 0;
 
+	if (flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK &&
+	    domain & LOONGGPU_GEM_DOMAIN_VRAM) {
+		abo->flags |= LOONGGPU_GEM_CREATE_PREEMPTIBLE |
+			      LOONGGPU_GEM_CREATE_VRAM_CONTIGUOUS;
+		flags = abo->flags;
+	}
+
 	if (domain & LOONGGPU_GEM_DOMAIN_VRAM) {
 		unsigned visible_pfn = adev->gmc.visible_vram_size >> PAGE_SHIFT;
 
@@ -138,6 +145,11 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 			places[c].flags = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
 	#endif
 		places[c].mem_type = TTM_PL_VRAM;
+	#endif
+
+	#if defined(TTM_PL_FLAG_NO_EVICT)
+		if (flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK)
+			places[c].flags |= TTM_PL_FLAG_NO_EVICT;
 	#endif
 
 	#if defined(TTM_PL_FLAG_UNCACHED)
@@ -482,12 +494,6 @@ static int loonggpu_bo_do_create(struct loonggpu_device *adev,
 	r = lg_ttm_bo_init_reserved;
 	if (unlikely(r != 0))
 		return r;
-
-	if (bo->flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK) {
-		r = loonggpu_bo_pin(bo, LOONGGPU_GEM_DOMAIN_VRAM);
-		if (r)
-			goto fail_unreserve;
-	}
 
 	if (!loonggpu_gmc_vram_full_visible(&adev->gmc) &&
 	    lg_get_bo_mem_type(bo) == TTM_PL_VRAM &&
@@ -840,15 +846,6 @@ void loonggpu_bo_unref(struct loonggpu_bo **bo)
 		return;
 
 	tbo = &((*bo)->tbo);
-
-	if ((*bo)->flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK &&
-				lg_bo_pin_count(*bo) &&
-				kref_read(&((*bo)->tbo.kref)) == 1) {
-		loonggpu_bo_reserve(*bo, false);
-		loonggpu_bo_unpin(*bo);
-		loonggpu_bo_unreserve(*bo);
-	}
-
 	ttm_bo_put(tbo);
 	*bo = NULL;
 }
