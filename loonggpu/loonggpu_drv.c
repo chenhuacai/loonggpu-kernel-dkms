@@ -381,6 +381,10 @@ static const struct pci_device_id pciidlist[] = {
 	{0, 0, 0}
 };
 
+static const struct pci_device_id pciidlistonly9a1000[] = {
+	{0, 0, 0}
+};
+
 struct pci_dev *loongson_gpu_pdev;
 static unsigned long pci_gpu_flags = CHIP_NO_GPU;
 
@@ -524,6 +528,11 @@ static struct pci_device_id loongson_vga_pci_devices[] = {
 	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a36)},
 	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a46)},
 	{PCI_DEVICE(PCI_VENDOR_ID_LOONGSON, 0x7a06)},
+	{0x0014, 0x9a10, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG210},
+	{0, 0, 0, 0, 0, 0, 0},
+};
+
+static struct pci_device_id loongson_vga_pci_devices_only9a1000[] = {
 	{0x0014, 0x9a10, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG210},
 	{0, 0, 0, 0, 0, 0, 0},
 };
@@ -872,6 +881,20 @@ static struct pci_driver loongson_vga_pci_driver = {
 	.driver.pm = &loonggpu_pm_ops,
 };
 
+static void loonggpu_workaround_9a1000(void)
+{
+	struct pci_dev *pdev =
+		pci_get_device(0x0014, 0x9A10, NULL);
+
+	if (!pdev)
+		return;
+
+	loongson_vga_pci_driver.id_table =
+		loongson_vga_pci_devices_only9a1000;
+	loonggpu_kms_pci_driver.id_table =
+		pciidlistonly9a1000;
+}
+
 static int __init loonggpu_init(void)
 {
 	int r;
@@ -896,6 +919,9 @@ static int __init loonggpu_init(void)
 	r = loonggpu_fence_slab_init();
 	if (r)
 		goto error_fence;
+
+	/* TODO: when 9a1000 is present, disable the integrated graphics */
+	loonggpu_workaround_9a1000();
 
 	/* Ignore KCD init failures. Normal when CONFIG_VDD_LOONGSON is not set. */
 	loonggpu_lgkcd_init();
