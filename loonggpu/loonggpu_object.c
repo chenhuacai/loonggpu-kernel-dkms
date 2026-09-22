@@ -1420,7 +1420,8 @@ u64 loonggpu_bo_gpu_offset(struct loonggpu_bo *bo)
 	WARN_ON_ONCE(lg_tbo_to_mem(&bo->tbo)->mem_type == TTM_PL_SYSTEM);
 	WARN_ON_ONCE(lg_tbo_to_mem(&bo->tbo)->mem_type == TTM_PL_TT &&
 		     !loonggpu_gtt_mgr_has_gart_addr(lg_tbo_to_mem(&bo->tbo)));
-	WARN_ON_ONCE(!ww_mutex_is_locked(&resv->lock) && !lg_bo_pin_count(bo));
+	WARN_ON_ONCE(!ww_mutex_is_locked(&resv->lock) && !lg_bo_pin_count(bo) &&
+			!(bo->flags & LOONGGPU_GEM_CREATE_COMPRESSED_MASK));
 	WARN_ON_ONCE(lg_tbo_to_mem(&bo->tbo)->start == LOONGGPU_BO_INVALID_OFFSET);
 	WARN_ON_ONCE(lg_tbo_to_mem(&bo->tbo)->mem_type == TTM_PL_VRAM &&
 		     !(bo->flags & LOONGGPU_GEM_CREATE_VRAM_CONTIGUOUS));
