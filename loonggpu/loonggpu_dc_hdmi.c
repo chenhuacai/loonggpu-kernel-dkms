@@ -1,4 +1,5 @@
 #include <linux/delay.h>
+#include <linux/iopoll.h>
 #include "loonggpu.h"
 #include "loonggpu_dc.h"
 #include "loonggpu_dc_hdmi.h"
@@ -742,6 +743,7 @@ static uint32_t hdmi_phy_cr_access_9a(struct loonggpu_device *adev, uint32_t cr_
 				      uint32_t cr_wdata, uint32_t cr_addr, int hdmi_num)
 {
 	uint32_t tmp;
+	unsigned int retry;
 
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].cfg_hdmi_phy1, 0);
 
@@ -752,17 +754,18 @@ static uint32_t hdmi_phy_cr_access_9a(struct loonggpu_device *adev, uint32_t cr_
 	tmp = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].cfg_hdmi_phy1);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].cfg_hdmi_phy1, tmp & (~(0x1 << 27)));
 
-	tmp = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].hdmi_phy_rdata1);
-	tmp &= (0x1 << 31);
-	while(tmp == (0x1 << 31)){
-		tmp = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].hdmi_phy_rdata1);
-		tmp &= (0x1 << 31);
+	for (retry = 0; retry < 1000; retry++) {
+		if (!(dc_readl(adev,
+			       gdc_reg->hdmi_reg_v2[hdmi_num].hdmi_phy_rdata1)
+		      & BIT(31)))
+			break;
 	}
 
-	if(cr_wr_en == 0){
+	if (cr_wr_en == 0) {
 		tmp = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].hdmi_phy_rdata0);
 		tmp &= 0xffff;
 	}
+
 	return tmp;
 }
 
@@ -770,16 +773,17 @@ static void ls9a1000_hdmi_phy_cfg(struct loonggpu_dc_crtc *dc_crtc, int intf)
 {
 	struct loonggpu_device *adev = dc_crtc->dc->adev;
 	uint32_t tx_rate, tx_clkdiv, phy_clk, high_phy_clk, tmds_clk_ratio;
-	uint32_t i, data, addr;
 	u32 reg_val;
 	int hdmi_num = dc_crtc->dc_video.hdmi_num;
+	u32 const delay_us = 1000;
+	u32 const timeout_us = 50000;
+	int ret;
 
 	tx_clkdiv = get_tx_clkdiv();
 	tx_rate = get_tx_rate();
 	phy_clk = ((2 * mpllcfg.multiplier * 27) / mpllcfg.tx_clkdiv / 5 / mpllcfg.tx_rate) * 10;
 	high_phy_clk = 3400;
-	tmds_clk_ratio = ((phy_clk <= high_phy_clk) ? 0 : 1);
-	tmds_clk_ratio = 0;
+	tmds_clk_ratio = ((phy_clk < high_phy_clk) ? 0 : 1);
 
 	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl);
 	reg_val &= ~0x1;
@@ -799,26 +803,20 @@ static void ls9a1000_hdmi_phy_cfg(struct loonggpu_dc_crtc *dc_crtc, int intf)
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg0, reg_val);
 	mdelay(30);
 
-	/* use alt ref clk */
+	/* use ref clk 0:in 1:out */
 	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2);
 	reg_val &= ~(0x1 << 1);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2, reg_val);
 
 	/* wait sram init done */
-	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_mon0) & (0x1 << 14)) == 0);
-	mdelay(10);
-
-	/* ext ld done */
-	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2);
-	reg_val &= ~(0x1 << 29);
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2, reg_val);
-
-	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2);
-	reg_val |= 0x1 << 29;
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2, reg_val);
-
-	/* wait sram boot done */
-	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_mon0) & (0xf << 4)) != 0);
+	ret = readl_poll_timeout_atomic(adev->loongson_dc_rmmio +
+				gdc_reg->hdmi_reg_v2[hdmi_num].phy_mon0,
+				reg_val, (reg_val & (0x1 << 14)) != 0,
+				delay_us, timeout_us);
+	if (ret) {
+		DRM_INFO("hdmi:%d phy sram init failed\n", hdmi_num);
+		return;
+	}
 
 	/* set pixelclk & frag_clk */
 	hdmi_phy_cr_access_9a(adev, 1, 0x1f, 0x4000, hdmi_num);
@@ -838,30 +836,51 @@ static void ls9a1000_hdmi_phy_cfg(struct loonggpu_dc_crtc *dc_crtc, int intf)
 	hdmi_phy_cr_access_9a(adev, 1, 0x0, 0x5201, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, tmds_clk_ratio, 0x5311, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, 0x718, 0x5300, hdmi_num);
-
-	for (i = 0; i < 4; i++) {
-		addr = 0x1012 + (i << 8);
-		data = 0xb1f8;
-		hdmi_phy_cr_access_9a(adev, 1, data, addr, hdmi_num);
-	}
-
-	for (i = 0; i < 4; i++) {
-		addr = 0x10c5 + (i << 8);
-		data = 0x4;
-		hdmi_phy_cr_access_9a(adev, 1, data, addr, hdmi_num);
-	}
-
-	for (i = 0; i < 3; i++) {
-		addr = 0x5001 + (i << 8);
-		data = 0x1000;
-		hdmi_phy_cr_access_9a(adev, 1, data, addr, hdmi_num);
-	}
-
 	hdmi_phy_cr_access_9a(adev, 1, 0x0, 0x5301, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, 0x6811, 0x4041, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, 0x0, 0x4040, hdmi_num);
 	hdmi_phy_cr_access_9a(adev, 1, 0x224, 0x4042, hdmi_num);
+
+	/* tx_vboost: 0xf [8,6], override enable [9]; reset value is 0x1d0 */
 	hdmi_phy_cr_access_9a(adev, 1, 0x3d0, 0xf, hdmi_num);
+
+	hdmi_phy_cr_access_9a(adev, 1, 0xf0, 0x30e8, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0xf0, 0x31e8, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0xf0, 0x32e8, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0xf0, 0x33e8, hdmi_num);
+
+	/* ext ld done */
+	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2);
+	reg_val &= ~(0x1 << 29);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2, reg_val);
+
+	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2);
+	reg_val |= 0x1 << 29;
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg2, reg_val);
+
+	/* wait sram boot done */
+	ret = readl_poll_timeout_atomic(adev->loongson_dc_rmmio +
+				gdc_reg->hdmi_reg_v2[hdmi_num].phy_mon0,
+				reg_val, (reg_val & (0xf << 4)) == 0,
+				delay_us, timeout_us);
+	if (ret) {
+		DRM_INFO("hdmi:%d phy sram boot failed\n", hdmi_num);
+		return;
+	}
+
+	hdmi_phy_cr_access_9a(adev, 1, 0x3d0, 0xf, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0xb1f8, 0x1012, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0xb1f8, 0x1112, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0xb1f8, 0x1212, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0xb1f8, 0x1312, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0x4, 0x10c5, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0x4, 0x11c5, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0x4, 0x12c5, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0x4, 0x13c5, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0x10, 0x5001, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0x10, 0x5101, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0x10, 0x5201, hdmi_num);
+	hdmi_phy_cr_access_9a(adev, 1, 0x0, 0x5301, hdmi_num);
 
 	/* power up */
 	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].phy_cfg1);
@@ -897,7 +916,7 @@ int ls9a1000_hdmi_init(struct loonggpu_dc_crtc *dc_crtc, int intf)
 	int reg_val;
 	int hdmi_num = dc_crtc->dc_video.hdmi_num;
 
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, 0x388);
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, 0x386);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].zoneidle, 0x00400040);
 
 	/* audio N */
@@ -918,7 +937,44 @@ int ls9a1000_hdmi_init(struct loonggpu_dc_crtc *dc_crtc, int intf)
 	reg_val |= 0x5;
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].avi_ctrl, reg_val);
 
+	ls9a1000_codec_init(adev, hdmi_num);
+
 	return 0;
+}
+
+static void ls9a1000_hdmi_enable_scramble(struct loonggpu_dc_crtc *dc_crtc,
+					  uint32_t clock)
+{
+	struct loonggpu_device *adev = dc_crtc->dc->adev;
+	int reg_val;
+	unsigned char val;
+	int hdmi_num = dc_crtc->dc_video.hdmi_num;
+	struct loonggpu_dc_i2c *dc_i2c = adev->i2c[hdmi_num];
+
+	if (!dc_crtc->dc_video.scdc_scrambling_supported)
+		return;
+
+	if (clock < 340000) {
+		reg_val = dc_readl(adev,
+				   gdc_reg->hdmi_reg_v2[hdmi_num].frl_cfg0);
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].frl_cfg0,
+			  reg_val &= ~(1 << 4));
+
+		ls9a_i2c_write(dc_i2c, 0x54, 0x20, 0);
+	} else {
+		ls9a_i2c_write(dc_i2c, 0x54, 0x20, 0x3);
+		mdelay(100);
+
+		reg_val = dc_readl(adev,
+				   gdc_reg->hdmi_reg_v2[hdmi_num].frl_cfg0);
+		dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].frl_cfg0,
+			  reg_val | (1 << 4));
+		mdelay(100);
+
+		ls9a_i2c_read(dc_i2c, 0x54, 0x20, &val);
+		if (!val)
+			DRM_INFO("HDMI:%d scramble:%#X\n", hdmi_num, val);
+	}
 }
 
 void ls9a1000_hdmi_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing_info *timing, int intf)
@@ -927,6 +983,8 @@ void ls9a1000_hdmi_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing
 	int reg_val;
 	int mode_bpc;
 	int hdmi_num = dc_crtc->dc_video.hdmi_num;
+	struct loonggpu_dc_i2c *dc_i2c = adev->i2c[hdmi_num];
+	unsigned char val;
 
 	/* color mode */
 	if(timing->depth == 8){
@@ -953,7 +1011,14 @@ void ls9a1000_hdmi_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].timing3, (timing->hdisplay  << 16) | timing->htotal);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].timing4, (timing->vdisplay << 16) | timing->vtotal);
 
+	ls9a1000_hdmi_enable_scramble(dc_crtc, timing->clock);
+
 	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl);
 	reg_val |= 0x1;
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, reg_val);
+	mdelay(5);
+
+	ls9a_i2c_read(dc_i2c, 0x54, 0x21, &val);
+	if (!val)
+		DRM_INFO("HDMI:%d scramble_st:%#X\n", hdmi_num, val);
 }

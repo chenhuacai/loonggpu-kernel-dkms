@@ -726,7 +726,7 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x11084, /* HDMI_PHY_R_DATA0 */
 		0x11088, /* HDMI_PHY_R_DATA1 */
 		0x1015c, /* HDMI_HPD_STATUS */
-
+		0x10120, /* FRL_LINK_CONFIG0 */
 	},
 	.hdmi_reg_v2[1] = {
 		0x14000, /* HDMI_ZONEIDLE_REG */
@@ -762,6 +762,7 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x15084, /* HDMI_PHY_R_DATA0 */
 		0x15088, /* HDMI_PHY_R_DATA1 */
 		0x1415c, /* HDMI_HPD_STATUS */
+		0x14120, /* FRL_LINK_CONFIG0 */
 	},
 	.dp_reg[0] = {
 		0x18000, /* DP_LINK_CFG_0 */

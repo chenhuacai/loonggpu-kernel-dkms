@@ -204,6 +204,32 @@ static int i2c_read_last_byte(struct loonggpu_dc_i2c *dc_i2c, unsigned char *dat
 	return 0;
 }
 
+void ls9a_i2c_read(struct loonggpu_dc_i2c *dc_i2c, uint8_t dev_addr,
+		   uint8_t reg_addr, uint8_t *val)
+{
+	uint8_t addr = dev_addr << 1;
+
+	i2c_start(dc_i2c);
+	i2c_send_addr(dc_i2c, addr);
+	i2c_write_byte(dc_i2c, reg_addr);
+	i2c_start(dc_i2c);
+	i2c_send_addr(dc_i2c, addr + 1);
+	i2c_read_last_byte(dc_i2c, val);
+	i2c_stop(dc_i2c);
+}
+
+void ls9a_i2c_write(struct loonggpu_dc_i2c *dc_i2c, uint8_t dev_addr,
+		    uint8_t reg_addr, uint8_t value)
+{
+	uint8_t addr = dev_addr << 1;
+
+	i2c_start(dc_i2c);
+	i2c_send_addr(dc_i2c, addr);
+	i2c_write_byte(dc_i2c, reg_addr);
+	i2c_write_byte(dc_i2c, value);
+	i2c_stop(dc_i2c);
+}
+
 /**
  * i2c_read() - read one byte from DDC EEPROM at given register offset
  * @reg_addr: byte-address within the EEPROM
@@ -416,6 +442,8 @@ static int ls9a1000_get_modes(struct loonggpu_bridge_phy *phy,
 			(struct edid *) dc_video->raw_edid);
 	count = drm_add_edid_modes(connector,
 			(struct edid *) dc_video->raw_edid);
+	dc_crtc->dc_video.scdc_scrambling_supported =
+			connector->display_info.hdmi.scdc.scrambling.supported;
 	kfree(edid);
 
 	return count;
@@ -431,10 +459,8 @@ static enum drm_mode_status ls9a1000_mode_valid(struct drm_connector *connector,
 	if (mode->hdisplay > 4096 || mode->vdisplay > 4096)
 		return MODE_BAD;
 
-	if (connector->connector_type == DRM_MODE_CONNECTOR_HDMIA) {
-		if (mode->clock > 340000)
-			return MODE_CLOCK_HIGH;
-	}
+	if (mode->clock > 600000)
+		return MODE_CLOCK_HIGH;
 
 	if (mode->vdisplay < 480)
 		return MODE_BAD;

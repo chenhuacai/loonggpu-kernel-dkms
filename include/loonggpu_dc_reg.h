@@ -112,6 +112,7 @@ struct dc_hdmi_reg_v2 {
 	u32 hdmi_phy_rdata0;
 	u32 hdmi_phy_rdata1;
 	u32 irq_hpd;
+	u32 frl_cfg0;
 };
 
 struct dc_dp_reg {

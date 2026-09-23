@@ -120,6 +120,7 @@ struct loonggpu_dc_video {
 	int hdmi_irq_en;
 	int dp_hpd_enable;
 	struct mutex hpd_lock;
+	bool scdc_scrambling_supported;
 };
 
 bool ls9a1000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing);

@@ -58,4 +58,9 @@ void loonggpu_dc_i2c_irq(struct loonggpu_dc_i2c *i2c);
 int ls9a1000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index);
 int ls9a1000_i2c_init(struct loonggpu_device *adev, uint32_t i2c_index);
 
+void ls9a_i2c_read(struct loonggpu_dc_i2c *dc_i2c, uint8_t dev_addr,
+		   uint8_t reg_addr, uint8_t *val);
+void ls9a_i2c_write(struct loonggpu_dc_i2c *dc_i2c, uint8_t dev_addr,
+		    uint8_t reg_addr, uint8_t value);
+
 #endif /* __DC_I2C_H__ */
