@@ -674,12 +674,24 @@ static int loonggpu_bo_move(struct ttm_buffer_object *bo, bool evict,
 	if (!adev->mman.buffer_funcs_enabled)
 		goto memcpy;
 
+#if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
+	if ((old_mem->mem_type == TTM_PL_SYSTEM &&
+	    new_mem->mem_type == TTM_PL_VRAM) ||
+	    (old_mem->mem_type == TTM_PL_VRAM &&
+	    new_mem->mem_type == TTM_PL_SYSTEM)) {
+		hop->fpfn = 0;
+		hop->lpfn = 0;
+		hop->mem_type = TTM_PL_TT;
+		hop->flags = TTM_PL_FLAG_TEMPORARY;
+		return -EMULTIHOP;
+#else
 	if (old_mem->mem_type == TTM_PL_VRAM &&
 	    new_mem->mem_type == TTM_PL_SYSTEM) {
 		r = loonggpu_move_vram_ram(bo, evict, ctx, new_mem);
 	} else if (old_mem->mem_type == TTM_PL_SYSTEM &&
 		   new_mem->mem_type == TTM_PL_VRAM) {
 		r = loonggpu_move_ram_vram(bo, evict, ctx, new_mem);
+#endif
 	} else {
 		r = loonggpu_move_blit(bo, evict, ctx->no_wait_gpu,
 				     new_mem, old_mem);
