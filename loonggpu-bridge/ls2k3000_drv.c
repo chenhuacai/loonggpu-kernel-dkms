@@ -234,6 +234,20 @@ static bool header_is_ok(struct loonggpu_device *adev, int intf, unsigned int pk
 	return false;
 }
 
+static void edid_correct_extensions(unsigned char *block0)
+{
+	unsigned int i, sum = 0;
+
+	if (block0[126] <= 1)
+		return;
+
+	block0[126] = 0x1;
+	for (i = 0; i < 127; i++)
+		sum += block0[i];
+
+	block0[127] = 0x100 - sum;
+}
+
 static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, unsigned char *edid)
 {
 	unsigned char internal_edid[2*EDID_LENGTH] = {0};
@@ -284,6 +298,11 @@ static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, unsigned 
 	if (!drm_edid_block_checksum(internal_edid)) {
 		return false;
 	}
+
+	/* Limit to a maximum of 256 bytes in EDID.
+	 * Since 2k3000 does not support it.
+	 */
+	edid_correct_extensions(internal_edid);
 
 	/* read block1 */
 	block_num = internal_edid[126];
