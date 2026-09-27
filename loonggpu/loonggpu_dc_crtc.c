@@ -161,10 +161,102 @@ static bool ls7a2000_pix_pll_set(struct loonggpu_device *adev, u32 clock,
 	return true;
 }
 
+static void ls7a2000cb_phy_write(struct loonggpu_device *adev, u32 offset,
+		int link, u32 val)
+{
+	u32 regval;
+	void __iomem *io_base = adev->io_base;
+
+	regval = dc_io_rreg(io_base, 0x8e4 + link);
+	regval &= ~0x0f0fffff;
+	dc_io_wreg(io_base, 0x8e4 + link, regval);
+
+	dc_io_wreg(io_base, 0x8e0 + link, val);
+
+	regval |= (0x07f00000 | offset);
+	dc_io_wreg(io_base, 0x8e4 + link, regval);
+
+	regval |= 0x0ff00000;
+	dc_io_wreg(io_base, 0x8e4 + link, regval);
+}
+
+static void ls7a2000cb_reset_phy(struct loonggpu_device *adev, int link)
+{
+	ls7a2000cb_phy_write(adev, 0x6e, link, 0x10305);
+	ls7a2000cb_phy_write(adev, 0x6e, link, 0x30305);
+
+	ls7a2000cb_phy_write(adev, 0x78, link, 0x1);
+	ls7a2000cb_phy_write(adev, 0x78, link, 0x3);
+
+	ls7a2000cb_phy_write(adev, 0x82, link, 0x10305);
+	ls7a2000cb_phy_write(adev, 0x82, link, 0x30305);
+}
+
+static inline u32 hdmi_phy_cfg_tran(struct loonggpu_device *adev,
+		int link, u32 id)
+{
+	switch (id) {
+	case 2:  return gdc_reg->hdmi_reg_v1[link].phy_cfg2;
+	case 3:  return gdc_reg->hdmi_reg_v1[link].phy_cfg3;
+	case 4:  return gdc_reg->hdmi_reg_v1[link].phy_cfg4;
+	default:
+		DRM_ERROR("LOONGGPU HDMI phy_cfg tran param error.\n");
+		return 0;
+	}
+}
+
+static void ls7a2000cb_txemppos_sa_set(struct loonggpu_device *adev, u32 link,
+		s32 hdisplay, s32 vdisplay)
+{
+	u32 txemppos_sa[3] = {0};
+	u32 key, val;
+	int i;
+
+	key = ((u32)hdisplay << 16) | (u32)vdisplay;
+
+	switch (key) {
+	case ((1920 << 16) | 1080):
+		txemppos_sa[0] = (link) ? 0x8 : 0x8;
+		txemppos_sa[1] = (link) ? 0x8 : 0x8;
+		txemppos_sa[2] = (link) ? 0x8 : 0x6;
+		break;
+	case ((1280 << 16) | 1024):
+	case ((1280 << 16) |  960):
+	case ((1280 << 16) |  720):
+	case ((1024 << 16) |  768):
+	case ((832  << 16) |  624):
+		txemppos_sa[0] = (link) ? 0x4 : 0x4;
+		txemppos_sa[1] = (link) ? 0x4 : 0x4;
+		txemppos_sa[2] = (link) ? 0x4 : 0x4;
+		break;
+	case ((800  << 16) |  600):
+	case ((720  << 16) |  576):
+	case ((720  << 16) |  480):
+	case ((640  << 16) |  480):
+		txemppos_sa[0] = (link) ? 0x2 : 0x2;
+		txemppos_sa[1] = (link) ? 0x2 : 0x2;
+		txemppos_sa[2] = (link) ? 0x2 : 0x2;
+		break;
+	default:
+		txemppos_sa[0] = (link) ? 0x8 : 0x8;
+		txemppos_sa[1] = (link) ? 0x8 : 0x8;
+		txemppos_sa[2] = (link) ? 0x8 : 0x6;
+		break;
+	}
+
+	for (i = 0; i < 3; i++) {
+		val = dc_readl(adev, hdmi_phy_cfg_tran(adev, link, i + 2));
+		val &= ~(0xf << 8);
+		val |= txemppos_sa[i] << 8;
+		dc_writel(adev, hdmi_phy_cfg_tran(adev, link, i + 2), val);
+	}
+}
+
 bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *timing)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
-	u32 link;
+	u32 link, val;
+	int i;
 
 	if (IS_ERR_OR_NULL(crtc))
 		return false;
@@ -174,12 +266,36 @@ bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *t
 		return false;
 
 	dc_interface_enable(crtc, false);
+
+	if (adev->chip == dev_7a2000 && adev->dc_revision == 0x3)
+		ls7a2000cb_txemppos_sa_set(adev, link, timing->hdisplay,
+					   timing->vdisplay);
+
 	if (ls7a2000_pix_pll_set(adev, timing->clock, link,
 				 0x10 * link + DC_IO_PIX_PLL) == false)
 		return false;
 
 	dc_interface_pll_set(crtc, timing);
 	dc_interface_enable(crtc, true);
+	if (adev->chip == dev_7a2000 && adev->dc_revision == 0x3) {
+		/* tx_phasealign */
+		for (i = 0; i < 3; i++) {
+			val = dc_readl(adev,
+				       hdmi_phy_cfg_tran(adev, link, i + 2));
+			val |= (0x1 << 3);
+			dc_writel(adev,
+				  hdmi_phy_cfg_tran(adev, link, i + 2), val);
+		}
+		mdelay(10);
+		for (i = 0; i < 3; i++) {
+			val = dc_readl(adev,
+				       hdmi_phy_cfg_tran(adev, link, i + 2));
+			val &= (~(0x1 << 3));
+			dc_writel(adev,
+				  hdmi_phy_cfg_tran(adev, link, i + 2), val);
+		}
+		ls7a2000cb_reset_phy(adev, 0x10 * link);
+	}
 	return true;
 }
 

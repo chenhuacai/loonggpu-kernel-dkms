@@ -35,38 +35,189 @@ void ls7a2000_hdmi_i2c_set(struct loonggpu_dc_crtc *crtc, int intf, bool use_gpi
 	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, value);
 }
 
+static void ls7a2000cb_chan_set_repeat(struct loonggpu_device *adev, int intf,
+					int mask, int val)
+{
+	int cur;
+
+	cur = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg2);
+	cur = (cur & ~mask) | val;
+	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg2, cur);
+	cur = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg3);
+	cur = (cur & ~mask) | val;
+	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg3, cur);
+	cur = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg4);
+	cur = (cur & ~mask) | val;
+	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg4, cur);
+}
+
 void ls7a2000_hdmi_pll_set(struct loonggpu_dc_crtc *crtc, int intf, int clock)
 {
 	int val;
 	int count = 0;
 	struct loonggpu_device *adev = crtc->dc->adev;
 
-	/* 7A2000CB don't need config phy pll */
-	if (adev->chip == dev_7a2000 && adev->dc_revision == 0x3)
-		return;
+	if (adev->chip == dev_7a2000 && adev->dc_revision == 0x3) {
+		val = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+		val &= (~(0x7f << 15));
+		val |= (0x14 << 15);
+		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
 
-	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_pllcfg, 0x0);
+		if (clock >= 170000) {
+			//ref div 2
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+			val &= (~(0x1f << 24));
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
+			//NP*ND 20*1
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+			val &= (~(0x3 << 22));
+			val |= (0x3 << 22);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
+			//P*T 2*5
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg1);
+			val &= (~(0x7 << 1));
+			val &= (~(0x3 << 10));
+			val |= (0x1 << 10);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg1, val);
+			//D 2
+			ls7a2000cb_chan_set_repeat(adev, intf,
+						   (0x7 << 0), (0x1 << 0));
+		} else if (clock >= 85000  && clock < 170000) {
+			//ref div 1
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+			val &= (~(0x1f << 24));
+			val |= (0x10 << 24);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
+			//NP*ND 20*1
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+			val &= (~(0x3 << 22));
+			val |= (0x3 << 22);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
+			//P*T 1*20
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg1);
+			val &= (~(0x7 << 1));
+			val |= (0x4 << 1);
+			val &= (~(0x3 << 10));
+			val |= (0x3 << 10);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg1, val);
+			//D 4
+			ls7a2000cb_chan_set_repeat(adev, intf,
+						   (0x7 << 0), (0x2 << 0));
+		} else if (clock >= 42500 && clock < 85000) {
+			//ref div 1
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+			val &= (~(0x1f << 24));
+			val |= (0x10 << 24);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
+			//NP*ND 20*2
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+			val &= (~(0x3 << 22));
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
+			//P*T 2*20
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg1);
+			val &= (~(0x7 << 1));
+			val &= (~(0x3 << 10));
+			val |= (0x3 << 10);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg1, val);
+			//D 8
+			ls7a2000cb_chan_set_repeat(adev, intf,
+						   (0x7 << 0), (0x3 << 0));
+		} else if (clock >= 21250 && clock < 42500) {
+			//ref div 1
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+			val &= (~(0x1f << 24));
+			val |= (0x10 << 24);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
+			//NP*ND 20*4
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+			val &= (~(0x3 << 22));
+			val |= (0x2 << 22);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg0, val);
+			//P*T 16*5
+			val = dc_readl(adev,
+				       gdc_reg->hdmi_reg_v1[intf].phy_cfg1);
+			val &= (~(0x7 << 1));
+			val |= (0x3 << 1);
+			val &= (~(0x3 << 10));
+			val |= (0x1 << 10);
+			dc_writel(adev,
+				  gdc_reg->hdmi_reg_v1[intf].phy_cfg1, val);
+			//D 16
+			ls7a2000cb_chan_set_repeat(adev, intf,
+						   (0x7 << 0), (0x4 << 0));
+		}
+		/* wait pll lock */
+		while (!(dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_mon0) &
+				0x10)) {
+			count++;
+			if (count >= 100000) {
+				DRM_ERROR("LOONGGPU HDMI PHY PLL lock failed\n");
+				return;
+			}
+		}
 
-	if (clock >= 170000)
-		val = (0x0 << 13) | (0x28 << 6) | (0x10 << 1) | (0 << 0);
-	else if (clock >= 85000  && clock < 170000)
-		val = (0x1 << 13) | (0x28 << 6) | (0x8 << 1) | (0 << 0);
-	else if (clock >= 42500 && clock < 85000)
-		val = (0x2 << 13) | (0x28 << 6) | (0x4 << 1) | (0 << 0);
-	else if (clock >= 21250 && clock < 42500)
-		val = (0x3 << 13) | (0x28 << 6) | (0x2 << 1) | (0 << 0);
+		/* wait tx reset done */
+		while ((dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_mon0) &
+				 0x7) != 0x7) {
+			count++;
+			if (count >= 100000) {
+				DRM_ERROR("LOONGGPU HDMI PHY wait tx reset done failed\n");
+				return;
+			}
+		}
+	} else {
+		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_pllcfg, 0x0);
 
-	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_pllcfg, val);
-	mdelay(5);
-	val |= (1 << 0);
-	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_pllcfg, val);
+		if (clock >= 170000)
+			val = (0x0 << 13) | (0x28 << 6) |
+			      (0x10 << 1) | (0 << 0);
+		else if (clock >= 85000  && clock < 170000)
+			val = (0x1 << 13) | (0x28 << 6) |
+			      (0x8 << 1) | (0 << 0);
+		else if (clock >= 42500 && clock < 85000)
+			val = (0x2 << 13) | (0x28 << 6) |
+			      (0x4 << 1) | (0 << 0);
+		else if (clock >= 21250 && clock < 42500)
+			val = (0x3 << 13) | (0x28 << 6) |
+			      (0x2 << 1) | (0 << 0);
 
-	/* wait pll lock */
-	while (!(dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_pllcfg) & 0x10000)) {
-		count++;
-		if (count >= 1000) {
-			DRM_ERROR("LOONGGPU HDMI PHY PLL lock failed\n");
-			return;
+		dc_writel(adev,
+			  gdc_reg->hdmi_reg_v1[intf].phy_pllcfg, val);
+		mdelay(5);
+		val |= (1 << 0);
+		dc_writel(adev,
+			  gdc_reg->hdmi_reg_v1[intf].phy_pllcfg, val);
+
+		/* wait pll lock */
+		while (!(dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_pllcfg) &
+				 0x10000)) {
+			count++;
+			if (count >= 1000) {
+				DRM_ERROR("LOONGGPU HDMI PHY PLL lock failed\n");
+				return;
+			}
 		}
 	}
 }
@@ -82,29 +233,35 @@ bool ls7a2000_hdmi_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable)
 	if (intf >= MAX_DC_INTERFACES)
 		return false;
 
-	hdmi_phy = 0xf02;
-	hdmi_phy |= dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_ctrl);
+	if (adev->chip == dev_7a2000 && adev->dc_revision == 0x3) {
+		hdmi_phy = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg0);
+	} else {
+		hdmi_phy = 0xf02;
+		hdmi_phy |= dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].phy_ctrl);
+	}
 	hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].ctrl);
 	if (enable && (hdmi_phy & HDMI_PHY_CTRL_ENABLE) && (hdmi_ctrl & HDMI_CTRL_ENABLE))
 		return true;
 
-	if (!enable && (!(hdmi_phy & HDMI_PHY_CTRL_ENABLE))&& (!(hdmi_ctrl & HDMI_CTRL_ENABLE)))
+	if (!enable && (!(hdmi_phy & HDMI_PHY_CTRL_ENABLE)) &&
+			(!(hdmi_ctrl & HDMI_CTRL_ENABLE)))
 		return true;
 
 	if (enable) {
 		hdmi_phy |= HDMI_PHY_CTRL_ENABLE;
-		hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].ctrl);
 		hdmi_ctrl |= HDMI_CTRL_ENABLE;
 		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, hdmi_ctrl);
 	} else {
-		hdmi_ctrl = dc_readl(adev, gdc_reg->hdmi_reg_v1[intf].ctrl);
 		hdmi_ctrl &= ~HDMI_CTRL_ENABLE;
 		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].ctrl, hdmi_ctrl);
 		msleep(50);
 		hdmi_phy &= ~HDMI_PHY_CTRL_ENABLE;
 	}
 
-	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_ctrl, hdmi_phy);
+	if (adev->chip == dev_7a2000 && adev->dc_revision == 0x3)
+		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_cfg0, hdmi_phy);
+	else
+		dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_ctrl, hdmi_phy);
 
 	return true;
 }
