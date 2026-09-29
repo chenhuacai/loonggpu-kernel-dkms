@@ -1518,7 +1518,12 @@ struct loonggpu_device {
 	uint64_t	unique_id;
 	struct loonggpu_doorbell		doorbell;
 	struct loonggpu_doorbell_index doorbell_index;
+	struct dc_reg *dc_reg;
 };
+
+#define gdc_reg adev->dc_reg
+
+struct dc_reg *loonggpu_get_dc_reg(struct pci_dev *pdev);
 
 static inline struct loonggpu_device *drm_to_adev(struct drm_device *ddev)
 {

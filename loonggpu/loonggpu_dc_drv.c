@@ -34,7 +34,6 @@
 
 extern resource_size_t g_vram_base;
 extern resource_size_t g_vram_size;
-struct dc_reg *gdc_reg;
 
 /* DC register offsets definition */
 /* For 7A2000, 2K2000 */

@@ -603,6 +603,20 @@ void *loonggpu_get_vram_info(struct device *dev, unsigned long *size)
 resource_size_t g_vram_base = 0;
 resource_size_t g_vram_size = 0;
 
+struct dc_reg *loonggpu_get_dc_reg(struct pci_dev *pdev)
+{
+	if (pdev->device == 0x7a36)
+		return &ls7a2000_dc_reg;
+	else if (pdev->device == 0x7a46)
+		return &ls2k3000_dc_reg;
+	else if (pdev->device == 0x7a06)
+		return &ls7a1000_dc_reg;
+	else if (pdev->device == 0x9a10)
+		return &ls9a1000_dc_reg;
+	else
+		return NULL;
+}
+
 /**
  * loongson_vga_pci_register -- add pci device
  *
@@ -624,6 +638,7 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	int retry = 0;
 	struct pci_dev *gpu_pdev;
 	u32 sync_dev;
+	struct dc_reg *dc_reg;
 
 	ret = pci_enable_device(pdev);
 	if (ret)
@@ -642,18 +657,13 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 		kms_driver.name = "loongdc";
 	}
 
-	if (pdev->device == 0x7a36) {
-		gdc_reg = &ls7a2000_dc_reg;
-	} else if (pdev->device == 0x7a46) {
-		gdc_reg = &ls2k3000_dc_reg;
-	} else if (pdev->device == 0x7a06) {
-		gdc_reg = &ls7a1000_dc_reg;
+	dc_reg = loonggpu_get_dc_reg(pdev);
+
+	if (pdev->device == 0x7a06) {
 		gpu_pdev = pci_get_device(0x0014, 0x7A15, NULL);
 		g_vram_base = pci_resource_start(gpu_pdev, 2);
 		g_vram_size = pci_resource_len(gpu_pdev, 2);
-	} else if (pdev->device == 0x9a10) {
-		gdc_reg = &ls9a1000_dc_reg;
- 	}
+	}
 
 	if (pdev->device != 0x9a10) {
 		loongson_dc_pdev = pdev;
@@ -663,33 +673,45 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 
 		if (pdev->device == 0x7a46) {
 			for (i = 0; i < 2; i++) {
-				crtc_pan = readl(dc_rmmio + gdc_reg->crtc_reg[i].panelcfg);
-				hsync_val = readl(dc_rmmio + gdc_reg->crtc_reg[i].hsync);
-				vsync_val = readl(dc_rmmio + gdc_reg->crtc_reg[i].vsync);
-				crtc_cfg = readl(dc_rmmio + gdc_reg->crtc_reg[i].cfg);
+				crtc_pan = readl(dc_rmmio +
+						 dc_reg->crtc_reg[i].panelcfg);
+				hsync_val = readl(dc_rmmio +
+						 dc_reg->crtc_reg[i].hsync);
+				vsync_val = readl(dc_rmmio +
+						  dc_reg->crtc_reg[i].vsync);
+				crtc_cfg = readl(dc_rmmio +
+						 dc_reg->crtc_reg[i].cfg);
 				crtc_cfg &= ~CRTC_CFG_ENABLE;
 				crtc_pan &= ~CRTC_PANCFG_DE;
 				crtc_pan &= ~CRTC_PANCFG_CLKEN;
 				hsync_val &= ~CRTC_HSYNC_POLSE;
 				vsync_val &= ~CRTC_VSYNC_POLSE;
 
-				writel(crtc_pan, dc_rmmio + gdc_reg->crtc_reg[i].panelcfg);
-				writel(hsync_val, dc_rmmio + gdc_reg->crtc_reg[i].hsync);
-				writel(vsync_val, dc_rmmio + gdc_reg->crtc_reg[i].vsync);
-				writel(crtc_cfg, dc_rmmio + gdc_reg->crtc_reg[i].cfg);
+				writel(crtc_pan, dc_rmmio +
+						dc_reg->crtc_reg[i].panelcfg);
+				writel(hsync_val, dc_rmmio +
+						dc_reg->crtc_reg[i].hsync);
+				writel(vsync_val, dc_rmmio +
+						dc_reg->crtc_reg[i].vsync);
+				writel(crtc_cfg, dc_rmmio +
+						dc_reg->crtc_reg[i].cfg);
 			}
 		} else {
 			for (i = 0; i < 2; i++) {
-				crtc_cfg = readl(dc_rmmio + gdc_reg->crtc_reg[i].cfg);
+				crtc_cfg = readl(dc_rmmio +
+						 dc_reg->crtc_reg[i].cfg);
 				crtc_cfg &= ~CRTC_CFG_ENABLE;
-				writel(crtc_cfg, dc_rmmio + gdc_reg->crtc_reg[i].cfg);
+				writel(crtc_cfg, dc_rmmio +
+						 dc_reg->crtc_reg[i].cfg);
 			}
 		}
 
 		for (i = 0; i < 2; i++) {
-			sync_dev = readl(dc_rmmio + gdc_reg->crtc_reg[i].syncdev);
+			sync_dev = readl(dc_rmmio +
+					 dc_reg->crtc_reg[i].syncdev);
 			sync_dev |= (1 << 31);
-			writel(sync_dev, dc_rmmio + gdc_reg->crtc_reg[i].syncdev);
+			writel(sync_dev, dc_rmmio +
+					 dc_reg->crtc_reg[i].syncdev);
 		}
 	}
 

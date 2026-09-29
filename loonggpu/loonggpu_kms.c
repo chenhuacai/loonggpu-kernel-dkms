@@ -63,6 +63,7 @@ int loonggpu_driver_load_kms(struct drm_device *dev, unsigned long flags)
 	if (adev == NULL) {
 		return -ENOMEM;
 	}
+	adev->dc_reg = loonggpu_get_dc_reg(to_pci_dev(dev->dev));
 	dev->dev_private = (void *)adev;
 
 	if ((loonggpu_runtime_pm != 0) &&
