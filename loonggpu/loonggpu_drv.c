@@ -385,8 +385,8 @@ static const struct pci_device_id pciidlistonly9a1000[] = {
 	{0, 0, 0}
 };
 
-struct pci_dev *loongson_gpu_pdev;
-static unsigned long pci_gpu_flags = CHIP_NO_GPU;
+static struct pci_dev *loongson_gpu_pdev_current;
+static unsigned long pci_gpu_flags_current = CHIP_NO_GPU;
 
 static struct drm_driver kms_driver;
 static int loongson_vga_pci_register(struct pci_dev *pdev,
@@ -407,8 +407,8 @@ static int loonggpu_pci_probe(struct pci_dev *pdev,
 	if (ret)
 		return -EINVAL;
 
-	loongson_gpu_pdev = pdev;
-	pci_gpu_flags = flags;
+	loongson_gpu_pdev_current = pdev;
+	pci_gpu_flags_current = flags;
 
 	return 0;
 }
@@ -538,8 +538,6 @@ static struct pci_device_id loongson_vga_pci_devices_only9a1000[] = {
 };
 
 MODULE_DEVICE_TABLE(pci, loongson_vga_pci_devices);
-struct pci_dev *loongson_dc_pdev;
-EXPORT_SYMBOL(loongson_dc_pdev);
 
 static const guid_t prp_guid =
     GUID_INIT(0xdaffd814, 0x6eba, 0x4d8c,
@@ -636,9 +634,12 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	void __iomem *dc_rmmio;
 	struct drm_device *dev;
 	int retry = 0;
-	struct pci_dev *gpu_pdev;
+	struct pci_dev *gpu_pdev_7a1000;
 	u32 sync_dev;
 	struct dc_reg *dc_reg;
+	struct pci_dev *loongson_gpu_pdev = loongson_gpu_pdev_current;
+	unsigned long pci_gpu_flags = pci_gpu_flags_current;
+
 
 	ret = pci_enable_device(pdev);
 	if (ret)
@@ -660,13 +661,12 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	dc_reg = loonggpu_get_dc_reg(pdev);
 
 	if (pdev->device == 0x7a06) {
-		gpu_pdev = pci_get_device(0x0014, 0x7A15, NULL);
-		g_vram_base = pci_resource_start(gpu_pdev, 2);
-		g_vram_size = pci_resource_len(gpu_pdev, 2);
+		gpu_pdev_7a1000 = pci_get_device(0x0014, 0x7A15, NULL);
+		g_vram_base = pci_resource_start(gpu_pdev_7a1000, 2);
+		g_vram_size = pci_resource_len(gpu_pdev_7a1000, 2);
 	}
 
 	if (pdev->device != 0x9a10) {
-		loongson_dc_pdev = pdev;
 		dc_rmmio_base = pci_resource_start(pdev, 0);
 		dc_rmmio_size = pci_resource_len(pdev, 0);
 		dc_rmmio = pci_iomap(pdev, 0, dc_rmmio_size);
@@ -731,6 +731,7 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	if (pdev->device != 0x9a10 && loongson_gpu_pdev)
 		pci_set_drvdata(loongson_gpu_pdev, dev);
 
+	dev->dev_private = (void *)loongson_gpu_pdev;
 retry_init:
 	ret = drm_dev_register(dev, pci_gpu_flags);
 	if (ret == -EAGAIN && ++retry <= 3) {
@@ -758,13 +759,14 @@ err_pci:
 static void loongson_vga_pci_unregister(struct pci_dev *pdev)
 {
 	struct drm_device *dev = pci_get_drvdata(pdev);
+	struct loonggpu_device *adev = dev->dev_private;
 
 	drm_dev_unregister(dev);
 	drm_dev_put(dev);
 	pci_disable_device(pdev);
 	pci_set_drvdata(pdev, NULL);
-	if (pdev->device != 0x9a10)
-		pci_set_drvdata(loongson_gpu_pdev, NULL);
+	if (pdev->device != 0x9a10 && adev->family_type != CHIP_NO_GPU)
+		pci_set_drvdata(adev->pdev, NULL);
 }
 
 static const struct dev_pm_ops loonggpu_pm_ops = {
@@ -875,8 +877,6 @@ static struct drm_driver kms_driver = {
 };
 
 static struct drm_driver *driver;
-static struct pci_driver *pdriver;
-static struct pci_driver *loongson_dc_pdriver;
 
 static struct pci_driver loonggpu_kms_pci_driver = {
 	.name = DRIVER_NAME,
@@ -950,16 +950,14 @@ static int __init loonggpu_init(void)
 
 	DRM_INFO("loonggpu kernel modesetting enabled.\n");
 	driver = &kms_driver;
-	pdriver = &loonggpu_kms_pci_driver;
-	loongson_dc_pdriver = &loongson_vga_pci_driver;
 	driver->num_ioctls = loonggpu_max_kms_ioctl;
 
-	r = pci_register_driver(pdriver);
+	r = pci_register_driver(&loonggpu_kms_pci_driver);
 	if (r) {
 		goto error_sync;
 	}
 
-	r = pci_register_driver(loongson_dc_pdriver);
+	r = pci_register_driver(&loongson_vga_pci_driver);
 	if (r) {
 		goto error_sync;
 	}
@@ -975,8 +973,8 @@ error_sync:
 
 static void __exit loonggpu_exit(void)
 {
-	pci_unregister_driver(loongson_dc_pdriver);
-	pci_unregister_driver(pdriver);
+	pci_unregister_driver(&loongson_vga_pci_driver);
+	pci_unregister_driver(&loonggpu_kms_pci_driver);
 	loonggpu_lgkcd_fini();
 	loonggpu_sync_fini();
 	loonggpu_fence_slab_fini();

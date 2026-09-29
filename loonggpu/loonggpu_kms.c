@@ -38,9 +38,6 @@ done_free:
 	dev->dev_private = NULL;
 }
 
-extern struct pci_dev *loongson_gpu_pdev;
-extern struct pci_dev *loongson_dc_pdev;
-
 /**
  * loonggpu_driver_load_kms - Main load function for KMS.
  *
@@ -53,11 +50,16 @@ extern struct pci_dev *loongson_dc_pdev;
 int loonggpu_driver_load_kms(struct drm_device *dev, unsigned long flags)
 {
 	struct loonggpu_device *adev;
-	struct pci_dev *pdev = loongson_gpu_pdev;
+	struct pci_dev *pdev;
 	int r;
 
-	if (!loongson_gpu_pdev)
-		pdev = loongson_dc_pdev;
+	/* gpu dev pointer */
+	if (dev->dev_private)
+		pdev = dev->dev_private;
+
+	/* dc dev pointer */
+	if (!pdev)
+		pdev = to_pci_dev(dev->dev);
 
 	adev = kzalloc(sizeof(struct loonggpu_device), GFP_KERNEL);
 	if (adev == NULL) {

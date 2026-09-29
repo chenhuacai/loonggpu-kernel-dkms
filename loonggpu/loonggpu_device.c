@@ -1308,8 +1308,6 @@ static void loonggpu_device_lg2xx_early_init(struct loonggpu_device *adev)
 	loonggpu_mm_wreg(adev, 0x10, reg_val);
 }
 
-extern struct pci_dev *loongson_dc_pdev;
-
 /**
  * loonggpu_device_init - initialize the driver
  *
@@ -1335,7 +1333,7 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 	adev->dev = &pdev->dev;
 	adev->ddev = ddev;
 	adev->pdev = pdev;
-	adev->loongson_dc = loongson_dc_pdev;
+	adev->loongson_dc = to_pci_dev(ddev->dev);
 	adev->flags = flags;
 	adev->family_type = flags & GAGPU_ASIC_MASK;
 	adev->usec_timeout = LOONGGPU_MAX_USEC_TIMEOUT;
