@@ -16,7 +16,8 @@ static lg_loonggpu_job_timedout_ret loonggpu_job_timedout(struct drm_sched_job *
 	struct loonggpu_ring *ring = to_loonggpu_ring(s_job->sched);
 	struct loonggpu_job *job = to_loonggpu_job(s_job);
 
-	DRM_ERROR("ring %s timeout, signaled seq=%u, emitted seq=%u\n",
+	DRM_ERROR("gpu %s ring %s timeout, signaled seq=%u, emitted seq=%u\n",
+		  loonggpu_family_name[ring->adev->family_type],
 		  job->base.sched->name, atomic_read(&ring->fence_drv.last_seq),
 		  ring->fence_drv.sync_seq);
 
