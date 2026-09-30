@@ -1519,6 +1519,8 @@ struct loonggpu_device {
 	struct loonggpu_doorbell		doorbell;
 	struct loonggpu_doorbell_index doorbell_index;
 	struct dc_reg *dc_reg;
+	uint32_t xdma_cb_wptr_offset;
+	uint32_t xdma_cb_rptr_offset;
 };
 
 #define gdc_reg adev->dc_reg

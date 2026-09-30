@@ -14,9 +14,6 @@ static int xdma_set_pte_pde_test(struct loonggpu_ring *ring, long timeout);
 static int xdma_copy_pte_test(struct loonggpu_ring *ring, long timeout);
 static int xdma_fill_test(struct loonggpu_ring *ring, long timeout);
 
-static uint32_t xdma_cb_wptr_offset = 0;
-static uint32_t xdma_cb_rptr_offset = 0;
-
 /*
  * xDMA
  * LOONGGPU has an asynchronous DMA engine called xDMA.
@@ -53,7 +50,7 @@ static u64 xdma_ring_get_wptr(struct loonggpu_ring *ring)
 {
 	struct loonggpu_device *adev = ring->adev;
 
-	return RREG32(xdma_cb_wptr_offset);
+	return RREG32(adev->xdma_cb_wptr_offset);
 }
 
 /**
@@ -67,7 +64,7 @@ static void xdma_ring_set_wptr(struct loonggpu_ring *ring)
 {
 	struct loonggpu_device *adev = ring->adev;
 
-	WREG32(xdma_cb_wptr_offset, lower_32_bits(ring->wptr));
+	WREG32(adev->xdma_cb_wptr_offset, lower_32_bits(ring->wptr));
 }
 
 static void xdma_ring_insert_nop(struct loonggpu_ring *ring, u32 count)
@@ -195,13 +192,13 @@ static int xdma_gfx_resume(struct loonggpu_device *adev)
 	switch (adev->family_type)
 	{
 	case CHIP_LG100:
-		xdma_cb_wptr_offset = LOONGGPU_XDMA_CB_WPTR_OFFSET;
-		xdma_cb_rptr_offset = LOONGGPU_XDMA_CB_RPTR_OFFSET;
+		adev->xdma_cb_wptr_offset = LOONGGPU_XDMA_CB_WPTR_OFFSET;
+		adev->xdma_cb_rptr_offset = LOONGGPU_XDMA_CB_RPTR_OFFSET;
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
-		xdma_cb_wptr_offset = LOONGGPU_LG2XX_XDMA_CB_WPTR_OFFSET;
-		xdma_cb_rptr_offset = LOONGGPU_LG2XX_XDMA_CB_RPTR_OFFSET;
+		adev->xdma_cb_wptr_offset = LOONGGPU_LG2XX_XDMA_CB_WPTR_OFFSET;
+		adev->xdma_cb_rptr_offset = LOONGGPU_LG2XX_XDMA_CB_RPTR_OFFSET;
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -214,10 +211,10 @@ static int xdma_gfx_resume(struct loonggpu_device *adev)
 
 		/* Initialize the ring buffer's read and write pointers */
 		ring->wptr = 0;
-		WREG32(xdma_cb_wptr_offset, lower_32_bits(ring->wptr));
+		WREG32(adev->xdma_cb_wptr_offset, lower_32_bits(ring->wptr));
 
 		/* set the RPTR */
-		WREG32(xdma_cb_rptr_offset, 0);
+		WREG32(adev->xdma_cb_rptr_offset, 0);
 		if (adev->family_type == CHIP_LG100) {
 			WREG32(LOONGGPU_XDMA_CB_BASE_LO_OFFSET, lower_32_bits(ring->gpu_addr));
 			WREG32(LOONGGPU_XDMA_CB_BASE_HI_OFFSET, upper_32_bits(ring->gpu_addr));
