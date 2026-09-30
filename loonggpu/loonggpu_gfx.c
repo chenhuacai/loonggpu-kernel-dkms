@@ -15,9 +15,6 @@ MODULE_FIRMWARE("loonggpu/lg210_cp.bin");
 static void gfx_set_ring_funcs(struct loonggpu_device *adev);
 static void gfx_set_irq_funcs(struct loonggpu_device *adev);
 
-static uint32_t gfx_cb_wptr_offset = 0;
-static uint32_t gfx_cb_rptr_offset = 0;
-
 static int gfx_ring_test_ring(struct loonggpu_ring *ring)
 {
 	struct loonggpu_device *adev = ring->adev;
@@ -551,15 +548,15 @@ static int gfx_cp_gfx_resume(struct loonggpu_device *adev)
 	{
 	case CHIP_LG100:
 		loonggpu_cmd_exec(adev, GSCMD(GSCMD_PIPE, GSCMD_PIPE_FLUSH), 1, ~1);
-		gfx_cb_wptr_offset = LOONGGPU_GFX_CB_WPTR_OFFSET;
-		gfx_cb_rptr_offset = LOONGGPU_GFX_CB_RPTR_OFFSET;
+		adev->gfx_cb_wptr_offset = LOONGGPU_GFX_CB_WPTR_OFFSET;
+		adev->gfx_cb_rptr_offset = LOONGGPU_GFX_CB_RPTR_OFFSET;
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_SYNC, 
 			LG2XX_ICMD32_SOP_SYNC_CSYNC), 1, ~1);
-		gfx_cb_wptr_offset = LOONGGPU_LG2XX_GPIPE_CB_WPTR_OFFSET;
-		gfx_cb_rptr_offset = LOONGGPU_LG2XX_GPIPE_CB_RPTR_OFFSET;
+		adev->gfx_cb_wptr_offset = LOONGGPU_LG2XX_GPIPE_CB_WPTR_OFFSET;
+		adev->gfx_cb_rptr_offset = LOONGGPU_LG2XX_GPIPE_CB_RPTR_OFFSET;
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -574,10 +571,10 @@ static int gfx_cp_gfx_resume(struct loonggpu_device *adev)
 
 	/* Initialize the ring buffer's read and write pointers */
 	ring->wptr = 0;
-	WREG32(gfx_cb_wptr_offset, lower_32_bits(ring->wptr));
+	WREG32(adev->gfx_cb_wptr_offset, lower_32_bits(ring->wptr));
 
 	/* set the RPTR */
-	WREG32(gfx_cb_rptr_offset, 0);
+	WREG32(adev->gfx_cb_rptr_offset, 0);
 
 	mdelay(1);
 
@@ -720,14 +717,14 @@ static u64 gfx_ring_get_wptr_gfx(struct loonggpu_ring *ring)
 {
 	struct loonggpu_device *adev = ring->adev;
 
-	return RREG32(gfx_cb_wptr_offset);
+	return RREG32(adev->gfx_cb_wptr_offset);
 }
 
 static void gfx_ring_set_wptr_gfx(struct loonggpu_ring *ring)
 {
 	struct loonggpu_device *adev = ring->adev;
 
-	WREG32(gfx_cb_wptr_offset, lower_32_bits(ring->wptr));
+	WREG32(adev->gfx_cb_wptr_offset, lower_32_bits(ring->wptr));
 }
 
 static void gfx_ring_emit_ib_gfx(struct loonggpu_ring *ring,

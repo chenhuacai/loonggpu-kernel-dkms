@@ -1521,6 +1521,8 @@ struct loonggpu_device {
 	struct dc_reg *dc_reg;
 	uint32_t xdma_cb_wptr_offset;
 	uint32_t xdma_cb_rptr_offset;
+	uint32_t gfx_cb_wptr_offset;
+	uint32_t gfx_cb_rptr_offset;
 };
 
 #define gdc_reg adev->dc_reg
