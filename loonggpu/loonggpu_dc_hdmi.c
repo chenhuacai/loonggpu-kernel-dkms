@@ -320,9 +320,7 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
 	uint32_t tx_rate, tx_clkdiv, phy_clk, high_phy_clk, tmds_clk_ratio;
-	uint32_t dc_global_reg_save[6];
 	u32 val;
-	int timeout;
 
 	tx_clkdiv = get_tx_clkdiv();
 	tx_rate   = get_tx_rate();
@@ -349,45 +347,11 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 		val | (0x3 << 30));
 	mdelay(10);
 
-	/* dc global reg config save
-	 *
-	 * !!Notice
-	 *
-	 * This call is used to workaround hw bug.
-	 *
-	 * Any global reg read access with non-zero returned value will
-	 * destroy hdmi phy registers, so the call save int reg and write
-	 * it to zero and read back befor hdmi phy configuration. After
-	 * config done, restore saved int reg. */
-	dc_global_reg_config(adev, dc_global_reg_save, 1);
-
-	/* wait sram init done */
-	timeout = 1000;
-	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0x1 << 14)) == 0) {
-		if (--timeout == 0) {
-			DRM_ERROR("HDMI PHY sram init timeout, intf=%d\n", intf);
-			break;
-		}
-		msleep(1);
-	}
-
 	/* ext ld done */
 	val = 0x20000200;
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val & (~(0x1 << 29)));
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val | (0x1 << 29));
-
-	/* wait sram boot done */
-	timeout = 1000;
-	while ((dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].phy_mon0) & (0xf << 4)) != 0) {
-		if (--timeout == 0) {
-			DRM_ERROR("HDMI PHY sram boot timeout, intf=%d\n", intf);
-			break;
-		}
-		msleep(1);
-	}
-	/* dc global reg config restore */
-	dc_global_reg_config(adev, dc_global_reg_save, 0);
-
+	mdelay(10);
 
 	DRM_INFO("hdmi phy boot up done...\n");
 	hdmi_phy_cr_access(adev, 1, 0x1f, 0x4000);
