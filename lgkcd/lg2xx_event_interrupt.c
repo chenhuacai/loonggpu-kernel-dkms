@@ -73,8 +73,8 @@ static void lg2xx_event_interrupt_wq(struct kcd_node *dev,
 			(uint64_t)(ihre->data3 & 0xffff) << 32 | ihre->data2,
 			ihre->data3 >> 28);
 	} else if (ihre->bitfields0.source_id == LOONGGPU_LG200_SRCID_SQ_INTERRUPTMSG) {
-		queue_id = ihre->data1 & 0xffff;
-		trap_mask = ihre->data2;
+		queue_id = ihre->data2 & 0xffff;
+		trap_mask = ihre->data3;
 		kcd_set_dbg_ev_from_interrupt(dev, pasid, queue_id, trap_mask, NULL, 0);
 	} else if (KCD_IRQ_IS_FENCE(KCD_IRQ_FENCE_CLIENTID, ihre->bitfields0.source_id))
 		kcd_process_close_interrupt_drain(ihre->data3);
