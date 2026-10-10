@@ -1032,7 +1032,10 @@ void ls9a1000_hdmi_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, reg_val);
 	mdelay(5);
 
-	ls9a_i2c_read(dc_i2c, 0x54, 0x21, &val);
-	if (!val)
-		DRM_INFO("HDMI:%d scramble_st:%#X\n", hdmi_num, val);
+	if (dc_crtc->dc_video.scdc_scrambling_supported
+	    && timing->clock >= 340000) {
+		ls9a_i2c_read(dc_i2c, 0x54, 0x21, &val);
+		if (!val)
+			DRM_INFO("HDMI:%d scramble_st:%#X\n", hdmi_num, val);
+	}
 }
