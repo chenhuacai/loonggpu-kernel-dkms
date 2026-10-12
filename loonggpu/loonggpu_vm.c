@@ -816,6 +816,8 @@ static int loonggpu_vm_wait_pd(struct loonggpu_device *ldev, struct loonggpu_vm 
 	loonggpu_sync_create(&sync);
 	loonggpu_sync_resv(ldev, &sync, resv, LOONGGPU_SYNC_ALWAYS, owner, false);
 	r = loonggpu_sync_wait(&sync, true);
+	if (r == -ERESTARTSYS)
+		r = loonggpu_sync_wait(&sync, false);
 	loonggpu_sync_free(&sync);
 
 	return r;
