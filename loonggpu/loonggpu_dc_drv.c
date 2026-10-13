@@ -2270,6 +2270,9 @@ int loonggpu_dc_scale_fini(struct loonggpu_device *adev)
 	struct display_bo *disp_bo = NULL;
 	int i = 0;
 
+	if (!dc)
+		return 0;
+
 	for (i = 0; i < 2; i++) {
 		disp_bo = &dc->disp_bo[i];
 		if (disp_bo->handle) {
