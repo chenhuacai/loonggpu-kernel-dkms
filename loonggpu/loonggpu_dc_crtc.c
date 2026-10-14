@@ -242,11 +242,18 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	switch (crtc->array_mode) {
 	case 0:
 		crtc_cfg &= CRTC_CFG_LINEAR;
+		crtc_cfg &= CRTC_CFG_TILE8_DISABLE;
 		stride_reg = timing->stride;
 		break;
 	case 2:
 		crtc_cfg |= CRTC_CFG_TILE4x4;
+		crtc_cfg &= CRTC_CFG_TILE8_DISABLE;
 		stride_reg = timing->stride * 4;
+		break;
+	case 4:
+		crtc_cfg &= CRTC_CFG_LINEAR;
+		crtc_cfg |= CRTC_CFG_TILE8_ENABLE;
+		stride_reg = timing->stride * 8;
 		break;
 	}
 

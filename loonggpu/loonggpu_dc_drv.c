@@ -1429,7 +1429,7 @@ static void loonggpu_dc_do_flip(struct drm_crtc *crtc,
 {
 	unsigned long flags;
 	uint32_t target_vblank;
-	int r, vpos, hpos;
+	int r, vpos, hpos, cpp;
 	struct dc_plane_update *plane;
 	struct loonggpu_crtc *acrtc = to_loonggpu_crtc(crtc);
 	struct loonggpu_framebuffer *afb = to_loonggpu_framebuffer(fb);
@@ -1501,12 +1501,23 @@ static void loonggpu_dc_do_flip(struct drm_crtc *crtc,
 			DRM_INFO("Flipping with unaligned fb width x: %d\n", fb->width);
 	}
 
+	cpp = afb->base.format->cpp[0];
+
 	switch (crtc_array_mode) {
 	case 0:
-		crtc_address = afb->address + crtc->y * afb->base.pitches[0] + ALIGN(crtc->x, align) * 4;
+		crtc_address = afb->address
+			       + crtc->y * afb->base.pitches[0]
+			       + ALIGN(crtc->x, align) * cpp;
 		break;
 	case 2:
-		crtc_address = afb->address + crtc->y * afb->base.pitches[0] + ALIGN(crtc->x, 8) * 4 * 4;
+		crtc_address = afb->address
+			       + crtc->y * afb->base.pitches[0]
+			       + ALIGN(crtc->x, 8) * cpp * 4;
+		break;
+	case 4:
+		crtc_address = afb->address
+			       + crtc->y * afb->base.pitches[0]
+			       + ALIGN(crtc->x, 8) * cpp * 8;
 		break;
 	}
 
@@ -1802,6 +1813,13 @@ static void loonggpu_dc_commit_planes(struct drm_atomic_state *state,
 			y = (y + 3) & ~3;
 			x = ALIGN(x, 8);
 			address = afb->address + y * timing->stride + x * cpp * 4;
+			break;
+		case 4:
+			y = (y + 7) & ~7;
+			x = ALIGN(x, 8);
+			address = afb->address
+				  + y * timing->stride
+				  + x * cpp * 8;
 			break;
 		}
 
