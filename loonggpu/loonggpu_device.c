@@ -1381,6 +1381,7 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 
 	/* pci get dc revision */
 	if (adev->family_type != CHIP_LG210) {
+		adev->wc_support = true;
 		adev->dc_revision = adev->loongson_dc->revision;
 		DRM_DEBUG_DRIVER("LOONGGPU dc revision id 0x%x\n", adev->dc_revision);
 		if (adev->loongson_dc->device == 0x7a36) {
@@ -1406,8 +1407,15 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 		}
 	} else {
 		adev->chip = dev_9a1000;
+		adev->wc_support = false;
 		DRM_INFO("Set 9A1000 device in loonggpu driver\n");
 	}
+
+	if (loonggpu_write_combine != -1)
+		adev->wc_support = loonggpu_write_combine;
+
+	DRM_INFO("write combine %s\n",
+		adev->wc_support ? "enabled" : "disabled");
 
 	if (adev->family_type != CHIP_LG210) {
 		adev->rmmio_base = pci_resource_start(adev->pdev, 0);

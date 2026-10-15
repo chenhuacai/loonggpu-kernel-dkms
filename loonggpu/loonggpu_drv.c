@@ -59,6 +59,7 @@ int loonggpu_panel_cfg_de_pol = -1;
 int loonggpu_gpu_uart = 0;
 int loonggpu_ls7a2000_mode_limit = 0;
 int loonggpu_ls7a2000_mode_limit_soft = 0;
+int loonggpu_write_combine = -1;
 
 /**
  * DOC: panel_cfg_clk_pol (int)
@@ -76,6 +77,9 @@ module_param_named(panel_cfg_de_pol, loonggpu_panel_cfg_de_pol, int, 0600);
 
 MODULE_PARM_DESC(support, "LOONGGPU support (1 = enabled (default), 0 = disabled");
 module_param_named(support, loonggpu_support, int, 0444);
+
+MODULE_PARM_DESC(writecombine, "LOONGGPU write combine support (1 = enabled, 0 = disabled)");
+module_param_named(writecombine, loonggpu_write_combine, int, 0444);
 
 /**
  * DOC: vramlimit (int)

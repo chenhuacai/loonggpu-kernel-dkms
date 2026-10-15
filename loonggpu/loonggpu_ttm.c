@@ -88,7 +88,8 @@ static int loonggpu_init_mem_type(lg_ttm_device_t *bdev, uint32_t type,
 	case TTM_PL_VRAM:
 		/* "On-card" video ram */
 		lg_init_mem_type_vram(man, &loonggpu_vram_mgr_func,
-			adev->gmc.vram_start, loonggpu_using_ram);
+			adev->gmc.vram_start, loonggpu_using_ram,
+			adev->wc_support);
 		break;
 	case LOONGGPU_PL_DOORBELL:
 #if !defined(LG_TTM_RESOURCE_MANAGER)
@@ -804,7 +805,7 @@ static int loonggpu_ttm_io_mem_reserve(lg_ttm_device_t *bdev, lg_ttm_mem_t *mem)
 		lg_add_bus_placement_offset(mem, adev->gmc.aper_base);
 
 		mem->bus.is_iomem = true;
-		lg_mem_bus_caching(mem);
+		lg_mem_bus_caching(adev, mem);
 		break;
 	case LOONGGPU_PL_DOORBELL:
 		mem->bus.offset = mem->start << PAGE_SHIFT;
@@ -1292,7 +1293,8 @@ static struct ttm_tt *loonggpu_ttm_tt_create(struct ttm_buffer_object *bo,
 #endif
 
 	/* allocate space for the uninitialized page entries */
-	if (lg_ttm_sg_tt_init(&gtt->ttm, abo->flags, bo, page_flags)) {
+	if (lg_ttm_sg_tt_init(&gtt->ttm, abo->flags, bo, page_flags,
+				adev->wc_support)) {
 		kfree(gtt);
 		return NULL;
 	}

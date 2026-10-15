@@ -125,7 +125,8 @@ static inline void lg_init_mem_type_gtt(lg_ttm_manager_t *man,
 static inline void lg_init_mem_type_vram(lg_ttm_manager_t *man,
 					const lg_ttm_mem_func_t *func,
 					u64 vram_start,
-					bool is_using_ram)
+					bool is_using_ram,
+					bool wc_support)
 {
 #if !defined(LG_TTM_RESOURCE_MANAGER)
 	man->func = func;
@@ -135,8 +136,10 @@ static inline void lg_init_mem_type_vram(lg_ttm_manager_t *man,
 		man->available_caching = TTM_PL_FLAG_CACHED;
 		man->default_caching = TTM_PL_FLAG_CACHED;
 	} else {
-		man->available_caching = TTM_PL_FLAG_UNCACHED | TTM_PL_FLAG_WC;
-		man->default_caching = TTM_PL_FLAG_WC;
+		man->available_caching = TTM_PL_FLAG_UNCACHED |
+					wc_support ? TTM_PL_FLAG_WC : 0;
+		man->default_caching = wc_support ? TTM_PL_FLAG_WC :
+					TTM_PL_FLAG_UNCACHED;
 	}
 
 #endif
@@ -302,11 +305,11 @@ static inline int lg_ttm_sg_tt_init(
 			#endif
 				    u64	abo_flags,
 				    struct ttm_buffer_object *bo,
-				    uint32_t page_flags)
+				    uint32_t page_flags, bool wc_support)
 {
 #if defined(LG_TTM_SG_TT_INIT_HAS_CACHING)
 	enum ttm_caching caching;
-	if (abo_flags & LOONGGPU_GEM_CREATE_CPU_GTT_USWC)
+	if (abo_flags & LOONGGPU_GEM_CREATE_CPU_GTT_USWC && wc_support)
 		caching = ttm_write_combined;
 	else
 		caching = ttm_cached;

@@ -752,10 +752,14 @@ static void lg_loonggpu_ttm_bo_device_fini(struct loonggpu_device *adev)
 #define lg_set_file_mmap_ops .mmap = drm_gem_mmap,
 #endif
 
-static inline void lg_mem_bus_caching(lg_ttm_mem_t *mem)
+static inline void lg_mem_bus_caching(struct loonggpu_device *adev,
+				      lg_ttm_mem_t *mem)
 {
 #if defined(LG_DRM_TTM_TTM_CACHING_H_PRESENT)
-	mem->bus.caching = ttm_write_combined;
+	if (adev->wc_support)
+		mem->bus.caching = ttm_write_combined;
+	else
+		mem->bus.caching = ttm_uncached;
 #endif
 }
 

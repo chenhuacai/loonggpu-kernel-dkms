@@ -87,6 +87,7 @@ extern int loonggpu_vram_page_split;
 extern int loonggpu_job_hang_limit;
 extern int loonggpu_gpu_recovery;
 extern int loonggpu_using_ram;
+extern int loonggpu_write_combine;
 extern int loonggpu_noretry;
 extern int loonggpu_virtual_apu;
 extern int loonggpu_cwsr_enable;
@@ -1523,6 +1524,7 @@ struct loonggpu_device {
 	uint32_t xdma_cb_rptr_offset;
 	uint32_t gfx_cb_wptr_offset;
 	uint32_t gfx_cb_rptr_offset;
+	bool wc_support;
 };
 
 #define gdc_reg adev->dc_reg
