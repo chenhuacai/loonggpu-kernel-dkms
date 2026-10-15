@@ -960,7 +960,7 @@ static void ls9a1000_hdmi_enable_scramble(struct loonggpu_dc_crtc *dc_crtc,
 					  uint32_t clock)
 {
 	struct loonggpu_device *adev = dc_crtc->dc->adev;
-	int reg_val;
+	int reg_val, retry;
 	unsigned char val;
 	int hdmi_num = dc_crtc->dc_video.hdmi_num;
 	struct loonggpu_dc_i2c *dc_i2c = adev->i2c[hdmi_num];
@@ -976,25 +976,30 @@ static void ls9a1000_hdmi_enable_scramble(struct loonggpu_dc_crtc *dc_crtc,
 
 		ls9a_i2c_write(dc_i2c, 0x54, 0x20, 0);
 	} else {
-		ls9a_i2c_write(dc_i2c, 0x54, 0x20, 0x3);
-		mdelay(100);
+		for (retry = 0; retry < 10; retry++) {
+			ls9a_i2c_write(dc_i2c, 0x54, 0x20, 0x3);
+			msleep(100);
+
+			ls9a_i2c_read(dc_i2c, 0x54, 0x20, &val);
+			if (val == 0x3)
+				break;
+		}
+
+		if (retry >= 10)
+			DRM_INFO("HDMI:%d scramble:%#X\n", hdmi_num, val);
 
 		reg_val = dc_readl(adev,
 				   gdc_reg->hdmi_reg_v2[hdmi_num].frl_cfg0);
 		dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].frl_cfg0,
 			  reg_val | (1 << 4));
-		mdelay(100);
-
-		ls9a_i2c_read(dc_i2c, 0x54, 0x20, &val);
-		if (!val)
-			DRM_INFO("HDMI:%d scramble:%#X\n", hdmi_num, val);
+		msleep(100);
 	}
 }
 
 void ls9a1000_hdmi_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing_info *timing, int intf)
 {
 	struct loonggpu_device *adev = dc_crtc->dc->adev;
-	int reg_val;
+	int reg_val, retry;
 	int mode_bpc;
 	int hdmi_num = dc_crtc->dc_video.hdmi_num;
 	struct loonggpu_dc_i2c *dc_i2c = adev->i2c[hdmi_num];
@@ -1030,12 +1035,17 @@ void ls9a1000_hdmi_timing_set(struct loonggpu_dc_crtc *dc_crtc, struct dc_timing
 	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl);
 	reg_val |= 0x1;
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].ctrl, reg_val);
-	mdelay(5);
 
 	if (dc_crtc->dc_video.scdc_scrambling_supported
 	    && timing->clock >= 340000) {
-		ls9a_i2c_read(dc_i2c, 0x54, 0x21, &val);
-		if (!val)
+		for (retry = 0; retry < 10; retry++) {
+			mdelay(10);
+			ls9a_i2c_read(dc_i2c, 0x54, 0x21, &val);
+			if (val)
+				break;
+		}
+
+		if (retry >= 10)
 			DRM_INFO("HDMI:%d scramble_st:%#X\n", hdmi_num, val);
 	}
 }

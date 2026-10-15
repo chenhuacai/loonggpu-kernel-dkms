@@ -204,32 +204,6 @@ static int i2c_read_last_byte(struct loonggpu_dc_i2c *dc_i2c, unsigned char *dat
 	return 0;
 }
 
-void ls9a_i2c_read(struct loonggpu_dc_i2c *dc_i2c, uint8_t dev_addr,
-		   uint8_t reg_addr, uint8_t *val)
-{
-	uint8_t addr = dev_addr << 1;
-
-	i2c_start(dc_i2c);
-	i2c_send_addr(dc_i2c, addr);
-	i2c_write_byte(dc_i2c, reg_addr);
-	i2c_start(dc_i2c);
-	i2c_send_addr(dc_i2c, addr + 1);
-	i2c_read_last_byte(dc_i2c, val);
-	i2c_stop(dc_i2c);
-}
-
-void ls9a_i2c_write(struct loonggpu_dc_i2c *dc_i2c, uint8_t dev_addr,
-		    uint8_t reg_addr, uint8_t value)
-{
-	uint8_t addr = dev_addr << 1;
-
-	i2c_start(dc_i2c);
-	i2c_send_addr(dc_i2c, addr);
-	i2c_write_byte(dc_i2c, reg_addr);
-	i2c_write_byte(dc_i2c, value);
-	i2c_stop(dc_i2c);
-}
-
 /**
  * i2c_read() - read one byte from DDC EEPROM at given register offset
  * @reg_addr: byte-address within the EEPROM
@@ -291,6 +265,36 @@ static void i2c_init(struct loonggpu_dc_i2c *dc_i2c)
 	writel(160, dc_i2c->reg_base + I2C_CR2);
 
 	writel(CR1_PE, dc_i2c->reg_base + I2C_CR1);
+}
+
+void ls9a_i2c_read(struct loonggpu_dc_i2c *dc_i2c, uint8_t dev_addr,
+		   uint8_t reg_addr, uint8_t *val)
+{
+	uint8_t addr = dev_addr << 1;
+
+	i2c_init(dc_i2c);
+
+	i2c_start(dc_i2c);
+	i2c_send_addr(dc_i2c, addr);
+	i2c_write_byte(dc_i2c, reg_addr);
+	i2c_start(dc_i2c);
+	i2c_send_addr(dc_i2c, addr + 1);
+	i2c_read_last_byte(dc_i2c, val);
+	i2c_stop(dc_i2c);
+}
+
+void ls9a_i2c_write(struct loonggpu_dc_i2c *dc_i2c, uint8_t dev_addr,
+		    uint8_t reg_addr, uint8_t value)
+{
+	uint8_t addr = dev_addr << 1;
+
+	i2c_init(dc_i2c);
+
+	i2c_start(dc_i2c);
+	i2c_send_addr(dc_i2c, addr);
+	i2c_write_byte(dc_i2c, reg_addr);
+	i2c_write_byte(dc_i2c, value);
+	i2c_stop(dc_i2c);
 }
 
 /**
