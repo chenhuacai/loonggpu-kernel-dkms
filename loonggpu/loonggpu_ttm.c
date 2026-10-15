@@ -1277,18 +1277,17 @@ static struct ttm_tt *loonggpu_ttm_tt_create(struct ttm_buffer_object *bo,
 
 	lg_ttm_set_backend_func
 #if defined(TTM_PAGE_FLAG_SG)
-	if (page_flags & TTM_PAGE_FLAG_SG) {
+	if (page_flags & TTM_PAGE_FLAG_SG &&
+	    abo->flags & LOONGGPU_GEM_CREATE_PREEMPTIBLE) {
 		page_flags &= ~TTM_PAGE_FLAG_SG;
-		if (adev->family_type != CHIP_LG210)
-			gtt->is_share_sg = true;
+		gtt->is_share_sg = true;
 	}
 #endif
 
 #if defined(TTM_TT_FLAG_EXTERNAL)
 	if (page_flags & TTM_TT_FLAG_EXTERNAL) {
 		page_flags &= ~TTM_TT_FLAG_EXTERNAL;
-		if (adev->family_type != CHIP_LG210)
-			gtt->is_share_sg = true;
+		gtt->is_share_sg = true;
 	}
 #endif
 
@@ -1338,7 +1337,7 @@ static int loonggpu_ttm_tt_populate(lg_ttm_tt_populate_arg,
 		return 0;
 	}
 
-	if ((slave || adev->family_type == CHIP_LG210 ? 0 : (gtt && gtt->is_share_sg)) && ttm->sg) {
+	if ((slave || (gtt && gtt->is_share_sg)) && ttm->sg) {
 		lg_drm_prime_sg_to_addr_array;
 		lg_ttm_set_state_unbound(ttm);
 		lg_ttm_tt_set_populated(ttm);
@@ -1391,7 +1390,7 @@ static void loonggpu_ttm_tt_unpopulate(lg_ttm_tt_populate_arg)
 		return;
 	}
 
-	if (slave || adev->family_type == CHIP_LG210 ? 0 : (gtt && gtt->is_share_sg))
+	if (slave || (gtt && gtt->is_share_sg))
 		return;
 
 #ifdef CONFIG_SWIOTLB

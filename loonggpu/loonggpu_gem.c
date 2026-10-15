@@ -91,6 +91,7 @@ const struct drm_gem_object_funcs loonggpu_gem_object_funcs = {
 	.open = loonggpu_gem_object_open,
 	.close = loonggpu_gem_object_close,
 	.export = loonggpu_gem_prime_export,
+	.get_sg_table = loonggpu_gem_prime_get_sg_table,
 	.vmap = drm_gem_ttm_vmap,
 	.vunmap = drm_gem_ttm_vunmap,
 	.mmap = loonggpu_gem_object_mmap,
