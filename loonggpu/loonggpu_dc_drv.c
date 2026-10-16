@@ -2377,6 +2377,7 @@ static const struct dc_hw_ops ls7a2000_dc_hw_ops = {
 	.dc_hpd_enable = ls7a2000_dc_hpd_enable,
 	.dc_get_modes = loonggpu_dc_get_modes,
 	.dc_device_init = loonggpu_dc_meta_set,
+	.dc_device_fini = loonggpu_dc_meta_free,
 	.manage_dc_int = manage_dc_interrupts,
 
 	.crtc_enable = dc_crtc_enable,
@@ -2446,6 +2447,7 @@ static const struct dc_hw_ops ls2k2000_dc_hw_ops = {
 	.dc_hpd_enable = ls7a2000_dc_hpd_enable,
 	.dc_get_modes = loonggpu_dc_get_modes,
 	.dc_device_init = loonggpu_dc_meta_set,
+	.dc_device_fini = loonggpu_dc_meta_free,
 	.manage_dc_int = manage_dc_interrupts,
 
 	.crtc_enable = dc_crtc_enable,
@@ -2486,6 +2488,7 @@ static const struct dc_hw_ops ls2k3000_dc_hw_ops = {
 	.dc_hpd_enable = ls2k3000_dc_hpd_enable,
 	.dc_get_modes = ls2k3000_dc_get_mdoes,
 	.dc_device_init = loonggpu_dc_meta_set,
+	.dc_device_fini = loonggpu_dc_meta_free,
 	.manage_dc_int = manage_dc_interrupts,
 
 	.crtc_enable = dc_crtc_enable,
@@ -2802,8 +2805,9 @@ static int dc_hw_fini(void *handle)
 {
 	struct loonggpu_device *adev = (struct loonggpu_device *)handle;
 
-	dc_irq_fini(adev);
-	loonggpu_dc_meta_free(adev);
+	adev->dc->hw_ops->dc_irq_fini(adev);
+	if (adev->dc->hw_ops->dc_device_fini)
+		adev->dc->hw_ops->dc_device_fini(adev);
 	loonggpu_dc_fini(adev);
 	return 0;
 }

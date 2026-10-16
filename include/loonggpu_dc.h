@@ -115,6 +115,7 @@ struct dc_hw_ops {
 	int (*dc_get_modes)(struct loonggpu_bridge_phy *phy, int used_method,
 					struct drm_connector *connector, struct edid *edid);
 	void (*dc_device_init)(struct loonggpu_device *adev);
+	void (*dc_device_fini)(struct loonggpu_device *adev);
 	void (*manage_dc_int)(struct loonggpu_device *adev, struct loonggpu_crtc *acrtc, bool enable);
 
 	/* crtc operations */

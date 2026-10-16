@@ -782,7 +782,6 @@ void video_meta_set(struct loonggpu_device *adev)
 
 	adev->dc->meta_gpu_addr = loonggpu_bo_gpu_offset(adev->zip_meta.robj);
 	meta_gpu_addr = adev->dc->meta_gpu_addr;
-	adev->dc->meta_bo = adev->zip_meta.robj;
 
 	dc_writel(adev, gdc_reg->unzip_reg.meta_base_l, (u32)meta_gpu_addr);
 	dc_writel(adev, gdc_reg->unzip_reg.meta_base_h, (meta_gpu_addr >> 32));
