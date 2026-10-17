@@ -388,7 +388,7 @@ static const struct pci_device_id pciidlistonly9a1000[] = {
 static struct pci_dev *loongson_gpu_pdev_current;
 static unsigned long pci_gpu_flags_current = CHIP_NO_GPU;
 
-static struct drm_driver kms_driver;
+static struct drm_driver kms_driver_common;
 static int loongson_vga_pci_register(struct pci_dev *pdev,
 				 const struct pci_device_id *ent);
 
@@ -639,23 +639,30 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 	struct dc_reg *dc_reg;
 	struct pci_dev *loongson_gpu_pdev = loongson_gpu_pdev_current;
 	unsigned long pci_gpu_flags = pci_gpu_flags_current;
+	struct drm_driver *kms_driver;
 
+	kms_driver = kzalloc(sizeof(*kms_driver), GFP_KERNEL);
+	if (!kms_driver)
+		return -ENOMEM;
+
+	memcpy(kms_driver, &kms_driver_common, sizeof(*kms_driver));
 
 	ret = pci_enable_device(pdev);
 	if (ret)
-		return ret;
+		goto err_kms_driver;
 
 	if (pdev->device == 0x9a10) {
 		loongson_gpu_pdev = pdev;
 		pci_gpu_flags = ent->driver_data;
+		kms_driver->name = "loonggpu";
 	}
 
 	/* LG100 GPU uses a "gsgpu" name for the drm driver */
 	if (loongson_gpu_pdev && loongson_gpu_pdev->device == 0x7a25)
-		kms_driver.name = "gsgpu";
+		kms_driver->name = "gsgpu";
 
 	if (!loongson_gpu_pdev) {
-		kms_driver.name = "loongdc";
+		kms_driver->name = "loongdc";
 	}
 
 	dc_reg = loonggpu_get_dc_reg(pdev);
@@ -715,13 +722,15 @@ static int loongson_vga_pci_register(struct pci_dev *pdev,
 		}
 	}
 
-	ret = lg_kick_out_firmware_fb(0, ~0, &kms_driver);
+	ret = lg_kick_out_firmware_fb(0, ~0, kms_driver);
 	if (ret)
-		return ret;
+		goto err_kms_driver;
 
-	dev = drm_dev_alloc(&kms_driver, &pdev->dev);
-	if (IS_ERR(dev))
-		return PTR_ERR(dev);
+	dev = drm_dev_alloc(kms_driver, &pdev->dev);
+	if (IS_ERR(dev)) {
+		ret = PTR_ERR(dev);
+		goto err_kms_driver;
+	}
 
 #if defined(LG_DDEV_HAS_PDEV)
 	dev->pdev = pdev;
@@ -748,6 +757,9 @@ retry_init:
 err_pci:
 	pci_disable_device(pdev);
 	drm_dev_put(dev);
+
+err_kms_driver:
+	kfree(kms_driver);
 	return ret;
 }
 
@@ -762,6 +774,7 @@ static void loongson_vga_pci_unregister(struct pci_dev *pdev)
 	struct loonggpu_device *adev = dev->dev_private;
 
 	drm_dev_unregister(dev);
+	kfree(dev->driver);
 	drm_dev_put(dev);
 	pci_disable_device(pdev);
 	pci_set_drvdata(pdev, NULL);
@@ -818,7 +831,7 @@ loonggpu_get_crtc_scanout_position(struct drm_device *dev, unsigned int pipe,
 						  stime, etime, mode);
 }
 
-static struct drm_driver kms_driver = {
+static struct drm_driver kms_driver_common = {
 	.driver_features = DRIVER_HAVE_IRQ | DRIVER_GEM
 #if defined(LG_DRM_DRIVER_IRQ_SHARED_FLAG_PRESENT)
 		| DRIVER_IRQ_SHARED
@@ -875,8 +888,6 @@ static struct drm_driver kms_driver = {
 	.minor = KMS_DRIVER_MINOR,
 	.patchlevel = KMS_DRIVER_PATCHLEVEL,
 };
-
-static struct drm_driver *driver;
 
 static struct pci_driver loonggpu_kms_pci_driver = {
 	.name = DRIVER_NAME,
@@ -949,8 +960,8 @@ static int __init loonggpu_init(void)
 	loonggpu_lgkcd_init();
 
 	DRM_INFO("loonggpu kernel modesetting enabled.\n");
-	driver = &kms_driver;
-	driver->num_ioctls = loonggpu_max_kms_ioctl;
+
+	kms_driver_common.num_ioctls = loonggpu_max_kms_ioctl;
 
 	r = pci_register_driver(&loonggpu_kms_pci_driver);
 	if (r) {
