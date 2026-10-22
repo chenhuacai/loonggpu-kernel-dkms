@@ -64,6 +64,9 @@ static int loonggpu_init_microcode(struct loonggpu_device *adev)
 	case CHIP_LG210:
 		chip_name = "lg210";
 		break;
+	case CHIP_LG211:
+		chip_name = "lg211";
+		break;
 	default:
 		BUG();
 	}
@@ -107,7 +110,7 @@ int loonggpu_cp_gfx_load_microcode(struct loonggpu_device *adev)
 		WREG32(LOONGGPU_FW_WPORT, le32_to_cpup(fw_data++));
 
 	fw_wptr = RREG32(LOONGGPU_FW_WPTR);
-	if (adev->family_type == CHIP_LG210) {
+	if (adev->family_type >= CHIP_LG210) {
 		if (((fw_size + 3) / 4) != ((fw_wptr + 3)/4))
 			return -EINVAL;
 	} else {
@@ -133,7 +136,8 @@ static void loonggpu_get_version(struct loonggpu_device *adev)
 		cp_feature_version = RREG32(LOONGGPU_HW_FEATURE_OFFSET);
 	}
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210) {
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211) {
 		cp_fw_version = RREG32(LOONGGPU_LG2XX_FW_VERSION_OFFSET);
 		cp_feature_version = 0;
 	}

@@ -132,7 +132,7 @@ static ssize_t loonggpu_debugfs_gca_config_read(struct file *f, char __user *buf
 	config[no_regs++] = adev->gfx.config.num_rbs;
 
 	/* rev==2 */
-	config[no_regs++] = adev->family;
+	config[no_regs++] = adev->family_type;
 
 	/* rev==3 */
 	config[no_regs++] = adev->pdev->device;

@@ -463,7 +463,7 @@ static int loonggpu_info_ioctl(struct drm_device *dev, void *data, struct drm_fi
 
 		dev_info.device_id = adev->pdev->device;
 		dev_info.pci_rev = adev->pdev->revision;
-		dev_info.family = adev->family;
+		dev_info.family = adev->family_type;
 		dev_info.num_shader_engines = adev->gfx.config.max_shader_engines;
 		dev_info.num_shader_arrays_per_engine = adev->gfx.config.max_sh_per_se;
 		/* return all clocks in KHz */

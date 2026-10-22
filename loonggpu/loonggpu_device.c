@@ -35,6 +35,7 @@ const char *loonggpu_family_name[] = {
 	"LG100",
 	"LG200",
 	"LG210",
+	"LG211",
 };
 
 /**
@@ -826,7 +827,6 @@ static int loonggpu_device_ip_early_init(struct loonggpu_device *adev)
 {
 	int i, r;
 
-	adev->family = LOONGGPU_FAMILY_VI;
 	r = loonggpu_set_ip_blocks(adev);
 	if (r)
 		return r;
@@ -1328,6 +1328,7 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 	int r;
 	bool runtime = false;
 	u32 max_MBps;
+	u32 hw_inf;
 
 	adev->shutdown = false;
 	adev->dev = &pdev->dev;
@@ -1346,10 +1347,6 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 	adev->vm_manager.vm_pte_num_rings = 0;
 	adev->gmc.gmc_funcs = NULL;
 	adev->fence_context = dma_fence_context_alloc(LOONGGPU_MAX_RINGS);
-
-	DRM_INFO("initializing kernel modesetting (%s 0x%04X:0x%04X 0x%04X:0x%04X 0x%02X).\n",
-		 loonggpu_family_name[adev->family_type], pdev->vendor, pdev->device,
-		 pdev->subsystem_vendor, pdev->subsystem_device, pdev->revision);
 
 	/* mutex initialization are all done here so we
 	 * can recall function without having locking issues */
@@ -1436,6 +1433,18 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 	if (adev->rmmio == NULL) {
 		return -ENOMEM;
 	}
+
+	if (adev->family_type == CHIP_LG200) {
+		hw_inf = RREG32(LOONGGPU_HWINF) & 0xfff;
+		if (hw_inf == 0x211)
+			adev->family_type = CHIP_LG211;
+	}
+
+	DRM_INFO(
+		"initializing kernel modesetting (%s 0x%04X:0x%04X 0x%04X:0x%04X 0x%02X).\n",
+		loonggpu_family_name[adev->family_type], pdev->vendor,
+		 pdev->device, pdev->subsystem_vendor, pdev->subsystem_device,
+		 pdev->revision);
 	DRM_INFO("register mmio base: 0x%08X\n", (uint32_t)adev->rmmio_base);
 	DRM_INFO("register mmio size: %u\n", (unsigned)adev->rmmio_size);
 

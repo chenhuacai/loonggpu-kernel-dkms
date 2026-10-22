@@ -1134,10 +1134,7 @@ int loonggpu_bo_fbdev_mmap(struct loonggpu_bo *bo,
  */
 int loonggpu_bo_set_tiling_flags(struct loonggpu_bo *bo, u64 tiling_flags)
 {
-	struct loonggpu_device *adev = loonggpu_ttm_adev(bo->tbo.bdev);
-
-	if (adev->family <= LOONGGPU_FAMILY_CZ &&
-	    LOONGGPU_TILING_GET(tiling_flags, TILE_SPLIT) > 6)
+	if (LOONGGPU_TILING_GET(tiling_flags, TILE_SPLIT) > 6)
 		return -EINVAL;
 
 	bo->tiling_flags = tiling_flags;

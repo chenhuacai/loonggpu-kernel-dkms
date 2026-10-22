@@ -465,7 +465,7 @@ bool loonggpu_lgkcd_have_atomics_support(struct loonggpu_device *adev)
 {
 	int ret;
 
-	if (adev->family_type != CHIP_LG210)
+	if (adev->family_type < CHIP_LG210)
 		return false;
 
 	ret = pci_enable_atomic_ops_to_root(adev->pdev,

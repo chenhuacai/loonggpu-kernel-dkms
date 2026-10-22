@@ -79,7 +79,7 @@ static void kcd_device_info_init(struct kcd_dev *kcd,
 	kcd_device_info_set_event_interrupt_class(kcd);
 
 	kcd->device_info.needs_pci_atomics = true;
-	kcd->device_info.supports_cwsr = kcd->adev->family_type == CHIP_LG210;
+	kcd->device_info.supports_cwsr = kcd->adev->family_type >= CHIP_LG210;
 	kcd->device_info.no_atomic_fw_version = 0;
 }
 
@@ -95,6 +95,7 @@ struct kcd_dev *kgd2kcd_probe(struct loonggpu_device *adev)
 		f2g = &gfx_lg2xx_kcd2kgd;
 		break;
 	case CHIP_LG210:
+	case CHIP_LG211:
 		gfx_target_version = 20100;
 		f2g = &gfx_lg2xx_kcd2kgd;
 		break;
@@ -116,7 +117,8 @@ struct kcd_dev *kgd2kcd_probe(struct loonggpu_device *adev)
 	kcd_device_info_init(kcd, gfx_target_version);
 	kcd->init_complete = false;
 	kcd->kcd2kgd = f2g;
-	kcd->has_doorbells = adev->family_type == CHIP_LG210;
+	kcd->has_doorbells = adev->family_type >= CHIP_LG210 &&
+		adev->family_type != CHIP_LG211;
 	atomic_set(&kcd->compute_profile, 0);
 	mutex_init(&kcd->doorbell_mutex);
 
@@ -127,7 +129,7 @@ struct kcd_dev *kgd2kcd_probe(struct loonggpu_device *adev)
 static void kcd_cwsr_init(struct kcd_dev *kcd)
 {
 	if (loonggpu_cwsr_enable && kcd->device_info.supports_cwsr) {
-		if (kcd->adev->family_type == CHIP_LG210) {
+		if (kcd->adev->family_type >= CHIP_LG210) {
 			BUILD_BUG_ON(sizeof(cwsr_trap_lg210_hex) > PAGE_SIZE);
 			kcd->cwsr_isa = cwsr_trap_lg210_hex;
 			kcd->cwsr_isa_size = sizeof(cwsr_trap_lg210_hex);

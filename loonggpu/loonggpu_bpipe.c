@@ -554,8 +554,7 @@ int bpipe_draw_cs_copy(struct loonggpu_ring *ring,
 	if (!ring->ready)
 		return -1;
 
-	if (adev->family_type != CHIP_LG200
-		&& adev->family_type != CHIP_LG210)
+	if (adev->family_type < CHIP_LG200)
 		return -1;
 
 	sw = sbox->x2 - sbox->x1;
@@ -735,8 +734,7 @@ job_free:
 	if (!ring->ready)
 		return -1;
 
-	if (adev->family_type != CHIP_LG200
-		&& adev->family_type != CHIP_LG210)
+	if (adev->family_type < CHIP_LG200)
 		return -1;
 
 	src_bo = NULL;
@@ -880,8 +878,7 @@ src_bo_free:
 	if (!ring->ready)
 		return -1;
 
-	if (adev->family_type != CHIP_LG200
-		&& adev->family_type != CHIP_LG210)
+	if (adev->family_type < CHIP_LG200)
 		return -1;
 
 	src_bo = NULL;
@@ -1021,8 +1018,7 @@ src_bo_free:
 	if (!ring->ready)
 		return -1;
 
-	if (adev->family_type != CHIP_LG200
-		&& adev->family_type != CHIP_LG210)
+	if (adev->family_type < CHIP_LG200)
 		return -1;
 
 	dst_bo = NULL;

@@ -1807,6 +1807,7 @@ int kcd_topology_add_device(struct kcd_node *gpu)
 
 	switch (dev->gpu->adev->family_type) {
 	case CHIP_LG200:
+	case CHIP_LG211:
 		dev->node_props.capability |= 0;
 		break;
 	case CHIP_LG210:

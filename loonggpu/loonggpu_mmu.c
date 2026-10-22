@@ -82,7 +82,8 @@ static int mmu_mc_init(struct loonggpu_device *adev)
 			DRM_INFO("loonggpu auto using ram replace vram\n");
 		} else {
 			if (adev->family_type == CHIP_LG100 ||
-			    adev->family_type == CHIP_LG200) {
+			    adev->family_type == CHIP_LG200 ||
+			    adev->family_type == CHIP_LG211) {
 				adev->gmc.aper_base =
 					pci_resource_start(adev->pdev, 2);
 				adev->gmc.aper_size =
@@ -141,7 +142,8 @@ static void mmu_flush_gpu_tlb(struct loonggpu_device *adev,
 	if (adev->family_type == CHIP_LG100) 
 		loonggpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_FLUSH), LOONGGPU_MMU_FLUSH_PKT(vmid, LOONGGPU_MMU_FLUSH_VMID), 0);
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_FTLB), 
 			LOONGGPU_MMU_FLUSH_PKT(vmid, LOONGGPU_MMU_FLUSH_VMID), 0);
 	else
@@ -155,7 +157,8 @@ static void mmu_flush_gpu_retry(struct loonggpu_device *adev,
 	if (adev->family_type == CHIP_LG100) 
 		;
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_RETRY),
 				port << 16 | vmid << 8,
 				0);
@@ -273,7 +276,8 @@ static int mmu_gart_enable(struct loonggpu_device *adev)
 		loonggpu_cmd_exec(adev, GSCMD(GSCMD_MMU, MMU_FLUSH), LOONGGPU_MMU_FLUSH_PKT(0, LOONGGPU_MMU_FLUSH_ALL), 0);
 	}
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210) {
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211) {
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UEXP), 3, 0);
 		loonggpu_cmd_exec(adev, LG2XX_ICMD32i(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UDIR, 0), \
 				lower_32_bits(adev->gart.table_addr), upper_32_bits(adev->gart.table_addr));
@@ -370,6 +374,7 @@ static inline int mmu_irq_set(struct loonggpu_device *adev)
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		src_id_mmu_page_fault = LOONGGPU_LG200_SRCID_MMU_PAGE_FAULT;
 		src_id_mmu_port_fault = LOONGGPU_LG200_SRCID_MMU_PORT_FAULT;
 		break;
@@ -595,6 +600,7 @@ static int mmu_vm_fault_interrupt_state(struct loonggpu_device *adev,
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		cmd = LG2XX_ICMD32(LG2XX_ICMD32_MOP_MMU, LG2XX_ICMD32_SOP_MMU_UEXP);
 		break;
 	default:
@@ -668,7 +674,8 @@ static void mmu_emit_pasid_mapping(struct loonggpu_ring *ring, unsigned vmid,
 	if (ring->adev->family_type == CHIP_LG100) 
 		loonggpu_ring_write(ring, GSPKT(GSPKT_VM_BIND, 3));
 	else if (ring->adev->family_type == CHIP_LG200 ||
-		 ring->adev->family_type == CHIP_LG210)
+		 ring->adev->family_type == CHIP_LG210 ||
+		 ring->adev->family_type == CHIP_LG211)
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_VM_BIND, 0));
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, ring->adev->family_type);

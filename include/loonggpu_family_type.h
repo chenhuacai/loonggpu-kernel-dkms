@@ -8,6 +8,7 @@ enum loonggpu_family_type {
 	CHIP_LG100,
 	CHIP_LG200,
 	CHIP_LG210,
+	CHIP_LG211,
 };
 
 #endif /*__LOONGGPU_FAMILY_TYPE_H__ */

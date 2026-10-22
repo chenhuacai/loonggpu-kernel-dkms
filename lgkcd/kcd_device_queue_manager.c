@@ -1141,6 +1141,7 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 	switch (dev->adev->family_type) {
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		dqm->sched_policy = KCD_SCHED_POLICY_HWS;
 		break;
 	default:
@@ -1177,6 +1178,7 @@ struct device_queue_manager *device_queue_manager_init(struct kcd_node *dev)
 	switch (dev->adev->family_type) {
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		device_queue_manager_init_lg2xx(&dqm->asic_ops);
 		break;
 

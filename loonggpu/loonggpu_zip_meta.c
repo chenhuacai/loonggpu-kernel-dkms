@@ -32,7 +32,7 @@ int loonggpu_zip_meta_vram_alloc(struct loonggpu_device *adev)
 	bp.flags = LOONGGPU_GEM_CREATE_CPU_ACCESS_REQUIRED |
 		LOONGGPU_GEM_CREATE_VRAM_CONTIGUOUS;
 
-	if (adev->family_type != CHIP_LG210)
+	if (adev->family_type < CHIP_LG210)
 		bp.type = ttm_bo_type_kernel;
 	else
 		bp.type = ttm_bo_type_device;

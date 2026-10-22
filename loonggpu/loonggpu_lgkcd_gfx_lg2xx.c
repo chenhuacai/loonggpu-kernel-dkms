@@ -96,7 +96,7 @@ static void kgd_hiq_set_wptr(struct loonggpu_device *adev, uint32_t wptr_offset)
 
 static void kgd_hiq_set_atomic_ops(struct loonggpu_device *adev, bool enable)
 {
-	if (adev->family_type == CHIP_LG210) {
+	if (adev->family_type >= CHIP_LG210) {
 		loonggpu_cmd_exec(adev,
 			LG2XX_ICMD32i(LG2XX_ICMD32_MOP_CPIPE,
 			LG2XX_ICMD32_SOP_CPIPE_ATOMIC, 0) |

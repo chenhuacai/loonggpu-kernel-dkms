@@ -178,7 +178,8 @@ static ssize_t loonggpu_set_gpu_clk(struct device *dev,
 		loonggpu_cmd_exec(adev, GSCMD(GSCMD_FREQ, STATIC_FREQ), level,
 				  0);
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210) {
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211) {
 		loonggpu_cmd_exec(adev,
 				  LG2XX_ICMD32(LG2XX_ICMD32_MOP_FREQ,
 					       LG2XX_ICMD32_SOP_FREQ_UFRQ),

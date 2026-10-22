@@ -1340,8 +1340,7 @@ struct loonggpu_device {
 	u8				chip;
 
 	/* ASIC */
-	enum loonggpu_family_type		family_type;
-	uint32_t			family;
+	enum loonggpu_family_type	family_type;
 	unsigned long			flags;
 	int				usec_timeout;
 	const struct loonggpu_asic_funcs	*asic_funcs;

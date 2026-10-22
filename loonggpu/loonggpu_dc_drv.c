@@ -2221,8 +2221,7 @@ int loonggpu_dc_scale_init(struct loonggpu_device *adev)
 	struct drm_display_mode *mode = NULL;
 	struct display_bo *disp_bo = NULL;
 
-	if (adev->family_type != CHIP_LG200
-		&& adev->family_type != CHIP_LG210) {
+	if (adev->family_type < CHIP_LG200) {
 		DRM_INFO("%s: family_type:%d no bpipe, not support scaling.\n",
 									__func__, adev->family_type);
 		return 0;

@@ -47,12 +47,12 @@ static uint16_t lg2xx_ih_get_hw_int_flags(struct loonggpu_device *adev)
 		flags |= LG2XX_INT_CFG0_SIZE_256;
 		break;
 	case 1024:
-		flags |= (adev->family_type != CHIP_LG210)? LG2XX_INT_CFG0_SIZE_1024 :
-			LG210_INT_CFG0_SIZE_1024;
+		flags |= (adev->family_type < CHIP_LG210) ?
+			LG2XX_INT_CFG0_SIZE_1024 : LG210_INT_CFG0_SIZE_1024;
 		break;
 	case 2048:
-		flags |= (adev->family_type != CHIP_LG210)? LG2XX_INT_CFG0_SIZE_2048 :
-			LG210_INT_CFG0_SIZE_2048;
+		flags |= (adev->family_type < CHIP_LG210) ?
+			LG2XX_INT_CFG0_SIZE_2048 : LG210_INT_CFG0_SIZE_2048;
 		break;
 	default:
 		DRM_ERROR("%s Illegal rb_bufsz  %d\n", __FUNCTION__, rb_bufsz);
@@ -110,7 +110,8 @@ static int loonggpu_ih_irq_init(struct loonggpu_device *adev)
 		WREG32(LOONGGPU_INT_CB_WPTR_OFFSET, 0);
 		WREG32(LOONGGPU_INT_CB_RPTR_OFFSET, 0);
 	} else if (adev->family_type == CHIP_LG200 ||
-		   adev->family_type == CHIP_LG210) {
+		   adev->family_type == CHIP_LG210 ||
+		   adev->family_type == CHIP_LG211) {
 		wptr_off = adev->irq.ih.use_bus_addr ? adev->irq.ih.rb_dma_addr
 				: adev->irq.ih.gpu_addr;
 		flags = lg2xx_ih_get_hw_int_flags(adev);
@@ -316,7 +317,8 @@ static int loonggpu_ih_sw_init(void *handle)
 	if (adev->family_type == CHIP_LG100)
 		r = loonggpu_ih_ring_init(adev, 4 * 1024, true);
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210) 
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		r = loonggpu_ih_ring_init(adev, 8 * 4096, true);
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -430,6 +432,7 @@ static void loonggpu_ih_set_interrupt_funcs(struct loonggpu_device *adev)
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		adev->irq.ih_funcs = &loonggpu_ih_lg2xx_funcs;
 		break;
 	default:
@@ -600,7 +603,8 @@ int loonggpu_ih_process(struct loonggpu_device *adev)
 		if (!adev->irq.msi_enabled)
 			WREG32(LOONGGPU_HOST_INT, 0);
 	} else if (adev->family_type == CHIP_LG200 ||
-		   adev->family_type == CHIP_LG210) {
+		   adev->family_type == CHIP_LG210 ||
+		   adev->family_type == CHIP_LG211) {
 		;
 	} else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);

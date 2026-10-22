@@ -90,7 +90,8 @@ static void xdma_ring_emit_ib(struct loonggpu_ring *ring,
 	if (ring->adev->family_type == CHIP_LG100) 
 		loonggpu_ring_write(ring, GSPKT(GSPKT_INDIRECT, 3));
 	else if (ring->adev->family_type == CHIP_LG200 ||
-		 ring->adev->family_type == CHIP_LG210)
+		 ring->adev->family_type == CHIP_LG210 ||
+		 ring->adev->family_type == CHIP_LG211)
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_IB, 0));
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, ring->adev->family_type);
@@ -125,7 +126,8 @@ static void xdma_ring_emit_fence(struct loonggpu_ring *ring, u64 addr, u64 seq,
 		if (write64bit)
 			loonggpu_ring_write(ring, upper_32_bits(seq));
 	} else if (ring->adev->family_type == CHIP_LG200 ||
-		   ring->adev->family_type == CHIP_LG210) {
+		   ring->adev->family_type == CHIP_LG210 ||
+		   ring->adev->family_type == CHIP_LG211) {
 		loonggpu_ring_write(ring, LG2XX_SCMD32(write64bit?LG2XX_SCMD32_OP_WB32:
 				LG2XX_SCMD32_OP_WB32, 0));
 		loonggpu_ring_write(ring, lower_32_bits(addr));
@@ -197,6 +199,7 @@ static int xdma_gfx_resume(struct loonggpu_device *adev)
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		adev->xdma_cb_wptr_offset = LOONGGPU_LG2XX_XDMA_CB_WPTR_OFFSET;
 		adev->xdma_cb_rptr_offset = LOONGGPU_LG2XX_XDMA_CB_RPTR_OFFSET;
 		break;
@@ -219,7 +222,8 @@ static int xdma_gfx_resume(struct loonggpu_device *adev)
 			WREG32(LOONGGPU_XDMA_CB_BASE_LO_OFFSET, lower_32_bits(ring->gpu_addr));
 			WREG32(LOONGGPU_XDMA_CB_BASE_HI_OFFSET, upper_32_bits(ring->gpu_addr));
 		} else if (adev->family_type == CHIP_LG200 ||
-			   adev->family_type == CHIP_LG210) {
+			   adev->family_type == CHIP_LG210 ||
+			   adev->family_type == CHIP_LG211) {
 			loonggpu_cmd_exec(adev,
 				LG2XX_ICMD32i(LG2XX_ICMD32_MOP_XDMA,
 					LG2XX_ICMD32_SOP_XDMA_BDQ, 0),
@@ -305,7 +309,8 @@ static int xdma_ring_test_ring(struct loonggpu_ring *ring)
 	if (adev->family_type == CHIP_LG100) 
 		loonggpu_ring_write(ring, GSPKT(GSPKT_WRITE, 3) | WRITE_DST_SEL(1) | WRITE_WAIT);
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_WB32, 0));
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -372,7 +377,8 @@ static int xdma_ring_test_ib(struct loonggpu_ring *ring, long timeout)
 	if (adev->family_type == CHIP_LG100) 
 		ib.ptr[0] = GSPKT(GSPKT_WRITE, 3) | WRITE_DST_SEL(1) | WRITE_WAIT;
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		ib.ptr[0] = LG2XX_SCMD32(LG2XX_SCMD32_OP_WB32, 0);
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -488,7 +494,8 @@ static void xdma_vm_copy_pte(struct loonggpu_ib *ib,
 	if (adev->family_type == CHIP_LG100)
 		ib->ptr[ib->length_dw++] = GSPKT(GSPKT_XDMA_COPY, 8) | (0x1 << 24) | (1 << 8);
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210) {
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211) {
 		ib->ptr[ib->length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_STSCFG, 0) | (8 << 20);
 		ib->ptr[ib->length_dw++] = (1 << 0 | 1 << 8);
 	}
@@ -506,7 +513,8 @@ static void xdma_vm_copy_pte(struct loonggpu_ib *ib,
 	if (adev->family_type == CHIP_LG100)
 		ib->ptr[ib->length_dw++] = 0;
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		ib->ptr[ib->length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_SBMT, 0);
 }
 
@@ -563,7 +571,8 @@ static void xdma_vm_set_pte_pde(struct loonggpu_ib *ib, u64 pe,
 		ib->ptr[ib->length_dw++] = GSPKT(GSPKT_XDMA_COPY, 8) | (0x7 << 24) | (1 << 8) | (3 << 28);
 #endif
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210) {
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211) {
 		ib->ptr[ib->length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_STSCFG, 0) | (8 << 20);
 #ifdef LG_VM_PAGE_SIZE_4K
 		ib->ptr[ib->length_dw++] = (1 << 0 | 7 << 8 | 1 << 26);
@@ -587,7 +596,8 @@ static void xdma_vm_set_pte_pde(struct loonggpu_ib *ib, u64 pe,
 	if (adev->family_type == CHIP_LG100)
 		ib->ptr[ib->length_dw++] = 0;
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		ib->ptr[ib->length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_SBMT, 0);
 
 }
@@ -607,7 +617,8 @@ static void xdma_ring_pad_ib(struct loonggpu_ring *ring, struct loonggpu_ib *ib)
 	if (ring->adev->family_type == CHIP_LG100) 
 		pkt_nop_op = GSPKT_NOP;
 	else if (ring->adev->family_type == CHIP_LG200 ||
-		 ring->adev->family_type == CHIP_LG210)
+		 ring->adev->family_type == CHIP_LG210 ||
+		 ring->adev->family_type == CHIP_LG211)
 		pkt_nop_op = LG2XX_SCMD32_OP_NOP;
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, ring->adev->family_type);
@@ -635,7 +646,8 @@ static void xdma_ring_emit_pipeline_sync(struct loonggpu_ring *ring)
 				POLL_CONDITION(3) | /* equal */
 				POLL_REG_MEM(1)); /* reg/mem */
 	} else if (ring->adev->family_type == CHIP_LG200 ||
-		   ring->adev->family_type == CHIP_LG210) {
+		   ring->adev->family_type == CHIP_LG210 ||
+		   ring->adev->family_type == CHIP_LG211) {
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_POLL, 0) |
 				POLL_CONDITION(3) | /* equal */
 				POLL_REG_MEM(1)); /* reg/mem */
@@ -671,7 +683,8 @@ static void xdma_ring_emit_wreg(struct loonggpu_ring *ring,
 	if (ring->adev->family_type == CHIP_LG100) 
 		loonggpu_ring_write(ring, GSPKT(GSPKT_WRITE, 2) | WRITE_DST_SEL(0) | WRITE_WAIT);
 	else if (ring->adev->family_type == CHIP_LG200 ||
-		 ring->adev->family_type == CHIP_LG210)
+		 ring->adev->family_type == CHIP_LG210 ||
+		 ring->adev->family_type == CHIP_LG211)
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_WREG, 0));
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, ring->adev->family_type);
@@ -890,6 +903,7 @@ static int xdma_sw_init(void *handle)
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		src_id_xdma = LOONGGPU_LG200_SRCID_XDMA;
 		break;
 	default:
@@ -1088,6 +1102,7 @@ static void xdma_set_ring_funcs(struct loonggpu_device *adev)
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		xdma_ring_funcs.nop = LG2XX_SCMD32(LG2XX_SCMD32_OP_NOP, 0);
 		xdma_ring_funcs.emit_frame_size =
 			3 + /* hdp invalidate */
@@ -1169,7 +1184,8 @@ static void xdma_emit_copy_buffer(struct loonggpu_ib *ib,
 	if (adev->family_type == CHIP_LG100)
 		ib->ptr[ib->length_dw++] = GSPKT(GSPKT_XDMA_COPY, 8) | (0x1 << 24) | (1 << 8);
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210) {
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211) {
 		ib->ptr[ib->length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_STSCFG, 0) | (8 << 20);
 		ib->ptr[ib->length_dw++] = (1 << 0 | 1 << 8);
 	}
@@ -1187,7 +1203,8 @@ static void xdma_emit_copy_buffer(struct loonggpu_ib *ib,
 	if (adev->family_type == CHIP_LG100)
 		ib->ptr[ib->length_dw++] = 0;
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		ib->ptr[ib->length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_SBMT, 0);
 }
 
@@ -1233,7 +1250,8 @@ static void xdma_emit_fill_buffer(struct loonggpu_ib *ib,
 	if (adev->family_type == CHIP_LG100)
 		ib->ptr[ib->length_dw++] = GSPKT(GSPKT_XDMA_COPY, 8) | (0x7 << 24) | (0 << 8);
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210) {
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211) {
 		ib->ptr[ib->length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_STSCFG, 0) | (8 << 20);
 		ib->ptr[ib->length_dw++] = (7 << 8);
 	}
@@ -1251,7 +1269,8 @@ static void xdma_emit_fill_buffer(struct loonggpu_ib *ib,
 	if (adev->family_type == CHIP_LG100)
 		ib->ptr[ib->length_dw++] = 0;
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		ib->ptr[ib->length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_SBMT, 0);
 }
 
@@ -1348,6 +1367,7 @@ static void xdma_set_buffer_funcs(struct loonggpu_device *adev)
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		xdma_buffer_funcs.copy_num_dw = 10;
 		xdma_buffer_funcs.fill_num_dw = 10;
 		break;
@@ -1380,6 +1400,7 @@ static void xdma_set_vm_pte_funcs(struct loonggpu_device *adev)
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		xdma_vm_pte_funcs.copy_pte_num_dw = 10;
 		xdma_vm_pte_funcs.set_pte_pde_num_dw = 10;
 		break;

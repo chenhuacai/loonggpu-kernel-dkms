@@ -102,7 +102,8 @@ int loonggpu_pipe_ring_test_ring(struct loonggpu_ring *ring)
 	if (adev->family_type == CHIP_LG100) 
 		loonggpu_ring_write(ring, GSPKT(GSPKT_WRITE, 3) | WRITE_DST_SEL(1) | WRITE_WAIT);
 	else if (adev->family_type == CHIP_LG200 ||
-		 adev->family_type == CHIP_LG210)
+		 adev->family_type == CHIP_LG210 ||
+		 adev->family_type == CHIP_LG211)
 		loonggpu_ring_write(ring, LG2XX_SCMD32(LG2XX_SCMD32_OP_WB32, 0));
 	else
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -164,7 +165,8 @@ static int loonggpu_pipe_ring_test_ibs(struct loonggpu_ring *ring, long timeout,
 		if (adev->family_type == CHIP_LG100)
 			ib.ptr[ib.length_dw++] = GSPKT(GSPKT_WRITE, 3) | WRITE_DST_SEL(1) | WRITE_WAIT;
 		else if (adev->family_type == CHIP_LG200 ||
-			adev->family_type == CHIP_LG210)
+			 adev->family_type == CHIP_LG210 ||
+			 adev->family_type == CHIP_LG211)
 			ib.ptr[ib.length_dw++] = LG2XX_SCMD32(LG2XX_SCMD32_OP_WB32, 0);
 		else
 			DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);

@@ -146,6 +146,7 @@ int pm_init(struct packet_manager *pm, struct device_queue_manager *dqm)
 	switch (dqm->dev->adev->family_type) {
 	case CHIP_LG200:
 	case CHIP_LG210:
+	case CHIP_LG211:
 		pm->pmf = &kcd_lg2xx_pm_funcs;
 		break;
 	default:

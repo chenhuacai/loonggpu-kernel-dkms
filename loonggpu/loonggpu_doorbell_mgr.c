@@ -112,7 +112,8 @@ int loonggpu_doorbell_create_kernel_doorbells(struct loonggpu_device *adev)
 
 int loonggpu_doorbell_enable(struct loonggpu_device *adev, bool clear)
 {
-	if (adev->family_type < CHIP_LG210)
+	if (adev->family_type < CHIP_LG210 ||
+	    adev->family_type == CHIP_LG211)
 		return 0;
 
 	if (clear)
@@ -141,7 +142,8 @@ int loonggpu_doorbell_enable(struct loonggpu_device *adev, bool clear)
 
 int loonggpu_doorbell_disable(struct loonggpu_device *adev)
 {
-	if (adev->family_type < CHIP_LG210)
+	if (adev->family_type < CHIP_LG210 ||
+	    adev->family_type == CHIP_LG211)
 		return 0;
 
 	loonggpu_cmd_exec(adev, GSCMD(LG2XX_ICMD32_MOP_DOORBELL, LG2XX_ICMD32_SOP_DB_ZDIS), 0, 0);
@@ -173,7 +175,8 @@ int loonggpu_doorbell_disable(struct loonggpu_device *adev)
 int loonggpu_doorbell_init(struct loonggpu_device *adev)
 {
 	/* No doorbell on not LG210 hardware generation */
-	if (adev->family_type < CHIP_LG210) {
+	if (adev->family_type < CHIP_LG210 ||
+	    adev->family_type == CHIP_LG211) {
 		adev->doorbell.base = 0;
 		adev->doorbell.size = 0;
 		adev->doorbell.num_kernel_doorbells = 0;
