@@ -71,8 +71,7 @@ int loonggpu_job_alloc_with_ib(struct loonggpu_device *adev, unsigned size,
 	r = loonggpu_ib_get(adev, NULL, size, &(*job)->ibs[0]);
 	if (r) {
 #if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
-		if (&adev->mman.entity)
-			drm_sched_job_cleanup(&(*job)->base);
+		drm_sched_job_cleanup(&(*job)->base);
 #endif
 		kfree(*job);
 	} else
