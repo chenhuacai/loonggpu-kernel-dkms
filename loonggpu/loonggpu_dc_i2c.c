@@ -111,7 +111,7 @@ again:
 	complete = wait_for_completion_timeout(&i2c->cmd_complete,
 			(&i2c->adapter)->timeout);
 	if (!complete) {
-		DRM_ERROR("Timeout abort message cmd\n");
+		DRM_ERROR("%s: Timeout abort message cmd\n", __func__);
 		return -1;
 	}
 
@@ -137,7 +137,8 @@ start:
 	complete = wait_for_completion_timeout(&i2c->cmd_complete,
 			(&i2c->adapter)->timeout);
 	if (!complete) {
-		DRM_ERROR("Timeout abort message cmd\n");
+		DRM_ERROR("%s: Timeout abort message cmd, addr 0x%02x\n",
+			  __func__, dev_addr);
 		return -1;
 	}
 
@@ -162,7 +163,8 @@ static int i2c_read(struct loonggpu_dc_i2c *i2c, unsigned char *buf, int count)
 		complete = wait_for_completion_timeout(&i2c->cmd_complete,
 				(&i2c->adapter)->timeout);
 		if (!complete) {
-			DRM_ERROR("Timeout abort message cmd\n");
+			DRM_ERROR("%s: Timeout abort message cmd, idx %d/%d\n",
+				  __func__, i, count);
 			return -1;
 		}
 
@@ -184,7 +186,8 @@ static int i2c_write(struct loonggpu_dc_i2c *i2c, unsigned char *buf, int count)
 		complete = wait_for_completion_timeout(&i2c->cmd_complete,
 				(&i2c->adapter)->timeout);
 		if (!complete) {
-			DRM_ERROR("Timeout abort message cmd\n");
+			DRM_ERROR("%s: Timeout abort message cmd, idx %d/%d\n",
+				  __func__, i, count);
 			return -1;
 		}
 
