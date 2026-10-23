@@ -137,7 +137,7 @@ static inline void lg_init_mem_type_vram(lg_ttm_manager_t *man,
 		man->default_caching = TTM_PL_FLAG_CACHED;
 	} else {
 		man->available_caching = TTM_PL_FLAG_UNCACHED |
-					wc_support ? TTM_PL_FLAG_WC : 0;
+					(wc_support ? TTM_PL_FLAG_WC : 0);
 		man->default_caching = wc_support ? TTM_PL_FLAG_WC :
 					TTM_PL_FLAG_UNCACHED;
 	}

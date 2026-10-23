@@ -137,14 +137,15 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 		else
 			places[c].flags = TTM_PL_FLAG_UNCACHED |
 				TTM_PL_FLAG_VRAM |
-				adev->wc_support ? TTM_PL_FLAG_WC : 0;
+				(adev->wc_support ? TTM_PL_FLAG_WC : 0);
 	#else
 	#if defined(TTM_PL_FLAG_UNCACHED)
 		if (loonggpu_using_ram)
 			places[c].flags = TTM_PL_FLAG_CACHED;
 		else
 			places[c].flags = TTM_PL_FLAG_UNCACHED |
-					  adev->wc_support ? TTM_PL_FLAG_WC : 0;
+					  (adev->wc_support ?
+					   TTM_PL_FLAG_WC : 0);
 	#endif
 		places[c].mem_type = TTM_PL_VRAM;
 	#endif
@@ -196,8 +197,8 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 	#endif
 	#if defined(TTM_PL_FLAG_UNCACHED)
 		if (flags & LOONGGPU_GEM_CREATE_CPU_GTT_USWC)
-			places[c].flags |= adev->wc_support ? TTM_PL_FLAG_WC :
-					0 | TTM_PL_FLAG_UNCACHED;
+			places[c].flags |= (adev->wc_support ? TTM_PL_FLAG_WC :
+					0) | TTM_PL_FLAG_UNCACHED;
 		else
 			places[c].flags |= TTM_PL_FLAG_CACHED;
 	#endif
@@ -215,8 +216,8 @@ void loonggpu_bo_placement_from_domain(struct loonggpu_bo *abo, u32 domain)
 	#endif
 	#if defined(TTM_PL_FLAG_UNCACHED)
 		if (flags & LOONGGPU_GEM_CREATE_CPU_GTT_USWC)
-			places[c].flags |= adev->wc_support ? TTM_PL_FLAG_WC :
-					0 | TTM_PL_FLAG_UNCACHED;
+			places[c].flags |= (adev->wc_support ? TTM_PL_FLAG_WC :
+					0) | TTM_PL_FLAG_UNCACHED;
 		else
 			places[c].flags |= TTM_PL_FLAG_CACHED;
 	#endif

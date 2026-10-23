@@ -347,6 +347,18 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 		val | (0x3 << 30));
 	mdelay(10);
 
+	/* dc global reg config save
+	 *
+	 * !!Notice
+	 *
+	 * This call is used to workaround hw bug.
+	 *
+	 * Any global reg read access with non-zero returned value will
+	 * destroy hdmi phy registers, so the call save int reg and write
+	 * it to zero and read back before hdmi phy configuration. After
+	 * config done, restore saved int reg.
+	 */
+
 	/* ext ld done */
 	val = 0x20000200;
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg2, val & (~(0x1 << 29)));
