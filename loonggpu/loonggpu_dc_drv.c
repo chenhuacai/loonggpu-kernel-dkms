@@ -279,6 +279,12 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x3004, /* DI_HDMI_PHY_CTRL1 */
 		0x3008, /* DI_HDMI_PHY_CTRL2 */
 		0x3080, /* DI_HDMI_PHY_MONITOR */
+		0,
+		0,
+		0,
+		0,
+		0,
+		0x1120, /* FRL_LINK_CONFIG0 */
 	},
 	.dp_reg[0] = {
 		0x2000, /*DP_LINK_CFG_0*/

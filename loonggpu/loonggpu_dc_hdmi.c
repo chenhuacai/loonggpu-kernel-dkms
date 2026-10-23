@@ -1,5 +1,6 @@
 #include <linux/delay.h>
 #include <linux/iopoll.h>
+#include <linux/i2c.h>
 #include "loonggpu.h"
 #include "loonggpu_dc.h"
 #include "loonggpu_dc_hdmi.h"
@@ -8,6 +9,11 @@
 #include "loonggpu_dc_resource.h"
 #include "loonggpu_helper.h"
 #include "bridge_phy.h"
+#if defined(LG_DRM_DISPLAY_DRM_SCDC_HELPER_H_PRESENT)
+#include <drm/display/drm_scdc_helper.h>
+#else
+#include <drm/drm_scdc_helper.h>
+#endif
 
 void ls7a1000_hdmi_i2c_set(struct loonggpu_dc_crtc *crtc, int intf, bool use_gpio_i2c)
 {
@@ -206,6 +212,7 @@ static struct mpll {
 	uint32_t multiplier;
 	uint32_t tx_clkdiv;
 	uint32_t tx_rate;
+	uint32_t tmds_clk_ratio;
 } mpllcfg;
 
 static uint32_t get_tx_clkdiv(void)
@@ -331,6 +338,7 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	high_phy_clk = 3400;
 
 	tmds_clk_ratio = ((phy_clk <= high_phy_clk) ? 0 : 1);
+	mpllcfg.tmds_clk_ratio = tmds_clk_ratio;
 
 	DRM_INFO( "[2K3000] PhyClk %d Mhz\n", phy_clk);
 	DRM_INFO( "[2K3000] Multiplier %d\n", mpllcfg.multiplier);
@@ -456,10 +464,138 @@ static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
 	return true;
 }
 
+#define FRL_TMDS_SCRAMBLE_EN	(0x1 << 4)
+
+#define SCDC_TMDS_CONFIG		0x20
+#define SCDC_TMDS_CONFIG_SCRAMBLE	0x3
+
+static int ls2k3000_scdc_write(struct loonggpu_device *adev, int link,
+			       u8 reg, u8 val)
+{
+	if (IS_ERR_OR_NULL(adev->i2c[link]))
+		return -ENODEV;
+
+	return drm_scdc_writeb(&adev->i2c[link]->adapter, reg, val);
+}
+
+/* Write the SCDC TMDS config register, retrying in case the sink is slow. */
+static int ls2k3000_scdc_tmds_config(struct loonggpu_device *adev, int link,
+				     u8 val)
+{
+	int ret = -ENODEV;
+	int retry;
+
+	for (retry = 0; retry < 5; retry++) {
+		ret = ls2k3000_scdc_write(adev, link, SCDC_TMDS_CONFIG, val);
+		if (!ret)
+			break;
+		msleep(100);
+	}
+
+	if (ret)
+		DRM_INFO("SCDC write retry %d failed\n", retry);
+
+	return ret;
+}
+
+/* Arm or disarm the DC side TMDS scrambler. */
+static void ls2k3000_hdmi_tmds_scramble_enable(struct loonggpu_device *adev,
+					       int intf, bool enable)
+{
+	u32 val = dc_readl(adev, gdc_reg->hdmi_reg_v2[intf].frl_cfg0);
+
+	if (enable)
+		val |= FRL_TMDS_SCRAMBLE_EN;
+	else
+		val &= ~FRL_TMDS_SCRAMBLE_EN;
+
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].frl_cfg0, val);
+}
+
+static void ls2k3000_hdmi_set_tmds_scramble(struct loonggpu_dc_crtc *crtc,
+					    int intf)
+{
+	struct loonggpu_device *adev = crtc->dc->adev;
+	int link = crtc->resource->base.link;
+	u32 ctrl_reg = gdc_reg->hdmi_reg_v2[intf].ctrl;
+	u32 ctrl;
+
+	ctrl = dc_readl(adev, ctrl_reg);
+
+	/* stop the output during the transition */
+	dc_writel(adev, ctrl_reg, ctrl & ~HDMI_CTRL_ENABLE);
+	msleep(100);
+
+	if (ls2k3000_scdc_tmds_config(adev, link,
+				      SCDC_TMDS_CONFIG_SCRAMBLE)) {
+		/*
+		 * The sink did not take the scrambling configuration;
+		 * keep the DC side unscrambled too, otherwise both
+		 * ends disagree and the screen stays black.
+		 */
+		ls2k3000_hdmi_tmds_scramble_enable(adev, intf, false);
+		dc_writel(adev, ctrl_reg, ctrl);
+		return;
+	}
+
+	msleep(100);
+
+	ls2k3000_hdmi_tmds_scramble_enable(adev, intf, true);
+	msleep(200);
+
+	/* restart the output */
+	dc_writel(adev, ctrl_reg, ctrl);
+	msleep(100);
+}
+
+static void ls2k3000_hdmi_clear_tmds_scramble(struct loonggpu_dc_crtc *crtc,
+					      int intf)
+{
+	struct loonggpu_device *adev = crtc->dc->adev;
+	int link = crtc->resource->base.link;
+	u32 ctrl_reg = gdc_reg->hdmi_reg_v2[intf].ctrl;
+	u32 ctrl;
+
+	ctrl = dc_readl(adev, ctrl_reg);
+
+	dc_writel(adev, ctrl_reg, ctrl & ~HDMI_CTRL_ENABLE);
+	msleep(100);
+
+	ls2k3000_scdc_tmds_config(adev, link, 0x0);
+
+	ls2k3000_hdmi_tmds_scramble_enable(adev, intf, false);
+
+	dc_writel(adev, ctrl_reg, ctrl);
+	msleep(100);
+}
+
 void ls2k3000_hdmi_pll_set(struct loonggpu_dc_crtc *crtc, int intf, int clock)
 {
+	struct loonggpu_device *adev = crtc->dc->adev;
 	if (ls2k3000_calc_phy_clk((unsigned int)(clock))) {
-  		configmpll(crtc, intf);
+		configmpll(crtc, intf);
+		if (mpllcfg.tmds_clk_ratio) {
+			u32 avi_ctrl = gdc_reg->hdmi_reg_v2[intf].avi_ctrl;
+
+			/*
+			 * 4K60 (TMDS > 340 MHz): arm scrambling on the DC side
+			 * like PMON config_hdmi() does before scanout, then
+			 * tell the sink over SCDC.
+			 */
+			ls2k3000_hdmi_tmds_scramble_enable(adev, intf, true);
+			dc_writel(adev, avi_ctrl,
+				  dc_readl(adev, avi_ctrl) | 0x5);
+			ls2k3000_hdmi_set_tmds_scramble(crtc, intf);
+		} else {
+			/*
+			 * The sink's scrambling state may have been left
+			 * enabled by the firmware (4K60 boot UI) or a
+			 * previous >340MHz mode - it persists in the monitor
+			 * until rewritten or power-cycled.  Always make sure
+			 * both ends are unscrambled for low clocks.
+			 */
+			ls2k3000_hdmi_clear_tmds_scramble(crtc, intf);
+		}
 	} else {
 		DRM_INFO("\n\nError: Fail to find a proper PLL configuration.\n\n");
 	}
@@ -522,6 +658,19 @@ int ls2k3000_hdmi_resume(struct loonggpu_dc_crtc *crtc, int intf)
 			dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_ctscfg, 0x80000000);
 			dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_infoframe, 0x15);
 			dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].audio_sample, 0x1);
+		}
+
+		/*
+		 * S3 sleep powers down the DC/PHY but the sink keeps its SCDC
+		 * state, so re-establish scrambling to match the running mode.
+		 * Harmless if the later atomic resume re-runs pll_set - both
+		 * helpers are idempotent.
+		 */
+		if (mpllcfg.tmds_clk_ratio) {
+			ls2k3000_hdmi_tmds_scramble_enable(adev, intf, true);
+			ls2k3000_hdmi_set_tmds_scramble(crtc, intf);
+		} else {
+			ls2k3000_hdmi_clear_tmds_scramble(crtc, intf);
 		}
 	}
 
