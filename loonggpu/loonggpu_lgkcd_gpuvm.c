@@ -655,7 +655,6 @@ kcd_mem_dmamap_userptr(struct kgd_mem *mem,
 	struct loonggpu_device *adev = attachment->adev;
 	struct ttm_tt *src_ttm = mem->bo->tbo.ttm;
 	struct ttm_tt *ttm = bo->tbo.ttm;
-	unsigned nents;
 	int ret;
 
 	if (WARN_ON(ttm->num_pages != src_ttm->num_pages))
@@ -674,7 +673,7 @@ kcd_mem_dmamap_userptr(struct kgd_mem *mem,
 		goto free_sg;
 
 	ret = dma_map_sg(adev->dev, ttm->sg->sgl, ttm->sg->nents, direction);
-	if (nents != ttm->sg->nents)
+	if (unlikely(!ret))
 		goto release_sg;
 
 	loonggpu_bo_placement_from_domain(bo, LOONGGPU_GEM_DOMAIN_GTT);
@@ -953,9 +952,6 @@ static int kcd_mem_attach(struct loonggpu_device *adev, struct kgd_mem *mem,
 		attachment[i]->type = KCD_MEM_ATT_SHARED;
 		bo[i] = bo[0];
 		drm_gem_object_get(&lg_gbo_to_gem_obj(bo[i]));
-	} else if (loonggpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
-		/* Create an SG BO to DMA-map userptrs on other GPUs */
-		attachment[i]->type = KCD_MEM_ATT_USERPTR;
 	} else if (loonggpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
 		/* Create an SG BO to DMA-map userptrs on other GPUs */
 		attachment[i]->type = KCD_MEM_ATT_USERPTR;

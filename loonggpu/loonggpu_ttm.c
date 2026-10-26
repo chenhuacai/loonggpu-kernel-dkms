@@ -1279,7 +1279,7 @@ static struct ttm_tt *loonggpu_ttm_tt_create(struct ttm_buffer_object *bo,
 	lg_ttm_set_backend_func
 #if defined(TTM_PAGE_FLAG_SG)
 	if (page_flags & TTM_PAGE_FLAG_SG &&
-	    abo->flags & LOONGGPU_GEM_CREATE_PREEMPTIBLE) {
+	    !(abo->flags & LOONGGPU_GEM_CREATE_PREEMPTIBLE)) {
 		page_flags &= ~TTM_PAGE_FLAG_SG;
 		gtt->is_share_sg = true;
 	}
