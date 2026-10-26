@@ -909,6 +909,47 @@ static struct pci_driver loongson_vga_pci_driver = {
 	.driver.pm = &loonggpu_pm_ops,
 };
 
+
+/**
+ * loonggpu_vga_switchto - switch to the requested GPU
+ *
+ * @id: GPU to switch to
+ *
+ * Switch between the discrete GPU and
+ * integrated GPU (all asics).
+ * Returns 0 on success, error on failure.
+ */
+static int loonggpu_vga_switchto(enum vga_switcheroo_client_id id)
+{
+	/* TODO */
+	return 0;
+}
+
+/**
+ * loonggpu_get_vga_client_id - get the client id
+ *
+ * @pdev: pci device
+ *
+ * look up whether we are the integrated or discrete GPU (all asics).
+ * Returns the client id.
+ */
+static enum vga_switcheroo_client_id loonggpu_get_vga_client_id(
+					struct pci_dev *pdev)
+{
+	struct drm_device *drm_dev = pci_get_drvdata(pdev);
+	struct loonggpu_device *adev = drm_to_adev(drm_dev);
+
+	if (adev->chip == dev_9a1000)
+		return VGA_SWITCHEROO_DIS;
+	else
+		return VGA_SWITCHEROO_IGD;
+}
+
+static const struct vga_switcheroo_handler loonggpu_switcheroo_handler = {
+	.switchto = loonggpu_vga_switchto,
+	.get_client_id = loonggpu_get_vga_client_id,
+};
+
 static int __init loonggpu_init(void)
 {
 	int r;
@@ -940,7 +981,7 @@ static int __init loonggpu_init(void)
 	DRM_INFO("loonggpu kernel modesetting enabled.\n");
 
 	kms_driver_common.num_ioctls = loonggpu_max_kms_ioctl;
-
+	vga_switcheroo_register_handler(&loonggpu_switcheroo_handler, 0);
 	r = pci_register_driver(&loonggpu_kms_pci_driver);
 	if (r) {
 		goto error_sync;

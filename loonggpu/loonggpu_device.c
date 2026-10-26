@@ -1490,9 +1490,9 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 		/* this will fail for cards that aren't VGA class devices, just
 		 * ignore it */
 		lg_vga_client_register(adev->loongson_dc, adev, NULL, loonggpu_device_vga_set_decode);
-		vga_switcheroo_register_client(adev->pdev,
-					       &loonggpu_switcheroo_ops, runtime);
 	}
+	vga_switcheroo_register_client(adev->loongson_dc,
+				&loonggpu_switcheroo_ops, true);
 
 	/* Fence driver */
 	r = loonggpu_fence_driver_init(adev);
@@ -1633,7 +1633,8 @@ void loonggpu_device_fini(struct loonggpu_device *adev)
 	kfree(adev->bios);
 	adev->bios = NULL;
 
-	vga_switcheroo_unregister_client(adev->pdev);
+	vga_switcheroo_unregister_client(adev->loongson_dc);
+	vga_switcheroo_unregister_handler();
 
 	if (adev->flags & LOONGGPU_IS_PX)
 		vga_switcheroo_fini_domain_pm_ops(adev->dev);
