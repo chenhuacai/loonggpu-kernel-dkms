@@ -21,5 +21,6 @@
 #define loonggpu_dpm_get_capture_flags(adev, buf) \
 		((adev)->pm.dpm_funcs->get_capture_flags((adev)->pm.dpm.handle, buf))
 int loonggpu_pm_sysfs_init(struct loonggpu_device *adev);
+int loonggpu_pm_sysfs_exit(struct loonggpu_device *adev);
 
 #endif /* __LOONGGPU_PM_H__ */

@@ -1644,6 +1644,7 @@ void loonggpu_device_fini(struct loonggpu_device *adev)
 	adev->rmmio = NULL;
 	adev->rmmio_sc = NULL;
 
+	loonggpu_pm_sysfs_exit(adev);
 	loonggpu_debugfs_regs_cleanup(adev);
 }
 

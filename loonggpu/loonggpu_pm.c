@@ -770,3 +770,28 @@ int loonggpu_pm_sysfs_init(struct loonggpu_device *adev)
 	return 0;
 
 }
+
+int loonggpu_pm_sysfs_exit(struct loonggpu_device *adev)
+{
+	struct device *dev = adev->ddev->dev;
+
+	if (adev->family_type == CHIP_NO_GPU)
+		return 0;
+
+	device_remove_file(dev, &dev_attr_pm_dpm_sclk);
+
+	if (adev->family_type < CHIP_LG200 || !adev->pm.dpm_enabled)
+		return 0;
+
+	device_remove_file(dev, &dev_attr_power_dpm_state);
+	device_remove_file(dev, &dev_attr_power_dpm_force_performance_level);
+	device_remove_file(dev, &dev_attr_pm_dpm_mclk);
+	device_remove_file(dev, &dev_attr_gpu_busy_percent);
+	device_remove_file(dev, &dev_attr_gpu_capture_flags);
+	device_remove_file(dev, &dev_attr_gpu_pcnt);
+	device_remove_file(dev, &dev_attr_gpu_evnt);
+	device_remove_file(dev, &dev_attr_gpu_counter);
+	mutex_destroy(&adev->pm.mutex);
+
+	return 0;
+}
