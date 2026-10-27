@@ -13,7 +13,8 @@
 #define DEBUG_FILTERED_MODES 0
 extern bool hotplug_event_flag;
 
-bool is_special_hdmi_connector(const struct loonggpu_connector *aconnector)
+static bool
+is_special_hdmi_connector(const struct loonggpu_connector *aconnector)
 {
 	int connector_type;
 	size_t i;
@@ -55,29 +56,31 @@ bool is_audio_supported_connector(int connector_type)
 	return false;
 }
 
-const char *drm_get_edid_manufacturer(const struct edid *edid)
+/*
+ * EDID manufacturer ID is three 5-bit letters; @mfg must have room for the
+ * three characters and the terminator.
+ */
+void get_edid_manufacturer(const struct edid *edid, char mfg[4])
 {
-	char mfg[3];
-
 	if (!edid) {
-	DRM_INFO("edid is null \n");
-	return NULL;
+		DRM_INFO("edid is null\n");
+		mfg[0] = '\0';
+		return;
 	}
 
 	mfg[0] = ((edid->mfg_id[0] >> 2) & 0x1f) + 'A' - 1;
 	mfg[1] = (((edid->mfg_id[0] & 0x03) << 3) |
-				((edid->mfg_id[1] >> 5) & 0x07)) + 'A' - 1;
+			((edid->mfg_id[1] >> 5) & 0x07)) + 'A' - 1;
 	mfg[2] = (edid->mfg_id[1] & 0x1f) + 'A' - 1;
-
-	return kasprintf(GFP_KERNEL, "%c%c%c", mfg[0], mfg[1], mfg[2]);
+	mfg[3] = '\0';
 }
 
-bool is_archermind_1080p_100hz(const struct dc_timing_info *t)
+static bool is_archermind_1080p_100hz(const struct dc_timing_info *timing)
 {
-	return t &&
-	       t->hdisplay == 1920 &&
-	       t->vdisplay == 1080 &&
-	       t->vrefresh == 100;
+	return timing &&
+	       timing->hdisplay == 1920 &&
+	       timing->vdisplay == 1080 &&
+	       timing->vrefresh == 100;
 }
 
 static void hdmi_ctrl_rmw(struct loonggpu_device *adev, u32 link, bool clear)
@@ -138,7 +141,7 @@ static const struct special_display special_displays[SPECIAL_DISPLAY_MAX] = {
 	},
 	[SPECIAL_DISPLAY_ARCHERMIND_100HZ] = {
 		.manufacturer = "XXX",
-		.product_code = 584,
+		.product_code = 0,
 		.serial = 0,
 		.sd_func = fix_archermind_missing_display,
 	},
@@ -147,7 +150,8 @@ static const struct special_display special_displays[SPECIAL_DISPLAY_MAX] = {
 static const struct special_display *
 find_special_display(struct loonggpu_connector *aconnector)
 {
-	const char *manufacturer;
+	const struct special_display *archermind_sd;
+	char manufacturer[4];
 	struct edid *edid;
 	u16 product_code;
 	int i;
@@ -157,18 +161,13 @@ find_special_display(struct loonggpu_connector *aconnector)
 		return NULL;
 
 	edid = (struct edid *)aconnector->base.edid_blob_ptr->data;
-	manufacturer = drm_get_edid_manufacturer(edid);
-	if (!manufacturer) {
-		DRM_DEBUG("manufacturer is null\n");
-		return NULL;
-	}
+	get_edid_manufacturer(edid, manufacturer);
 
+	/*
+	 * The ArcherMind monitor reports its product code as 0, so it can
+	 * only be matched by manufacturer.
+	 */
 	product_code = EDID_PRODUCT_ID(edid);
-	if (!product_code) {
-		DRM_DEBUG("product code is null\n");
-		return NULL;
-	}
-
 	for (i = 0; i < ARRAY_SIZE(special_displays); i++) {
 		const struct special_display *sd = &special_displays[i];
 
@@ -181,6 +180,10 @@ find_special_display(struct loonggpu_connector *aconnector)
 
 		return sd;
 	}
+
+	archermind_sd = &special_displays[SPECIAL_DISPLAY_ARCHERMIND_100HZ];
+	if (!strncmp(manufacturer, archermind_sd->manufacturer, 3))
+		return archermind_sd;
 
 	return NULL;
 }

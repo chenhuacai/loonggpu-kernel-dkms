@@ -306,12 +306,10 @@ int bridge_phy_ms7210_init(struct loonggpu_dc_bridge *dc_bridge);
 int bridge_phy_ms7210_remove(struct loonggpu_bridge_phy *phy);
 
 bool is_audio_supported_connector(int connector_type);
-bool is_archermind_1080p_100hz(const struct dc_timing_info *t);
-bool is_special_hdmi_connector(const struct loonggpu_connector *aconnector);
 void is_special_display(struct loonggpu_device *adev, struct loonggpu_connector *aconnector,
 								u32 link, struct dc_timing_info *timing);
 bool is_special_hdmi_display(struct loonggpu_connector *aconnector, struct dc_timing_info *timing);
-const char *drm_get_edid_manufacturer(const struct edid *edid);
+void get_edid_manufacturer(const struct edid *edid, char mfg[4]);
 
 static inline struct loonggpu_bridge_phy *lg_bridge_phy_alloc(struct loonggpu_device *adev,
 							const struct drm_bridge_funcs *bridge_funcs)

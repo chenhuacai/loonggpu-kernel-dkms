@@ -74,23 +74,19 @@ static bool is_use_dp(struct loonggpu_device *adev, int intf, struct connector_r
 
 static bool is_csw_special_display(const struct edid *edid)
 {
-    const char *manufacturer;
-    u16 product_code;
+	char manufacturer[4];
+	u16 product_code;
 
-    if (!edid)
-        return false;
+	if (!edid)
+		return false;
 
-    manufacturer = drm_get_edid_manufacturer(edid);
-    if (!manufacturer) {
-        return false;
-    }
+	get_edid_manufacturer(edid, manufacturer);
+	if (strncmp(manufacturer, "CSW", 3) != 0)
+		return false;
 
-    product_code = EDID_PRODUCT_ID(edid);
-    if (strncmp(manufacturer, "CSW", 3) != 0) {
-        return false;
-    }
+	product_code = EDID_PRODUCT_ID(edid);
 
-    return product_code == 5209;
+	return product_code == 5209;
 }
 
 static inline int get_max_rate(unsigned int aux_rate)
