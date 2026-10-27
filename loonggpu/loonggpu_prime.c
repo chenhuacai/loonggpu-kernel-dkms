@@ -158,7 +158,7 @@ static int
 __lg_dma_resv_make_exclusive(lg_dma_resv_t *obj)
 {
 	struct dma_fence **fences;
-	unsigned int count;
+	unsigned int __maybe_unused count, i, n = 0;
 	int r;
 
 	if (!lg_dma_resv_get_list(obj)) /* no shared fences to convert */
@@ -168,6 +168,20 @@ __lg_dma_resv_make_exclusive(lg_dma_resv_t *obj)
 	if (r)
 		return r;
 
+	/* Drop the KFD eviction fence: it is a bookkeeping fence and must not
+	 * be promoted to an exclusive fence, otherwise waiting on it (e.g. in
+	 * loonggpu_bo_kmap) would trigger a self-eviction.
+	 */
+#if !defined(LG_LINUX_DMA_RESV_H_PRESENT) || !defined(LG_DMA_RESV_ADD_FENCE)
+	for (i = 0; i < count; i++) {
+		if (to_loonggpu_lgkcd_fence(fences[i])) {
+			dma_fence_put(fences[i]);
+			continue;
+		}
+		fences[n++] = fences[i];
+	}
+	count = n;
+#endif
 	if (count == 0) {
 		/* Now that was unexpected. */
 	} else if (count == 1) {
