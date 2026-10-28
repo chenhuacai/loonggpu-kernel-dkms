@@ -743,6 +743,31 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG" "" "types"
         ;;
 
+        ttm_device_init_has_alloc_flags)
+            #
+            # Determine if the ttm_device_init() function has
+            # 'alloc_flags' parameter.
+            #
+            # drm/ttm: Replace multiple booleans with flags in device init
+            # commit 77e19f8d32979f00b7c2cbcb35dbbf6f2116518e
+            # in v6.19.
+            #
+            CODE="
+            #include <drm/ttm/ttm_device.h>
+
+            typeof(ttm_device_init) conftest_ttm_device_init;
+            int conftest_ttm_device_init(struct ttm_device *bdev,
+                             const struct ttm_device_funcs *funcs,
+                             struct device *dev,
+                             struct address_space *mapping,
+                             struct drm_vma_offset_manager *vma_manager,
+                             unsigned int alloc_flags) {
+                return 0;
+            }"
+
+            compile_check_conftest "$CODE" "LG_TTM_DEVICE_INIT_HAS_ALLOC_FLAGS" "" "types"
+        ;;
+
         ttm_eu_reserve_buffers)
             #
             # Determine if the function ttm_eu_reserve_buffers() has

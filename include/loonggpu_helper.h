@@ -104,12 +104,23 @@ static inline int lg_loonggpu_ttm_bo_device_init(struct loonggpu_device *adev,
 					     )
 {
 #if defined(LG_DRM_TTM_TTM_DEVICE_H_PRESENT)
+#if defined(LG_TTM_DEVICE_INIT_HAS_ALLOC_FLAGS)
+	return ttm_device_init(&adev->mman.bdev,
+				driver, adev->dev,
+				adev->ddev->anon_inode->i_mapping,
+				adev->ddev->vma_offset_manager,
+				(adev->need_swiotlb ?
+				TTM_ALLOCATION_POOL_USE_DMA_ALLOC : 0) |
+				(dma_addressing_limited(adev->dev) ?
+				TTM_ALLOCATION_POOL_USE_DMA32 : 0));
+#else
 	return ttm_device_init(&adev->mman.bdev,
 				driver, adev->dev,
 				adev->ddev->anon_inode->i_mapping,
 				adev->ddev->vma_offset_manager,
 				adev->need_swiotlb,
 				dma_addressing_limited(adev->dev));
+#endif
 #elif defined(LG_TTM_BO_DEVICE_INIT_HAS_GLOB_ARG)
 	return ttm_bo_device_init(&adev->mman.bdev,
 				  adev->mman.bo_global_ref.ref.object,
