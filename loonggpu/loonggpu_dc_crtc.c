@@ -89,15 +89,19 @@ retry:
 		goto retry;
 }
 
-static bool ls7a2000_pix_pll_set(struct loonggpu_device *adev, u32 clock, unsigned long pll_reg)
+static bool ls7a2000_pix_pll_set(struct loonggpu_device *adev, u32 clock,
+				 u32 link, unsigned long pll_reg)
 {
 	u32 val;
 	u32 count = 0;
 	struct pixel_clock pll_cfg = {0};
-
+	int connector_type;
 	void __iomem *io_base = adev->io_base;
+
 	if (io_base == NULL)
 		return false;
+
+	connector_type = adev->mode_info.connectors[link]->base.connector_type;
 
 	cal_freq(clock, &pll_cfg);
 
@@ -147,6 +151,9 @@ static bool ls7a2000_pix_pll_set(struct loonggpu_device *adev, u32 clock, unsign
 		schedule_timeout(usecs_to_jiffies(100));
 	}
 
+	if ((connector_type == DRM_MODE_CONNECTOR_VGA) && !link)
+		usleep_range(10000, 20000);
+
 	val = dc_io_rreg(io_base, pll_reg + 0x4);
 	val |= (1UL << 8);
 	dc_io_wreg(io_base, pll_reg + 0x4, val);
@@ -167,7 +174,8 @@ bool ls7a2000_dc_pll_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *t
 		return false;
 
 	dc_interface_enable(crtc, false);
-	if (ls7a2000_pix_pll_set(adev, timing->clock, 0x10 * link + DC_IO_PIX_PLL) == false)
+	if (ls7a2000_pix_pll_set(adev, timing->clock, link,
+				 0x10 * link + DC_IO_PIX_PLL) == false)
 		return false;
 
 	dc_interface_pll_set(crtc, timing);
