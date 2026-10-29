@@ -225,6 +225,8 @@ build_cflags() {
     if [ "$(gcc -dumpversion | cut -d. -f1)" -ge 15 ]; then
         CFLAGS="$CFLAGS -std=gnu11"
     fi
+
+    CFLAGS="$CFLAGS -fms-extensions"
 }
 
 CONFTEST_PREAMBLE="#include \"conftest/headers.h\"
