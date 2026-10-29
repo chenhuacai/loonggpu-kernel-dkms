@@ -612,6 +612,7 @@ static int loonggpu_info_ioctl(struct drm_device *dev, void *data, struct drm_fi
 }
 
 
+#if defined(LG_DRM_DRIVER_HAS_LASTCLOSE)
 /*
  * Outdated mess for old drm with Xorg being in charge (void function now).
  */
@@ -627,6 +628,7 @@ void loonggpu_driver_lastclose_kms(struct drm_device *dev)
 	drm_fb_helper_lastclose(dev);
 	vga_switcheroo_process_delayed_switch();
 }
+#endif
 
 /**
  * loonggpu_driver_open_kms - drm callback for open
