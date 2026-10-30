@@ -345,7 +345,8 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 
 	value = dc_readl(adev, gdc_reg->crtc_reg[link].cfg);
 	value &= CRTC_CFG_MASK;
-	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, value & (~CRTC_CFG_ENABLE));
+	dc_writel_check(adev, link, gdc_reg->crtc_reg[link].cfg,
+			value & (~CRTC_CFG_ENABLE));
 	dc_writel(adev, gdc_reg->crtc_reg[link].stride, stride_reg);
 	dc_writel(adev, gdc_reg->crtc_reg[link].hdisplay, hdisplay);
 	dc_writel(adev, gdc_reg->crtc_reg[link].hsync, hsync);
@@ -379,7 +380,7 @@ bool dc_crtc_timing_set(struct loonggpu_dc_crtc *crtc, struct dc_timing_info *ti
 	}
 
 	dc_interface_audio_set(aconnector, crtc);
-	dc_writel_check(adev, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
+	dc_writel_check(adev, link, gdc_reg->crtc_reg[link].cfg, crtc_cfg);
 	/*
 		To address display corruption (offset) issues on certain HP and PanSheng monitors
 		when using HDMI, implement a software workaround for this hardware-specific problem.
@@ -437,7 +438,8 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].panelcfg, crtc_pan);
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].hsync, hsync_val);
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);
-		dc_writel_check(adev, gdc_reg->crtc_reg[crtc_id].cfg, crtc_cfg);
+		dc_writel_check(adev, crtc_id,
+				gdc_reg->crtc_reg[crtc_id].cfg, crtc_cfg);
 	} else {
 		crtc_cfg &= ~CRTC_CFG_ENABLE;
 		crtc_pan &= ~CRTC_PANCFG_DE;
@@ -445,7 +447,8 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 		hsync_val &= ~CRTC_HSYNC_POLSE;
 		vsync_val &= ~CRTC_VSYNC_POLSE;
 
-		dc_writel_check(adev, gdc_reg->crtc_reg[crtc_id].cfg, crtc_cfg);
+		dc_writel_check(adev, crtc_id,
+				gdc_reg->crtc_reg[crtc_id].cfg, crtc_cfg);
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].panelcfg, crtc_pan);
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].hsync, hsync_val);
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);

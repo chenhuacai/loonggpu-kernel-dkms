@@ -211,7 +211,7 @@ struct loonggpu_dc {
 
 u32 dc_readl(struct loonggpu_device *adev, u32 reg);
 void dc_writel(struct loonggpu_device *adev, u32 reg, u32 val);
-void dc_writel_check(struct loonggpu_device *adev, u32 reg, u32 val);
+void dc_writel_check(struct loonggpu_device *adev, u32 link, u32 reg, u32 val);
 u32 dc_readl_locked(struct loonggpu_device *adev, u32 reg);
 void dc_writel_locked(struct loonggpu_device *adev, u32 reg, u32 val);
 

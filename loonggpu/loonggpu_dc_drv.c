@@ -1034,11 +1034,18 @@ void dc_writel(struct loonggpu_device *adev, u32 reg, u32 val)
 	writel(val, adev->loongson_dc_rmmio + reg);
 }
 
-void dc_writel_check(struct loonggpu_device *adev, u32 reg, u32 val)
+void dc_writel_check(struct loonggpu_device *adev, u32 link, u32 reg, u32 val)
 {
-	u32 val_reg, count = 50;
+	u32 val_reg, vsync_before, vsync_now = 0;
+	u32 vsync_reg;
+	u32 count = 50;
 
+	if (link >= DC_DVO_MAXLINK)
+		return;
+
+	vsync_reg = gdc_reg->crtc_reg[link].vsync_counter;
 	writel(val, adev->loongson_dc_rmmio + reg);
+
 	do {
 		msleep(1);
 		val_reg = readl(adev->loongson_dc_rmmio + reg);
@@ -1046,6 +1053,18 @@ void dc_writel_check(struct loonggpu_device *adev, u32 reg, u32 val)
 	} while ((val_reg != val) && (count--));
 	if (val_reg != val)
 		DRM_INFO("LOONGGPU DC: write reg %x not matched, target value is %x, but read-back value is %x\n", reg, val, val_reg);
+
+	/*
+	 * DC configuration does not take effect until two VSync
+	 * interrupts have occurred. Will operating other
+	 * registers during this period cause screen flicker
+	 */
+	count = 50;
+	vsync_before = dc_readl(adev, vsync_reg);
+	do {
+		usleep_range(900, 1100);
+		vsync_now = dc_readl(adev, vsync_reg);
+	} while ((vsync_before == vsync_now) && (count--));
 }
 
 u32 dc_readl_locked(struct loonggpu_device *adev, u32 reg)
