@@ -720,7 +720,7 @@ static bool vbios_create_pwm_resource(struct loonggpu_vbios *vbios, void *data, 
 	pwm_resource->feature = vb_pwm.feature;
 	pwm_resource->pwm = vb_pwm.pwm;
 	pwm_resource->polarity = vb_pwm.polarity;
-	pwm_resource->peroid = vb_pwm.peroid;
+	pwm_resource->period = vb_pwm.period;
 
 	if (pwm_resource->feature >= 2) {
 		/* Ensure that the count data is valid */

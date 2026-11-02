@@ -483,7 +483,7 @@ static struct loonggpu_backlight
 	ls_bl->pwm_id = pwm_res->pwm;
 	/* 0:low start, 1:high start */
 	ls_bl->pwm_polarity = pwm_res->polarity;
-	ls_bl->pwm_period = pwm_res->peroid;
+	ls_bl->pwm_period = pwm_res->period;
 	ls_bl->light = pwm_res->light;
 
 	DRM_INFO("pwm: id=%d, period=%dns, polarity=%d, light_tables=%d.\n",
