@@ -1089,7 +1089,7 @@ training_end:
 	return;
 }
 
-static int dp_aux_init(struct loonggpu_device *adev, int intf)
+static int dp_aa_aux_init(struct loonggpu_device *adev, int intf)
 {
 	unsigned int value;
 
@@ -1112,6 +1112,47 @@ static int dp_aux_init(struct loonggpu_device *adev, int intf)
 	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
 
 	msleep(50);
+
+	return 0;
+}
+
+static int dp_ca_aux_init(struct loonggpu_device *adev, int intf)
+{
+	unsigned int value;
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	value |= BIT(31);
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+	msleep(100);
+
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_monitor0, 0);
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
+	value |= BIT(1);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
+	value |= BIT(4);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel0, value);
+
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel8, 0x1a0ffff8);
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel9);
+	value |= 0x32 | (0x32 << 8);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel9, value);
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel10);
+	value |= 0x32 | (0xa << 8) | (0xa << 12);
+	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel10, value);
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	value &= ~0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+	value |= 0x1;
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+
+	msleep(50);
+
+	aux_preinit_for_edid_2k3000ca(adev, intf);
 
 	return 0;
 }
@@ -1255,7 +1296,11 @@ int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 	if (!is_use_dp(adev, intf, connector_res))
 		return 0;
 
-	dp_aux_init(adev, intf);
+	if (adev->dc_revision == 0x10)
+		dp_aa_aux_init(adev, intf);
+	else if (adev->dc_revision == 0x1)
+		dp_ca_aux_init(adev, intf);
+
 	ls2k3000_dp_noaudio_init(crtc, intf);
 
 	return ls2k3000_dp_aux_detect_status(crtc, intf, connector_res);
@@ -1347,6 +1392,17 @@ void l2k3000_hpd_irq_handler(struct loonggpu_device *adev, struct loonggpu_iv_en
 	}
 }
 
+void aux_preinit_for_edid_2k3000ca(struct loonggpu_device *adev, int intf)
+{
+	u32 value;
+
+	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
+	value |= BIT(31);
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
+
+	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, 0x3850038b);
+}
+
 void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
@@ -1363,7 +1419,10 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 	* link_cfg0registers are cleared. Therefore, prior to wake-up, a dp_aux_initoperation must be performed
 	* to ensure the aux_channel0register is enabled for correct EDID reading and AUX connection state probing.
 	*/
-	dp_aux_init(adev, intf);
+	if (adev->dc_revision == 0x10)
+		dp_aa_aux_init(adev, intf);
+	else if (adev->dc_revision == 0x1)
+		dp_ca_aux_init(adev, intf);
 	dp_param.dp_phy_rate = DP_PHY_1P62G;
 	dp_param.dp_phy_xlane = DP_PHY_X4;
 	dp_param.dp_link_rate = DP_LINK_1P62G;
@@ -1375,6 +1434,9 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 	* initialized prior to probing the link status via AUX
 	*/
 	dp_phy_init(adev, crtc->timing, dp_param, intf, 0x7, 0);
+
+	if (adev->dc_revision == 0x1)
+		aux_preinit_for_edid_2k3000ca(adev, intf);
 
 	/*
 	* Prior to entering S3 or S4 states, if no EDP/DP display is connected, a power off and on

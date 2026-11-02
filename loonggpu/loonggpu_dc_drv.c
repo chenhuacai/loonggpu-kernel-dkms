@@ -320,6 +320,7 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x209c,	/*DP_AUX_CHANNEL_CFG_7*/
 		0x20a0,	/*DP_AUX_CHANNEL_CFG_8*/
 		0x20a4,	/*DP_AUX_CHANNEL_CFG_9*/
+		0x20a8,	/*DP_AUX_CHANNEL_CFG_10*/
 		0x20c0,	/*DP_AUX_MONITOR_0*/
 		0x20c4,	/*DP_AUX_MONITOR_1*/
 		0x20c8,	/*DP_AUX_MONITOR_2*/
@@ -397,6 +398,7 @@ struct dc_reg ls2k3000_dc_reg = {
 		0x249c,	/*DP_AUX_CHANNEL_CFG_7*/
 		0x24a0,	/*DP_AUX_CHANNEL_CFG_8*/
 		0x24a4,	/*DP_AUX_CHANNEL_CFG_9*/
+		0x24a8,	/*DP_AUX_CHANNEL_CFG_10*/
 		0x24c0,	/*DP_AUX_MONITOR_0*/
 		0x24c4,	/*DP_AUX_MONITOR_1*/
 		0x24c8,	/*DP_AUX_MONITOR_2*/
@@ -804,6 +806,7 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x1809c, /* DP_AUX_CHANNEL_CFG_7 */
 		0x180a0, /* DP_AUX_CHANNEL_CFG_8 */
 		0x180a4, /* DP_AUX_CHANNEL_CFG_9 */
+		0x180a8, /* DP_AUX_CHANNEL_CFG_10 */
 		0x180c0, /* DP_AUX_MONITOR_0 */
 		0x180c4, /* DP_AUX_MONITOR_1 */
 		0x180c8, /* DP_AUX_MONITOR_2 */
@@ -884,6 +887,7 @@ struct dc_reg ls9a1000_dc_reg = {
 		0x1c09c, /* DP_AUX_CHANNEL_CFG_7 */
 		0x1c0a0, /* DP_AUX_CHANNEL_CFG_8 */
 		0x1c0a4, /* DP_AUX_CHANNEL_CFG_9 */
+		0x1c0a8, /* DP_AUX_CHANNEL_CFG_10 */
 		0x1c0c0, /* DP_AUX_MONITOR_0 */
 		0x1c0c4, /* DP_AUX_MONITOR_1 */
 		0x1c0c8, /* DP_AUX_MONITOR_2 */

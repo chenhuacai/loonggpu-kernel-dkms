@@ -103,6 +103,7 @@ bool ls2k3000_dp_enable(struct loonggpu_dc_crtc *crtc, int intf, bool enable);
 void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timing_info *timing);
 void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf);
 void l2k3000_hpd_irq_handler(struct loonggpu_device *adev, struct loonggpu_iv_entry *entry);
+void aux_preinit_for_edid_2k3000ca(struct loonggpu_device *adev, int intf);
 
 int ls9a1000_dp_init(struct loonggpu_dc_crtc *crtc, int intf);
 void ls9a1000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timing_info *timing);

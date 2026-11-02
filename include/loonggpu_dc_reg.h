@@ -149,6 +149,7 @@ struct dc_dp_reg {
        u32 aux_channel7;
        u32 aux_channel8;
        u32 aux_channel9;
+	u32 aux_channel10;
        u32 aux_monitor0;
        u32 aux_monitor1;
        u32 aux_monitor2;

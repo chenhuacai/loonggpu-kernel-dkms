@@ -1397,7 +1397,9 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 			}
 		} else if (adev->loongson_dc->device == 0x7a46) {
 			adev->chip = dev_2k3000;
-			DRM_INFO("Set 2K3000 device in loonggpu driver\n");
+			DRM_INFO("Set 2K3000-%s device in loonggpu driver\n",
+				 (adev->dc_revision == 0x10) ? "aa" :
+				 (adev->dc_revision == 0x1) ? "ca" : "unknown");
 		} else if (adev->loongson_dc->device == 0x7a06) {
 			adev->chip = dev_7a1000;
 			DRM_INFO("Set 7A1000 device in loonggpu driver\n");
