@@ -328,6 +328,7 @@ LG_HEADER_PRESENCE_TESTS = \
  soc/tegra/bpmp.h \
  linux/sync_file.h \
  linux/cc_platform.h \
+ linux/gpu_buddy.h \
  drm/drm_gem_ttm_helper.h \
  drm/clients/drm_client_setup.h \
  asm/cpufeature.h

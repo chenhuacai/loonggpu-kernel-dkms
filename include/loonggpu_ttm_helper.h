@@ -266,9 +266,30 @@ static inline void lg_ttm_set_state_unbound(struct ttm_tt *ttm)
 #endif
 
 #if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
-
 #define lg_set_io_mem_pfn .io_mem_pfn = loonggpu_ttm_io_mem_pfn_buddy,
 #define lg_fill_buffer(bo, src_data, resv, f, delayed) loonggpu_fill_buffer_buddy(bo, src_data, resv, f, delayed);
+
+#if defined(LG_LINUX_GPU_BUDDY_H_PRESENT)
+#define lg_buddy gpu_buddy
+#define lg_buddy_block gpu_buddy_block
+#define lg_buddy_block_offset gpu_buddy_block_offset
+#define lg_buddy_block_order gpu_buddy_block_order
+#define lg_buddy_alloc_blocks gpu_buddy_alloc_blocks
+#define lg_buddy_fini gpu_buddy_fini
+#define lg_buddy_init gpu_buddy_init
+#define LG_BUDDY_TOPDOWN_ALLOCATION GPU_BUDDY_TOPDOWN_ALLOCATION
+#define LG_BUDDY_RANGE_ALLOCATION GPU_BUDDY_RANGE_ALLOCATION
+#else
+#define lg_buddy drm_buddy
+#define lg_buddy_block drm_buddy_block
+#define lg_buddy_block_offset drm_buddy_block_offset
+#define lg_buddy_block_order drm_buddy_block_order
+#define lg_buddy_alloc_blocks drm_buddy_alloc_blocks
+#define lg_buddy_fini drm_buddy_fini
+#define lg_buddy_init drm_buddy_init
+#define LG_BUDDY_TOPDOWN_ALLOCATION DRM_BUDDY_TOPDOWN_ALLOCATION
+#define LG_BUDDY_RANGE_ALLOCATION DRM_BUDDY_RANGE_ALLOCATION
+#endif
 
 void loonggpu_res_first(struct ttm_resource *res,
 		     uint64_t start, uint64_t size,
@@ -276,15 +297,15 @@ void loonggpu_res_first(struct ttm_resource *res,
 void loonggpu_res_next(struct loonggpu_res_cursor *cur, uint64_t size);
 
 static inline u64
-loonggpu_vram_mgr_block_start(struct drm_buddy_block *block)
+loonggpu_vram_mgr_block_start(struct lg_buddy_block *block)
 {
-	return drm_buddy_block_offset(block);
+	return lg_buddy_block_offset(block);
 }
 
 static inline u64
-loonggpu_vram_mgr_block_size(struct drm_buddy_block *block)
+loonggpu_vram_mgr_block_size(struct lg_buddy_block *block)
 {
-	return (u64)PAGE_SIZE << drm_buddy_block_order(block);
+	return (u64)PAGE_SIZE << lg_buddy_block_order(block);
 }
 
 static inline struct loonggpu_vram_mgr_resource *

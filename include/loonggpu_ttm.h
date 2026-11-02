@@ -20,7 +20,7 @@ uint64_t loonggpu_ttm_domain_start(struct loonggpu_device *adev, uint32_t type);
 struct loonggpu_vram_mgr {
         lg_loonggpu_vram_mgr_man
 	#if defined(LG_DRM_DRM_BUDDY_H_PRESENT)
-	struct drm_buddy b_mm;
+	struct lg_buddy b_mm;
 	#endif
 	struct mutex m_lock;
         struct drm_mm mm;
