@@ -265,6 +265,6 @@ void dc_vbios_exit(struct loonggpu_vbios *vbios);
 u8 loonggpu_vbios_checksum(const u8 *data, int size);
 u32 loonggpu_vbios_version(struct loonggpu_vbios *vbios);
 bool check_vbios_info(void);
-void dc_vbios_show(struct loonggpu_vbios *vbios);
+void dc_vbios_show(struct loonggpu_device *adev, struct loonggpu_vbios *vbios);
 
 #endif

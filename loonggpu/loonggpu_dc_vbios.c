@@ -1366,7 +1366,7 @@ void *dc_get_vbios_resource(struct loonggpu_vbios *vbios, u32 link,
 	return NULL;
 }
 
-void dc_vbios_show(struct loonggpu_vbios *vbios)
+void dc_vbios_show(struct loonggpu_device *adev, struct loonggpu_vbios *vbios)
 {
 	struct header_resource *header_res = NULL;
 	struct crtc_resource *crtc_res;
@@ -1394,13 +1394,18 @@ void dc_vbios_show(struct loonggpu_vbios *vbios)
 	}
 
 	gpu_res = dc_get_vbios_resource(vbios, 0, LOONGGPU_RESOURCE_GPU);
-	if (!gpu_res)
+	if (!gpu_res) {
+		adev->gmc.vram_type = DDR4;
+		adev->gmc.vram_width = 32;
 		DRM_WARN("The video memory and gpu information is not obtained from the vbios! \n");
-	else {
+	} else {
 		dev_info(vbios->dc->adev->dev, "VRAM: %dM %s %dbit %dMhz.\n",
 			gpu_res->cap, vram_type[gpu_res->vram_type], gpu_res->bit_width, gpu_res->freq);
 		dev_info(vbios->dc->adev->dev, "LOONGGPU: shaders_num: %d, shaders_freq: %d, freq_count: %d.\n",
 			gpu_res->shaders_num, gpu_res->shaders_freq, gpu_res->count_freq);
+
+		adev->gmc.vram_type = gpu_res->vram_type;
+		adev->gmc.vram_width = gpu_res->bit_width;
 	}
 
 	for (i = 0; i < header_res->links; i++) {
@@ -1660,7 +1665,7 @@ bool dc_vbios_init(struct loonggpu_dc *dc)
 		dc->vbios = NULL;
 	}
 
-	dc_vbios_show(dc->vbios);
+	dc_vbios_show(dc->adev, dc->vbios);
 
 	return true;
 }

@@ -49,8 +49,6 @@ static void mmu_vram_gtt_location(struct loonggpu_device *adev,
  */
 static int mmu_mc_init(struct loonggpu_device *adev)
 {
-	adev->gmc.vram_width = 32;
-
 	adev->gmc.mc_mask = 0xffffffffffULL; /* 40 bit MC */
 
 	/* size in MB on gpu ram*/

@@ -5,6 +5,8 @@
 #include "loonggpu_cp.h"
 #include "loonggpu_irq.h"
 #include "loonggpu_pipe.h"
+#include "loonggpu_dc_vbios.h"
+#include "loonggpu_dc_resource.h"
 
 #define GFX8_NUM_GFX_RINGS     1
 
@@ -379,6 +381,7 @@ static uint32_t gfx_get_engine_clock(struct loonggpu_device *adev)
 
 static int gfx_gpu_early_init(struct loonggpu_device *adev)
 {
+	struct gpu_resource *gpu_res;
 	u32 gb_addr_config;
 	u32 tmp;
 
@@ -437,6 +440,18 @@ static int gfx_gpu_early_init(struct loonggpu_device *adev)
 	DRM_INFO("GPU CLK:%dMhz VRAM CLK:%dMhz\n",
 		 adev->clock.default_sclk / 100,
 		 adev->clock.default_mclk / 100);
+
+	/* vbios clocks are in MHz, convert to the driver's 10 KHz units */
+	gpu_res = dc_get_vbios_resource(adev->dc->vbios, 0,
+					LOONGGPU_RESOURCE_GPU);
+	if (gpu_res) {
+		adev->clock.default_sclk = gpu_res->shaders_freq * 100;
+		adev->clock.default_mclk = gpu_res->freq * 100;
+		DRM_INFO("VBIOS info GPU CLK:%dMhz VRAM CLK:%dMhz\n",
+			adev->clock.default_sclk / 100,
+			adev->clock.default_mclk / 100);
+	}
+
 	return 0;
 }
 
