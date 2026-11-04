@@ -640,6 +640,7 @@ static int ls9a1000_calc_phy_clk(unsigned int pixclock_khz)
 
 static void ls9a1000_codec_init(struct loonggpu_device *adev, int intf)
 {
+	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].zoneidle + 0x240c, 1);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].zoneidle + 0x2404, 1);
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].zoneidle + 0x2400, 0);
 
