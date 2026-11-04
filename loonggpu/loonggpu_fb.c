@@ -316,6 +316,17 @@ int loonggpu_fbdev_init(struct loonggpu_device *adev)
 		return ret;
 	}
 
+#if defined(LG_DRM_CLIENTS_DRM_CLIENT_SETUP_H_PRESENT)
+	if (!rfbdev->helper.client.dev) {
+		ret = drm_client_init(adev->ddev, &rfbdev->helper.client,
+					"drm_fb_helper", NULL);
+		if (ret) {
+			kfree(rfbdev);
+			return ret;
+		}
+	}
+#endif
+
 	lg_drm_fb_helper_single_add_all_connectors(&rfbdev->helper);
 	lg_drm_fb_helper_initial_config(&rfbdev->helper, bpp_sel);
 

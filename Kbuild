@@ -329,6 +329,7 @@ LG_HEADER_PRESENCE_TESTS = \
  linux/sync_file.h \
  linux/cc_platform.h \
  drm/drm_gem_ttm_helper.h \
+ drm/clients/drm_client_setup.h \
  asm/cpufeature.h
 
 # Filename to store the define for the header in $(1); this is only consumed by
