@@ -717,11 +717,15 @@ kcd_mem_dmamap_sg_bo(struct kgd_mem *mem,
 	dma_addr = mem->bo->tbo.sg->sgl->dma_address;
 	pr_debug("BO size: %d\n", mem->bo->tbo.sg->sgl->length);
 	pr_debug("BO address before DMA mapping: %llx\n", dma_addr);
-	dma_addr = dma_map_resource(adev->dev, dma_addr,
-			mem->bo->tbo.sg->sgl->length, dir, DMA_ATTR_SKIP_CPU_SYNC);
-	ret = dma_mapping_error(adev->dev, dma_addr);
-	if (unlikely(ret))
-		return ret;
+
+	if (!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL)) {
+		dma_addr = dma_map_resource(adev->dev, dma_addr,
+				mem->bo->tbo.sg->sgl->length, dir,
+				DMA_ATTR_SKIP_CPU_SYNC);
+		ret = dma_mapping_error(adev->dev, dma_addr);
+		if (unlikely(ret))
+			return ret;
+	}
 	pr_debug("BO address after DMA mapping: %llx\n", dma_addr);
 
 	ttm->sg = create_sg_table(dma_addr, mem->bo->tbo.sg->sgl->length);
@@ -742,8 +746,10 @@ free_sg:
 	kfree(ttm->sg);
 	ttm->sg = NULL;
 unmap_sg:
-	dma_unmap_resource(adev->dev, dma_addr, mem->bo->tbo.sg->sgl->length,
-			   dir, DMA_ATTR_SKIP_CPU_SYNC);
+	if (!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL))
+		dma_unmap_resource(adev->dev, dma_addr,
+				mem->bo->tbo.sg->sgl->length, dir,
+				DMA_ATTR_SKIP_CPU_SYNC);
 	return ret;
 }
 
@@ -824,7 +830,11 @@ kcd_mem_dmaunmap_sg_bo(struct kgd_mem *mem,
 	loonggpu_bo_placement_from_domain(bo, LOONGGPU_GEM_DOMAIN_CPU);
 	ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 
-	dma_unmap_resource(adev->dev, ttm->sg->sgl->dma_address, ttm->sg->sgl->length, direction, DMA_ATTR_SKIP_CPU_SYNC);
+	if (!(mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL))
+		dma_unmap_resource(adev->dev, ttm->sg->sgl->dma_address,
+			ttm->sg->sgl->length, direction,
+			DMA_ATTR_SKIP_CPU_SYNC);
+
 	sg_free_table(ttm->sg);
 	kfree(ttm->sg);
 	ttm->sg = NULL;
