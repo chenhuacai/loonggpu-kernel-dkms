@@ -2032,8 +2032,12 @@ void loonggpu_ttm_set_buffer_funcs_status(struct loonggpu_device *adev, bool ena
 		}
 	} else {
 		drm_sched_entity_destroy(&adev->mman.entity);
+#if defined(LG_TTM_RESOURCE_MANAGER)
+		ttm_resource_manager_cleanup(man);
+#else
 		dma_fence_put(man->move);
 		man->move = NULL;
+#endif
 	}
 
 	/* this just adjusts TTM size idea, which sets lpfn to the correct value */
