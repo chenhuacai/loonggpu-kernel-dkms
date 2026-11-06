@@ -13,6 +13,7 @@
 #include <drm/drm_bridge.h>
 #include <drm/drm_vblank.h>
 #include <drm/drm_fb_helper.h>
+#include <linux/dma-fence-array.h>
 #if defined(LG_DRM_TTM_TTM_BO_H_PRESENT)
 #include <drm/ttm/ttm_bo.h>
 #else
@@ -1477,4 +1478,28 @@ static inline int lg_pci_resize_resource(struct pci_dev *dev, int i, int size,
 	return pci_resize_resource(dev, i, size);
 #endif
 }
+
+static inline struct dma_fence_array *lg_dma_fence_array_create(int num_fences,
+						struct dma_fence **fences,
+						u64 context, unsigned int seqno,
+						bool signal_on_any)
+{
+#if defined(LG_DMA_FENCE_ARRAY_CREATE_HAS_SIGNAL)
+	return dma_fence_array_create(num_fences, fences, context,
+					seqno, signal_on_any);
+#else
+	struct dma_fence_array *array;
+
+	array = dma_fence_array_create(num_fences, fences, context, seqno);
+
+	if (!array)
+		return NULL;
+	/* HACK: emulate removed signal_on_any by poking num_pending. */
+	if (signal_on_any)
+		atomic_set(&array->num_pending, 1);
+
+	return array;
+#endif
+}
+
 #endif /* __LOONGGPU_HELPER_H__ */

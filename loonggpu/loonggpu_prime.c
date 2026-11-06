@@ -191,7 +191,7 @@ __lg_dma_resv_make_exclusive(lg_dma_resv_t *obj)
 	} else {
 		struct dma_fence_array *array;
 
-		array = dma_fence_array_create(count, fences,
+		array = lg_dma_fence_array_create(count, fences,
 					       dma_fence_context_alloc(1), 0,
 					       false);
 		if (!array)

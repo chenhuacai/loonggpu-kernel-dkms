@@ -103,7 +103,7 @@ void loonggpu_pasid_free_delayed(lg_dma_resv_t *resv, unsigned int pasid)
 		uint64_t context = dma_fence_context_alloc(1);
 		struct dma_fence_array *array;
 
-		array = dma_fence_array_create(count, fences, context,
+		array = lg_dma_fence_array_create(count, fences, context,
 					       1, false);
 		if (!array) {
 			kfree(fences);
@@ -205,7 +205,7 @@ static int loonggpu_vmid_grab_idle(struct loonggpu_vm *vm,
 		for (j = 0; j < i; ++j)
 			dma_fence_get(fences[j]);
 
-		array = dma_fence_array_create(i, fences, fence_context,
+		array = lg_dma_fence_array_create(i, fences, fence_context,
 					       seqno, true);
 		if (!array) {
 			for (j = 0; j < i; ++j)

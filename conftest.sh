@@ -2557,6 +2557,28 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_STRNCPY" "" "types"
         ;;
 
+        dma_fence_array_create)
+            #
+            # Determine if the dma_fence_array_create() has signal_on_any arg.
+            #
+            # Changed by commit d4c14903bf5e28e740516c4fbb7db01e0dedf3af
+            # ("dma-buf/dma_fence_array:
+            # remove unused functionality v4") in v7.2
+            #
+            CODE="
+            #include <linux/dma-fence-array.h>
+            typeof(dma_fence_array_create) conftest_dma_fence_array_create;
+            struct dma_fence_array *conftest_dma_fence_array_create(
+                                                 int num_fences,
+                                                 struct dma_fence **fences,
+                                                 u64 context, unsigned seqno,
+                                                 bool signal_on_any) {
+                return NULL;
+            }"
+            compile_check_conftest "$CODE" \
+		"LG_DMA_FENCE_ARRAY_CREATE_HAS_SIGNAL" "" "types"
+        ;;
+
         ttm_bo_fini)
             #
             # Determine if the ttm_bo_fini function exists.
