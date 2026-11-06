@@ -613,7 +613,9 @@ void kcd_procfs_del_queue(struct queue *q)
 int kcd_process_create_wq(void)
 {
 	if (!kcd_process_wq)
-		kcd_process_wq = alloc_workqueue("kcd_process_wq", 0, 0);
+		kcd_process_wq = alloc_workqueue("kcd_process_wq",
+						 WQ_UNBOUND, 0);
+
 	if (!kcd_restore_wq)
 		kcd_restore_wq = alloc_ordered_workqueue("kcd_restore_wq", 0);
 
