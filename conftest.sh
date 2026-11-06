@@ -2538,6 +2538,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_ALLOC_INFO" "" "functions"
         ;;
 
+        strncpy)
+            #
+            # Determine if the strncpy function exists.
+            #
+            # Changed by commit 079a028d6327e68cfa5d38b36123637b321c19a7
+            # ("string: Remove strncpy() from the kernel") in v7.2
+            #
+            CODE="
+            #include <linux/string.h>
+            typeof(strncpy) conftest_strncpy;
+            char *conftest_strncpy(char *dest, const char *src, size_t count) {
+                return NULL;
+            }"
+            compile_check_conftest "$CODE" "LG_STRNCPY" "" "types"
+        ;;
+
         ttm_bo_fini)
             #
             # Determine if the ttm_bo_fini function exists.

@@ -8,4 +8,10 @@
 #define lg_drm_atomic_state drm_atomic_commit
 #endif
 
+#if defined(LG_STRNCPY)
+#define lg_strncpy strncpy
+#else
+#define lg_strncpy strscpy_pad
+#endif
+
 #endif /* __LOONGGPU_DC_HELPER_H__ */
