@@ -217,3 +217,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += turn_on_lvds
 LG_CONFTEST_TYPE_COMPILE_TESTS += turn_off_lvds
 LG_CONFTEST_TYPE_COMPILE_TESTS += pci_resize_resource_has_exc_arg
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_device_init_has_alloc_flags
+LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_fini

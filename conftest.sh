@@ -2503,6 +2503,23 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_ALLOC_INFO" "" "functions"
         ;;
 
+        ttm_bo_fini)
+            #
+            # Determine if the ttm_bo_fini function exists.
+            #
+            # Changed by commit:
+            # ed7a4397f55bfacf2c4c3e466940ed4961707094 ("drm/ttm:
+            # rename ttm_bo_put to _fini v3") in v6.19
+            #
+            CODE="
+            #include <drm/ttm/ttm_bo.h>
+            typeof(ttm_bo_fini) conftest_ttm_bo_fini;
+            void conftest_ttm_bo_fini(struct ttm_buffer_object *bo) {
+                return ;
+            }"
+            compile_check_conftest "$CODE" "LG_TTM_BO_FINI" "" "types"
+        ;;
+
         fb_info_has_apertures)
             #
             # Determine if the fb_info has apertures member.

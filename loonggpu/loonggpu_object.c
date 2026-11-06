@@ -850,7 +850,11 @@ void loonggpu_bo_unref(struct loonggpu_bo **bo)
 		return;
 
 	tbo = &((*bo)->tbo);
+#if defined(LG_TTM_BO_FINI)
+	ttm_bo_fini(tbo);
+#else
 	ttm_bo_put(tbo);
+#endif
 	*bo = NULL;
 }
 
