@@ -203,7 +203,7 @@ void loonggpu_fence_process(struct loonggpu_ring *ring)
 {
 	struct loonggpu_fence_driver *drv = &ring->fence_drv;
 	uint32_t seq, last_seq;
-	int r;
+	int __maybe_unused r;
 
 	do {
 		last_seq = atomic_read(&ring->fence_drv.last_seq);
@@ -234,14 +234,18 @@ void loonggpu_fence_process(struct loonggpu_ring *ring)
 		if (!fence)
 			continue;
 
+#if defined(LG_DMA_FENCE_RET_NULL)
+		dma_fence_signal(fence);
+#else
 		r = dma_fence_signal(fence);
+
 		if (!r) {
 		#if defined(DMA_FENCE_TRACE)
 			DMA_FENCE_TRACE(fence, "signaled from irq context\n");
 		#endif
 		} else
 			BUG();
-
+#endif
 		dma_fence_put(fence);
 	} while (last_seq != seq);
 }

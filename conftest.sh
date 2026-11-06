@@ -575,6 +575,25 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_POPULATE" "" "type"
         ;;
 
+        dma_fence_signal)
+            #
+            # Get the return type of dma_fence_siganl() function.
+            #
+            # commit id: 88e721ab978a86426aa08da520de77430fa7bb84
+            # commit msg: dma-buf/dma-fence: Remove return code of
+            # signaling-functions
+            # in v6.20
+            #
+            CODE="
+            #include <linux/dma-fence.h>
+            typeof(dma_fence_signal) conftest_dma_fence_signal;
+            void conftest_dma_fence_signal(struct dma_fence *fence) {
+                return ;
+            }"
+
+            compile_check_conftest "$CODE" "LG_DMA_FENCE_RET_NULL" "" "type"
+        ;;
+
         hrtimer_init)
             #
             # Determine if the hrtimer_init() function is present.
