@@ -2532,10 +2532,13 @@ compile_test() {
             #
             CODE="
             #include <drm/drm_fb_helper.h>
-            struct fb_info *conftest_drm_fb_helper_alloc_info(void) {
-                return drm_fb_helper_alloc_info();
+            typeof(drm_fb_helper_alloc_info) conftest_drm_fb_helper_alloc_info;
+            struct fb_info *conftest_drm_fb_helper_alloc_info(
+                              struct drm_fb_helper *fb_helper) {
+                return NULL;
             }"
-            compile_check_conftest "$CODE" "LG_DRM_FB_HELPER_ALLOC_INFO" "" "functions"
+            compile_check_conftest "$CODE" \
+		    "LG_DRM_FB_HELPER_ALLOC_INFO" "" "types"
         ;;
 
         strncpy)

@@ -543,6 +543,8 @@ static inline struct fb_info *lg_drm_fb_helper_alloc_info(struct drm_fb_helper *
 {
 #if defined(LG_DRM_FB_HELPER_ALLOC_INFO)
 	return drm_fb_helper_alloc_info(helper);
+#elif !defined(LG_DRM_FB_HELPER_FUNCS_HAS_FB_PROBE)
+	return helper->info;
 #else
 	return drm_fb_helper_alloc_fbi(helper);
 #endif
@@ -550,7 +552,8 @@ static inline struct fb_info *lg_drm_fb_helper_alloc_info(struct drm_fb_helper *
 
 static inline void lg_drm_fb_helper_unregister_info(struct drm_fb_helper *helper)
 {
-#if defined(LG_DRM_FB_HELPER_ALLOC_INFO)
+#if (defined(LG_DRM_FB_HELPER_ALLOC_INFO)) || \
+	!defined(LG_DRM_FB_HELPER_FUNCS_HAS_FB_PROBE)
 	drm_fb_helper_unregister_info(helper);
 #else
 	drm_fb_helper_unregister_fbi(helper);
