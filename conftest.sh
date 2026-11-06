@@ -2087,6 +2087,22 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BACKEND_FUNC" "" "types"
         ;;
 
+        drm_atomic_state)
+            #
+            # Determine if drm_atomic_state structure exists.
+            #
+            # Changed by commit 5164f7e7ff8ec7d41065d3862630c2ba09854328 ("drm:
+            # Rename struct drm_atomic_state to drm_atomic_commit") in v7.2
+            #
+            CODE="
+            #include <drm/drm_atomic.h>
+            void conftest_drm_atomic_state(void) {
+               struct drm_atomic_state state;
+               return;
+            }"
+            compile_check_conftest "$CODE" "LG_DRM_ATOMIC_STATE" "" "types"
+        ;;
+
         ttm_tt_set_populated)
             #
             # Determine if ttm_tt_set_populated function exists.

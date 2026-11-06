@@ -40,6 +40,7 @@
 #include <drm/drm_irq.h>
 #endif
 #include <drm/drm_modeset_helper.h>
+#include "loonggpu_dc_helper.h"
 
 /*
  * drm_sched_hw_job_reset() was replaced with drm_seched_stop.
@@ -498,6 +499,9 @@ static inline void lg_drm_sched_job_arm(struct drm_sched_job *job)
 
 #if defined(LG_ATOMIC_CHECK_HAS_DRM_ATOMIC_STATE)
 #define lg_dc_plane_atomic_check_args	struct drm_plane *plane, struct drm_atomic_state *state
+#elif !defined(LG_DRM_ATOMIC_STATE)
+#define lg_dc_plane_atomic_check_args	struct drm_plane *plane, \
+					struct drm_atomic_commit *state
 #else
 #define lg_dc_plane_atomic_check_args	struct drm_plane *plane, struct drm_plane_state *state
 #endif
@@ -671,7 +675,7 @@ typedef struct ttm_bo_global lg_ttm_global_t;
 #if defined(LG_ATOMIC_CHECK_HAS_CRTC_STATE_ARG)
 typedef struct drm_crtc_state lg_atomic_check_state_arg;
 #else
-typedef struct drm_atomic_state lg_atomic_check_state_arg;
+#define lg_atomic_check_state_arg struct lg_drm_atomic_state
 #endif
 
 static inline lg_ttm_global_t *lg_get_ttm_bo_glob(lg_ttm_device_t *bdev)

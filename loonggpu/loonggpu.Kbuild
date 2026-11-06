@@ -219,3 +219,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += pci_resize_resource_has_exc_arg
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_device_init_has_alloc_flags
 LG_CONFTEST_TYPE_COMPILE_TESTS += ttm_bo_fini
 LG_CONFTEST_TYPE_COMPILE_TESTS += dma_fence_signal
+LG_CONFTEST_TYPE_COMPILE_TESTS += drm_atomic_state

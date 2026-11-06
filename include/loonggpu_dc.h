@@ -5,6 +5,7 @@
 #include "loonggpu_dc_i2c.h"
 #include "loonggpu_ih.h"
 #include "loonggpu_dc_interface.h"
+#include "loonggpu_dc_helper.h"
 
 #define DC_VER "1.0"
 #define DC_DVO_MAXLINK 4
@@ -195,7 +196,7 @@ struct loonggpu_dc {
 	/**
 	 * Caches device atomic state for suspend/resume
 	 */
-	struct drm_atomic_state *cached_state;
+	struct lg_drm_atomic_state *cached_state;
 
 	spinlock_t irq_handler_list_table_lock;
 	struct irq_list_head irq_handler_list_low_tab[DC_IRQ_SOURCES_NUMBER];
