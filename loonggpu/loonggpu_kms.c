@@ -54,8 +54,7 @@ int loonggpu_driver_load_kms(struct drm_device *dev, unsigned long flags)
 	int r;
 
 	/* gpu dev pointer */
-	if (dev->dev_private)
-		pdev = dev->dev_private;
+	pdev = dev->dev_private;
 
 	/* dc dev pointer */
 	if (!pdev)
