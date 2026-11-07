@@ -575,6 +575,27 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_POPULATE" "" "type"
         ;;
 
+        interval_tree_subtree_search)
+            #
+            # Determine if the interval_tree_subtree_search() is present.
+            #
+            # commit id: b37491d72b43c3a322d396c2d8e951a10be70c17
+            # interval_tree: Fix ITSTATIC usage for *_subtree_search()
+            # in v6.19
+            #
+            CODE="
+            #include <linux/interval_tree.h>
+            typeof(interval_tree_subtree_search) conftest_test;
+            struct interval_tree_node *conftest_test(
+                                   struct interval_tree_node *node,
+                                   unsigned long start, unsigned long last) {
+                return NULL;
+            }"
+
+            compile_check_conftest "$CODE" \
+                                   "LG_INTERVAL_TREE_SUBTREE_SEARCH" "" "type"
+        ;;
+
         dma_fence_signal)
             #
             # Get the return type of dma_fence_siganl() function.

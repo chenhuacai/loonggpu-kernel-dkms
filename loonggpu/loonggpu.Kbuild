@@ -222,3 +222,4 @@ LG_CONFTEST_TYPE_COMPILE_TESTS += dma_fence_signal
 LG_CONFTEST_TYPE_COMPILE_TESTS += drm_atomic_state
 LG_CONFTEST_TYPE_COMPILE_TESTS += strncpy
 LG_CONFTEST_TYPE_COMPILE_TESTS += dma_fence_array_create
+LG_CONFTEST_TYPE_COMPILE_TESTS += interval_tree_subtree_search

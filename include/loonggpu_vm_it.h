@@ -33,4 +33,10 @@ extern struct loonggpu_bo_va_mapping *
 loonggpu_vm_it_iter_next(struct loonggpu_bo_va_mapping *node,
 					uint64_t start, uint64_t last);
 
+#if defined(LG_INTERVAL_TREE_SUBTREE_SEARCH)
+extern struct loonggpu_bo_va_mapping *
+loonggpu_vm_it_subtree_search(struct loonggpu_bo_va_mapping *node,
+					uint64_t start, uint64_t last);
+#endif
+
 #endif  /* __LOONGGPU_VM_IT_H__ */
