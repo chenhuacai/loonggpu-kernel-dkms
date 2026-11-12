@@ -1065,7 +1065,7 @@ static const struct loonggpu_ip_funcs xdma_ip_funcs = {
 	.wait_for_idle = xdma_wait_for_idle,
 };
 
-static struct loonggpu_ring_funcs xdma_ring_funcs = {
+static struct loonggpu_ring_funcs xdma_ring_funcs_lg100 = {
 	.type = LOONGGPU_RING_TYPE_XDMA,
 	.align_mask = 0xf,
 	.nop = GSPKT(GSPKT_NOP, 0),
@@ -1092,23 +1092,49 @@ static struct loonggpu_ring_funcs xdma_ring_funcs = {
 	.emit_wreg = xdma_ring_emit_wreg,
 };
 
+static struct loonggpu_ring_funcs xdma_ring_funcs_lg2xx = {
+	.type = LOONGGPU_RING_TYPE_XDMA,
+	.align_mask = 0xf,
+	.nop = LG2XX_SCMD32(LG2XX_SCMD32_OP_NOP, 0),
+	.support_64bit_ptrs = false,
+	.get_rptr = xdma_ring_get_rptr,
+	.get_wptr = xdma_ring_get_wptr,
+	.set_wptr = xdma_ring_set_wptr,
+	.emit_frame_size =
+			3 + /* hdp invalidate */
+			6 + /* xdma_ring_emit_pipeline_sync */
+			/* xdma_ring_emit_vm_flush */
+			VI_FLUSH_GPU_TLB_NUM_WREG * 3 + 6 +
+			/* xdma_ring_emit_fence x3 for user fence, vm fence */
+			6 + 6 + 6,
+	.emit_ib_size = 4, /* xdma_ring_emit_ib */
+	.emit_ib = xdma_ring_emit_ib,
+	.emit_fence = xdma_ring_emit_fence,
+	.emit_pipeline_sync = xdma_ring_emit_pipeline_sync,
+	.emit_vm_flush = xdma_ring_emit_vm_flush,
+	.test_ring = xdma_ring_test_ring,
+	.test_cs = loonggpu_pipe_ring_test_cs,
+	.test_ib = xdma_ring_test_ib,
+	.test_xdma = xdma_ring_test_xdma,
+	.insert_nop = xdma_ring_insert_nop,
+	.pad_ib = xdma_ring_pad_ib,
+	.emit_wreg = xdma_ring_emit_wreg,
+};
+
 static void xdma_set_ring_funcs(struct loonggpu_device *adev)
 {
 	int i;
+	struct loonggpu_ring_funcs *xdma_ring_funcs;
 
 	switch (adev->family_type)
 	{
 	case CHIP_LG100:
+		xdma_ring_funcs = &xdma_ring_funcs_lg100;
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
 	case CHIP_LG211:
-		xdma_ring_funcs.nop = LG2XX_SCMD32(LG2XX_SCMD32_OP_NOP, 0);
-		xdma_ring_funcs.emit_frame_size =
-			3 + /* hdp invalidate */
-			6 + /* xdma_ring_emit_pipeline_sync */
-			VI_FLUSH_GPU_TLB_NUM_WREG * 3 + 6 + /* xdma_ring_emit_vm_flush */
-			6 + 6 + 6; /* xdma_ring_emit_fence x3 for user fence, vm fence */
+		xdma_ring_funcs = &xdma_ring_funcs_lg2xx;
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -1116,7 +1142,7 @@ static void xdma_set_ring_funcs(struct loonggpu_device *adev)
 	}
 
 	for (i = 0; i < adev->xdma.num_instances; i++) {
-		adev->xdma.instance[i].ring.funcs = &xdma_ring_funcs;
+		adev->xdma.instance[i].ring.funcs = xdma_ring_funcs;
 		adev->xdma.instance[i].ring.me = i;
 	}
 }
@@ -1349,7 +1375,7 @@ bo_free:
 	return r;
 }
 
-static struct loonggpu_buffer_funcs xdma_buffer_funcs = {
+static struct loonggpu_buffer_funcs xdma_buffer_funcs_lg100 = {
 	.copy_max_bytes = 0x3fffc0, /* not 0x3fffff due to HW limitation */
 	.copy_num_dw = 9,
 	.emit_copy_buffer = xdma_emit_copy_buffer,
@@ -1359,17 +1385,29 @@ static struct loonggpu_buffer_funcs xdma_buffer_funcs = {
 	.emit_fill_buffer = xdma_emit_fill_buffer,
 };
 
+static struct loonggpu_buffer_funcs xdma_buffer_funcs_lg2xx = {
+	.copy_max_bytes = 0x3fffc0, /* not 0x3fffff due to HW limitation */
+	.copy_num_dw = 10,
+	.emit_copy_buffer = xdma_emit_copy_buffer,
+
+	.fill_max_bytes = 0x3fffc0, /* not 0x3fffff due to HW limitation */
+	.fill_num_dw = 10,
+	.emit_fill_buffer = xdma_emit_fill_buffer,
+};
+
 static void xdma_set_buffer_funcs(struct loonggpu_device *adev)
 {
+	struct loonggpu_buffer_funcs *xdma_buffer_funcs;
+
 	switch (adev->family_type)
 	{
 	case CHIP_LG100:
+		xdma_buffer_funcs = &xdma_buffer_funcs_lg100;
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
 	case CHIP_LG211:
-		xdma_buffer_funcs.copy_num_dw = 10;
-		xdma_buffer_funcs.fill_num_dw = 10;
+		xdma_buffer_funcs = &xdma_buffer_funcs_lg2xx;
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -1377,12 +1415,12 @@ static void xdma_set_buffer_funcs(struct loonggpu_device *adev)
 	}
 
 	if (adev->mman.buffer_funcs == NULL) {
-		adev->mman.buffer_funcs = &xdma_buffer_funcs;
+		adev->mman.buffer_funcs = xdma_buffer_funcs;
 		adev->mman.buffer_funcs_ring = &adev->xdma.instance[0].ring;
 	}
 }
 
-static struct loonggpu_vm_pte_funcs xdma_vm_pte_funcs = {
+static struct loonggpu_vm_pte_funcs xdma_vm_pte_funcs_lg100 = {
 	.copy_pte_num_dw = 9,
 	.copy_pte = xdma_vm_copy_pte,
 
@@ -1390,19 +1428,28 @@ static struct loonggpu_vm_pte_funcs xdma_vm_pte_funcs = {
 	.set_pte_pde = xdma_vm_set_pte_pde,
 };
 
+static struct loonggpu_vm_pte_funcs xdma_vm_pte_funcs_lg2xx = {
+	.copy_pte_num_dw = 10,
+	.copy_pte = xdma_vm_copy_pte,
+
+	.set_pte_pde_num_dw = 10,
+	.set_pte_pde = xdma_vm_set_pte_pde,
+};
+
 static void xdma_set_vm_pte_funcs(struct loonggpu_device *adev)
 {
 	unsigned i;
+	struct loonggpu_vm_pte_funcs *xdma_vm_pte_funcs;
 
 	switch (adev->family_type)
 	{
 	case CHIP_LG100:
+		xdma_vm_pte_funcs = &xdma_vm_pte_funcs_lg100;
 		break;
 	case CHIP_LG200:
 	case CHIP_LG210:
 	case CHIP_LG211:
-		xdma_vm_pte_funcs.copy_pte_num_dw = 10;
-		xdma_vm_pte_funcs.set_pte_pde_num_dw = 10;
+		xdma_vm_pte_funcs = &xdma_vm_pte_funcs_lg2xx;
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -1410,7 +1457,7 @@ static void xdma_set_vm_pte_funcs(struct loonggpu_device *adev)
 	}
 
 	if (adev->vm_manager.vm_pte_funcs == NULL) {
-		adev->vm_manager.vm_pte_funcs = &xdma_vm_pte_funcs;
+		adev->vm_manager.vm_pte_funcs = xdma_vm_pte_funcs;
 		for (i = 0; i < adev->xdma.num_instances; i++)
 			adev->vm_manager.vm_pte_rings[i] =
 				&adev->xdma.instance[i].ring;
