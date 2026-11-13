@@ -2315,7 +2315,10 @@ int loonggpu_device_gpu_recover(struct loonggpu_device *adev,
 
 		if (job && job->base.sched == &ring->sched)
 			continue;
-		if (adev->family_type != CHIP_LG200) {
+		if (adev->family_type == CHIP_LG200 &&
+		   (job && strcmp(job->base.sched->name, "gfx") == 0)) {
+
+		} else {
 			lg_drm_sched_stop(&ring->sched, job ? &job->base : NULL);
 
 			/* after all hw jobs are reset, hw fence is meaningless, so force_completion */
@@ -2323,7 +2326,7 @@ int loonggpu_device_gpu_recover(struct loonggpu_device *adev,
 		}
 	}
 
-	if (adev->family_type == CHIP_LG200) {
+	if (adev->family_type == CHIP_LG200 && job) {
 		if(strcmp(job->base.sched->name, "gfx") == 0)
 			r = loonggpu_asic_reset(adev);
 	} else {
