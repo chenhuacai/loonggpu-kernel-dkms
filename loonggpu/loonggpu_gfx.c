@@ -916,7 +916,7 @@ static const struct loonggpu_ip_funcs gfx_ip_funcs = {
 	.wait_for_idle = gfx_wait_for_idle,
 };
 
-static struct loonggpu_ring_funcs gfx_ring_funcs_gfx = {
+static struct loonggpu_ring_funcs gfx_ring_funcs_gfx_lg100 = {
 	.type = LOONGGPU_RING_TYPE_GFX,
 	.align_mask = 0xf,
 	.nop = GSPKT(GSPKT_NOP, 0),
@@ -945,26 +945,49 @@ static struct loonggpu_ring_funcs gfx_ring_funcs_gfx = {
 	.emit_wreg = gfx_ring_emit_wreg,
 };
 
-static void gfx_set_ring_funcs(struct loonggpu_device *adev)
-{
-	int i;
-
-	switch (adev->family_type)
-	{
-	case CHIP_LG100:
-		break;
-	case CHIP_LG200:
-	case CHIP_LG210:
-	case CHIP_LG211:
-		gfx_ring_funcs_gfx.nop = LG2XX_SCMD32(LG2XX_SCMD32_OP_NOP, 0);
-		gfx_ring_funcs_gfx.emit_frame_size =
+static struct loonggpu_ring_funcs gfx_ring_funcs_gfx_lg2xx = {
+	.type = LOONGGPU_RING_TYPE_GFX,
+	.align_mask = 0xf,
+	.nop = LG2XX_SCMD32(LG2XX_SCMD32_OP_NOP, 0),
+	.support_64bit_ptrs = false,
+	.get_rptr = gfx_ring_get_rptr,
+	.get_wptr = gfx_ring_get_wptr_gfx,
+	.set_wptr = gfx_ring_set_wptr_gfx,
+	.emit_frame_size =
 			7 +  /* COND_EXEC */
 			1 +  /* PIPELINE_SYNC */
 			VI_FLUSH_GPU_TLB_NUM_WREG * 5 + 9 + /* VM_FLUSH */
 			5 +  /* FENCE for VM_FLUSH */
 			3 + /* CNTX_CTRL */
-			10 + 10;/* FENCE x2 */
-		gfx_ring_funcs_gfx.emit_ib_size = 5;
+			10 + 10, /* FENCE x2 */
+	.emit_ib_size =	5, /* gfx_ring_emit_ib_gfx */
+	.emit_ib = gfx_ring_emit_ib_gfx,
+	.emit_fence = gfx_ring_emit_fence_gfx,
+	.emit_pipeline_sync = gfx_ring_emit_pipeline_sync,
+	.emit_vm_flush = gfx_ring_emit_vm_flush,
+	.test_ring = gfx_ring_test_ring,
+	.test_cs = loonggpu_pipe_ring_test_cs,
+	.test_ib = gfx_ring_test_ib,
+	.test_tl_ib = gfx_ring_test_tl_ib,
+	.insert_nop = loonggpu_ring_insert_nop,
+	.pad_ib = loonggpu_ring_generic_pad_ib,
+	.emit_wreg = gfx_ring_emit_wreg,
+};
+
+static void gfx_set_ring_funcs(struct loonggpu_device *adev)
+{
+	int i;
+	struct loonggpu_ring_funcs *gfx_ring_funcs_gfx;
+
+	switch (adev->family_type)
+	{
+	case CHIP_LG100:
+		gfx_ring_funcs_gfx = &gfx_ring_funcs_gfx_lg100;
+		break;
+	case CHIP_LG200:
+	case CHIP_LG210:
+	case CHIP_LG211:
+		gfx_ring_funcs_gfx = &gfx_ring_funcs_gfx_lg2xx;
 		break;
 	default:
 		DRM_ERROR("%s Illegal Family type %d\n", __FUNCTION__, adev->family_type);
@@ -972,7 +995,7 @@ static void gfx_set_ring_funcs(struct loonggpu_device *adev)
 	}
 
 	for (i = 0; i < adev->gfx.num_gfx_rings; i++)
-		adev->gfx.gfx_ring[i].funcs = &gfx_ring_funcs_gfx;
+		adev->gfx.gfx_ring[i].funcs = gfx_ring_funcs_gfx;
 }
 
 static const struct loonggpu_irq_src_funcs gfx_eop_irq_funcs = {
