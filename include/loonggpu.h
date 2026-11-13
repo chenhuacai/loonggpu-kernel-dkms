@@ -96,6 +96,7 @@ extern int loonggpu_panel_cfg_de_pol;
 extern int loonggpu_gpu_uart;
 extern int loonggpu_ls7a2000_mode_limit;
 extern int loonggpu_ls7a2000_mode_limit_soft;
+extern int loonggpu_hw_cursor;
 
 #ifdef CONFIG_VDD_LOONGSON
 extern bool no_system_mem_limit;

@@ -59,6 +59,7 @@ int loonggpu_panel_cfg_de_pol = -1;
 int loonggpu_gpu_uart = 0;
 int loonggpu_ls7a2000_mode_limit = 0;
 int loonggpu_ls7a2000_mode_limit_soft = 0;
+int loonggpu_hw_cursor = -1;
 int loonggpu_write_combine = -1;
 
 #ifdef CONFIG_VDD_LOONGSON_P2P
@@ -391,6 +392,15 @@ module_param_named(ls7a2000_mode_limit, loonggpu_ls7a2000_mode_limit, int, 0644)
 
 MODULE_PARM_DESC(ls7a2000_mode_limit_soft, "Mode limit (0 = disabled (default), 1 = enabled)");
 module_param_named(ls7a2000_mode_limit_soft, loonggpu_ls7a2000_mode_limit_soft, int, 0644);
+
+/**
+ * DOC: hw_cursor (int)
+ * Enable the hardware cursor on 7A2000 and 2K3000 DC revision 0x10,
+ * where it is broken by default.
+ * (0 = disabled (default), 1 = enabled).
+ */
+MODULE_PARM_DESC(hw_cursor, "Hardware cursor on 7A2000/2K3000 rev 0x10 (0 = disabled (default), 1 = enabled)");
+module_param_named(hw_cursor, loonggpu_hw_cursor, int, 0644);
 
 static const struct pci_device_id pciidlist[] = {
 	{0x0014, 0x7A25, PCI_ANY_ID, PCI_ANY_ID, 0, 0, CHIP_LG100},

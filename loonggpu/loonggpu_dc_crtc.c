@@ -909,30 +909,47 @@ int loonggpu_dc_crtc_init(struct loonggpu_device *adev,
 		       struct drm_plane *plane, uint32_t crtc_index)
 {
 	struct loonggpu_crtc *acrtc = NULL;
-	struct loonggpu_plane *cursor_plane;
+	struct loonggpu_plane *cursor_plane = NULL;
+	struct drm_plane *cursor = NULL;
 	u32 crtc_pan;
 	int res = -ENOMEM;
 
-	cursor_plane = kzalloc(sizeof(*cursor_plane), GFP_KERNEL);
-	if (!cursor_plane)
-		goto fail;
+	/*
+	 * The hardware cursor is broken on 7A2000 and on 2K3000 DC
+	 * revision 0x10, do not create the cursor plane on them by
+	 * default so that userspace uses a software one.  It can be
+	 * forced back on with hw_cursor=1.
+	 */
+	if ((loonggpu_hw_cursor == -1 &&
+	    !(adev->chip == dev_7a2000 ||
+	     (adev->chip == dev_2k3000 && adev->dc_revision == 0x10))) ||
+	     loonggpu_hw_cursor == 1) {
+		cursor_plane = kzalloc(sizeof(*cursor_plane), GFP_KERNEL);
+		if (!cursor_plane)
+			goto fail;
 
-	cursor_plane->base.type = DRM_PLANE_TYPE_CURSOR;
-	res = loonggpu_dc_plane_init(adev, cursor_plane, 0);
+		cursor_plane->base.type = DRM_PLANE_TYPE_CURSOR;
+		res = loonggpu_dc_plane_init(adev, cursor_plane, 0);
+		if (res)
+			goto fail;
+
+		cursor = &cursor_plane->base;
+	}
 
 	acrtc = kzalloc(sizeof(struct loonggpu_crtc), GFP_KERNEL);
-	if (!acrtc)
+	if (!acrtc) {
+		res = -ENOMEM;
 		goto fail;
+	}
 
 	res = drm_crtc_init_with_planes(adev->ddev, &acrtc->base, plane,
-		&cursor_plane->base, &loonggpu_dc_crtc_funcs, NULL);
-
-	if (!res)
-		acrtc->crtc_id = crtc_index;
-	else {
+					cursor, &loonggpu_dc_crtc_funcs, NULL);
+	if (res) {
 		acrtc->crtc_id = -1;
 		goto fail;
 	}
+
+	acrtc->crtc_id = crtc_index;
 
 	drm_crtc_helper_add(&acrtc->base, &loonggpu_dc_crtc_helper_funcs);
 
@@ -956,7 +973,9 @@ int loonggpu_dc_crtc_init(struct loonggpu_device *adev,
 	return 0;
 
 fail:
-	kfree(acrtc);
+	if (cursor)
+		drm_plane_cleanup(cursor);
 	kfree(cursor_plane);
+	kfree(acrtc);
 	return res;
 }
