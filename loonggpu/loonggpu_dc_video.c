@@ -883,7 +883,7 @@ void ls9a1000_dc_device_init(struct loonggpu_device *adev)
 
 	/* 初始化GPIO复用 */
 	writel(0x55555555, adev->rmmio_sc + 0x10);
-	writel(0x55515555, adev->rmmio_sc + 0x14);
+	writel(0x55555555, adev->rmmio_sc + 0x14);
 	writel(0x55555555, adev->rmmio_sc + 0x18);
 	writel(0x55555555, adev->rmmio_sc + 0x1c);
 }
