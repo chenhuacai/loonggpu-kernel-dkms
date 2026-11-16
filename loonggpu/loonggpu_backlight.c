@@ -506,7 +506,7 @@ static struct loonggpu_backlight
 	props.brightness = ls_bl->level;
 
 	ls_bl->device = backlight_device_register("loonggpu-bl",
-			adev->mode_info.connectors[index]->base.kdev,
+			adev->ddev->dev,
 			ls_bl, &loonggpu_backlight_ops, &props);
 	if (IS_ERR(ls_bl->device)) {
 		DRM_ERROR("Failed to register backlight.\n");
@@ -558,19 +558,4 @@ int loonggpu_backlight_register(struct drm_connector *connector)
 		 ls_bl->hw_enabled ? "on" : "off");
 
 	return ret;
-}
-
-int loonggpu_late_register(struct drm_connector *connector)
-{
-	int ret;
-
-	/*
-	 * loonggpu driver can also be loaded,
-	 * although backlight is not supported.
-	 */
-	ret = loonggpu_backlight_register(connector);
-	if (ret)
-		DRM_INFO("backlight is not supported, err_no: %d\n",ret);
-
-	return 0;
 }

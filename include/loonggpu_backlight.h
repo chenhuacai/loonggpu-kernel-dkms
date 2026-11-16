@@ -101,5 +101,4 @@ struct loonggpu_backlight {
 
 void loonggpu_lcd_ctrl_hw_action(struct loonggpu_backlight *ls_bl, bool open);
 int loonggpu_backlight_register(struct drm_connector *connector);
-int loonggpu_late_register(struct drm_connector *connector);
 #endif /* __LOONGGPU_BACKLIGHT_H__ */

@@ -864,7 +864,6 @@ static const struct drm_connector_funcs bridge_phy_connector_funcs = {
 	.reset = drm_atomic_helper_connector_reset,
 	.atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
-	.late_register = loonggpu_late_register
 };
 
 /**
@@ -961,6 +960,10 @@ static int bridge_phy_attach (lg_bridge_phy_attach_args)
 
 	drm_connector_helper_add(&lconnector->base,
 				 &bridge_phy_connector_helper_funcs);
+
+	if (loonggpu_backlight_register(&lconnector->base))
+		DRM_DEBUG_DRIVER("[Bridge_phy] %s backlight register failed\n",
+				 phy->res->chip_name);
 
 	if (phy->hpd_funcs && phy->hpd_funcs->hpd_init)
 		phy->hpd_funcs->hpd_init(phy, lconnector, phy->is_ext_encoder);
