@@ -350,6 +350,7 @@ static void ls9a_dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param
 	uint32_t ln_vswing[4]= {0}, ln_preemp[4] = {0};
 	uint32_t reg_val;
 	uint32_t i;
+	unsigned long timeout;
 
 	/* enable phy vswing */
 	reg_val = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg0 + 0x2c);
@@ -400,7 +401,7 @@ static void ls9a_dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg7, reg_val);
 	reg_val |= ln_vswing[0] | (ln_vswing[1] << 3) | (ln_vswing[2] << 6) | (ln_vswing[3] << 9);
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg7, reg_val);
-	udelay(100000);
+	msleep(100);
 
 	// set pre-emphasiss
 	reg_val = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg2);
@@ -409,7 +410,7 @@ static void ls9a_dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, reg_val);
 	reg_val |= (ln_preemp[0] << 8) | (ln_preemp[1] << 10) | (ln_preemp[2] << 12) | (ln_preemp[3] << 14);
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, reg_val);
-	udelay(100000);
+	msleep(100);
 
 	CLK_HS = 2700;
 	if (dp_param.dp_phy_rate == DP_PHY_1P62G)
@@ -433,7 +434,18 @@ static void ls9a_dp_phy_init(struct loonggpu_device *adev, dp_feature_t dp_param
 	dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg0, reg_val);
 
 	/* wait phy ready */
-	while ((dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor0) & 0x3) != 0x3);
+	timeout = jiffies + msecs_to_jiffies(1000);
+	do {
+		reg_val = dc_readl(adev, gdc_reg->dp_reg[intf].phy_monitor0);
+		if ((reg_val & 0x3) == 0x3)
+			break;
+		if (time_after(jiffies, timeout)) {
+			DRM_ERROR("dp[%d] phy_monitor0 timeout, val=0x%x\n",
+				  intf, reg_val);
+			break;
+		}
+		usleep_range(100, 200);
+	} while (1);
 }
 
 static void ls9a_dp_link_init(struct loonggpu_device *adev, dp_feature_t dp_param, int intf, struct dc_timing_info *timing)
@@ -545,7 +557,7 @@ static void ls9a_dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_
 	aux_msg_t aux_data;
 	uint32_t value, max_retries = 8; //4
 	bool training_success = false;
-	unsigned int bytes_to_read, active_xlane;
+	unsigned int active_xlane;
 	unsigned int interval_value, cr_interval, eq_interval;//ms
 
 	/* dp soft reset */
@@ -645,7 +657,6 @@ static void ls9a_dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_
 	ls9a_aux_config(adev, WRITE, aux_data, intf);
 
 	active_xlane = dp_param.dp_link_xlane;
-	bytes_to_read = (active_xlane > 2) ? 2 : 1;
 	mdelay(10);
 
 	lt_cnt = 0;
@@ -674,21 +685,23 @@ static void ls9a_dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg2);
 		value |= 0xf;
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, value);
-		udelay(100 * 1000);
+		msleep(100);
 		
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg7);
 		value &= ~0xfff;
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg7, value);
-		value = (4 - ln_vswing[0]) | ((4 - ln_vswing[1]) << 3) | ((4 - ln_vswing[2]) << 6) | ((4 - ln_vswing[3]) << 9);
+		value |= (4 - ln_vswing[0]) | ((4 - ln_vswing[1]) << 3) |
+			 ((4 - ln_vswing[2]) << 6) | ((4 - ln_vswing[3]) << 9);
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg7, value);
-		udelay(100 * 1000);
+		msleep(100);
 
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg2);
 		value &= ~(0xff << 8);
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, value);
-		value |= (ln_preemp[0] << 8) | (ln_preemp[1] << 10) | (ln_preemp[2] << 12) | (ln_preemp[3] << 14);
+		value |= (ln_preemp[0] << 8) | (ln_preemp[1] << 10) |
+			 (ln_preemp[2] << 12) | (ln_preemp[3] << 14);
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, value);
-		udelay(100 * 1000);
+		msleep(100);
 
 		for (i = 0; i < active_xlane; i++) {
 			aux_data.addr = (DPCD_TRAINING_LANE0_SET_ADDR + i);
@@ -713,8 +726,10 @@ static void ls9a_dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_
 				(active_xlane == 2) ? (ln_cr_done[0] & ln_cr_done[1]) :
 				(active_xlane == 1) ? (ln_cr_done[0]) : 0;
 		if (cr_done) {
-//			DRM_INFO("Interface %d: TPS1 Clock Recovery successful after %d attempts. cr_interval: %dms\n",
-//			          intf, lt_cnt + 1, cr_interval);
+			DRM_DEBUG("DP %d:TPS1 Clock Recovery successful\n",
+				  intf);
+			DRM_DEBUG("after %d attempts. cr_interval: %dms\n",
+				  lt_cnt + 1, cr_interval);
 			break;
 		}
 
@@ -775,16 +790,18 @@ static void ls9a_dp_soft_training(struct loonggpu_device *adev, dp_feature_t dp_
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg7);
 		value &= ~(0xfff);
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg7, value);
-		value = (4 - ln_vswing[0]) | ((4 - ln_vswing[1]) << 3) | ((4 - ln_vswing[2]) << 6) | ((4 - ln_vswing[3]) << 9);
+		value |= (4 - ln_vswing[0]) | ((4 - ln_vswing[1]) << 3) |
+			 ((4 - ln_vswing[2]) << 6) | ((4 - ln_vswing[3]) << 9);
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg7, value);
-		udelay(100 * 1000);
+		msleep(100);
 
 		value = dc_readl(adev, gdc_reg->dp_reg[intf].phy_cfg2);
 		value &= ~(0xff << 8);
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, value);
-		value |= (ln_preemp[0] << 8) | (ln_preemp[1] << 10) | (ln_preemp[2] << 12) | (ln_preemp[3] << 14);
+		value |= (ln_preemp[0] << 8) | (ln_preemp[1] << 10) |
+			 (ln_preemp[2] << 12) | (ln_preemp[3] << 14);
 		dc_writel(adev, gdc_reg->dp_reg[intf].phy_cfg2, value);
-		udelay(100 * 1000);
+		msleep(100);
 
 		for (i = 0; i < active_xlane; i++) {
 			aux_data.addr = (DPCD_TRAINING_LANE0_SET_ADDR + i);
@@ -864,13 +881,17 @@ bool ls9a_dp_read_edid(struct loonggpu_device *adev, struct loonggpu_dc_crtc *dc
 {
 	struct loonggpu_dc_video *dc_video = &dc_crtc->dc_video;
 	int dp_num = dc_video->dp_num;
-	unsigned int *internal_edid = kzalloc(EDID_LENGTH * 2, GFP_KERNEL);
+	unsigned int *internal_edid;
 	unsigned int block_num;
 	unsigned int value;
 	dp_feature_t dp_param = {0};
 	int i;
 	int ret;
 	aux_msg_t aux_data;
+
+	internal_edid = kzalloc(EDID_LENGTH * 2, GFP_KERNEL);
+	if (!internal_edid)
+		return false;
 
 	if (dc_video->cfgok == 0) {
 		ret = dp_check_bandwidth(148500, &dp_param);
@@ -915,6 +936,7 @@ bool ls9a_dp_read_edid(struct loonggpu_device *adev, struct loonggpu_dc_crtc *dc
 	dc_writel(adev, gdc_reg->dp_reg[dp_num].aux_channel8, value);
 
 	memcpy(edid, internal_edid, EDID_LENGTH * 2);
+	kfree(internal_edid);
 
 	return true;
 }
