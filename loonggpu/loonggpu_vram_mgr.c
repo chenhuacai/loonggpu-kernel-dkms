@@ -295,6 +295,122 @@ static void loonggpu_vram_mgr_debug(lg_ttm_manager_t *man,
 		   loonggpu_vram_mgr_vis_usage(man) >> 20);
 }
 #endif
+
+#ifdef CONFIG_VDD_LOONGSON_P2P
+/**
+ * loonggpu_vram_mgr_alloc_sgt - allocate and fill a sg table
+ *
+ * @adev: loonggpu device pointer
+ * @res: TTM memory object
+ * @offset: byte offset from the base of VRAM BO
+ * @length: number of bytes to export in sg_table
+ * @dev: the other device
+ * @dir: dma direction
+ * @sgt: resulting sg table
+ *
+ * Allocate and fill a sg table from a VRAM allocation.
+ */
+int loonggpu_vram_mgr_alloc_sgt(struct loonggpu_device *adev,
+				struct ttm_resource *res,
+				u64 offset, u64 length,
+				struct device *dev,
+				enum dma_data_direction dir,
+				struct sg_table **sgt)
+{
+	struct loonggpu_res_cursor cursor;
+	struct scatterlist *sg;
+	int num_entries = 0;
+	int i, r;
+
+	*sgt = kmalloc(sizeof(**sgt), GFP_KERNEL);
+	if (!*sgt)
+		return -ENOMEM;
+
+	/* Determine the number of VRAM blocks to export */
+	loonggpu_res_first(res, offset, length, &cursor);
+	while (cursor.remaining) {
+		num_entries++;
+		loonggpu_res_next(&cursor, cursor.size);
+	}
+
+	r = sg_alloc_table(*sgt, num_entries, GFP_KERNEL);
+	if (r)
+		goto error_free;
+
+	/* Initialize scatterlist nodes of sg_table */
+	for_each_sgtable_sg((*sgt), sg, i)
+		sg->length = 0;
+
+	/*
+	 * Walk down VRAM blocks to populate scatterlist nodes
+	 * @note: Use iterator api to get first the VRAM block
+	 * and the number of bytes from it. Access the following
+	 * VRAM block(s) if more buffer needs to exported
+	 */
+	loonggpu_res_first(res, offset, length, &cursor);
+	for_each_sgtable_sg((*sgt), sg, i) {
+		/* FIXME: The PCIe switch needs to erase the node number
+		 * bit[40-47]
+		 */
+		phys_addr_t phys = cursor.start + (adev->gmc.aper_base &
+		0xffffffffffull);
+		size_t size = cursor.size;
+		dma_addr_t addr;
+
+		addr = dma_map_resource(dev, phys, size, dir,
+					DMA_ATTR_SKIP_CPU_SYNC);
+		r = dma_mapping_error(dev, addr);
+		if (r)
+			goto error_unmap;
+
+		sg_set_page(sg, NULL, size, 0);
+		sg_dma_address(sg) = addr;
+		sg_dma_len(sg) = size;
+
+		loonggpu_res_next(&cursor, cursor.size);
+	}
+
+	return 0;
+
+error_unmap:
+	for_each_sgtable_sg((*sgt), sg, i) {
+		if (!sg->length)
+			continue;
+
+		dma_unmap_resource(dev, sg->dma_address,
+				   sg->length, dir,
+				   DMA_ATTR_SKIP_CPU_SYNC);
+	}
+	sg_free_table(*sgt);
+
+error_free:
+	kfree(*sgt);
+	return r;
+}
+
+/**
+ * loonggpu_vram_mgr_free_sgt - free a previously allocated sg table
+ *
+ * @dev: device pointer
+ * @dir: data direction of resource to unmap
+ * @sgt: sg table to free
+ */
+void loonggpu_vram_mgr_free_sgt(struct device *dev,
+				enum dma_data_direction dir,
+				struct sg_table *sgt)
+{
+	struct scatterlist *sg;
+	int i;
+
+	for_each_sgtable_sg(sgt, sg, i)
+		dma_unmap_resource(dev, sg->dma_address,
+				   sg->length, dir,
+				   DMA_ATTR_SKIP_CPU_SYNC);
+	sg_free_table(sgt);
+	kfree(sgt);
+}
+#endif
+
 const lg_ttm_mem_func_t loonggpu_vram_mgr_func = {
 	lg_vram_mgr_func_setting
 };

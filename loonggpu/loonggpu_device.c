@@ -2374,3 +2374,34 @@ int loonggpu_device_gpu_recover(struct loonggpu_device *adev,
 	mutex_unlock(&adev->lock_reset);
 	return r;
 }
+
+/**
+ * loonggpu_device_is_peer_accessible - Check peer access through PCIe BAR
+ *
+ * @adev: loonggpu_device pointer
+ * @peer_adev: loonggpu_device pointer for peer device trying to access @adev
+ *
+ * Return true if @peer_adev can access (DMA) @adev through the PCIe
+ * BAR, i.e. @adev is "large BAR" and the BAR matches the DMA mask of
+ * @peer_adev.
+ */
+bool loonggpu_device_is_peer_accessible(struct loonggpu_device *adev,
+					struct loonggpu_device *peer_adev)
+{
+#ifdef CONFIG_VDD_LOONGSON_P2P
+	uint64_t address_mask = peer_adev->dev->dma_mask ?
+		~*peer_adev->dev->dma_mask : ~((1ULL << 32) - 1);
+	resource_size_t aper_limit =
+		adev->gmc.aper_base + adev->gmc.aper_size - 1;
+	bool p2p_access =
+		!(pci_p2pdma_distance(adev->pdev, peer_adev->dev, false) < 0);
+
+	return loonggpu_pcie_p2p && p2p_access &&
+		(adev->gmc.visible_vram_size &&
+		 adev->gmc.real_vram_size == adev->gmc.visible_vram_size &&
+		 !(adev->gmc.aper_base & address_mask ||
+		   aper_limit & address_mask));
+#else
+	return false;
+#endif
+}

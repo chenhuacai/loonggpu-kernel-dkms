@@ -228,8 +228,15 @@ static int loonggpu_gem_map_attach(struct dma_buf *dma_buf,
 	struct drm_gem_object *obj = dma_buf->priv;
 	struct loonggpu_bo *bo = gem_to_loonggpu_bo(obj);
 	struct loonggpu_device *adev = loonggpu_ttm_adev(bo->tbo.bdev);
+	unsigned int domains = LOONGGPU_GEM_DOMAIN_GTT;
 	lg_dma_resv_t *resv = to_dma_resv(bo);
+	bool __maybe_unused peer2peer = true;
 	long r;
+
+#ifdef CONFIG_VDD_LOONGSON_P2P
+	if (pci_p2pdma_distance(adev->pdev, attach->dev, false) < 0)
+		peer2peer = false;
+#endif
 
 	r = drm_gem_map_attach(dma_buf, attach);
 	if (r)
@@ -254,8 +261,12 @@ static int loonggpu_gem_map_attach(struct dma_buf *dma_buf,
 			goto error_unreserve;
 	}
 
-	/* pin buffer into GTT */
-	r = loonggpu_bo_pin(bo, LOONGGPU_GEM_DOMAIN_GTT);
+#ifdef CONFIG_VDD_LOONGSON_P2P
+	/* pin buffer into preferred domains */
+	if (peer2peer && loonggpu_pcie_p2p)
+		domains = bo->preferred_domains;
+#endif
+	r = loonggpu_bo_pin(bo, domains);
 	if (r)
 		goto error_unreserve;
 
@@ -300,6 +311,81 @@ error:
 	drm_gem_map_detach(dma_buf, attach);
 }
 
+#ifdef CONFIG_VDD_LOONGSON_P2P
+/**
+ * loonggpu_gem_map_dma_buf - &dma_buf_ops.map_dma_buf implementation
+ * @attach: DMA-buf attachment
+ * @dir: DMA direction
+ *
+ * Makes sure that the shared DMA buffer can be accessed by the target device.
+ * If peer-to-peer is possible, the buffer is kept in VRAM and exported with
+ * PCIe bus addresses, otherwise it is moved to the GTT domain.
+ *
+ * Returns:
+ * sg_table filled with the DMA addresses to use or ERR_PTR with negative
+ * error code.
+ */
+static struct sg_table *loonggpu_gem_map_dma_buf(
+	struct dma_buf_attachment *attach, enum dma_data_direction dir)
+{
+	struct dma_buf *dma_buf = attach->dmabuf;
+	struct drm_gem_object *obj = dma_buf->priv;
+	struct loonggpu_bo *bo = gem_to_loonggpu_bo(obj);
+	struct loonggpu_device *adev = loonggpu_ttm_adev(bo->tbo.bdev);
+	struct sg_table *sgt;
+	long r;
+
+	switch (lg_get_bo_mem_type(bo)) {
+	case TTM_PL_TT:
+		sgt = lg_drm_prime_pages_to_sg(obj->dev, bo->tbo.ttm->pages,
+						lg_tbo_to_num_pages(&bo->tbo));
+		if (IS_ERR(sgt))
+			return sgt;
+
+		if (dma_map_sgtable(attach->dev, sgt, dir,
+				    DMA_ATTR_SKIP_CPU_SYNC))
+			goto error_free;
+		break;
+
+	case TTM_PL_VRAM:
+		r = loonggpu_vram_mgr_alloc_sgt(adev, bo->tbo.resource, 0,
+					loonggpu_bo_size(bo), attach->dev,
+					dir, &sgt);
+		if (r)
+			return ERR_PTR(r);
+		break;
+	default:
+		return ERR_PTR(-EINVAL);
+	}
+
+	return sgt;
+
+error_free:
+	sg_free_table(sgt);
+	kfree(sgt);
+	return ERR_PTR(-EBUSY);
+}
+
+/**
+ * loonggpu_gem_unmap_dma_buf - &dma_buf_ops.unmap_dma_buf implementation
+ * @attach: DMA-buf attachment
+ * @sgt: sg_table to unmap
+ * @dir: DMA direction
+ */
+static void loonggpu_gem_unmap_dma_buf(struct dma_buf_attachment *attach,
+				       struct sg_table *sgt,
+				       enum dma_data_direction dir)
+{
+	if (sgt->sgl->page_link) {
+		dma_unmap_sgtable(attach->dev, sgt, dir, 0);
+		sg_free_table(sgt);
+		kfree(sgt);
+	} else {
+		loonggpu_vram_mgr_free_sgt(attach->dev, dir, sgt);
+	}
+}
+#endif
+
 /**
  * loonggpu_gem_begin_cpu_access - &dma_buf_ops.begin_cpu_access implementation
  * @dma_buf: shared DMA buffer
@@ -343,8 +429,13 @@ static int loonggpu_gem_begin_cpu_access(struct dma_buf *dma_buf,
 const struct dma_buf_ops loonggpu_dmabuf_ops = {
 	.attach = loonggpu_gem_map_attach,
 	.detach = loonggpu_gem_map_detach,
+#ifdef CONFIG_VDD_LOONGSON_P2P
+	.map_dma_buf = loonggpu_gem_map_dma_buf,
+	.unmap_dma_buf = loonggpu_gem_unmap_dma_buf,
+#else
 	.map_dma_buf = drm_gem_map_dma_buf,
 	.unmap_dma_buf = drm_gem_unmap_dma_buf,
+#endif
 	.release = drm_gem_dmabuf_release,
 	.begin_cpu_access = loonggpu_gem_begin_cpu_access,
 #if defined(LG_DRM_GEM_DMABUF_KMAP_PRESENT)

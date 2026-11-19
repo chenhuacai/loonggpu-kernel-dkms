@@ -61,6 +61,10 @@ int loonggpu_ls7a2000_mode_limit = 0;
 int loonggpu_ls7a2000_mode_limit_soft = 0;
 int loonggpu_write_combine = -1;
 
+#ifdef CONFIG_VDD_LOONGSON_P2P
+bool loonggpu_pcie_p2p = true;
+#endif
+
 /**
  * DOC: panel_cfg_clk_pol (int)
  * Panel config register clock pol. The default is 1.
@@ -80,6 +84,15 @@ module_param_named(support, loonggpu_support, int, 0444);
 
 MODULE_PARM_DESC(writecombine, "LOONGGPU write combine support (1 = enabled, 0 = disabled)");
 module_param_named(writecombine, loonggpu_write_combine, int, 0444);
+
+#ifdef CONFIG_VDD_LOONGSON_P2P
+/**
+ * DOC: pcie_p2p (bool)
+ * Enable PCIe P2P (requires large-BAR). Default value: true (on)
+ */
+MODULE_PARM_DESC(pcie_p2p, "Enable PCIe P2P (requires large-BAR). (N = off, Y = on(default))");
+module_param(loonggpu_pcie_p2p, bool, 0444);
+#endif
 
 /**
  * DOC: vramlimit (int)

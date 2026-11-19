@@ -939,6 +939,20 @@ static int kcd_mem_attach(struct loonggpu_device *adev, struct kgd_mem *mem,
 		return -EINVAL;
 	}
 
+	/* Determine access to VRAM and DOORBELL BOs of peer devices.
+	 *
+	 * The access path of DOORBELL BOs is always over PCIe. In contrast
+	 * the access path of VRAM BOs depends upon the type of link that
+	 * connects the peer device. Access over PCIe is allowed if the peer
+	 * device has large BAR.
+	 */
+	if ((adev != bo_adev && !adev->gmc.is_app_apu) &&
+	    ((mem->domain == LOONGGPU_GEM_DOMAIN_VRAM) ||
+	     (mem->alloc_flags & KCD_IOC_ALLOC_MEM_FLAGS_DOORBELL))) {
+		if (!loonggpu_device_is_peer_accessible(bo_adev, adev))
+			return -EINVAL;
+	}
+
 	attachment[i] = kzalloc(sizeof(*attachment[i]), GFP_KERNEL);
 	if (unlikely(!attachment[i])) {
 		ret = -ENOMEM;

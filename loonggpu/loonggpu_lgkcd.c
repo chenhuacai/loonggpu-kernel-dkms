@@ -430,6 +430,9 @@ int loonggpu_lgkcd_get_pcie_bandwidth_mbytes(struct loonggpu_device *adev, bool 
 	int num_lanes_factor = 0, gen_speed_mbits_factor = 0;
 
 	num_lanes_factor = 16; /* PCIE x16 */
+	if (adev->family_type == CHIP_LG210)
+		num_lanes_factor = 8; /* PCIE x8 */
+
 	gen_speed_mbits_factor = 8000; /* PCIE 3.0 */
 
 	return (num_lanes_factor * gen_speed_mbits_factor)/BITS_PER_BYTE;

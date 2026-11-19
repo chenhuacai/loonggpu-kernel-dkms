@@ -38,6 +38,12 @@
 #include "loonggpu_vm.h"
 
 #define CONFIG_VDD_LOONGSON	1
+
+#ifdef CONFIG_PCI_P2PDMA
+#define CONFIG_VDD_LOONGSON_P2P
+#include <linux/pci-p2pdma.h>
+#endif
+
 #define MAX_XCP 1
 
 extern uint64_t loonggpu_lgkcd_total_mem_size;

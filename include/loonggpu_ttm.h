@@ -6,6 +6,7 @@
 
 #include "loonggpu_dma_resv_helper.h"
 #include "loonggpu_ttm_resource_helper.h"
+#include "loonggpu_lgkcd.h"
 
 #define LOONGGPU_PL_DOORBELL	(TTM_PL_PRIV + 0)
 
@@ -83,6 +84,18 @@ int loonggpu_gtt_mgr_recover(lg_ttm_manager_t *man);
 u64 loonggpu_vram_mgr_bo_visible_size(struct loonggpu_bo *bo);
 uint64_t loonggpu_vram_mgr_usage(lg_ttm_manager_t *man);
 uint64_t loonggpu_vram_mgr_vis_usage(lg_ttm_manager_t *man);
+
+#ifdef CONFIG_VDD_LOONGSON_P2P
+int loonggpu_vram_mgr_alloc_sgt(struct loonggpu_device *adev,
+				struct ttm_resource *res,
+				u64 offset, u64 length,
+				struct device *dev,
+				enum dma_data_direction dir,
+				struct sg_table **sgt);
+void loonggpu_vram_mgr_free_sgt(struct device *dev,
+				enum dma_data_direction dir,
+				struct sg_table *sgt);
+#endif
 
 int loonggpu_ttm_init(struct loonggpu_device *adev);
 void loonggpu_ttm_late_init(struct loonggpu_device *adev);

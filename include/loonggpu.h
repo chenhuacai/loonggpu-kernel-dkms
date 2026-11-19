@@ -103,6 +103,10 @@ extern bool no_system_mem_limit;
 static const bool __maybe_unused no_system_mem_limit;
 #endif
 
+#ifdef CONFIG_VDD_LOONGSON_P2P
+extern bool loonggpu_pcie_p2p;
+#endif
+
 #define GFX_RING_BUF_DWS	256
 #define XDMA_RING_BUF_DWS	256
 #define LOONGGPU_BYTES_PER_DW           4
@@ -173,6 +177,9 @@ int loonggpu_device_ip_wait_for_idle(struct loonggpu_device *adev,
 				   enum loonggpu_ip_block_type block_type);
 bool loonggpu_device_ip_is_idle(struct loonggpu_device *adev,
 			      enum loonggpu_ip_block_type block_type);
+
+bool loonggpu_device_is_peer_accessible(struct loonggpu_device *adev,
+					struct loonggpu_device *peer_adev);
 
 #define LOONGGPU_MAX_IP_NUM 16
 
