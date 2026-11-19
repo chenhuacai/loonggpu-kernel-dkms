@@ -307,6 +307,9 @@ static uint32_t hdmi_phy_cr_access(struct loonggpu_device *adev, uint32_t cr_wr_
 
 static void dc_global_reg_config(struct loonggpu_device *adev, uint32_t *dc_global_reg_save, uint8_t flag)
 {
+	if (adev->dc_revision == 0x1) /* 2K3000CA */
+		return;
+
 	if (flag == 1) {
 		dc_global_reg_save[0] = dc_readl(adev, gdc_reg->global_reg.gpio_cfg_off);
 		dc_writel(adev, gdc_reg->global_reg.gpio_cfg_off, 0xffff);
