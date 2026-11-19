@@ -91,6 +91,8 @@ bool dc_cursor_move(struct loonggpu_dc_crtc *crtc,
 
 	cfg_val &= DC_CURSOR_MODE_CLEAN;
 	cfg_val |= DC_CURSOR_MODE_64x64;
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1) /* 2K3000CA */
+		cfg_val |= 0x9000000;
 
 	dc_writel(adev, gdc_reg->cursor_reg[link].cfg, cfg_val);
 	dc_writel(adev, gdc_reg->cursor_reg[link].position, pos_val);
@@ -124,6 +126,8 @@ bool dc_cursor_set(struct loonggpu_dc_crtc *crtc, struct dc_cursor_info *cursor)
 
 	value &= DC_CURSOR_MODE_CLEAN;
 	value |= DC_CURSOR_MODE_64x64;
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1) /* 2K3000CA */
+		value |= 0x9000000;
 
 	addr_l = cursor->address.low_part;
 	addr_h = cursor->address.high_part;
