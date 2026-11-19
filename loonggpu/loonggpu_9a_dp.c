@@ -972,10 +972,16 @@ void ls9a1000_dp_pll_set(struct loonggpu_dc_crtc *dc_crtc, int intf, struct dc_t
 	dp_feature_t dp_param = {0};
 	bool ret;
 	int dp_num = dc_crtc->dc_video.dp_num;
+	int reg_val;
+
+	reg_val = dc_readl(adev, gdc_reg->dp_reg[dp_num].hpd_enable);
+	dc_writel(adev, gdc_reg->dp_reg[dp_num].hpd_enable, 0);
 
 	ret = dp_check_bandwidth(timing->clock, &dp_param);
-	if (!ret)
+	if (!ret) {
+		dc_writel(adev, gdc_reg->dp_reg[dp_num].hpd_enable, reg_val);
 		return;
+	}
 	ls9a_dp_phy_init(adev, dp_param, dp_num, 0, 0);
 
 	ls9a_dp_recheck_bandwidth(adev, timing, &recheck_dp_param, dp_num);
@@ -983,6 +989,8 @@ void ls9a1000_dp_pll_set(struct loonggpu_dc_crtc *dc_crtc, int intf, struct dc_t
 	ls9a_dp_phy_init(adev, recheck_dp_param, dp_num, 0, 0);
 	ls9a_dp_link_init(adev, recheck_dp_param, dp_num, timing);
 	ls9a_dp_soft_training(adev, recheck_dp_param, dp_num);
+
+	dc_writel(adev, gdc_reg->dp_reg[dp_num].hpd_enable, reg_val);
 
 	return;
 }

@@ -1429,7 +1429,7 @@ struct loonggpu_device {
 	struct loonggpu_dc			*dc;
 	struct loonggpu_mode_info		mode_info;
 	struct loonggpu_dc_i2c		*i2c[2];
-	struct work_struct		hotplug_work;
+	struct delayed_work		hotplug_work;
 	struct loonggpu_irq_src		vsync_irq;
 	struct loonggpu_irq_src		i2c_irq;
 	struct loonggpu_irq_src		hpd_irq;

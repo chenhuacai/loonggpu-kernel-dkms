@@ -119,7 +119,7 @@ struct loonggpu_dc_video {
 	uint8_t raw_edid[256];
 	int hdmi_irq_en;
 	int dp_hpd_enable;
-	struct mutex hpd_lock;
+	spinlock_t hpd_lock;
 	bool scdc_scrambling_supported;
 };
 

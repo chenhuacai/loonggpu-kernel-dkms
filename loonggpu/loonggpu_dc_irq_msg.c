@@ -85,23 +85,31 @@ static int video_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_i
 
 static void dc_hotplug_work_func(struct work_struct *work)
 {
-	struct loonggpu_device *adev = container_of(work, struct loonggpu_device, hotplug_work);
+	struct loonggpu_device *adev = container_of(to_delayed_work(work),
+					struct loonggpu_device, hotplug_work);
 	struct drm_device *dev = adev->ddev;
 	struct loonggpu_dc_video *dc_video;
+	unsigned long flags;
 	int i;
 
 	drm_helper_hpd_irq_event(dev);
 
 	for (i = 0; i < adev->dc->links; i++) {
 		dc_video = &adev->dc->link_info[i].crtc->dc_video;
-		if (dc_video->hdmi_irq_en)
+		spin_lock_irqsave(&dc_video->hpd_lock, flags);
+		if (dc_video->hdmi_irq_en) {
 			dc_writel(adev,
-			      gdc_reg->hdmi_reg_v2[dc_video->hdmi_num].irq_en,
-			      dc_video->hdmi_irq_en);
-		if (dc_video->dp_hpd_enable)
+				gdc_reg->hdmi_reg_v2[dc_video->hdmi_num].irq_en,
+				dc_video->hdmi_irq_en);
+			dc_video->hdmi_irq_en = 0;
+		}
+		if (dc_video->dp_hpd_enable) {
 			dc_writel(adev,
 				gdc_reg->dp_reg[dc_video->dp_num].hpd_enable,
 				dc_video->dp_hpd_enable);
+			dc_video->dp_hpd_enable = 0;
+		}
+		spin_unlock_irqrestore(&dc_video->hpd_lock, flags);
 	}
 }
 
@@ -113,33 +121,38 @@ static int hdmi_irq_msg_handler(struct loonggpu_device *adev, int hdmi_num,
 	int i, reg_val;
 	/* 识别中断消息中的信息，一共4bit,0-3bit分别表示接入、拔出、启动、关闭 */
 	int irq_msg_num = entry->src_data[0];
+	unsigned long flags, delay;
+
+	/* 休眠过程中 DC 即将下电，不处理热插拔 */
+	if (adev->dc->cached_state)
+		return 0;
 
 	/* 获取link编号 */
 	for (i = 0; i < adev->dc->links; i++) {
 		if (adev->dc->link_info[i].crtc->dc_video.hdmi_num == hdmi_num) {
 			dc_crtc = adev->dc->link_info[i].crtc;
 			dc_video = &dc_crtc->dc_video;
-			mutex_lock(&dc_video->hpd_lock);
 			break;
 		}
 	}
 
-	reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].irq_en);
-	dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].irq_en, reg_val & ~0x3);
-	if (reg_val & 0x3)
-		dc_video->hdmi_irq_en = reg_val;
-	else {
-		mutex_unlock(&dc_video->hpd_lock);
-		return 0;
-	}
-
 	switch (irq_msg_num) {
 	case 0x1:
-		mdelay(100);
-		schedule_work(&adev->hotplug_work);
-		break;
 	case 0x2:
-		schedule_work(&adev->hotplug_work);
+		spin_lock_irqsave(&dc_video->hpd_lock, flags);
+		reg_val = dc_readl(adev, gdc_reg->hdmi_reg_v2[hdmi_num].irq_en);
+		if (reg_val & 0x3) {
+			dc_video->hdmi_irq_en = reg_val;
+			dc_writel(adev, gdc_reg->hdmi_reg_v2[hdmi_num].irq_en,
+				reg_val & ~0x3);
+		} else {
+			spin_unlock_irqrestore(&dc_video->hpd_lock, flags);
+			return 0;
+		}
+		spin_unlock_irqrestore(&dc_video->hpd_lock, flags);
+
+		delay = (irq_msg_num & 0x1) ? msecs_to_jiffies(20) : 0;
+		mod_delayed_work(system_wq, &adev->hotplug_work, delay);
 		break;
 	case 0x4:
 	case 0x8:
@@ -148,7 +161,6 @@ static int hdmi_irq_msg_handler(struct loonggpu_device *adev, int hdmi_num,
 	default:
 		break;
 	}
-	mutex_unlock(&dc_video->hpd_lock);
 
 	return 0;
 }
@@ -161,33 +173,38 @@ static int dp_irq_msg_handler(struct loonggpu_device *adev, int dp_num,
 	int i, reg_val;
 	/* 识别中断消息中的信息，一共4bit,0-3bit分别表示接入、拔出、启动、关闭 */
 	int irq_msg_num = entry->src_data[0];
+	unsigned long flags, delay;
+
+	/* 休眠过程中 DC 即将下电，不处理热插拔 */
+	if (adev->dc->cached_state)
+		return 0;
 
 	/* 获取link编号 */
 	for (i = 0; i < adev->dc->links; i++) {
 		if (adev->dc->link_info[i].crtc->dc_video.dp_num == dp_num) {
 			dc_crtc = adev->dc->link_info[i].crtc;
 			dc_video = &dc_crtc->dc_video;
-			mutex_lock(&dc_video->hpd_lock);
 			break;
 		}
 	}
 
-	reg_val = dc_readl(adev, gdc_reg->dp_reg[dp_num].hpd_enable);
-	dc_writel(adev, gdc_reg->dp_reg[dp_num].hpd_enable, reg_val & ~0x3);
-	if (reg_val & 0x3)
-		dc_video->dp_hpd_enable = reg_val;
-	else {
-		mutex_unlock(&dc_video->hpd_lock);
-		return 0;
-	}
-
 	switch (irq_msg_num) {
 	case 0x1:
-		mdelay(100);
-		schedule_work(&adev->hotplug_work);
-		break;
 	case 0x2:
-		schedule_work(&adev->hotplug_work);
+		spin_lock_irqsave(&dc_video->hpd_lock, flags);
+		reg_val = dc_readl(adev, gdc_reg->dp_reg[dp_num].hpd_enable);
+		if (reg_val & 0x3) {
+			dc_video->dp_hpd_enable = reg_val;
+			dc_writel(adev, gdc_reg->dp_reg[dp_num].hpd_enable,
+				reg_val & ~0x3);
+		} else {
+			spin_unlock_irqrestore(&dc_video->hpd_lock, flags);
+			return 0;
+		}
+		spin_unlock_irqrestore(&dc_video->hpd_lock, flags);
+
+		delay = (irq_msg_num & 0x1) ? msecs_to_jiffies(20) : 0;
+		mod_delayed_work(system_wq, &adev->hotplug_work, delay);
 		break;
 	case 0x4:
 	case 0x8:
@@ -196,7 +213,6 @@ static int dp_irq_msg_handler(struct loonggpu_device *adev, int dp_num,
 	default:
 		break;
 	}
-	mutex_unlock(&dc_video->hpd_lock); //可以考虑把这个移动到函数末尾
 
 	return 0;
 }
@@ -233,7 +249,7 @@ static int vga_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_iv_
 	dc_writel(adev, gdc_reg->vga_reg.vga_cfg, reg_val);
 
 	/* 发送热插拔事件 */
-	schedule_work(&adev->hotplug_work);
+	mod_delayed_work(system_wq, &adev->hotplug_work, 0);
 
 	return 0;
 }
@@ -241,7 +257,7 @@ static int vga_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_iv_
 static int dvo_irq_msg_handler(struct loonggpu_device *adev, struct loonggpu_iv_entry *entry)
 {
 	/* 发送热插拔事件 */
-	schedule_work(&adev->hotplug_work);
+	mod_delayed_work(system_wq, &adev->hotplug_work, 0);
 
 	return 0;
 }
@@ -499,8 +515,6 @@ static int dc_irq_msg_enable(struct loonggpu_device *adev, bool enable)
 		type = get_irq_msg_type(dc_video->video_num, VIDEO_IRQ_DSP_ERR);
 		dc_set_irq_msg_state(adev, &adev->dc_irq_msg, type, enable);
 
-		mutex_init(&dc_video->hpd_lock);
-
 		if (dc_video->hdmi_num == 0)
 			type = get_irq_msg_type(DC_MOD_HDMI_0, 0);
 		else if (dc_video->hdmi_num == 1)
@@ -532,13 +546,16 @@ int video_set_vblank(struct drm_crtc *crtc, bool enable)
 
 int dc_irq_msg_sw_init(struct loonggpu_device *adev)
 {
-	int r;
+	int r, i;
 
 	/* max_vblank_count是根据中断消息中描述vsync计数的位长确定的 */
 	adev->ddev->max_vblank_count = 0x007fffff;
 
+	for (i = 0; i < adev->dc->links; i++)
+		spin_lock_init(&adev->dc->link_info[i].crtc->dc_video.hpd_lock);
+
 	/* 初始化HPD工作队列 */
-	INIT_WORK(&adev->hotplug_work, dc_hotplug_work_func);
+	INIT_DELAYED_WORK(&adev->hotplug_work, dc_hotplug_work_func);
 
 	dc_set_irq_msg_funcs(adev);
 
@@ -570,16 +587,12 @@ int dc_irq_msg_hw_init(struct loonggpu_device *adev)
 
 int dc_irq_msg_hw_uninit(struct loonggpu_device *adev)
 {
+	cancel_delayed_work_sync(&adev->hotplug_work);
 	dc_irq_msg_enable(adev, 0);
 	return 0;
 }
 
 void dc_irq_msg_fini(struct loonggpu_device *adev)
 {
-	int i;
-
-	for (i = 0; i < adev->dc->links; i++)
-		mutex_destroy(&adev->dc->link_info[i].crtc->dc_video.hpd_lock);
-
-	flush_work(&adev->hotplug_work);
+	cancel_delayed_work_sync(&adev->hotplug_work);
 }
