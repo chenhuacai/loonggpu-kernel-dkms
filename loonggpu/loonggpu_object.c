@@ -13,6 +13,7 @@
 #include "loonggpu_bo_pin_helper.h"
 #include "loonggpu_sync_helper.h"
 #include "loonggpu_dma_resv_helper.h"
+#include "loonggpu_dc_vbios.h"
 
 /**
  * DOC: loonggpu_object
@@ -1042,18 +1043,6 @@ int loonggpu_bo_evict_vram(struct loonggpu_device *adev)
 	return lg_ttm_bo_evict_mm(&adev->mman.bdev, TTM_PL_VRAM);
 }
 
-static const char *loonggpu_vram_names[] = {
-	"UNKNOWN",
-	"GDDR1",
-	"DDR2",
-	"GDDR3",
-	"GDDR4",
-	"GDDR5",
-	"HBM",
-	"DDR3",
-	"DDR4",
-};
-
 /**
  * loonggpu_bo_init - initialize memory manager
  * @adev: loonggpu device object
@@ -1075,8 +1064,8 @@ int loonggpu_bo_init(struct loonggpu_device *adev)
 	DRM_DEBUG("Detected VRAM RAM=%lluM, BAR=%lluM\n",
 		 adev->gmc.mc_vram_size >> 20,
 		 (unsigned long long)adev->gmc.aper_size >> 20);
-	DRM_DEBUG("RAM width %dbits %s\n",
-		 adev->gmc.vram_width, loonggpu_vram_names[adev->gmc.vram_type]);
+	DRM_DEBUG("RAM width %dbits %s\n", adev->gmc.vram_width,
+		 loonggpu_vram_type_names[adev->gmc.vram_type]);
 	return loonggpu_ttm_init(adev);
 }
 

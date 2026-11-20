@@ -263,7 +263,7 @@ enum vram_type {
 	DDR4,
 	DDR5,
 	LPDDR4,
-	UNKNOWN = 0xffff
+	VRAM_UNKNOWN
 };
 
 enum vbios_connector_type {

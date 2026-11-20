@@ -27,6 +27,7 @@
 #include "loonggpu_gtt_mgr_helper.h"
 #include "loonggpu_dc_hdmi.h"
 #include "loonggpu_dc_crtc.h"
+#include "loonggpu_dc_vbios.h"
 
 #define LOONGGPU_RESUME_MS		2000
 
@@ -1546,6 +1547,10 @@ int loonggpu_device_init(struct loonggpu_device *adev,
 	if (r)
 		DRM_ERROR("registering pm debugfs failed (%d).\n", r);
 
+	r = loonggpu_gpu_info_sysfs_init(adev);
+	if (r)
+		DRM_ERROR("registering gpu_info sysfs failed (%d).\n", r);
+
 	r = loonggpu_debugfs_gem_init(adev);
 	if (r)
 		DRM_ERROR("registering gem debugfs failed (%d).\n", r);
@@ -1647,6 +1652,7 @@ void loonggpu_device_fini(struct loonggpu_device *adev)
 	adev->rmmio = NULL;
 	adev->rmmio_sc = NULL;
 
+	loonggpu_gpu_info_sysfs_exit(adev);
 	loonggpu_pm_sysfs_exit(adev);
 	loonggpu_debugfs_regs_cleanup(adev);
 }

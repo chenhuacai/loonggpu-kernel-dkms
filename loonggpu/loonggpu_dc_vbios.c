@@ -14,6 +14,14 @@
 #define VBIOS_DESC_TOTAL 0xA00
 #define LOONGSON_VBIOS_TITLE "Loongson-VBIOS"
 
+const char * const loonggpu_vram_type_names[] = {
+	[DDR3] = "DDR3",
+	[DDR4] = "DDR4",
+	[DDR5] = "DDR5",
+	[LPDDR4] = "LPDDR4",
+	[VRAM_UNKNOWN] = "Unknown",
+};
+
 static bool is_valid_vbios(void *vbios)
 {
 	struct vbios_info *vb_header = NULL;
@@ -1372,7 +1380,6 @@ void dc_vbios_show(struct loonggpu_device *adev, struct loonggpu_vbios *vbios)
 	struct crtc_resource *crtc_res;
 	struct gpu_resource *gpu_res;
 	struct lcd_ctrl_resource *lcd_ctrl_res;
-	char *vram_type[] = {"DDR3", "DDR4", "DDR5", "LPDDR4"};
 	int i;
 
 	header_res = dc_get_vbios_resource(vbios, 0, LOONGGPU_RESOURCE_HEADER);
@@ -1399,8 +1406,13 @@ void dc_vbios_show(struct loonggpu_device *adev, struct loonggpu_vbios *vbios)
 		adev->gmc.vram_width = 32;
 		DRM_WARN("The video memory and gpu information is not obtained from the vbios! \n");
 	} else {
+		if (gpu_res->vram_type >= VRAM_UNKNOWN)
+			gpu_res->vram_type = VRAM_UNKNOWN;
+
 		dev_info(vbios->dc->adev->dev, "VRAM: %dM %s %dbit %dMhz.\n",
-			gpu_res->cap, vram_type[gpu_res->vram_type], gpu_res->bit_width, gpu_res->freq);
+			gpu_res->cap,
+			loonggpu_vram_type_names[gpu_res->vram_type],
+			gpu_res->bit_width, gpu_res->freq);
 		dev_info(vbios->dc->adev->dev, "LOONGGPU: shaders_num: %d, shaders_freq: %d, freq_count: %d.\n",
 			gpu_res->shaders_num, gpu_res->shaders_freq, gpu_res->count_freq);
 
@@ -1439,6 +1451,105 @@ void dc_vbios_show(struct loonggpu_device *adev, struct loonggpu_vbios *vbios)
 					LCD_CTRL_DELAY_GET(lcd_ctrl_res->signal_delay[LCD_CTRL_SIGNAL_GET(lcd_ctrl_res->close_sequence, 3)], LCD_CTRL_ACTION_CLOSE));
 		}
 	}
+}
+
+static ssize_t gpu_info_show(struct device *dev,
+					   struct device_attribute *attr,
+					   char *buf)
+{
+	struct drm_device *ddev = dev_get_drvdata(dev);
+	struct gpu_resource *gpu_res = NULL;
+	struct loonggpu_device *adev;
+	const char *type_name, *type_src;
+	const char *vram_src, *size_src, *gpu_freq_src;
+	const char *gpu_family;
+	u64 size_mb;
+	u32 vram_freq, vram_width, gpu_freq, cores;
+	bool is_no_gpu, is_7a2000;
+	int len = 0;
+
+	if (!ddev)
+		return -ENODEV;
+
+	adev = ddev->dev_private;
+	if (!adev)
+		return -ENODEV;
+
+	is_no_gpu = adev->family_type == CHIP_NO_GPU;
+	is_7a2000 = adev->chip == dev_7a2000;
+
+	vram_src = size_src = gpu_freq_src =
+		 type_src = "";
+	size_mb = adev->gmc.real_vram_size >> 20;
+	vram_freq = adev->clock.default_mclk / 100;
+	vram_width = adev->gmc.vram_width;
+	type_name = loonggpu_vram_type_names[adev->gmc.vram_type];
+	gpu_freq = adev->clock.default_sclk / 100;
+	cores = adev->gfx.cu_info.number;
+	gpu_family = loonggpu_family_name[adev->family_type];
+
+	if (adev->dc && adev->dc->vbios) {
+		gpu_res = dc_get_vbios_resource(adev->dc->vbios, 0,
+						LOONGGPU_RESOURCE_GPU);
+		if (gpu_res) {
+			vram_src = gpu_freq_src =
+				type_src = "*";
+			vram_freq = gpu_res->freq;
+			vram_width = gpu_res->bit_width;
+			gpu_freq = gpu_res->shaders_freq;
+
+			if (is_7a2000) {
+				size_src = "*";
+				size_mb = gpu_res->cap;
+			}
+		}
+	}
+
+	if (is_no_gpu) {
+		gpu_family = "NO_GPU";
+		gpu_freq_src = "";
+		gpu_freq = 0;
+		cores = 0;
+	}
+
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "GPU family        : %s\n", gpu_family);
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "Device ID         : 0x%04x\n", adev->pdev->device);
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "VRAM size         : %llu MB %s\n",
+			 (unsigned long long)size_mb, size_src);
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "VRAM type         : %s %s\n", type_name, type_src);
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "VRAM width        : %u bit %s\n",
+			 vram_width, vram_src);
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "VRAM frequency    : %u MHz %s\n",
+			 vram_freq, vram_src);
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "GPU max frequency : %u MHz %s\n",
+			 gpu_freq, gpu_freq_src);
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "GPU ALU32         : %u\n", cores * 64);
+	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "GPU ALU64         : %u\n", cores * 4);
+
+	return len;
+}
+
+static DEVICE_ATTR_RO(gpu_info);
+
+int loonggpu_gpu_info_sysfs_init(struct loonggpu_device *adev)
+{
+	return device_create_file(adev->ddev->dev,
+				  &dev_attr_gpu_info);
+}
+
+void loonggpu_gpu_info_sysfs_exit(struct loonggpu_device *adev)
+{
+	device_remove_file(adev->ddev->dev,
+			   &dev_attr_gpu_info);
 }
 
 static bool dc_vbios_default(struct loonggpu_vbios *vbios)

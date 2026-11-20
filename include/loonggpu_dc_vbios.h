@@ -8,6 +8,7 @@
 struct loonggpu_vbios;
 struct vbios_desc;
 struct loonggpu_dc;
+struct loonggpu_device;
 
 #define VBIOS_VERSION_V1_1 (11)
 #define VBIOS_DATA_INVAL 0xFF
@@ -257,6 +258,11 @@ struct desc_func {
 	u16 ver;
 	parse_func *func;
 };
+
+extern const char * const loonggpu_vram_type_names[];
+
+int loonggpu_gpu_info_sysfs_init(struct loonggpu_device *adev);
+void loonggpu_gpu_info_sysfs_exit(struct loonggpu_device *adev);
 
 void *dc_get_vbios_resource(struct loonggpu_vbios *vbios, u32 link,
 			    enum resource_type type);
