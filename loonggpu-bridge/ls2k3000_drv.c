@@ -249,7 +249,7 @@ static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, unsigned 
 	unsigned pkt_cnt = (EDID_LENGTH * 2)/pkt_size;
 	aux_msg_t aux_data;
 
-	if (adev->dc_revision == 0x1)
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
 		aux_preinit_for_edid_2k3000ca(adev, intf);
 
 	aux_data.addr = DPCD_SET_POWER_ADDR;

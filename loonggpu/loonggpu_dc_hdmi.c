@@ -42,7 +42,7 @@ void ls7a2000_hdmi_pll_set(struct loonggpu_dc_crtc *crtc, int intf, int clock)
 	struct loonggpu_device *adev = crtc->dc->adev;
 
 	/* 7A2000CB don't need config phy pll */
-	if (adev->dc_revision == 0x3)
+	if (adev->chip == dev_7a2000 && adev->dc_revision == 0x3)
 		return;
 
 	dc_writel(adev, gdc_reg->hdmi_reg_v1[intf].phy_pllcfg, 0x0);
@@ -314,7 +314,7 @@ static uint32_t hdmi_phy_cr_access(struct loonggpu_device *adev, uint32_t cr_wr_
 
 static void dc_global_reg_config(struct loonggpu_device *adev, uint32_t *dc_global_reg_save, uint8_t flag)
 {
-	if (adev->dc_revision == 0x1) /* 2K3000CA */
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1) /* 2K3000CA */
 		return;
 
 	if (flag == 1) {

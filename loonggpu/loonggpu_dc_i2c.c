@@ -459,7 +459,7 @@ int ls7a2000_dc_i2c_init(struct loonggpu_device *adev, uint32_t link_index)
 	/* |        |   BA/BB |   0x2    | */
 	/* |        |   CB    |   0x3    | */
 	/* | 2K2000 |   ALL   |   0x10   | */
-	if (adev->dc_revision == 0x1) {
+	if (adev->chip == dev_7a2000 && adev->dc_revision == 0x1) {
 		ret = loonggpu_dc_i2c_init(adev, i2c_addr, link_index, 0x2c, 1, link_index);
 		if (ret)
 			return ret;

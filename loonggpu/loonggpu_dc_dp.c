@@ -1296,9 +1296,9 @@ int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 	if (!is_use_dp(adev, intf, connector_res))
 		return 0;
 
-	if (adev->dc_revision == 0x10)
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x10)
 		dp_aa_aux_init(adev, intf);
-	else if (adev->dc_revision == 0x1)
+	else if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
 		dp_ca_aux_init(adev, intf);
 
 	ls2k3000_dp_noaudio_init(crtc, intf);
@@ -1419,9 +1419,9 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 	* link_cfg0registers are cleared. Therefore, prior to wake-up, a dp_aux_initoperation must be performed
 	* to ensure the aux_channel0register is enabled for correct EDID reading and AUX connection state probing.
 	*/
-	if (adev->dc_revision == 0x10)
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x10)
 		dp_aa_aux_init(adev, intf);
-	else if (adev->dc_revision == 0x1)
+	else if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
 		dp_ca_aux_init(adev, intf);
 	dp_param.dp_phy_rate = DP_PHY_1P62G;
 	dp_param.dp_phy_xlane = DP_PHY_X4;
@@ -1435,7 +1435,7 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 	*/
 	dp_phy_init(adev, crtc->timing, dp_param, intf, 0x7, 0);
 
-	if (adev->dc_revision == 0x1)
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
 		aux_preinit_for_edid_2k3000ca(adev, intf);
 
 	/*
