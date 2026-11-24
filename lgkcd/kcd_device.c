@@ -130,7 +130,8 @@ static void kcd_cwsr_init(struct kcd_dev *kcd)
 {
 	if (loonggpu_cwsr_enable && kcd->device_info.supports_cwsr) {
 		if (kcd->adev->family_type >= CHIP_LG210) {
-			BUILD_BUG_ON(sizeof(cwsr_trap_lg210_hex) > PAGE_SIZE);
+			BUILD_BUG_ON(sizeof(cwsr_trap_lg210_hex) >
+				     KCD_CWSR_TRAP_SIZE);
 			kcd->cwsr_isa = cwsr_trap_lg210_hex;
 			kcd->cwsr_isa_size = sizeof(cwsr_trap_lg210_hex);
 			kcd->cwsr_enabled = true;

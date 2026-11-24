@@ -308,9 +308,9 @@
  * 16MB are reserved for kernel use (kernel IB
  * for now).
  */
-#define SVM_USER_BASE (u64)(2*PAGE_SIZE + 2*PAGE_SIZE)
+#define SVM_USER_BASE (u64)(2 * KCD_CWSR_SIZE + 2 * KCD_CWSR_SIZE)
 #define SVM_CWSR_BASE (SVM_USER_BASE - KCD_CWSR_TBA_TMA_SIZE)
-#define SVM_IB_BASE   (SVM_USER_BASE - 3*PAGE_SIZE)
+#define SVM_IB_BASE   (SVM_USER_BASE - 3 * KCD_CWSR_SIZE)
 
 static void kcd_init_apertures_lg2xx(struct kcd_process_device *pdd, uint8_t id)
 {
