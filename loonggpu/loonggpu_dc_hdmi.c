@@ -370,6 +370,8 @@ static struct mpll {
 	uint32_t tx_clkdiv;
 	uint32_t tx_rate;
 	uint32_t tmds_clk_ratio;
+	uint32_t frac;
+	int fixup_index;
 } mpllcfg;
 
 static uint32_t get_tx_clkdiv(void)
@@ -483,24 +485,71 @@ static void dc_global_reg_config(struct loonggpu_device *adev, uint32_t *dc_glob
 	}
 }
 
+/*
+ * Validated PLL settings for the pixel clocks below.  The automatic
+ * search cannot express the fractional part of the multiplier, so it
+ * picks a less accurate integer setting for these modes and some
+ * monitors fail to light up.  The values were validated on 2K3000
+ * hardware and program the PHY as:
+ *
+ *   0x4001[15:8]  multiplier
+ *   0x4002[14:12] tx_clkdiv register encoding (2 == divider 4 below)
+ *   0x4006[13:11] tx_rate register encoding   (2 == rate 4 below)
+ *   0x4002[10:0]  fractional part of the multiplier
+ *
+ * tx_clkdiv/tx_rate are kept as the divider/rate values used by the
+ * PLL computation in this function; get_tx_clkdiv()/get_tx_rate()
+ * convert them back to the register encodings.
+ */
+struct ls2k3000_mpll_fixup {
+	unsigned int pixclock_khz;
+	unsigned int multiplier;
+	unsigned int tx_clkdiv;
+	unsigned int tx_rate;
+	unsigned int frac;
+};
+
+static const struct ls2k3000_mpll_fixup ls2k3000_mpll_fixups[] = {
+	/* pixclock_khz	multiplier	tx_clkdiv	tx_rate	frac */
+	{ 268500, 99,  4, 1, 1581 },	/* 2560x1600@59.97 */
+	{ 119000, 132, 3, 4, 1932 },	/* 1680x1050@59.88 */
+	{ 108000, 120, 3, 4, 0    },	/* 1280x1024@60.02 */
+	{ 81579,  121, 4, 4, 2035 },	/* 1152x864@59.97  */
+	{ 78750,  117, 4, 4, 1634 },	/* 1024x768@75.03  */
+	{ 75000,  111, 4, 4, 522  },	/* 1024x768@70.07  */
+	{ 74250,  110, 4, 4, 0    },	/* 1280x720@60.00  */
+	{ 74176,  110, 4, 4, 1653 },	/* 1280x720@59.94  */
+	{ 71000,  105, 4, 4, 18   },	/* 1280x800@59.91  */
+};
+
 static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
+	const struct ls2k3000_mpll_fixup *fixup;
 	uint32_t tx_rate, tx_clkdiv, phy_clk, high_phy_clk, tmds_clk_ratio;
 	u32 val;
 
 	tx_clkdiv = get_tx_clkdiv();
 	tx_rate   = get_tx_rate();
-	phy_clk   = ((2 * mpllcfg.multiplier * 27) / mpllcfg.tx_clkdiv / 5 / mpllcfg.tx_rate) * 10;
-	high_phy_clk = 3400;
+	if (mpllcfg.fixup_index >= 0) {
+		fixup = &ls2k3000_mpll_fixups[mpllcfg.fixup_index];
+		phy_clk = fixup->pixclock_khz;
+		high_phy_clk = 340000;
+	} else {
+		phy_clk = ((2 * mpllcfg.multiplier * 27) /
+			   mpllcfg.tx_clkdiv / 5 / mpllcfg.tx_rate) * 10;
+		high_phy_clk = 3400;
+	}
 
 	tmds_clk_ratio = ((phy_clk <= high_phy_clk) ? 0 : 1);
 	mpllcfg.tmds_clk_ratio = tmds_clk_ratio;
 
-	DRM_INFO( "[2K3000] PhyClk %d Mhz\n", phy_clk);
-	DRM_INFO( "[2K3000] Multiplier %d\n", mpllcfg.multiplier);
-	DRM_INFO( "[2K3000] TxClkDiv %d\n", mpllcfg.tx_clkdiv);
-	DRM_INFO( "[2K3000] TxRate %d\n", mpllcfg.tx_rate);
+	DRM_INFO("[2K3000] PhyClk %d %s\n", phy_clk,
+		 mpllcfg.fixup_index >= 0 ? "Khz" : "Mhz");
+	DRM_INFO("[2K3000] Multiplier %d\n", mpllcfg.multiplier);
+	DRM_INFO("[2K3000] TxClkDiv %d\n", mpllcfg.tx_clkdiv);
+	DRM_INFO("[2K3000] TxRate %d\n", mpllcfg.tx_rate);
+	DRM_INFO("[2K3000] Frac %d\n", mpllcfg.frac);
 
 	dc_writel(adev, gdc_reg->hdmi_reg_v2[intf].phy_cfg1, 0x33330000);
 
@@ -536,7 +585,8 @@ static void configmpll(struct loonggpu_dc_crtc *crtc, int intf)
 	DRM_INFO("hdmi phy boot up done...\n");
 	hdmi_phy_cr_access(adev, 1, 0x1f, 0x4000);
 	hdmi_phy_cr_access(adev, 1, mpllcfg.multiplier << 8, 0x4001);
-	hdmi_phy_cr_access(adev, 1, (tx_clkdiv << 12) | 0x800, 0x4002);
+	val = (tx_clkdiv << 12) | 0x800 | mpllcfg.frac;
+	hdmi_phy_cr_access(adev, 1, val, 0x4002);
 	hdmi_phy_cr_access(adev, 1, 0x0, 0x4003);
 	hdmi_phy_cr_access(adev, 1, tx_rate << 11, 0x4006);
 	hdmi_phy_cr_access(adev, 1, 0x226, 0x4042);
@@ -583,6 +633,24 @@ static int ls2k3000_calc_phy_clk(unsigned int pixclock_khz)
 	unsigned long long real_dvo, req_dvo;
 	unsigned int pixclock_mhz;
 	int offset;
+
+	mpllcfg.frac = 0;
+	mpllcfg.fixup_index = -1;
+
+	for (i = 0; i < ARRAY_SIZE(ls2k3000_mpll_fixups); i++) {
+		if (ls2k3000_mpll_fixups[i].pixclock_khz != pixclock_khz)
+			continue;
+
+		mpllcfg.fixup_index = i;
+		mpllcfg.multiplier = ls2k3000_mpll_fixups[i].multiplier;
+		mpllcfg.tx_clkdiv = ls2k3000_mpll_fixups[i].tx_clkdiv;
+		mpllcfg.tx_rate = ls2k3000_mpll_fixups[i].tx_rate;
+		mpllcfg.frac = ls2k3000_mpll_fixups[i].frac;
+		DRM_INFO("pixclock %u kHz: pll fixup %u/%u/%u/%u\n",
+			 pixclock_khz, mpllcfg.multiplier, mpllcfg.tx_clkdiv,
+			 mpllcfg.tx_rate, mpllcfg.frac);
+		return true;
+	}
 
 	pixclock_mhz = pixclock_khz / 1000;
 	precision_req = ~0;
