@@ -166,6 +166,9 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 		return -1;
 	}
 
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
+		aux_preinit_for_edid_2k3000ca(adev, intf);
+
 	DRM_DEBUG_DRIVER("AUX %s: addr=0x%05x, size=%d.\n", op_str, aux_msg.addr, aux_msg.size);
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
 	value &= ~(0x1 << 3);
@@ -1145,8 +1148,6 @@ static int dp_ca_aux_init(struct loonggpu_device *adev, int intf)
 	dc_writel(adev, gdc_reg->dp_reg[intf].aux_channel10, value);
 
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].link_cfg0);
-	value &= ~0x1;
-	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
 	value |= 0x1;
 	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, value);
 
@@ -1291,6 +1292,7 @@ int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 {
 	struct loonggpu_device *adev = crtc->dc->adev;
 	struct connector_resource *connector_res;
+	dp_feature_t dp_param;
 
 	connector_res = adev->dc->link_info[intf].connector;
 	if (!is_use_dp(adev, intf, connector_res))
@@ -1298,8 +1300,16 @@ int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 
 	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x10)
 		dp_aa_aux_init(adev, intf);
-	else if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
+	else if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1) {
+		dp_param.dp_phy_rate = DP_PHY_1P62G;
+		dp_param.dp_phy_xlane = DP_PHY_X4;
+		dp_param.dp_link_rate = DP_LINK_1P62G;
+		dp_param.dp_link_xlane = DP_LINK_X4;
+		dp_param.dp_pixclk = 148500;
+		dp_phy_init(adev, NULL, dp_param, intf, 0, 0);
+		msleep(100);
 		dp_ca_aux_init(adev, intf);
+	}
 
 	ls2k3000_dp_noaudio_init(crtc, intf);
 
@@ -1318,6 +1328,9 @@ void dp_aux_lock(struct loonggpu_device *adev, int intf, bool lock)
 	u32 int_reg = 0;
 	u32 lock_mask;
 	u32 tries = 100;
+
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
+		return;
 
 	if (lock) {
 		lock_mask = intf ? DP_LOCK : EDP_LOCK;
