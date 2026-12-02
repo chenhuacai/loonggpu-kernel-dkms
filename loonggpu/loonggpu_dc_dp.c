@@ -1270,15 +1270,19 @@ static int ls2k3000_dp_aux_detect_status(struct loonggpu_dc_crtc *crtc, int intf
 			case INTERFACE_DP:
 				if (!detect_flag) {
 					adev->dp_status[1] = 0x2;
+					crtc->intf[i].connected = true;
 				} else {
 					adev->dp_status[1] = 0x8;
+					crtc->intf[i].connected = false;
 				}
 				break;
 			case INTERFACE_EDP:
 				if (!detect_flag) {
 					adev->dp_status[0] = 0x1;
+					crtc->intf[i].connected = true;
 				} else {
 					adev->dp_status[0] = 0x4;
+					crtc->intf[i].connected = false;
 				}
 				break;
 			}
@@ -1421,7 +1425,6 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 	struct loonggpu_device *adev = crtc->dc->adev;
 	struct connector_resource *connector_res;
 	dp_feature_t dp_param;
-	aux_msg_t aux_msg;
 
 	connector_res = adev->dc->link_info[intf].connector;
 	if (!is_use_dp(adev, intf, connector_res))
@@ -1450,27 +1453,6 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 
 	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
 		aux_preinit_for_edid_2k3000ca(adev, intf);
-
-	/*
-	* Prior to entering S3 or S4 states, if no EDP/DP display is connected, a power off and on
-	* cycle must be performed via the AUX channel. Otherwise, certain displays may fail to report
-	* the correct connection status
-	*/
-	dp_aux_lock(adev, intf, true);
-	aux_msg.addr = DPCD_SET_POWER_ADDR;
-	aux_msg.size = 1;
-	aux_msg.data_low = DP_POWER_STATE_D3;
-	aux_msg.data_high = 0;
-	aux_config(adev,  WRITE, aux_msg, intf);
-	udelay(10000);
-
-	aux_msg.addr = DPCD_SET_POWER_ADDR;
-	aux_msg.size = 1;
-	aux_msg.data_low = DP_POWER_STATE_D0;
-	aux_msg.data_high = 0;
-	aux_config(adev,  WRITE, aux_msg, intf);
-	udelay(10000);
-	dp_aux_lock(adev, intf, false);
 
 	ls2k3000_dp_aux_detect_status(crtc, intf, connector_res);
 }
