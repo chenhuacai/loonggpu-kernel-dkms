@@ -265,9 +265,6 @@ bool video_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	if (link >= DC_DVO_MAXLINK)
 		return false;
 
-	if (dc_crtc->dc_video.cfgok == 0)
-		return true;
-
 	video_num = adev->dc->link_info[link].crtc->dc_video.video_num;
 	reg_val = dc_readl(adev, gdc_reg->video_reg[video_num].cfginfo);
 	if (enable && (reg_val & (1 << 4)))
@@ -284,6 +281,7 @@ bool video_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	} else {
 		reg_val &= ~(1 << 4);
 		dc_writel(adev, gdc_reg->video_reg[video_num].cfginfo, reg_val);
+		dc_crtc->dc_video.cfgok = 0;
 	}
 
 	reg_val |= (1 << 3);

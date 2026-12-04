@@ -193,13 +193,21 @@ static int i2c_write_byte(struct loonggpu_dc_i2c *dc_i2c, unsigned char data)
  */
 static int i2c_read_last_byte(struct loonggpu_dc_i2c *dc_i2c, unsigned char *data)
 {
+	int timeout = 10000;
+
 	if (wait_and_check(dc_i2c, SR1_RXNE, true))
 		return -EIO;
 
 	writel(CR1_PE | CR1_STOP, dc_i2c->reg_base + I2C_CR1);
 	*data = readl(dc_i2c->reg_base + I2C_DR);
 
-	while (readl(dc_i2c->reg_base + I2C_CR1) & CR1_STOP);
+	while (readl(dc_i2c->reg_base + I2C_CR1) & CR1_STOP) {
+		if (--timeout == 0) {
+			DRM_INFO("I2C STOP bit clear timeout\n");
+			return -ETIMEDOUT;
+		}
+		udelay(1);
+	}
 
 	return 0;
 }
@@ -441,6 +449,9 @@ static int ls9a1000_get_modes(struct loonggpu_bridge_phy *phy,
 	}
 
 	dc_video->edid_length = EDID_LENGTH * (edid->extensions + 1);
+	if (dc_video->edid_length > 384)
+		dc_video->edid_length = 384;
+
 	memmove(dc_video->raw_edid, (uint8_t *)edid, dc_video->edid_length);
 	drm_connector_update_edid_property(connector,
 			(struct edid *) dc_video->raw_edid);

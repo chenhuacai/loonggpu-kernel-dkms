@@ -116,7 +116,7 @@ struct loonggpu_dc_video {
 	struct layer_config layer_config[8];
 	int cfgok;
 	uint32_t edid_length;
-	uint8_t raw_edid[256];
+	uint8_t raw_edid[384];
 	int hdmi_irq_en;
 	int dp_hpd_enable;
 	spinlock_t hpd_lock;
