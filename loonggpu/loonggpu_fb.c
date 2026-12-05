@@ -1,4 +1,5 @@
 #include <linux/module.h>
+#include <linux/io.h>
 #include <linux/slab.h>
 #include <linux/pm_runtime.h>
 #include <linux/vga_switcheroo.h>
@@ -345,9 +346,51 @@ void loonggpu_fbdev_fini(struct loonggpu_device *adev)
 
 void loonggpu_fbdev_set_suspend(struct loonggpu_device *adev, int state)
 {
+	/*
+	 * Resume: the pinned fbdev BO lost its content (0xff) over
+	 * S3/S4.  Clear it before fbcon resumes and before
+	 * loonggpu_device_resume() enables the display and commits the
+	 * fbdev, so the first frame is black.  The only caller passing
+	 * state == 0 is loonggpu_device_resume().  Only needed when
+	 * fbcon may not have initialized the buffer, i.e. with
+	 * CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER enabled.
+	 */
+#if defined(CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER)
+	if (!state)
+		loonggpu_fbdev_clear_black(adev);
+#endif
+
 	if (adev->mode_info.rfbdev)
 		drm_fb_helper_set_suspend_unlocked(&adev->mode_info.rfbdev->helper,
 						   state);
+}
+
+void loonggpu_fbdev_clear_black(struct loonggpu_device *adev)
+{
+	struct loonggpu_fbdev *rfbdev = adev->mode_info.rfbdev;
+	struct loonggpu_bo *bo;
+	void *kptr;
+	bool is_iomem;
+
+	if (!rfbdev || !rfbdev->rfb.base.obj[0])
+		return;
+
+	bo = gem_to_loonggpu_bo(rfbdev->rfb.base.obj[0]);
+	if (!bo->kmap.bo) {
+		dev_warn_once(adev->dev, "fbdev BO is not mapped, cannot clear\n");
+		return;
+	}
+
+	kptr = ttm_kmap_obj_virtual(&bo->kmap, &is_iomem);
+	if (!kptr) {
+		dev_warn_once(adev->dev, "fbdev BO has no CPU mapping, cannot clear\n");
+		return;
+	}
+
+	if (is_iomem)
+		memset_io((void __iomem *)kptr, 0, loonggpu_bo_size(bo));
+	else
+		memset(kptr, 0, loonggpu_bo_size(bo));
 }
 
 int loonggpu_fbdev_total_size(struct loonggpu_device *adev)
