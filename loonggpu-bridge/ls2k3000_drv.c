@@ -247,10 +247,14 @@ static bool read_edid_form_aux(struct loonggpu_device *adev, int intf, unsigned 
 	int index;
 	unsigned int pkt_size = 0x8; /* can be 1, 2, 4, 8 */
 	unsigned pkt_cnt = (EDID_LENGTH * 2)/pkt_size;
+	dp_feature_t dp_param;
 	aux_msg_t aux_data;
 
-	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1) {
+		dp_param_1p62g_x4_init(&dp_param);
 		aux_preinit_for_edid_2k3000ca(adev, intf);
+		dp_phy_init(adev, NULL, dp_param, intf, 0, 0);
+	}
 
 	aux_data.addr = DPCD_SET_POWER_ADDR;
 	aux_data.size = 1;

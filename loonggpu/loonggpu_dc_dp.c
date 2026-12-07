@@ -166,9 +166,6 @@ unsigned int aux_config(struct loonggpu_device *adev, unsigned int rd_wr, aux_ms
 		return -1;
 	}
 
-	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
-		aux_preinit_for_edid_2k3000ca(adev, intf);
-
 	DRM_DEBUG_DRIVER("AUX %s: addr=0x%05x, size=%d.\n", op_str, aux_msg.addr, aux_msg.size);
 	value = dc_readl(adev, gdc_reg->dp_reg[intf].aux_channel0);
 	value &= ~(0x1 << 3);
@@ -518,7 +515,18 @@ static void edp_converters_recheck_bandwidth(struct loonggpu_device *adev, u32 c
 	return;
 }
 
-static void dp_phy_init(struct loonggpu_device *adev, struct dc_timing_info *timing, dp_feature_t dp_param, int intf, uint32_t vswing, uint32_t preemp)
+void dp_param_1p62g_x4_init(dp_feature_t *dp_param)
+{
+	dp_param->dp_phy_rate = DP_PHY_1P62G;
+	dp_param->dp_phy_xlane = DP_PHY_X4;
+	dp_param->dp_link_rate = DP_LINK_1P62G;
+	dp_param->dp_link_xlane = DP_LINK_X4;
+	dp_param->dp_pixclk = 148500;
+}
+
+void dp_phy_init(struct loonggpu_device *adev,
+		 struct dc_timing_info *timing, dp_feature_t dp_param,
+		 int intf, uint32_t vswing, uint32_t preemp)
 {
 	struct loonggpu_connector *connector = adev->mode_info.connectors[intf];
 	uint64_t CLK_HS;
@@ -1179,6 +1187,9 @@ void ls2k3000_dp_pll_set(struct loonggpu_dc_crtc *crtc, int intf, struct dc_timi
 	link_cfg0 |= 0x1;
 	dc_writel(adev, gdc_reg->dp_reg[intf].link_cfg0, link_cfg0);
 
+	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
+		aux_preinit_for_edid_2k3000ca(adev, intf);
+
 	if (is_ls2k3000_laptop(crtc))
 		dp_recheck_bandwidth(adev, timing, &recheck_dp_param, intf);
 	else
@@ -1305,11 +1316,7 @@ int ls2k3000_dp_init(struct loonggpu_dc_crtc *crtc, int intf)
 	if (adev->chip == dev_2k3000 && adev->dc_revision == 0x10)
 		dp_aa_aux_init(adev, intf);
 	else if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1) {
-		dp_param.dp_phy_rate = DP_PHY_1P62G;
-		dp_param.dp_phy_xlane = DP_PHY_X4;
-		dp_param.dp_link_rate = DP_LINK_1P62G;
-		dp_param.dp_link_xlane = DP_LINK_X4;
-		dp_param.dp_pixclk = 148500;
+		dp_param_1p62g_x4_init(&dp_param);
 		dp_phy_init(adev, NULL, dp_param, intf, 0, 0);
 		msleep(100);
 		dp_ca_aux_init(adev, intf);
@@ -1439,11 +1446,7 @@ void l2k3000_dp_first_hdp_detect(struct loonggpu_dc_crtc *crtc, int intf)
 		dp_aa_aux_init(adev, intf);
 	else if (adev->chip == dev_2k3000 && adev->dc_revision == 0x1)
 		dp_ca_aux_init(adev, intf);
-	dp_param.dp_phy_rate = DP_PHY_1P62G;
-	dp_param.dp_phy_xlane = DP_PHY_X4;
-	dp_param.dp_link_rate = DP_LINK_1P62G;
-	dp_param.dp_link_xlane = DP_LINK_X4;
-	dp_param.dp_pixclk = 148500;
+	dp_param_1p62g_x4_init(&dp_param);
 
 	/*
 	* The AUX functionality depends on the EDP/DP PHY. Therefore, the EDP/DP PHY must be

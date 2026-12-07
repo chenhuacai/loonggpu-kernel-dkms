@@ -90,6 +90,12 @@ typedef struct {
 	unsigned int link_lane;
 } dp_bandwidth_entry_t;
 
+void dp_phy_init(struct loonggpu_device *adev, struct dc_timing_info *timing,
+		 dp_feature_t dp_param, int intf, uint32_t vswing,
+		 uint32_t preemp);
+
+void dp_param_1p62g_x4_init(dp_feature_t *dp_param);
+
 bool is_dp_hpd_irq(u32 reg);
 void dp_aux_lock(struct loonggpu_device *adev, int intf, bool lock);
 bool is_ls2k3000_laptop(struct loonggpu_dc_crtc *crtc);
