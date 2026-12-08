@@ -518,11 +518,7 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 	u32 crtc_cfg, crtc_pan;
 	u32 hsync_val, vsync_val;
 	u32 crtc_id;
-	struct loonggpu_connector *lconnector;
-	struct drm_connector *connector;
 	int connector_type;
-	int i;
-
 
 	if (IS_ERR_OR_NULL(dc_crtc))
 		return false;
@@ -570,25 +566,6 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 		dc_writel(adev, gdc_reg->crtc_reg[crtc_id].vsync, vsync_val);
 	}
 
-	/* The lg_loongson_screen_state is combined with the kernel frequency driver
-	 * to achieve the long-idle function.
-	 * When all the screens are in the disable state, they should be set to enter
-	 * the long-idle state (false); otherwise, they should be set to exit
-	 * the long-idle state (true). */
-	for (i = 0; i < dc_crtc->dc->links; i++) {
-		lconnector = adev->mode_info.connectors[i];
-		connector = &lconnector->base;
-		if (connector->status == connector_status_connected) {
-			crtc_pan = dc_readl(adev, gdc_reg->crtc_reg[i].panelcfg);
-			if (crtc_pan & CRTC_PANCFG_DE) {
-				lg_loongson_screen_state(true);
-				break;
-			}
-		}
-	}
-	if (i == dc_crtc->dc->links)
-		lg_loongson_screen_state(false);
-
 	ls_bl = adev->mode_info.backlights[crtc_id];
 	connector_type = adev->mode_info.connectors[crtc_id]->base.connector_type;
 	if (ls_bl && ls_bl->power)
@@ -608,13 +585,10 @@ bool dc_crtc_enable(struct loonggpu_dc_crtc *dc_crtc, bool enable)
 bool set_screen_open(struct loonggpu_dc_crtc *dc_crtc)
 {
 	struct loonggpu_device *adev = dc_crtc->dc->adev;
-	struct loonggpu_connector *lconnector;
 	struct loonggpu_backlight *ls_bl;
-	struct drm_connector *connector;
 	int connector_type;
 	u32 crtc_cfg;
 	u32 crtc_id;
-	int i;
 
 	if (adev->family_type == CHIP_LG210)
 		return true;
@@ -632,15 +606,6 @@ bool set_screen_open(struct loonggpu_dc_crtc *dc_crtc)
 	crtc_cfg &= CRTC_CFG_MASK;
 	if (crtc_cfg & CRTC_CFG_ENABLE)
 		return true;
-
-	for (i = 0; i < dc_crtc->dc->links; i++) {
-		lconnector = adev->mode_info.connectors[i];
-		connector = &lconnector->base;
-		if (connector->status == connector_status_connected) {
-			lg_loongson_screen_state(true);
-			break;
-		}
-	}
 
 	connector_type = adev->mode_info.connectors[crtc_id]->base.connector_type;
 	ls_bl = adev->mode_info.backlights[crtc_id];

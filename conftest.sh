@@ -878,21 +878,6 @@ compile_test() {
             compile_check_conftest "$CODE" "LG_TTM_BO_MOVE_TO_LRU_TAIL_HAS_BULK_ARG" "" "types"
         ;;
 
-        loongson_screen_state)
-           #
-           # Determine if loongson_screen_state exist.
-           # This function is added in loongson kernel v4.19.
-           # commit id: 2cc57f6171f7264bf5e9f09cce9f5042e07598ad
-           #
-           CODE="
-           #include <linux/cpufreq.h>
-           typeof(loongson_screen_state) conftest_loongson_screen_state;
-           void conftest_loongson_screen_state(int state) {
-               return ;
-           }"
-           compile_check_conftest "$CODE" "LG_LOONGSON_SCREEN_STATE" "" "types"
-        ;;
-
         pwm_request)
            #
            # Determine if pwm_request function exist.
